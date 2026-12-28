@@ -296,3 +296,12 @@ The imagery uses EPSG:26915, whereas the project is locked to EPSG:6344. These c
 A separate City of St. Louis `STL_ORTHO2024` MapServer was also discovered, but its item metadata has blank `accessInformation` and `licenseInfo` fields. It is not approved for reuse until its terms are independently clarified. The machine-readable source assessment is committed at `research/results/missouri-2023-2024-imagery-qa-source.json`. The archive lists `2024_MO_Orthoimagery_Metadata.zip` (130,758,820 bytes) and `StLouisCity_UTM.zip` (2,655,092,519 bytes); the large imagery product should not be downloaded wholesale when a small ImageServer AOI export is sufficient.
 
 **Next experiment:** export a small fixed AOI sample from the MSDIS dynamic ImageServer, verify returned spatial reference and pixel dimensions, record exact request/response metadata and checksums, and compare a stratified set of ground-level footprint edges. Report offsets descriptively and explicitly avoid RMSE/accuracy claims unless independently surveyed control is found.
+
+
+## MSDIS county-level orthophoto metadata inspection
+
+The 2023/2024 statewide metadata archive is listed at `https://msdis-archive.missouri.edu/archive/Missouri_Imagery/Statewide2024/2024_MO_Orthoimagery_Metadata.zip` (130,758,820 bytes in the directory listing). The same archive directory lists a 2.66 GB `StLouisCity_UTM.zip`, which is imagery data and must not be downloaded for a metadata-only question.
+
+Use `scripts/research/inspect_msdis_ortho_metadata.py` to download the metadata ZIP to a temporary directory, verify the expected byte count, calculate SHA-256, inspect XML metadata members mentioning St. Louis City, and summarize acquisition dates, horizontal accuracy, CRS, lineage, and constraints. The raw ZIP is deleted after inspection; no imagery pixels or county imagery archive are downloaded. The output is a compact JSON report under `artifacts/msdis-ortho-metadata.json`.
+
+This expensive public-source query is opt-in on main only, using merge commit title token `[refresh-msdis-imagery]`. The parser has standard-library synthetic ZIP/XML regression tests and is also run in routine CI. Do not assign an acquisition year or horizontal accuracy until the actual St. Louis City metadata fields have been inspected.
