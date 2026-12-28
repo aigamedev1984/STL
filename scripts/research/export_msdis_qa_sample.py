@@ -323,7 +323,7 @@ def _write_world_file(image_path: Path, extent: dict, width: int, height: int, p
         "spatialReference": IMAGE_CRS,
     }
 
-def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
+def export_image_sample(bbox_result: dict, output_dir: Path, sample_name: str = DEFAULT_SAMPLE_NAME) -> dict:
     metadata_url = IMAGE_SERVICE_URL + "?f=pjson"
     service_metadata = _request_json(metadata_url)
     service_sr = service_metadata.get("spatialReference", {})
@@ -390,7 +390,7 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     if not image_bytes.startswith(b"\xff\xd8\xff"):
         raise ValueError("MSDIS export did not return an RGB JPEG image (Content-Type={!r}).".format(content_type))
     output_dir.mkdir(parents=True, exist_ok=True)
-    image_path = output_dir / "msdis-arch-qa-sample.jpg"
+    image_path = output_dir / "msdis-{}-qa-sample.jpg".format(sample_name)
     image_path.write_bytes(image_bytes)
     returned_extent = export_metadata.get("extent") or {
         "xmin": bbox["xmin"], "ymin": bbox["ymin"], "xmax": bbox["xmax"], "ymax": bbox["ymax"]
