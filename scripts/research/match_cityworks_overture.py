@@ -120,6 +120,14 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
     ious=[iou for _,_,iou in one_to_one]
     matched_city_height_count=sum(city_items[ci][1] is not None for ci,_,_ in one_to_one)
     matched_overture_height_count=sum(overture_heights[oi] is not None for _,oi,_ in one_to_one)
+    both_height=city_only_height=overture_only_height=neither_height=0
+    for ci,oi,_ in one_to_one:
+        has_city=city_items[ci][1] is not None
+        has_overture=overture_heights[oi] is not None
+        if has_city and has_overture: both_height+=1
+        elif has_city: city_only_height+=1
+        elif has_overture: overture_only_height+=1
+        else: neither_height+=1
     ratios=[]
     for ci,oi,iou in one_to_one:
         city_height=city_items[ci][1]; overture_height=overture_heights[oi]
@@ -132,6 +140,8 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
         "cityExistingWithHeightCount":sum(height is not None for _,height in city_items),
         "oneToOneCityFeaturesWithHeightCount":matched_city_height_count,
         "oneToOneOvertureFeaturesWithHeightCount":matched_overture_height_count,
+        "oneToOneBothSourcesHaveHeightCount":both_height,"oneToOneCityOnlyHeightCount":city_only_height,
+        "oneToOneOvertureOnlyHeightCount":overture_only_height,"oneToOneNeitherSourceHasHeightCount":neither_height,
         "unmatchedCityPolygons":unmatched_city,"overturePolygonsInOneToOneMatches":len(matched_overture),
         "overturePolygonsWithAnyCandidate":len(candidate_overture),
         "overturePolygonsWithoutAnyCandidate":len(overture_geoms)-len(candidate_overture),

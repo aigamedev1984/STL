@@ -36,6 +36,9 @@ class CityWorksOvertureMatchTests(unittest.TestCase):
         self.assertEqual(out["matching"]["oneToOneMatches"],1)
         self.assertEqual(out["matching"]["oneToOneCityFeaturesWithHeightCount"],1)
         self.assertEqual(out["matching"]["oneToOneOvertureFeaturesWithHeightCount"],1)
+        self.assertEqual(out["matching"]["oneToOneBothSourcesHaveHeightCount"],1)
+        self.assertEqual(out["matching"]["oneToOneCityOnlyHeightCount"],0)
+        self.assertEqual(out["matching"]["oneToOneOvertureOnlyHeightCount"],0)
         self.assertAlmostEqual(out["matching"]["heightScaleRatioCityRawUnitsPerOvertureMetre"]["median"],100/30,places=4)
         self.assertFalse(out["interpretation"]["productionEligible"])
 
