@@ -9,16 +9,16 @@ Each stage is delivered in a focused pull request. The assistant owns technical 
 
 ## Stage 1 — Downtown Feasibility Laboratory
 **Goal:** prove the hardest assumptions on a small, real downtown sample before building a city-scale pipeline.  
-**Sample:** a few contiguous blocks around the Gateway Arch/downtown, with actual source footprints/roads, available terrain/elevation, and a deliberately small landmark subset. The exact test polygon is selected after source coverage review. First-choice elevation source is the MSDIS/USGS 2017 MO St. Louis QL2 lidar collection (0.71 m nominal pulse spacing; 1 m bare-earth DEM; classified LAS 1.4), subject to confirming valid point-cloud tile coverage and resolving its metadata CRS conflict.  
+**Sample:** a few contiguous blocks around the Gateway Arch/downtown, with actual source footprints/roads, available terrain/elevation, and a deliberately small landmark subset. The source review has identified four AOI-intersecting 2017 LAZ tiles (24.28 million points; 108.54 MiB total). The MSDIS/USGS 2017 MO St. Louis QL2 collection provides 0.71 m nominal pulse spacing, a 1 m bare-earth DEM, and classified LAS 1.4. All four original LAS headers confirm EPSG:6344 + EPSG:5703/GEOID12B. The ImageServer metadata advertises WKID 26915, but its sample responses return Esri WKID 102384, consistent with EPSG:6344.  
 **Experiments:**
 - Compare OGC 3D Tiles/glTF and a custom documented tile format.
 - Compare 256 m, 512 m, and hierarchical tile layouts.
 - Measure compressed/uncompressed transfer, request count, parse/decode time, peak memory, GPU resource counts, draw calls, triangles, and frame times.
-- Validate the 2017 lidar's conflicting NAD83(2011)/UTM 15N survey-report statement and WKID 26915 ImageServer metadata against original LAS/DEM headers and control points; validate NAVD88/GEOID12B transformations and local-origin accuracy.
+- Validate the 2017 lidar's CRS and vertical accuracy against original LAS headers, checkpoint PRJ files, official QC tables, and independent 35-point NVA DEM sampling. Project-wide DEM QC reports NVA RMSEz 0.037 m and VVA RMSEz 0.044 m; the independent NVA DEM sample RMSE is 0.04349 m. Preserve the ImageServer WKID 26915 metadata discrepancy and returned WKID 102384 evidence. Numeric horizontal accuracy is not reported and remains an independent QA task.
 - Compare building footprints/road centerlines to OSM/Overture and relevant municipal parcel/block data; derive candidate building heights from classified lidar/ground surfaces only where source classes and footprints support it, and compare selected landmarks against independent published dimensions.
 - Test loading under throttled network, missing/corrupt tile recovery, fast camera travel, repeated tile eviction/reload, quality switching, refresh, and extended sessions.
 - Capture fixed-camera screenshots for visual review.
-**Gate:** evidence-based tile/LOD/height strategy; measured data size and load performance; geographic accuracy report; reproducible build/bake; documented risks and tradeoffs. If evidence fails, revise architecture before expanding.
+**Gate:** evidence-based tile/LOD/height strategy; measured data size and load performance; geographic accuracy report including the remaining horizontal/geometric QA; reproducible build/bake; source license/provenance records; documented risks and tradeoffs. If evidence fails, revise architecture before expanding.
 
 ## Stage 2 — Production Geospatial Pipeline
 **Goal:** reproducible acquisition, cleaning, transformation, validation, baking, versioning, and publication.  
