@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Validate the complete, checksummed local STL map asset package."""
+from __future__ import annotations
+import argparse,gzip,hashlib,json,math,struct
+from pathlib import Path
+class ValidationError(ValueError): pass
+def sha(data): return hashlib.sha256(data).hexdigest()
+def validate(root):
+    try: m=json.loads((root/"map-manifest.json").read_text(encoding="utf-8"))
+    except (OSError,json.JSONDecodeError) as e: raise ValidationError(f"Cannot read manifest: {e}") from e
+    if m.get("type")!="STLMapAssetManifest" or m.get("schema_version")!="1.0.0": raise ValidationError("Unsupported manifest schema")
+    if m.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Wrong project CRS")
+    if m.get("preview_frame",{}).get("production_origin_resolved") is not False: raise ValidationError("Preview cannot claim production origin resolution")
+    assets=m.get("assets",{}); required={"buildings","roads","terrain_header","terrain_data"}
+    if set(assets)!=required: raise ValidationError("Manifest must contain exactly four map assets")
+    payload={}
+    for key,item in assets.items():
+        name=item.get("file")
+        if not isinstance(name,str) or Path(name).name!=name: raise ValidationError(f"Unsafe {key} filename")
+        try: data=(root/name).read_bytes()
+        except OSError as e: raise ValidationError(f"Missing {key} asset: {e}") from e
+        if len(data)!=item.get("bytes") or sha(data)!=item.get("sha256"): raise ValidationError(f"{key} checksum/size mismatch")
+        payload[key]=data
+    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"])
+    except json.JSONDecodeError as e: raise ValidationError(f"Invalid layer JSON: {e}") from e
+    for layer,kind in ((b,"STLPreviewBuildingLayer"),(r,"STLPreviewRoadLayer")):
+        if layer.get("type")!=kind or not layer.get("features") or layer.get("feature_count")!=len(layer["features"]):
+            raise ValidationError(f"Invalid or empty {kind}")
+    release=m.get("source_snapshots",{}).get("buildings",{}).get("release")
+    if not release or m.get("source_snapshots",{}).get("roads",{}).get("release")!=release: raise ValidationError("Building/road source releases differ")
+    if b.get("source",{}).get("license")!="ODbL-1.0" or r.get("source",{}).get("license")!="ODbL-1.0": raise ValidationError("Overture license metadata missing")
+    if t.get("type")!="STLPreviewTerrainGrid" or t.get("data_file")!=assets["terrain_data"]["file"]: raise ValidationError("Terrain header/data asset mismatch")
+    compressed=payload["terrain_data"]
+    if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
+    try: raw=gzip.decompress(compressed)
+    except OSError as e: raise ValidationError(f"Terrain gzip invalid: {e}") from e
+    if sha(raw)!=t.get("data_sha256") or len(raw)!=t.get("data_bytes"): raise ValidationError("Terrain raw checksum/size mismatch")
+    w,h=t.get("width"),t.get("height")
+    if not isinstance(w,int) or not isinstance(h,int) or len(raw)!=w*h*4: raise ValidationError("Terrain dimensions mismatch")
+    nodata=valid=0
+    for (v,) in struct.iter_unpack("<f",raw):
+        if math.isnan(v): nodata+=1
+        elif math.isfinite(v): valid+=1
+        else: raise ValidationError("Terrain contains infinity")
+    if nodata!=t.get("no_data_count") or valid!=t.get("valid_pixel_count") or valid==0: raise ValidationError("Terrain valid/NoData counts mismatch")
+    if t.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Terrain CRS mismatch")
+    return {"building_features":len(b["features"]),"road_features":len(r["features"]),"terrain_width":w,"terrain_height":h,
+      "terrain_valid_pixels":valid,"terrain_nodata_pixels":nodata,"asset_bytes":sum(x["bytes"] for x in assets.values()),"source_release":release}
+def main():
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument("--root",default="public/data"); a=p.parse_args()
+    print(json.dumps(validate(Path(a.root)),indent=2)); return 0
+if __name__=="__main__":
+    try: raise SystemExit(main())
+    except ValidationError as e: raise SystemExit(f"Map asset validation failed: {e}")

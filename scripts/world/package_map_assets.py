@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Package generated downtown map layers as immutable, checksummed GitHub assets."""
+from __future__ import annotations
+import argparse, gzip, hashlib, json, re
+from datetime import datetime, timezone
+from pathlib import Path
+
+LIMIT = 75 * 1024 * 1024
+PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview)\.[0-9a-f]{16}\.(json|bin\.gz)$")]
+
+class PackageError(ValueError): pass
+
+def sha(data): return hashlib.sha256(data).hexdigest()
+def load(path):
+    try: value=json.loads(path.read_text(encoding="utf-8"))
+    except (OSError,json.JSONDecodeError) as error: raise PackageError(f"Invalid {path}: {error}") from error
+    if not isinstance(value,dict): raise PackageError(f"{path} must be a JSON object")
+    return value
+
+def write_asset(root, stem, suffix, payload, schema):
+    if len(payload)>LIMIT: raise PackageError(f"{stem} asset exceeds the 75 MiB single-file gate; spatial chunking is required")
+    name=f"{stem}.{sha(payload)[:16]}.{suffix}"
+    (root/name).write_bytes(payload)
+    return {"file":name,"sha256":sha(payload),"bytes":len(payload),"schema_version":str(schema),
+            "media_type":"application/gzip" if suffix=="bin.gz" else "application/json"}
+
+def package(build_dir, output_dir, release):
+    bp=build_dir/"buildings-preview.json"; rp=build_dir/"roads-preview.json"
+    tp=build_dir/"terrain-preview.json"; dp=build_dir/"terrain-preview.bin.gz"
+    bb=bp.read_bytes(); rb=rp.read_bytes(); db=dp.read_bytes()
+    buildings=load(bp); roads=load(rp); terrain=load(tp)
+    for layer,kind,label in ((buildings,"STLPreviewBuildingLayer","buildings"),(roads,"STLPreviewRoadLayer","roads"),(terrain,"STLPreviewTerrainGrid","terrain")):
+        if layer.get("type")!=kind: raise PackageError(f"Unsupported {label} layer")
+    for layer,label in ((buildings,"buildings"),(roads,"roads")):
+        if not isinstance(layer.get("features"),list) or not layer["features"] or layer.get("feature_count")!=len(layer["features"]):
+            raise PackageError(f"{label} layer is empty or has a mismatched feature count")
+        source=layer.get("source") or {}
+        if source.get("release")!=release or source.get("license")!="ODbL-1.0":
+            raise PackageError(f"{label} layer has an unexpected release or license")
+    try: raw=gzip.decompress(db)
+    except OSError as error: raise PackageError(f"Invalid terrain gzip: {error}") from error
+    if sha(db)!=terrain.get("data_gzip_sha256") or sha(raw)!=terrain.get("data_sha256") or len(raw)!=terrain.get("data_bytes"):
+        raise PackageError("Terrain checksums or byte counts do not match")
+    if len(raw)!=terrain.get("width",0)*terrain.get("height",0)*4: raise PackageError("Terrain dimensions mismatch binary data")
+    if terrain.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise PackageError("Terrain CRS must be EPSG:6344")
+    output_dir.mkdir(parents=True,exist_ok=True)
+    for old in output_dir.iterdir():
+        if old.is_file() and (any(p.fullmatch(old.name) for p in PATTERNS)
+                              or old.name in {"buildings-preview.json", "roads-preview.json",
+                                              "terrain-preview.json", "terrain-preview.bin.gz"}):
+            old.unlink()
+    data_name=f"terrain-preview.{sha(db)[:16]}.bin.gz"
+    terrain["data_file"]=data_name
+    tb=(json.dumps(terrain,sort_keys=True,indent=2,ensure_ascii=False,allow_nan=False)+"\n").encode()
+    assets={
+      "buildings":write_asset(output_dir,"buildings-preview","json",bb,buildings.get("schema_version","unknown")),
+      "roads":write_asset(output_dir,"roads-preview","json",rb,roads.get("schema_version","unknown")),
+      "terrain_header":write_asset(output_dir,"terrain-preview","json",tb,terrain.get("schema_version","unknown")),
+      "terrain_data":write_asset(output_dir,"terrain-preview","bin.gz",db,terrain.get("schema_version","unknown")),
+    }
+    total=sum(x["bytes"] for x in assets.values())
+    if total>100*1024*1024: raise PackageError("Combined map assets exceed the 100 MiB repository gate; tile the data before publishing")
+    bs,rs=buildings["source"],roads["source"]
+    manifest={"type":"STLMapAssetManifest","schema_version":"1.0.0","dataset":"stl-arch-downtown-preview",
+      "generated_at":datetime.now(timezone.utc).isoformat(),
+      "coordinate_reference":{"horizontal":"EPSG:6344","axis_order":["east","north"],"units":"metres"},
+      "preview_frame":{"status":"temporary-display-frame-not-production-world-origin","anchor":buildings.get("preview_frame",{}).get("anchor"),"production_origin_resolved":False},
+      "source_snapshots":{
+        "buildings":{"provider":bs.get("provider"),"release":bs.get("release"),"schema_version":bs.get("schema_version"),"license":bs.get("license"),"license_url":bs.get("license_url"),"attribution":bs.get("attribution"),"source_geojson_sha256":bs.get("source_geojson_sha256")},
+        "roads":{"provider":rs.get("provider"),"release":rs.get("release"),"license":rs.get("license"),"license_url":rs.get("license_url"),"attribution":rs.get("attribution")},
+        "terrain":terrain.get("source")},
+      "assets":assets,
+      "summary":{"building_features":buildings["feature_count"],"building_height_tagged":buildings.get("height_tagged_count",0),
+        "building_height_unknown":buildings.get("height_unknown_count",0),"building_height_quarantined":buildings.get("height_quarantined_count",0),
+        "road_features":roads["feature_count"],"terrain_width":terrain["width"],"terrain_height":terrain["height"],
+        "terrain_valid_pixels":terrain.get("valid_pixel_count"),"terrain_nodata_pixels":terrain.get("no_data_count"),"asset_bytes":total},
+      "limitations":["Downtown preview only; not a production citywide map dataset.","The HAER site locator is not a surveyed Arch leg-midpoint origin.",
+        "Overture height tags are unvalidated display values; unknown heights remain unextruded.",
+        "Road centerlines and cartographic widths are not a validated routable graph or surveyed pavement edges.",
+        "Terrain is a 2017 bare-earth DEM resampled for preview, not current surface data."]}
+    (output_dir/"map-manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+    return manifest
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument("--build-dir",default="artifacts/map-build")
+    p.add_argument("--output-dir",default="public/data"); p.add_argument("--overture-release",required=True); a=p.parse_args()
+    m=package(Path(a.build_dir),Path(a.output_dir),a.overture_release)
+    print(json.dumps(m["summary"],indent=2)); return 0
+if __name__=="__main__": raise SystemExit(main())

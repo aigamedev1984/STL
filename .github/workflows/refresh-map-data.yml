@@ -1,0 +1,84 @@
+name: Refresh local map datasets
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/refresh-map-data.yml"
+      - "scripts/research/inspect_overture_buildings.py"
+      - "scripts/research/export_overture_geojson.py"
+      - "scripts/research/inspect_overture_roads.py"
+      - "scripts/research/export_overture_roads_geojson.py"
+      - "scripts/world/build_preview_buildings.py"
+      - "scripts/world/build_preview_roads.py"
+      - "scripts/world/build_preview_terrain.py"
+      - "scripts/world/package_map_assets.py"
+      - "scripts/world/validate_map_assets.py"
+      - "research/aois/arch-downtown-preflight.geojson"
+      - "requirements-research-overture.txt"
+      - "requirements-research-terrain.txt"
+  workflow_dispatch:
+    inputs:
+      overture_release:
+        description: "Pinned Overture release for buildings and roads"
+        required: true
+        default: "2026-12-16.0"
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: stl-map-data-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[refresh-map-data]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Install pinned research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-research-overture.txt -r requirements-research-terrain.txt
+      - name: Select pinned source release
+        env:
+          REQUESTED_RELEASE: ${{ inputs.overture_release || '2026-12-16.0' }}
+        run: |
+          echo "OVERTURE_RELEASE=$REQUESTED_RELEASE" >> "$GITHUB_ENV"
+          echo "Refreshing Overture release: $REQUESTED_RELEASE"
+      - name: Acquire pinned downtown building snapshot
+        run: python scripts/research/inspect_overture_buildings.py --release "$OVERTURE_RELEASE" --output artifacts/overture-buildings-aoi.json
+      - name: Export provenance-preserving building GeoJSON
+        run: python scripts/research/export_overture_geojson.py --input artifacts/overture-buildings-aoi.json --output artifacts/overture-buildings.geojson --manifest artifacts/overture-buildings-manifest.json
+      - name: Build local-metre building layer
+        run: python scripts/world/build_preview_buildings.py --input artifacts/overture-buildings.geojson --manifest artifacts/overture-buildings-manifest.json --output artifacts/map-build/buildings-preview.json
+      - name: Acquire pinned downtown road snapshot
+        run: python scripts/research/inspect_overture_roads.py --release "$OVERTURE_RELEASE" --output artifacts/overture-roads-aoi.json
+      - name: Export provenance-preserving road GeoJSON
+        run: python scripts/research/export_overture_roads_geojson.py --input artifacts/overture-roads-aoi.json --output artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json
+      - name: Build local-metre road layer
+        run: python scripts/world/build_preview_roads.py --input artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json --output artifacts/map-build/roads-preview.json
+      - name: Acquire and build bounded 2017 bare-earth terrain
+        run: python scripts/world/build_preview_terrain.py --aoi research/aois/arch-downtown-preflight.geojson --width 512 --height 544 --header-output artifacts/map-build/terrain-preview.json --data-output artifacts/map-build/terrain-preview.bin.gz
+      - name: Package immutable local map assets
+        run: python scripts/world/package_map_assets.py --build-dir artifacts/map-build --output-dir public/data --overture-release "$OVERTURE_RELEASE"
+      - name: Validate generated local map package
+        run: python scripts/world/validate_map_assets.py --root public/data
+      - name: Run geographic pipeline unit tests
+        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.research.test_overture_roads -v
+      - name: Commit generated map assets to STL
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/
+          if git diff --cached --quiet; then
+            echo "Generated map package is byte-identical to the committed package; no new commit is required."
+          else
+            git commit -m "chore(map-data): refresh local downtown datasets"
+            git push origin HEAD:main
+          fi

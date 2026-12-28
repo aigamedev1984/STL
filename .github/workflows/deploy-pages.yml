@@ -1,140 +1,101 @@
 name: Deploy browser explorer
-
 on:
   push:
     branches: [main]
     paths:
       - "index.html"
       - "package.json"
+      - "package-lock.json"
       - "src/**"
+      - "tests/runtime/**"
       - "tsconfig.json"
       - "vite.config.ts"
       - "vitest.config.ts"
       - ".github/workflows/deploy-pages.yml"
-      - "scripts/world/build_preview_buildings.py"
-      - "tests/world/test_preview_buildings.py"
-      - "requirements-research-overture.txt"
-      - "scripts/research/inspect_overture_buildings.py"
-      - "scripts/research/export_overture_geojson.py"
-      - "scripts/research/inspect_overture_roads.py"
-      - "scripts/research/export_overture_roads_geojson.py"
-      - "scripts/world/build_preview_roads.py"
-      - "scripts/world/build_preview_terrain.py"
-      - "tests/world/test_preview_terrain.py"
-      - "requirements-research-terrain.txt"
-      - "tests/research/test_overture_roads.py"
-      - "tests/world/test_preview_roads.py"
+      - ".github/workflows/refresh-map-data.yml"
       - "public/data/**"
+      - "scripts/world/package_map_assets.py"
+      - "scripts/world/validate_map_assets.py"
+      - "tests/world/test_map_asset_package.py"
+      - "requirements-research-overture.txt"
+      - "requirements-research-terrain.txt"
   pull_request:
     paths:
       - "index.html"
       - "package.json"
+      - "package-lock.json"
       - "src/**"
+      - "tests/runtime/**"
       - "tsconfig.json"
       - "vite.config.ts"
       - "vitest.config.ts"
       - ".github/workflows/deploy-pages.yml"
-      - "scripts/world/build_preview_buildings.py"
-      - "tests/world/test_preview_buildings.py"
-      - "requirements-research-overture.txt"
-      - "scripts/research/inspect_overture_buildings.py"
-      - "scripts/research/export_overture_geojson.py"
+      - ".github/workflows/refresh-map-data.yml"
       - "public/data/**"
+      - "scripts/world/**"
+      - "tests/world/**"
+      - "requirements-research-overture.txt"
+      - "requirements-research-terrain.txt"
+      - "tests/research/test_overture_roads.py"
   workflow_dispatch:
-
+  workflow_run:
+    workflows: ["Refresh local map datasets"]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
-
 concurrency:
   group: github-pages
   cancel-in-progress: true
-
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
     steps:
-      - name: Check out source
+      - name: Check out current repository snapshot
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-
       - name: Generate dependency lock
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
-
-      - name: Set up Python for geographic data preparation
+      - name: Set up Python for local asset validation and tests
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-
-      - name: Test preview-coordinate and provenance rules
+      - name: Install pinned validation dependencies
+        run: python -m pip install pyproj==3.8.0 -r requirements-research-overture.txt -r requirements-research-terrain.txt
+      - name: Validate committed local map assets when available
         run: |
-          python -m pip install pyproj==3.8.0 -r requirements-research-terrain.txt
-          python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.research.test_overture_roads -v
-
-      - name: Install pinned Overture source tooling
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python -m pip install -r requirements-research-overture.txt
-
-      - name: Prepare geographic preview data directories
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: mkdir -p artifacts public/data
-
-      - name: Acquire pinned downtown building snapshot
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python scripts/research/inspect_overture_buildings.py --release 2026-12-16.0 --output artifacts/overture-buildings-aoi.json
-
-      - name: Export source-preserving GeoJSON
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python scripts/research/export_overture_geojson.py --input artifacts/overture-buildings-aoi.json --output artifacts/overture-buildings.geojson --manifest artifacts/overture-buildings-manifest.json
-
-      - name: Build local-metre runtime preview layer
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python scripts/world/build_preview_buildings.py --input artifacts/overture-buildings.geojson --manifest artifacts/overture-buildings-manifest.json --output public/data/buildings-preview.json
-
-
-      - name: Acquire pinned downtown transportation segments
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python scripts/research/inspect_overture_roads.py --release 2026-12-16.0 --output artifacts/overture-roads-aoi.json
-
-      - name: Export source-preserving road GeoJSON
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python scripts/research/export_overture_roads_geojson.py --input artifacts/overture-roads-aoi.json --output artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json
-
-      - name: Build local-metre runtime road layer
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python scripts/world/build_preview_roads.py --input artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json --output public/data/roads-preview.json
-
-      - name: Acquire and build 2017 bare-earth terrain preview
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python scripts/world/build_preview_terrain.py --aoi research/aois/arch-downtown-preflight.geojson --width 512 --height 544 --header-output public/data/terrain-preview.json --data-output public/data/terrain-preview.bin.gz
-
+          if [ -f public/data/map-manifest.json ]; then
+            python scripts/world/validate_map_assets.py --root public/data
+          else
+            echo "No generated local map package committed yet; deployment is a scaffold only."
+          fi
+      - name: Test geographic transformation and asset packaging rules
+        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.research.test_overture_roads -v
       - name: Build static explorer
         run: npm run build
-
-      - name: Run unit tests
+      - name: Run runtime unit tests
         run: npm test
-
       - name: Configure GitHub Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[refresh-map-data]')) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
-
       - name: Upload static site
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: dist/
-
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -144,6 +105,6 @@ jobs:
       pages: write
       id-token: write
     steps:
-      - name: Publish GitHub Pages site
+      - name: Publish static local-data explorer
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

@@ -1,0 +1,37 @@
+import type { PreviewBuildingLayer } from "./buildingPreview";
+import type { PreviewRoadLayer } from "./roadPreview";
+import type { PreviewTerrainHeader } from "./terrainPreview";
+export interface MapAssetDescriptor { file:string; sha256:string; bytes:number; schema_version:string; media_type:string; }
+export interface MapAssetManifest { type:"STLMapAssetManifest"; schema_version:"1.0.0"; dataset:string; source_snapshots:Record<string,unknown>; assets:{buildings:MapAssetDescriptor;roads:MapAssetDescriptor;terrain_header:MapAssetDescriptor;terrain_data:MapAssetDescriptor}; summary:Record<string,number>; }
+export interface LocalMapAssets { manifest:MapAssetManifest; buildings:PreviewBuildingLayer; roads:PreviewRoadLayer; terrainHeader:PreviewTerrainHeader; terrainElevations:Float32Array; }
+function assetPath(asset:MapAssetDescriptor,label:string):string {
+ if(!asset||typeof asset.file!=="string"||!/^[a-z0-9._-]+$/i.test(asset.file)||asset.file==="."||asset.file==="..") throw new Error("Unsafe local map "+label+" filename.");
+ if(!/^[0-9a-f]{64}$/.test(asset.sha256)||!Number.isSafeInteger(asset.bytes)||asset.bytes<=0) throw new Error("Invalid local map "+label+" integrity metadata.");
+ return "./data/"+asset.file;
+}
+async function sha256(bytes:Uint8Array):Promise<string> { const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer; const digest=await crypto.subtle.digest("SHA-256",buffer); return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join(""); }
+async function fetchVerified(asset:MapAssetDescriptor,label:string):Promise<Uint8Array> {
+ const response=await fetch(assetPath(asset,label),{cache:"force-cache"});
+ if(!response.ok) throw new Error("Local map "+label+" request failed: HTTP "+response.status);
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ if(bytes.byteLength!==asset.bytes||await sha256(bytes)!==asset.sha256) throw new Error("Local map "+label+" integrity check failed.");
+ return bytes;
+}
+function parseJson<T>(bytes:Uint8Array,label:string):T { try{return JSON.parse(new TextDecoder().decode(bytes)) as T;}catch(error){throw new Error("Invalid local map "+label+" JSON: "+String(error));} }
+export async function loadLocalMapAssets():Promise<LocalMapAssets> {
+ const response=await fetch("./data/map-manifest.json",{cache:"no-cache"});
+ if(!response.ok) throw new Error("Local map manifest request failed: HTTP "+response.status);
+ const manifest=await response.json() as MapAssetManifest;
+ if(manifest.type!=="STLMapAssetManifest"||manifest.schema_version!=="1.0.0"||!manifest.assets) throw new Error("Unsupported local STL map manifest.");
+ const [bb,rb,hb,compressed]=await Promise.all([fetchVerified(manifest.assets.buildings,"buildings"),fetchVerified(manifest.assets.roads,"roads"),fetchVerified(manifest.assets.terrain_header,"terrain header"),fetchVerified(manifest.assets.terrain_data,"terrain data")]);
+ const buildings=parseJson<PreviewBuildingLayer>(bb,"building layer");
+ const roads=parseJson<PreviewRoadLayer>(rb,"road layer");
+ const header=parseJson<PreviewTerrainHeader & {data_file?:string;data_gzip_sha256?:string}>(hb,"terrain header");
+ if(header.type!=="STLPreviewTerrainGrid"||header.data_file!==manifest.assets.terrain_data.file||header.data_gzip_sha256!==manifest.assets.terrain_data.sha256) throw new Error("Terrain header does not match its manifest data asset.");
+ const buffer=compressed.buffer.slice(compressed.byteOffset,compressed.byteOffset+compressed.byteLength) as ArrayBuffer;
+ const stream=new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"));
+ const raw=await new Response(stream).arrayBuffer();
+ if(raw.byteLength!==header.data_bytes||await sha256(new Uint8Array(raw))!==header.data_sha256) throw new Error("Terrain decompressed checksum or byte count mismatch.");
+ if(raw.byteLength%Float32Array.BYTES_PER_ELEMENT!==0) throw new Error("Terrain data is not aligned to float32 samples.");
+ return {manifest,buildings,roads,terrainHeader:header,terrainElevations:new Float32Array(raw)};
+}
