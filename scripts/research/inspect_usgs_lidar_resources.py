@@ -11,14 +11,14 @@ import argparse
 import concurrent.futures
 import gzip
 import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
-from urllib.parse import quote
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, unquote, urljoin, urlparse
+from urllib.parse import parse_qs, urlencode, quote, unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 S3_BUCKET_URL = "https://prd-tnm.s3.amazonaws.com/"
@@ -174,6 +174,43 @@ def aoi_bbox_from_report(report: dict) -> dict:
     }
 
 
+
+def extract_metadata_details(xml_bytes: bytes) -> dict:
+    root = ET.fromstring(xml_bytes)
+    attribute_labels = []
+    spatial_fields = {
+        "horizdn", "geogcsn", "projcsn", "mapprojn",
+        "utmzone", "altdatum", "altunits", "vert_datum",
+    }
+    spatial_reference = {}
+    for element in root.iter():
+        name = local_name(element.tag)
+        value = (element.text or "").strip()
+        if not value:
+            continue
+        if name == "attrlabl":
+            attribute_labels.append(value)
+        elif name in spatial_fields and name not in spatial_reference:
+            spatial_reference[name] = value
+    return {
+        "rootElement": local_name(root.tag),
+        "attributeLabels": attribute_labels,
+        "spatialReferenceMetadata": spatial_reference,
+    }
+
+
+def parse_download_links(text: str) -> list[dict]:
+    links = {}
+    for line in text.splitlines():
+        for match in re.findall(r"https?://\\S+", line):
+            url = match.rstrip(".,;)]}")
+            path = urlparse(url).path
+            if path.lower().endswith((".laz", ".las")):
+                name = unquote(path.rsplit("/", 1)[-1])
+                links[url] = {"name": name, "url": url}
+    return sorted(links.values(), key=lambda item: item["name"].lower())
+
+
 def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
     key = item.get("key") or ""
     url = S3_BUCKET_URL + quote(key, safe="/")
@@ -192,6 +229,7 @@ def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
         bbox = extract_geographic_bbox(xml_bytes)
         result["geographicBbox"] = bbox
         result["intersectsAoi"] = bbox_intersects(bbox, aoi_bbox) if bbox else None
+        result["metadataDetails"] = extract_metadata_details(xml_bytes)
         result["xmlBytes"] = len(xml_bytes)
     except (HTTPError, URLError, ET.ParseError, OSError, ValueError, TimeoutError) as error:
         result["error"] = str(error)
@@ -239,8 +277,8 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
                             xml_objects,
                         )
                     )
-                result["tileMetadata"] = inspected
-                result["aoiIntersectingMetadata"] = [
+                result["metadataXml"] = inspected
+                result["aoiIntersectingMetadataXml"] = [
                     item for item in inspected if item.get("intersectsAoi") is True
                 ]
             else:
@@ -257,6 +295,22 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
             result["pointCloudDirectoryFiles"] = list_lpc_directory(point_cloud_link)
             if not result["pointCloudDirectoryFiles"]:
                 result["warnings"].append("The point-cloud directory returned no browsable file links.")
+            download_link_file = next(
+                (item for item in result["pointCloudDirectoryFiles"] if item["name"] == "0_file_download_links.txt"),
+                None,
+            )
+            if download_link_file:
+                try:
+                    link_text = request_bytes(download_link_file["url"], limit=20_000_000).decode("utf-8", errors="replace")
+                    result["pointCloudTileFiles"] = parse_download_links(link_text)
+                    result["pointCloudTileFileCount"] = len(result["pointCloudTileFiles"])
+                    if not result["pointCloudTileFiles"]:
+                        result["warnings"].append("The download-links file contained no LAS/LAZ URLs.")
+                except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
+                    result["downloadLinksFileError"] = str(error)
+                    result["warnings"].append("The point-cloud download-links file could not be inspected.")
+            else:
+                result["warnings"].append("The point-cloud directory did not expose 0_file_download_links.txt.")
         except (HTTPError, URLError, ValueError, TimeoutError) as error:
             result["pointCloudDirectoryError"] = str(error)
             result["warnings"].append("Point-cloud directory listing could not be inspected.")
