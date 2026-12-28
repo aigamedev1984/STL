@@ -14,6 +14,7 @@ import json
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from urllib.parse import quote
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -175,7 +176,7 @@ def aoi_bbox_from_report(report: dict) -> dict:
 
 def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
     key = item.get("key") or ""
-    url = S3_BUCKET_URL + key
+    url = S3_BUCKET_URL + quote(key, safe="/")
     result = {
         "key": key,
         "sizeBytes": item.get("sizeBytes"),
@@ -192,7 +193,7 @@ def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
         result["geographicBbox"] = bbox
         result["intersectsAoi"] = bbox_intersects(bbox, aoi_bbox) if bbox else None
         result["xmlBytes"] = len(xml_bytes)
-    except (HTTPError, URLError, ET.ParseError, ValueError, TimeoutError) as error:
+    except (HTTPError, URLError, ET.ParseError, OSError, ValueError, TimeoutError) as error:
         result["error"] = str(error)
     return result
 
