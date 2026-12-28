@@ -23,8 +23,6 @@ from urllib.request import Request, urlopen
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from pyproj import CRS
-from pyproj.transformer import TransformerGroup
 from scripts.research.query_ngs_control import ncat_transform_url
 
 IMAGE_SERVICE_URL = (
@@ -94,6 +92,11 @@ def project_sample_corners(half_size_meters: float = SAMPLE_SIZE_METERS / 2) -> 
 
 
 def _verified_project_to_geographic_transform():
+    try:
+        from pyproj import CRS
+        from pyproj.transformer import TransformerGroup
+    except ImportError as error:
+        raise RuntimeError('Install requirements-research-projection.txt before running this export.') from error
     group = TransformerGroup(
         CRS.from_user_input(PROJECT_CRS),
         CRS.from_user_input(PROJECT_GEOGRAPHIC_CRS),
