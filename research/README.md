@@ -215,3 +215,14 @@ The first live run recorded 42,289 duplicate point-to-footprint matches because 
 #### Extraction integration regression guard
 
 The overlap-resolution helper is covered by list and NumPy-vectorized tests. A full synthetic-LAS integration test now also exercises `extract_footprint_returns` with a small ground grid and one building footprint, confirming that the overlap state and footprint-area lookup are initialized, candidate points are counted uniquely, and ground references are produced. This test runs in the isolated pinned spatial-dependency CI environment; the standard-library-only suite skips it when those dependencies are not installed. PR #46 passed all 11 roof-extraction tests. The corrected live run must still complete before its measurements are accepted.
+
+
+## NOAA NGS control-mark inventory
+
+`scripts/research/query_ngs_control.py` queries the NOAA National Geodetic Survey Data Explorer radial-search API for published survey-control marks within a configurable radius of the Gateway Arch area. The default center is the midpoint of the Overture Arch bounding box and is used only as a search center, not as the world origin. The tool preserves mark PID, position, datum, source, order, orthometric height, and vertical datum metadata. It writes a compact JSON report; the main-branch workflow runs it only when the commit message includes `[refresh-ngs-control]`.
+
+Run locally with:
+
+    python3 scripts/research/query_ngs_control.py --radius-meters 2500 --output artifacts/ngs-control-arch-area.json
+
+The result is a candidate-control inventory only. Review original NGS datasheets and datum/epoch compatibility before using a mark. A radial result does not prove that the mark was recovered, visible, or used in the 2017 lidar survey, and it does not by itself establish horizontal accuracy. API documentation: https://geodesy.noaa.gov/web_services/data-explorer.shtml.
