@@ -134,7 +134,10 @@ def _tile_key(record,tile_size):
     return f"e{math.floor(cx/tile_size)}_n{math.floor(-cz/tile_size)}"
 
 def benchmark(data_dir:Path,output_dir:Path,tile_size:float=256.0)->dict[str,Any]:
-    from scripts.world.semantic_identity import validate_identity_registry
+    try:
+        from scripts.world.semantic_identity import validate_identity_registry
+    except ModuleNotFoundError:
+        from semantic_identity import validate_identity_registry
     manifest=_json(data_dir/"map-manifest.json")
     assets=manifest["assets"]
     buildings=_json(data_dir/assets["buildings"]["file"])
