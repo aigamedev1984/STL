@@ -36,6 +36,7 @@ from scripts.research.compare_overture_osm_geometry import (
 from scripts.research.inspect_overture_buildings import (
     AOI,
     OVERTURE_RELEASE,
+    OVERTURE_SCHEMA_VERSION,
 )
 from scripts.research.compare_osm_overture_buildings import build_overpass_query
 
@@ -196,6 +197,8 @@ def _load_overture_records(report_path: Path, release: str) -> tuple[list[dict],
         raise ValueError("Unexpected Overture report provider.")
     if report.get("release") != release:
         raise ValueError("Overture artifact release does not match the requested pinned release.")
+    if release == OVERTURE_RELEASE and report.get("schemaVersion") != OVERTURE_SCHEMA_VERSION:
+        raise ValueError("Overture artifact schema does not match the pinned release schema.")
     aoi = report.get("aoiWgs84") or {}
     expected = {"west": AOI["west"], "south": AOI["south"], "east": AOI["east"], "north": AOI["north"]}
     for key, value in expected.items():
