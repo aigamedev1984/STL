@@ -557,9 +557,12 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
     if not math.isfinite(accuracy) or accuracy < 0 or accuracy > 5.0:
         raise RuntimeError("WGS84-to-imagery operation accuracy is unknown or exceeds 5 m.")
     bbox = (AOI["west"], AOI["south"], AOI["east"], AOI["north"])
-    overture_records, overture_metadata = _load_overture_records(overture_report_path, release)
+    overture_records, overture_part_records, overture_metadata = _load_overture_records(overture_report_path, release)
     osm_payload, endpoint = fetch_overpass(build_overpass_query(bbox, include_geometry=True))
     osm_elements = osm_payload["elements"]
+    source_provenance_audit = summarize_source_provenance(
+        osm_elements, overture_records, overture_part_records, transformer
+    )
     reports = []
     for sample_name, report_path, image_path, world_path in sample_args:
         sample = _load_sample(report_path, image_path, world_path)
@@ -607,6 +610,7 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
         "overtureSchemaVersion": overture_metadata["schemaVersion"],
         "overtureArtifactGeneratedAt": overture_metadata["generatedAt"],
         "osmTimestamp": (osm_payload.get("osm3s") or {}).get("timestamp_osm_base"),
+        "sourceProvenanceAudit": source_provenance_audit,
         "samples": reports,
     }
     report_path = output_dir / "msdis-footprint-overlay-summary.json"
