@@ -1,0 +1,74 @@
+{
+  "acquisition_request": {
+    "contentType": "image/tiff",
+    "requestUrl": "https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer/exportImage?bbox=744070.869%2C4277783.998%2C746094.700%2C4279953.016&bboxSR=6344&imageSR=6344&size=512%2C544&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false&noData=0&noDataInterpretation=esriNoDataMatchAny&f=image",
+    "responseBytes": 1312075
+  },
+  "anchor_elevation_metres": 136.24442336694352,
+  "coordinate_reference": {
+    "horizontal": "EPSG:6344",
+    "horizontal_axis_order": [
+      "east",
+      "north"
+    ],
+    "vertical": "EPSG:5703",
+    "vertical_units": "metres"
+  },
+  "data_bytes": 1114112,
+  "data_encoding": "gzip-compressed little-endian float32 row-major",
+  "data_file": "terrain-preview.ba6440a1f7da193e.bin.gz",
+  "data_gzip_bytes": 648625,
+  "data_gzip_sha256": "ba6440a1f7da193e96964cf1db7ac9b1baf79d43aaa13b776fb20102949a4c43",
+  "data_sha256": "0f5e1c43a06078c4320594c86c9bb5470c7f1ad2780ced861701f6e98d01c731",
+  "elevation_max_relative_metres": 10.007209777832031,
+  "elevation_min_relative_metres": -17.58441925048828,
+  "height": 544,
+  "limitations": [
+    "AOI is a provisional rectangular preflight extent, not the final Ring 0 boundary.",
+    "The terrain represents the 2017 bare-earth DEM epoch, not current surface conditions.",
+    "DEM values are bilinearly resampled to the preview grid; the runtime mesh is not a survey surface.",
+    "Vertical coordinates are normalized to a provisional HAER site locator, not the surveyed Arch midpoint.",
+    "Project-wide accuracy statistics are not local per-pixel guarantees."
+  ],
+  "no_data_count": 38386,
+  "no_data_policy": "zero-valued ImageServer cells are accepted only when explicitly tagged by the returned GeoTIFF NoData mask; masked cells remain NaN and are omitted from terrain triangles.",
+  "origin_east": 744072.8453974609,
+  "origin_north": 4279951.022417279,
+  "preview_frame": {
+    "anchor": {
+      "latitude": 38.624523,
+      "longitude": -90.184914,
+      "name": "Gateway Arch site-level locator",
+      "source": "Library of Congress HAER MO-40",
+      "source_url": "https://www.loc.gov/item/mo1124/"
+    },
+    "anchor_easting": 745068.2996751404,
+    "anchor_elevation_is_vertical_normalization_only": true,
+    "anchor_northing": 4278870.558401982,
+    "status": "provisional_not_production_world_origin"
+  },
+  "schema_version": "0.1.0",
+  "source": {
+    "acquisition_year": 2017,
+    "attribution": "U.S. Geological Survey 3D Elevation Program; hosted by MSDIS",
+    "horizontal_crs": "EPSG:6344",
+    "hosting_service": "Missouri Spatial Data Information Service (MSDIS)",
+    "product": "1 m bare-earth DEM",
+    "project": "MO_Saint_Louis_Lidar_2017_B17",
+    "project_qc": {
+      "NVA_RMSEz_metres": 0.037,
+      "VVA_RMSEz_metres": 0.044,
+      "scope": "project-wide checkpoint statistics; not a local terrain accuracy guarantee"
+    },
+    "provider": "U.S. Geological Survey 3D Elevation Program",
+    "service_url": "https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer",
+    "source_pixel_size_metres": 1,
+    "vertical_crs": "EPSG:5703 / NAVD88 GEOID12B"
+  },
+  "spacing_east": 3.952794921875011,
+  "spacing_north": 3.9871654411767583,
+  "type": "STLPreviewTerrainGrid",
+  "valid_pixel_count": 240142,
+  "vertical_base": "relative_to_provisional_preview_anchor",
+  "width": 512
+}

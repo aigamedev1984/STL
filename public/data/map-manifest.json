@@ -1,0 +1,110 @@
+{
+  "assets": {
+    "buildings": {
+      "bytes": 757401,
+      "file": "buildings-preview.9d0d2d9aa683bad8.json",
+      "media_type": "application/json",
+      "schema_version": "0.1.0",
+      "sha256": "9d0d2d9aa683bad8f69a9b89f53a875d046041c2d677681cc82ed6daaa3276d7"
+    },
+    "roads": {
+      "bytes": 5509394,
+      "file": "roads-preview.454906977271a998.json",
+      "media_type": "application/json",
+      "schema_version": "0.1.0",
+      "sha256": "454906977271a9987a8a47bfc26797fde2ae3be96cc8ea0c176fe51d359a65a0"
+    },
+    "terrain_data": {
+      "bytes": 648625,
+      "file": "terrain-preview.ba6440a1f7da193e.bin.gz",
+      "media_type": "application/gzip",
+      "schema_version": "0.1.0",
+      "sha256": "ba6440a1f7da193e96964cf1db7ac9b1baf79d43aaa13b776fb20102949a4c43"
+    },
+    "terrain_header": {
+      "bytes": 3471,
+      "file": "terrain-preview.ef398c6c38dc50fb.json",
+      "media_type": "application/json",
+      "schema_version": "0.1.0",
+      "sha256": "ef398c6c38dc50fbd812678a8d5546d915ed2b548dd5efec325f8156811f747b"
+    }
+  },
+  "coordinate_reference": {
+    "axis_order": [
+      "east",
+      "north"
+    ],
+    "horizontal": "EPSG:6344",
+    "units": "metres"
+  },
+  "dataset": "stl-arch-downtown-preview",
+  "generated_at": "2026-12-28T21:50:20.359242+00:00",
+  "limitations": [
+    "Downtown preview only; not a production citywide map dataset.",
+    "The HAER site locator is not a surveyed Arch leg-midpoint origin.",
+    "Overture height tags are unvalidated display values; unknown heights remain unextruded.",
+    "Road centerlines and cartographic widths are not a validated routable graph or surveyed pavement edges.",
+    "Terrain is a 2017 bare-earth DEM resampled for preview, not current surface data."
+  ],
+  "preview_frame": {
+    "anchor": {
+      "latitude": 38.624523,
+      "limitation": "Site locator only; not the Gateway Arch leg-midpoint survey origin.",
+      "longitude": -90.184914,
+      "name": "Gateway Arch site-level locator",
+      "source": "Library of Congress HAER MO-40",
+      "source_url": "https://www.loc.gov/item/mo1124/"
+    },
+    "production_origin_resolved": false,
+    "status": "temporary-display-frame-not-production-world-origin"
+  },
+  "schema_version": "1.0.0",
+  "source_snapshots": {
+    "buildings": {
+      "attribution": "© Overture Maps Foundation; includes data from OpenStreetMap contributors and other sources.",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "provider": "Overture Maps Foundation",
+      "release": "2026-12-16.0",
+      "schema_version": "v2.1.0",
+      "source_geojson_sha256": "5a693512b06178cdc5896c7efadb08d1b8971fbde2d4fe0e83384550d3b6c062"
+    },
+    "roads": {
+      "attribution": "© Overture Maps Foundation; includes data from OpenStreetMap contributors and other sources.",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "provider": "Overture Maps Foundation",
+      "release": "2026-12-16.0"
+    },
+    "terrain": {
+      "acquisition_year": 2017,
+      "attribution": "U.S. Geological Survey 3D Elevation Program; hosted by MSDIS",
+      "horizontal_crs": "EPSG:6344",
+      "hosting_service": "Missouri Spatial Data Information Service (MSDIS)",
+      "product": "1 m bare-earth DEM",
+      "project": "MO_Saint_Louis_Lidar_2017_B17",
+      "project_qc": {
+        "NVA_RMSEz_metres": 0.037,
+        "VVA_RMSEz_metres": 0.044,
+        "scope": "project-wide checkpoint statistics; not a local terrain accuracy guarantee"
+      },
+      "provider": "U.S. Geological Survey 3D Elevation Program",
+      "service_url": "https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer",
+      "source_pixel_size_metres": 1,
+      "vertical_crs": "EPSG:5703 / NAVD88 GEOID12B"
+    }
+  },
+  "summary": {
+    "asset_bytes": 6918891,
+    "building_features": 437,
+    "building_height_quarantined": 2,
+    "building_height_tagged": 138,
+    "building_height_unknown": 297,
+    "road_features": 2986,
+    "terrain_height": 544,
+    "terrain_nodata_pixels": 38386,
+    "terrain_valid_pixels": 240142,
+    "terrain_width": 512
+  },
+  "type": "STLMapAssetManifest"
+}
