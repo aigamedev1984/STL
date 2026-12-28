@@ -32,6 +32,8 @@ on:
       - "scripts/research/inspect_usgs_lidar_points.py"
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
+      - "scripts/research/query_ngs_control.py"
+      - "tests/research/test_ngs_control.py"
       - "STATUS.md"
   pull_request:
     paths:
@@ -59,6 +61,8 @@ on:
       - "scripts/research/inspect_usgs_lidar_points.py"
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
+      - "scripts/research/query_ngs_control.py"
+      - "tests/research/test_ngs_control.py"
       - "STATUS.md"
       - "ROADMAP.md"
       - "RESEARCH_AUDIT.md"
@@ -95,6 +99,13 @@ jobs:
           python3 scripts/research/query_usgs_lidar.py \
             --aoi research/aois/arch-downtown-preflight.geojson \
             --output artifacts/usgs-lidar-preflight.json
+
+      - name: Inventory NGS control marks near the Gateway Arch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-ngs-control]')
+        run: |
+          python3 scripts/research/query_ngs_control.py \
+            --radius-meters 2500 \
+            --output artifacts/ngs-control-arch-area.json
 
       - name: Inspect pinned Overture building data in the Arch/downtown AOI
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-overture]')
