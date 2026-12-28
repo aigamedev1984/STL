@@ -1,8 +1,10 @@
+import importlib.util
 import unittest
 
 from scripts.research.inspect_ngs_control_lidar import (
     build_controls,
     select_tiles_for_controls,
+    summarize_control_samples,
     tile_id_from_vpc_id,
     tile_intersects_control,
 )
@@ -62,6 +64,37 @@ class NgsControlLidarSelectionTests(unittest.TestCase):
         self.assertEqual(controls[0]["eastingMeters"], 745052.345)
         self.assertEqual(controls[0]["orthometricHeightMeters"], 136.310)
         self.assertEqual(controls[0]["horizontalPositionAccuracy"], 3)
+
+    @unittest.skipIf(importlib.util.find_spec("numpy") is None, "NumPy is installed in the isolated LiDAR test environment")
+    def test_point_summary_reports_nearest_highest_and_vertical_matches(self):
+        import numpy as np
+
+        control = {
+            "pid": "JC0188",
+            "designation": "A 311",
+            "eastingMeters": 0.0,
+            "northingMeters": 0.0,
+            "orthometricHeightMeters": 100.0,
+            "verticalDatum": "NAVD 88",
+        }
+        samples = {
+            "x": [np.asarray([0.0, 0.5, 2.0])],
+            "y": [np.asarray([0.0, 0.0, 0.0])],
+            "z": [np.asarray([100.1, 100.3, 105.0])],
+            "classification": [np.asarray([2, 1, 1], dtype=np.uint8)],
+            "returnNumber": [np.asarray([1, 1, 1], dtype=np.uint8)],
+            "tileIds": ["7448_4278"],
+        }
+        result = summarize_control_samples(control, samples)
+        self.assertEqual(result["status"], "point_returns_found")
+        radius_one = result["searchRadii"][0]
+        self.assertEqual(radius_one["pointCount"], 2)
+        self.assertEqual(radius_one["nearestPoint"]["distanceMeters"], 0.0)
+        self.assertEqual(radius_one["highestPoint"]["zMeters"], 100.3)
+        self.assertEqual(
+            radius_one["verticalBenchmarkComparison"]["countsWithinTolerance"]["0.1"]["class2"],
+            1,
+        )
 
     def test_selects_arch_and_courthouse_tiles_but_not_uncovered_spire(self):
         vpc_tiles = [
