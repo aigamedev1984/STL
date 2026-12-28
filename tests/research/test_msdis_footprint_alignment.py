@@ -39,7 +39,7 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
             world, (0, 255, 0), 2, image.size
         )
         self.assertTrue(rendered)
-        self.assertNotEqual(image.getpixel((10, 89)), (0, 0, 0))
+        self.assertNotEqual(image.getpixel((10, 80)), (0, 0, 0))
         self.assertEqual(image.getpixel((50, 50)), (0, 0, 0))
 
     def test_draw_geometry_ignores_outside_sample(self):
