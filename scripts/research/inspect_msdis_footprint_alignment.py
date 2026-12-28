@@ -12,7 +12,6 @@ import argparse
 import json
 import math
 import sys
-from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,7 +44,6 @@ from scripts.research.compare_osm_overture_buildings import build_overpass_query
 
 SOURCE_CRS = "EPSG:4326"
 IMAGE_CRS = "EPSG:26915"
-USER_AGENT = "STL-3D-Explorer-Research/1.0"
 OSM_COLOR = (0, 220, 255)
 OVERTURE_COLOR = (255, 40, 190)
 BACKGROUND_LABEL = (12, 18, 26, 220)
@@ -143,9 +141,26 @@ def _load_sample(report_path: Path, image_path: Path, world_path: Path) -> dict:
         recorded = [float(value) for value in georef["worldFileValues"]]
         if len(recorded) != 6 or any(abs(a - b) > 1e-9 for a, b in zip(world, recorded)):
             raise ValueError("World file values do not match the export report.")
+    pixel_size = georef.get("pixelSizeMeters") or {}
+    if abs(world[0] - float(pixel_size.get("x", 0))) > 1e-9:
+        raise ValueError("World-file X pixel size does not match the export report.")
+    if abs(abs(world[3]) - float(pixel_size.get("y", 0))) > 1e-9:
+        raise ValueError("World-file Y pixel size does not match the export report.")
     bbox = report["coordinateTransformation"]["imageBbox"]
     if bbox.get("crs") != IMAGE_CRS:
         raise ValueError("Sample bbox CRS does not match the image CRS.")
+    with Image.open(image_path) as source:
+        image_width, image_height = source.size
+    a, _, _, e, c, f = world
+    image_extent = {
+        "xmin": c - a / 2,
+        "ymin": f + (image_height - 0.5) * e,
+        "xmax": c + (image_width - 0.5) * a,
+        "ymax": f - e / 2,
+    }
+    for key, value in image_extent.items():
+        if abs(value - float(bbox[key])) > 0.02:
+            raise ValueError("World-file image extent does not match the export report bbox.")
     bounds = box(bbox["xmin"], bbox["ymin"], bbox["xmax"], bbox["ymax"])
     return {
         "report": report,
