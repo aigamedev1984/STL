@@ -146,7 +146,7 @@ def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float
 
 
 def select_datasheet_pids(
-    radial_records: list[dict], pid_details: list[dict], latitude: float, longitude: float
+    pid_details: list[dict], latitude: float, longitude: float
 ) -> list[str]:
     """Fetch all adjusted-position datasheets plus the nearest HD_HELD1 mark."""
     adjusted = {
@@ -237,7 +237,7 @@ def main() -> int:
     pid_details = records_from_payload(query_pid_details(pids)) if pids else []
     report["pidDetailRecordCount"] = len(pid_details)
     report["pidDetails"] = pid_details
-    datasheet_pids = select_datasheet_pids(report["records"], pid_details, args.latitude, args.longitude)
+    datasheet_pids = select_datasheet_pids(pid_details, args.latitude, args.longitude)
     report["datasheetPids"] = datasheet_pids
     report["datasheets"] = [fetch_datasheet(pid) for pid in datasheet_pids]
     report["datasheetFetchCount"] = len(report["datasheets"])
