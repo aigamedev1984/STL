@@ -225,10 +225,10 @@ def transform_sample_bbox() -> dict:
     }
 
 
-def identify_mosaic_catalog_items(center_coordinate: dict) -> dict:
+def identify_mosaic_catalog_items(point_name: str, point_coordinate: dict) -> dict:
     geometry = {
-        "x": center_coordinate["easting"],
-        "y": center_coordinate["northing"],
+        "x": point_coordinate["easting"],
+        "y": point_coordinate["northing"],
         "spatialReference": {"wkid": 26915},
     }
     params = {
@@ -237,31 +237,80 @@ def identify_mosaic_catalog_items(center_coordinate: dict) -> dict:
         "sr": "26915",
         "returnGeometry": "false",
         "returnCatalogItems": "true",
-        "maxItemCount": "10",
+        "maxItemCount": "50",
         "f": "json",
     }
     url = IMAGE_SERVICE_URL + "/identify?" + urlencode(params)
     try:
         response = _request_json(url)
     except Exception as error:
-        return {"querySucceeded": False, "error": str(error), "items": []}
+        return {"point": point_name, "querySucceeded": False, "error": str(error), "items": [], "primaryCandidates": []}
     catalog = response.get("catalogItems") or {}
     features = catalog.get("features", []) if isinstance(catalog, dict) else []
+    items = [
+        {
+            "attributes": feature.get("attributes", {}),
+            "geometry": feature.get("geometry"),
+        }
+        for feature in features[:50]
+    ]
+    primary_candidates = []
+    for item in items:
+        attributes = item["attributes"]
+        try:
+            is_primary = int(attributes.get("Category", -1)) == 1
+            low_ps = float(attributes.get("LowPS", float("inf")))
+            high_ps = float(attributes.get("HighPS", float("inf")))
+        except (TypeError, ValueError):
+            continue
+        if is_primary and low_ps <= EXPECTED_GSD_METERS + 0.001 and high_ps <= EXPECTED_GSD_METERS + 0.001:
+            primary_candidates.append(attributes)
     return {
+        "point": point_name,
         "querySucceeded": True,
         "catalogItemCount": len(features),
         "fields": catalog.get("fields", []) if isinstance(catalog, dict) else [],
-        "items": [
-            {
-                "attributes": feature.get("attributes", {}),
-                "geometry": feature.get("geometry"),
-            }
-            for feature in features[:10]
-        ],
+        "items": items,
+        "primaryHighResolutionCandidates": primary_candidates,
         "pixelValue": response.get("value"),
         "location": response.get("location"),
     }
 
+
+def _epsg26915_wkt() -> str:
+    try:
+        from pyproj import CRS
+    except ImportError as error:
+        raise RuntimeError("pyproj is required to write the EPSG:26915 projection sidecar.") from error
+    return CRS.from_epsg(26915).to_wkt("WKT1_ESRI")
+
+
+def _write_world_file(image_path: Path, extent: dict, width: int, height: int, projection_wkt: str) -> dict:
+    xmin = float(extent["xmin"])
+    ymin = float(extent["ymin"])
+    xmax = float(extent["xmax"])
+    ymax = float(extent["ymax"])
+    pixel_x = (xmax - xmin) / width
+    pixel_y = (ymax - ymin) / height
+    values = [
+        pixel_x,
+        0.0,
+        0.0,
+        -pixel_y,
+        xmin + pixel_x / 2.0,
+        ymax - pixel_y / 2.0,
+    ]
+    world_file = image_path.with_suffix(".jgw")
+    world_file.write_text("".join("{:.12f}\n".format(value) for value in values), encoding="ascii")
+    projection_file = image_path.with_suffix(".prj")
+    projection_file.write_text(projection_wkt + "\n", encoding="utf-8")
+    return {
+        "worldFile": world_file.name,
+        "projectionFile": projection_file.name,
+        "pixelSizeMeters": {"x": pixel_x, "y": pixel_y},
+        "worldFileValues": values,
+        "spatialReference": IMAGE_CRS,
+    }
 
 def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     metadata_url = IMAGE_SERVICE_URL + "?f=pjson"
@@ -286,16 +335,30 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     image_height = image_width
     if image_width < 512:
         raise ValueError("ImageServer maximum dimensions are too small for the planned QA sample.")
-    mosaic_identification = identify_mosaic_catalog_items(bbox_result["centerImageCoordinate"])
+    identify_points = {
+        item["name"]: item["imageCoordinateEPSG26915"]
+        for item in bbox_result["corners"]
+    }
+    identify_points["CENTER"] = bbox_result["centerImageCoordinate"]
+    mosaic_coverage_checks = [
+        identify_mosaic_catalog_items(name, coordinate)
+        for name, coordinate in identify_points.items()
+    ]
+    uncovered_points = [
+        check["point"] for check in mosaic_coverage_checks
+        if not check["querySucceeded"] or not check["primaryHighResolutionCandidates"]
+    ]
+    if uncovered_points:
+        raise RuntimeError("No 15 cm primary imagery catalog item identified at sample points: {}".format(uncovered_points))
     params = {
         "bbox": "{},{},{},{}".format(bbox["xmin"], bbox["ymin"], bbox["xmax"], bbox["ymax"]),
         "bboxSR": "26915",
         "imageSR": "26915",
         "size": "{},{}".format(image_width, image_height),
-        "format": "tiff",
+        "format": "jpg",
         "pixelType": "U8",
         "interpolation": "RSP_BilinearInterpolation",
-        "compressionQuality": "90",
+        "compressionQuality": "95",
         "f": "json",
     }
     export_url = IMAGE_SERVICE_URL + "/exportImage?" + urlencode(params)
@@ -313,31 +376,53 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
         direct_params["f"] = "image"
         image_url = IMAGE_SERVICE_URL + "/exportImage?" + urlencode(direct_params)
         image_bytes, content_type = _download_bytes(image_url)
-    if not image_bytes.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")):
-        raise ValueError("MSDIS export did not return a TIFF image (Content-Type={!r}).".format(content_type))
+    if not image_bytes.startswith(b"\xff\xd8\xff"):
+        raise ValueError("MSDIS export did not return an RGB JPEG image (Content-Type={!r}).".format(content_type))
     output_dir.mkdir(parents=True, exist_ok=True)
-    image_path = output_dir / "msdis-arch-qa-sample.tif"
+    image_path = output_dir / "msdis-arch-qa-sample.jpg"
     image_path.write_bytes(image_bytes)
+    returned_extent = export_metadata.get("extent") or {
+        "xmin": bbox["xmin"], "ymin": bbox["ymin"], "xmax": bbox["xmax"], "ymax": bbox["ymax"]
+    }
+    returned_width = int(export_metadata.get("width") or image_width)
+    returned_height = int(export_metadata.get("height") or image_height)
+    returned_sr = returned_extent.get("spatialReference") or export_metadata.get("spatialReference") or {}
+    returned_wkid = returned_sr.get("latestWkid", returned_sr.get("wkid"))
+    if str(returned_wkid) not in ("26915", "102384"):
+        raise ValueError("ImageServer returned an unexpected export spatial reference: {}".format(returned_sr))
+    georeferencing = _write_world_file(
+        image_path, returned_extent, returned_width, returned_height, _epsg26915_wkt()
+    )
+    if georeferencing["pixelSizeMeters"]["x"] > 0.20 or georeferencing["pixelSizeMeters"]["y"] > 0.20:
+        raise ValueError("Returned JPEG georeferencing is coarser than the 0.20 m QA limit.")
     summary = {
         "imageService": IMAGE_SERVICE_URL,
         "serviceSpatialReference": service_sr,
         "servicePixelSizeMeters": {"x": pixel_size_x, "y": pixel_size_y},
-        "mosaicCatalogIdentificationAtArchLocator": mosaic_identification,
+        "mosaicCatalogCoverageChecks": mosaic_coverage_checks,
+        "serviceMosaicDefaults": {
+            "defaultMosaicMethod": service_metadata.get("defaultMosaicMethod"),
+            "mosaicOperator": service_metadata.get("mosaicOperator"),
+        },
         "serviceMaximumDimensions": {"width": max_width, "height": max_height},
         "exportRequest": params,
         "returnedMetadata": {
-            "width": export_metadata.get("width"),
-            "height": export_metadata.get("height"),
-            "extent": export_metadata.get("extent"),
-            "pixelSize": export_metadata.get("pixelSize"),
-            "spatialReference": export_metadata.get("spatialReference"),
-            "bandCount": export_metadata.get("bandCount"),
+            "width": returned_width,
+            "height": returned_height,
+            "extent": returned_extent,
+            "pixelSize": georeferencing["pixelSizeMeters"],
+            "spatialReference": returned_sr,
+            "bandCount": 3,
+            "sourceBandCount": service_metadata.get("bandCount"),
+            "sourceBandCombination": "RGBN (seamline metadata)",
+            "exportBands": "RGB only; NIR omitted from JPEG visual QA export",
         },
         "image": {
             "fileName": image_path.name,
             "bytes": len(image_bytes),
             "sha256": hashlib.sha256(image_bytes).hexdigest(),
             "contentType": content_type,
+            "georeferencing": georeferencing,
         },
         "license": "CC BY 4.0; attribute Missouri Spatial Data Information Service (MSDIS).",
     }
@@ -362,7 +447,9 @@ def run_export(output_dir: Path) -> dict:
         "interpretation": [
             "The 512 m square is centered on NGS mark JC0188 for a reproducible image-export test; this is not the approved game world origin.",
             "The image is a QA visual reference, not a survey control dataset or a source of 3D heights.",
-            "The TIFF and this report are temporary CI artifacts and must not be committed as source assets.",
+            "The ImageServer high-resolution primary imagery catalog was checked at all four sample corners and the center; the export uses the service's default mosaic behavior across tile boundaries.",
+            "The source imagery is RGBN; the JPEG deliberately preserves RGB only and does not mislabel NIR as alpha.",
+            "The RGB JPEG, world file, projection file, and this report are temporary CI artifacts and must not be committed as source assets.",
         ],
     }
     output_dir.mkdir(parents=True, exist_ok=True)
