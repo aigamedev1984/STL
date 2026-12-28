@@ -5,7 +5,7 @@ from scripts.world.semantic_identity import IdentityError,build_identity_registr
 def feature(kind="building",source_id="way/123",extra=None):
     p=[{"provider":"OpenStreetMap","dataset":"buildings","source_id":source_id,"license":"ODbL-1.0"}]
     if extra:p.extend(extra)
-    return {"id":"osm:way:123","kind":kind,"provenance":p}
+    return {"id":"osm:"+source_id,"kind":kind,"provenance":p}
 class PersistentIdentityTests(unittest.TestCase):
     def test_deterministic(self):
         a=build_identity_registry([feature()],release_id="snapshot-a"); b=build_identity_registry([feature()],release_id="snapshot-a")
@@ -37,7 +37,8 @@ class PersistentIdentityTests(unittest.TestCase):
         f=feature(source_id="way/789",extra=[{"provider":"OpenStreetMap","dataset":"buildings","source_id":s,"license":"ODbL-1.0"} for s in ("way/123","way/456")])
         with self.assertRaisesRegex(IdentityError,"multiple prior identities"): build_identity_registry([f],release_id="b",previous_registry=a)
     def test_duplicate_current_alias_fails(self):
-        with self.assertRaisesRegex(IdentityError,"multiple features"): build_identity_registry([feature(),feature()],release_id="a")
+        duplicate=feature(); duplicate["id"]="second-feature"
+        with self.assertRaisesRegex(IdentityError,"multiple features"): build_identity_registry([feature(),duplicate],release_id="a")
     def test_entity_type_change_fails(self):
         a=build_identity_registry([feature()],release_id="a")
         with self.assertRaisesRegex(IdentityError,"changes entity type"): build_identity_registry([feature("landmark")],release_id="b",previous_registry=a)
