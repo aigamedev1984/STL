@@ -1,0 +1,124 @@
+import importlib.util
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+from scripts.research.derive_lidar_roof_candidates import select_analysis_records
+
+SPATIAL_DEPENDENCIES_AVAILABLE = (
+    importlib.util.find_spec("shapely") is not None
+    and importlib.util.find_spec("pyproj") is not None
+    and importlib.util.find_spec("scipy") is not None
+)
+
+
+class RoofExtractionSelectionTests(unittest.TestCase):
+    def test_parts_replace_parent_footprints(self):
+        buildings = [
+            {"id": "parent-a", "geometry": b"parent-a"},
+            {"id": "parent-b", "geometry": b"parent-b"},
+        ]
+        parts = [
+            {"id": "part-a1", "building_id": "parent-a", "geometry": b"part-a1"},
+            {"id": "part-a2", "building_id": "parent-a", "geometry": b"part-a2"},
+        ]
+        selected, parents_with_parts = select_analysis_records(buildings, parts)
+        self.assertEqual(parents_with_parts, {"parent-a"})
+        self.assertEqual(
+            [(feature_type, record["id"]) for feature_type, record in selected],
+            [("building", "parent-b"), ("building_part", "part-a1"), ("building_part", "part-a2")],
+        )
+
+    def test_parent_is_retained_when_no_part_geometry_exists(self):
+        buildings = [{"id": "parent-a", "geometry": b"parent-a"}]
+        parts = [{"id": "part-a1", "building_id": "parent-a", "geometry": None}]
+        selected, parents_with_parts = select_analysis_records(buildings, parts)
+        self.assertEqual(parents_with_parts, set())
+        self.assertEqual([(kind, record["id"]) for kind, record in selected], [("building", "parent-a")])
+
+    def test_direct_script_help_resolves_local_research_modules(self):
+        script = Path(__file__).resolve().parents[2] / "scripts" / "research" / "derive_lidar_roof_candidates.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--point-summary", result.stdout)
+
+
+@unittest.skipUnless(SPATIAL_DEPENDENCIES_AVAILABLE, "Install pinned LiDAR roof extraction research dependencies")
+class RoofExtractionSpatialTests(unittest.TestCase):
+    def test_nearest_ground_idw_uses_valid_cells_and_respects_distance_limit(self):
+        import numpy as np
+        from scipy.spatial import cKDTree
+
+        from scripts.research.derive_lidar_roof_candidates import interpolate_ground
+
+        ground_xy = np.asarray([[0, 0], [2, 0], [0, 2], [2, 2]], dtype=np.float64)
+        ground_z = np.asarray([10, 10, 10, 10], dtype=np.float64)
+        tree = cKDTree(ground_xy)
+        estimates, nearest, valid = interpolate_ground(
+            tree,
+            ground_z,
+            np.asarray([[1, 1], [100, 100]], dtype=np.float64),
+            max_distance_meters=5.0,
+        )
+        self.assertAlmostEqual(estimates[0], 10.0)
+        self.assertAlmostEqual(nearest[0], 2 ** 0.5)
+        self.assertTrue(valid[0])
+        self.assertFalse(valid[1])
+
+    def test_overture_parts_are_clipped_and_transformed_into_project_crs(self):
+        from pyproj import Transformer
+        from shapely import transform
+        from shapely.geometry import Polygon, box
+
+        from scripts.research.derive_lidar_roof_candidates import build_analysis_footprints
+
+        parent = {
+            "id": "parent-a",
+            "has_parts": True,
+            "height": 20.0,
+            "geometry": Polygon([
+                (-90.185, 38.624),
+                (-90.184, 38.624),
+                (-90.184, 38.625),
+                (-90.185, 38.625),
+            ]).wkb,
+            "sources": [{"dataset": "OpenStreetMap", "record_id": "w1@1"}],
+        }
+        part = {
+            "id": "part-a1",
+            "building_id": "parent-a",
+            "height": 18.0,
+            "geometry": Polygon([
+                (-90.185, 38.624),
+                (-90.1845, 38.624),
+                (-90.1845, 38.625),
+                (-90.185, 38.625),
+            ]).wkb,
+            "sources": [{"dataset": "OpenStreetMap", "record_id": "w2@1"}],
+        }
+        transformer = Transformer.from_crs("EPSG:4326", "EPSG:6344", always_xy=True)
+        extent = transform(
+            box(-90.19, 38.62, -90.18, 38.63),
+            transformer.transform,
+            interleaved=False,
+        )
+        footprints, skipped, summary = build_analysis_footprints(
+            [parent], [part], extent, transformer
+        )
+        self.assertEqual(len(footprints), 1)
+        self.assertEqual(footprints[0]["analysisId"], "building_part:part-a1")
+        self.assertGreater(footprints[0]["footprintAreaSquareMeters"], 0)
+        self.assertEqual(skipped, [])
+        self.assertEqual(summary["parentFeaturesWithParts"], 1)
+        self.assertEqual(summary["parentFootprintsUsed"], 0)
+        self.assertEqual(summary["buildingPartFootprintsUsed"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
