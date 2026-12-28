@@ -17,11 +17,13 @@ The exact package versions, test runner, lint stack, and CI action versions are 
 ## 3. Coordinate and scale contract
 - One world unit equals one metre.
 - Local world origin: ground-level midpoint between the Gateway Arch legs.
-- Proposed horizontal projected CRS: EPSG:26915 (NAD83 / UTM zone 15N), metre units.
+- Horizontal CRS proposal: EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, as the leading candidate because the 2017 St. Louis lidar survey report specifies NAD83(2011) / UTM 15N.
+- **Important unresolved source conflict:** the same 2017 lidar ImageServer exposes WKID/EPSG:26915 (NAD83 / UTM zone 15N), while its survey report says NAD83(2011). EPSG:26915 and EPSG:6344 are not interchangeable labels. Inspect original LAS/DEM metadata and control/check points before locking the project CRS or transforming coordinates.
 - Proposed engine axes: X east, Y up, Z north. Verify handedness and conversion at the geospatial-to-Three.js boundary.
-- Vertical reference: do not assume source heights share a common datum. Determine source vertical CRS, units, geoid/ellipsoid relationship, and transformation availability before combining terrain and structures. NAVD88 is a candidate reference, not yet a locked implementation choice.
+- Vertical reference: the 2017 lidar survey report specifies NAVD88 with GEOID12B. Preserve the geoid model and units, not just the NAVD88 label. Other sources may use GEOID03, ellipsoidal heights, or another realization; transform explicitly and record the operation.
 - Use double precision for geospatial coordinates in preprocessing and tile metadata. Use camera-relative/floating-origin techniques in the runtime to preserve GPU precision over city-scale travel.
 - Maintain explicit transforms between source CRS, project CRS, local-origin coordinates, and render coordinates. Never scatter coordinate conversion constants through gameplay code.
+- The local Arch origin is a translation in the project coordinate frame, not a substitute for the geodetic CRS.
 
 ## 4. Layered architecture
 1. **Source data:** immutable or versioned downloads with metadata, license, checksum, retrieval date, and source URL.
