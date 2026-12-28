@@ -7,6 +7,7 @@ from pathlib import Path
 from scripts.world.package_map_assets import package
 from scripts.world.semantic_identity import build_identity_registry
 from scripts.world.semantic_graph import build_semantic_graph
+from scripts.world.build_preview_connectors import build_connector_layer
 from scripts.world.validate_map_assets import validate, ValidationError
 
 
@@ -28,7 +29,7 @@ class LocalMapPackageTests(unittest.TestCase):
             "type": "STLPreviewRoadLayer", "schema_version": "0.1.0", "feature_count": 1,
             "source": {"provider": "Overture Maps Foundation", "release": "2026-12-16.0",
                        "license": "ODbL-1.0", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/"},
-            "features": [{"id": "road-1", "connectors": [{"connector_id":"c1","at":0.0},{"connector_id":"c2","at":1.0}]}],
+            "features": [{"id": "road-1", "geometry":{"type":"LineString","coordinates":[[0,0],[1,0]]}, "connectors": [{"connector_id":"c1","at":0.0},{"connector_id":"c2","at":1.0}]}],
         }
         raw = struct.pack("<4f", 0.0, 1.0, 2.0, float("nan"))
         compressed = gzip.compress(raw, compresslevel=9, mtime=0)
@@ -52,6 +53,8 @@ class LocalMapPackageTests(unittest.TestCase):
         relationships=[{"relationship":"road_uses_connector","from_identity_id":identity_by_feature["road:road-1"],"to_identity_id":identity_by_feature["connector:c1"],"evidence":[{"provider":"Overture Maps Foundation","dataset":"transportation","source_id":"road-1","method":"segment_connector_reference"}]},{"relationship":"road_uses_connector","from_identity_id":identity_by_feature["road:road-1"],"to_identity_id":identity_by_feature["connector:c2"],"evidence":[{"provider":"Overture Maps Foundation","dataset":"transportation","source_id":"road-1","method":"segment_connector_reference"}]}]
         graph=build_semantic_graph(identities,relationships,release_id="2026-12-16.0")
         (build / "semantic-graph.json").write_text(json.dumps(graph),encoding="utf-8")
+        connectors=build_connector_layer(roads,identities)
+        (build / "connectors-preview.json").write_text(json.dumps(connectors),encoding="utf-8")
         for name, value in (("buildings-preview.json", buildings), ("roads-preview.json", roads),
                             ("terrain-preview.json", terrain)):
             (build / name).write_text(json.dumps(value), encoding="utf-8")
@@ -69,10 +72,11 @@ class LocalMapPackageTests(unittest.TestCase):
             self.assertEqual(result["persistent_identities"], 4)
             self.assertEqual(result["semantic_edges"], 2)
             self.assertEqual(result["road_connector_edges"], 2)
+            self.assertEqual(result["connector_position_count"], 2)
             self.assertEqual(result["identity_feature_bindings"], 4)
             self.assertEqual(manifest["assets"]["identities"]["compression"], "gzip")
             self.assertTrue(manifest["assets"]["identities"]["uncompressed_sha256"])
-            self.assertEqual(set(manifest["assets"]), {"buildings", "roads", "terrain_header", "terrain_data", "identities", "semantic_graph"})
+            self.assertEqual(set(manifest["assets"]), {"buildings", "roads", "terrain_header", "terrain_data", "identities", "semantic_graph", "connectors"})
             self.assertTrue(all(len(item["sha256"]) == 64 for item in manifest["assets"].values()))
 
     def test_validator_rejects_tampered_asset(self):
