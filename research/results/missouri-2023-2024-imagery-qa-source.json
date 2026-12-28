@@ -43,7 +43,17 @@
     ],
     "requiredCoordinateOperation": "Transform imagery/map request coordinates from project EPSG:6344 to source EPSG:26915 using a documented authoritative operation; preserve the operation and any grid dependencies.",
     "preferredService": "Dynamic ImageServer for full-resolution AOI export; cached service is optimized for map browsing and its highest advertised level is approximately 0.298 m/pixel, coarser than the source 0.15 m pixel size.",
-    "redistribution": "CC BY 4.0 permits reuse with attribution. Retain the MSDIS collection citation and license attribution if imagery-derived QA outputs or imagery itself are redistributed; avoid publishing source imagery crops until their exact terms and technical service conditions are reconfirmed."
+    "redistribution": "CC BY 4.0 permits reuse with attribution. Retain the MSDIS collection citation and license attribution if imagery-derived QA outputs or imagery itself are redistributed; avoid publishing source imagery crops until their exact terms and technical service conditions are reconfirmed.",
+    "localTransformProbe": {
+      "environment": "Python pyproj 3.7.2",
+      "sourceCRS": "EPSG:6344",
+      "targetCRS": "EPSG:26915",
+      "bestAvailable": false,
+      "unavailableGrid": "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+      "gridUrl": "https://cdn.proj.org/us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+      "remainingAvailableOperationAccuracyMeters": 1,
+      "decision": "Do not use the locally available 1 m or ballpark fallback for this QA comparison. Obtain the authoritative NADCON5 grid or use the official NOAA NGS NCAT transformation service, record its local error estimate, and verify the resulting EPSG:26915 coordinates before export."
+    }
   },
   "limitations": [
     "The 0.15 m value is ground sample distance/pixel size, not a horizontal accuracy statistic.",
@@ -51,7 +61,8 @@
     "Orthophoto roof edges can be displaced by building height and camera geometry; compare ground-level edges or suitable low-relief features where possible.",
     "The source is temporally later than the 2017 LiDAR and OSM/Overture release; construction/change between acquisition dates can explain differences.",
     "No imagery has yet been downloaded, measured, or compared to the AOI footprints in this discovery step.",
-    "The exact flight/acquisition year for St. Louis City has not been verified from county-specific metadata; do not assume 2023 solely from the statewide northern/southern summary."
+    "The exact flight/acquisition year for St. Louis City has not been verified from county-specific metadata; do not assume 2023 solely from the statewide northern/southern summary.",
+    "The local PROJ environment reports no best available operation for EPSG:6344 to EPSG:26915 because a NADCON5 grid is missing; its remaining available operation is 1 m accuracy and is not accepted for this comparison."
   ],
-  "decision": "Approve as a candidate for controlled internal visual/geometric QA after an AOI export, CRS transformation verification, and county-specific acquisition/accuracy metadata review. Do not treat it as an independent numeric horizontal control or as a source of 3D heights."
+  "decision": "Approve as a candidate for controlled internal visual/geometric QA after an AOI export, verified NADCON5/NCAT coordinate transformation, and county-specific acquisition/accuracy metadata review. Do not treat it as an independent numeric horizontal control or as a source of 3D heights."
 }
