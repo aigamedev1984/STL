@@ -154,3 +154,10 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Record transformation operation, accuracy metadata, source/target CRS, and dependency version in deterministic reports.
 - [x] Add regression tests and execute them in the isolated projection dependency environment during PR CI.
 - **Limit:** no vertical datum conversion is implemented; mismatched vertical references are rejected. The actual Gateway Arch origin remains unresolved, so no production dataset can yet be transformed into local coordinates.
+
+
+## Deterministic tile ownership contract (2026-12-28)
+- [x] Define a renderer-neutral global EPSG:6344 tile grid with half-open bounds and deterministic floor-based tile indices.
+- [x] Require one owner per stable feature ID, a versioned representative-point anchor, exact tile membership, and source-snapshot feature-ID-set hash.
+- [x] Validate tile IDs/bounds, payload path safety, SHA-256 metadata, duplicate/missing ownership, and optional on-disk payload checksums.
+- **Limit:** tile size, hierarchy, payload format, geometry clipping, and runtime streaming are not selected or implemented. This contract does not create city geometry.

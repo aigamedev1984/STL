@@ -98,3 +98,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Local coordinates are derived only from a resolved, evidence-backed Gateway Arch origin in EPSG:6344. The transform refuses unresolved origins, missing source CRS, non-finite values, ballpark-only operations, and mismatched vertical references.
 - Vertical values are not transformed by the initial horizontal converter. Source and origin vertical CRS identifiers must match exactly; otherwise processing stops until an explicit, independently validated vertical operation is implemented.
 - The converter is a Python preprocessing tool and is not imported by the browser runtime.
+
+
+## 12. Deterministic tile ownership
+- Use a globally aligned EPSG:6344 metre grid with explicit tile size and half-open bounds [minE,minN,maxE,maxN). Tile indices use mathematical floor, including negative coordinates.
+- Each source feature has exactly one canonical owner selected from a versioned deterministic representative-point method. Cross-tile geometry fragments may be referenced in neighboring payloads, but never acquire a second owner.
+- The manifest binds a pinned source snapshot, canonical sorted feature-ID-set hash, deterministic tile IDs/bounds, payload paths/checksums, and exact owner membership. Tile size and payload format remain benchmark decisions.
