@@ -83,9 +83,10 @@ jobs:
       - name: Validate isolated LAZ research dependencies
         if: github.event_name == 'pull_request'
         run: |
-          python3 -m pip install --disable-pip-version-check -r requirements-research-lidar.txt
-          python3 -m pip check
-          python3 -c "import laspy, lazrs, numpy, pyproj; print('laspy', laspy.__version__, 'lazrs', lazrs.__version__, 'numpy', numpy.__version__, 'pyproj', pyproj.__version__)"
+          python3 -m venv /tmp/stl-lidar-venv
+          /tmp/stl-lidar-venv/bin/python -m pip install --disable-pip-version-check -r requirements-research-lidar.txt
+          /tmp/stl-lidar-venv/bin/python -m pip check
+          /tmp/stl-lidar-venv/bin/python -c "import laspy, lazrs, numpy, pyproj; print('laspy', laspy.__version__, 'lazrs', lazrs.__version__, 'numpy', numpy.__version__, 'pyproj', pyproj.__version__)"
 
       - name: Download and inspect approved USGS LAZ point tiles
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-points]')
