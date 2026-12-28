@@ -23,7 +23,7 @@ class LidarPointInventoryHelperTests(unittest.TestCase):
 
     def test_asprs_classification_names_identify_bridge_decks_not_buildings(self):
         self.assertEqual(CLASSIFICATION_NAMES[2], "Ground")
-        self.assertEqual(CLASSIFICATION_NAMES[6] if 6 in CLASSIFICATION_NAMES else None, None)
+        self.assertEqual(CLASSIFICATION_NAMES[6], "Building")
         self.assertEqual(CLASSIFICATION_NAMES[17], "Bridge deck")
 
     def test_counter_dict_uses_stable_sorted_string_keys(self):
