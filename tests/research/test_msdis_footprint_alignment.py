@@ -72,6 +72,26 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
         projected = qa._project(box(0, 0, 2, 3), FakeTransformer())
         self.assertEqual(projected.bounds, (1000.0, 2000.0, 1002.0, 2003.0))
 
+    def test_build_source_layers_uses_decoded_overture_geometry(self):
+        class IdentityTransformer:
+            def transform(self, x, y):
+                return x, y
+
+        records = [{
+            "id": "feature-1",
+            "geometry": box(10, 10, 20, 20),
+            "sources": [{"dataset": "OpenStreetMap", "record_id": "w123@1"}],
+        }]
+        osm, overture, summary = qa._build_source_layers(
+            [], records, IdentityTransformer(), box(0, 0, 100, 100)
+        )
+        self.assertEqual(osm, [])
+        self.assertEqual(len(overture), 1)
+        self.assertEqual(overture[0][0], "feature-1")
+        self.assertAlmostEqual(overture[0][1].area, 100.0)
+        self.assertEqual(summary["overtureBuildingsInQuery"], 1)
+        self.assertEqual(summary["overtureBuildingsWithoutOsmSourceInQuery"], 0)
+
     def test_world_file_loads_north_up_transform(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "sample.jgw"

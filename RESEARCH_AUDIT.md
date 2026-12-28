@@ -483,3 +483,10 @@ The current WGS84-to-EPSG:26915 operation reports 4 m accuracy. OSM positional a
 Main-branch workflow run 52315336318 successfully refreshed the pinned Overture AOI artifact (including serialized per-feature geometry) and re-exported both 512 m MSDIS samples. The overlay step then failed before drawing or uploading any overlay because the installed Shapely 2.2 stack deprecated and changed the legacy shapely.ops.transform path used by the inspector. The traceback showed the legacy adapter passing a callback where Shapely's new vectorized coordinate-sequence API expected geometry. No overlay image or overlay summary was produced, and no footprint-alignment findings are claimed from this run.
 
 The correction replaces the legacy operation with Shapely's supported shapely.transform(geometry, transformer.transform, interleaved=False) API and adds a synthetic regression test using an XY coordinate transformer. The live overlay must be rerun after this fix is merged; the successful imagery and Overture source steps from the failed run are not treated as overlay validation.
+
+
+### Second live footprint-overlay attempt — 2026-12-28
+
+Main-branch workflow run 52316074906 successfully refreshed the pinned Overture geometry artifact, exported both 512 m MSDIS samples, and passed the earlier Shapely coordinate-transformation point. The overlay then stopped with a NameError because the layer builder still called the removed raw-record decoder instead of using the already decoded geometry stored in each validated Overture record. No overlay image or overlay summary was produced, and no footprint-alignment findings are claimed from this run.
+
+The correction now reads the predecoded geometry directly from the validated record and adds an isolated regression test for source-layer construction. The live overlay must be rerun after this fix is merged.
