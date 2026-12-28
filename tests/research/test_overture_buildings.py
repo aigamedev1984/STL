@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.research.inspect_overture_buildings import numeric_stats, summarize_records
+from scripts.research.inspect_overture_buildings import numeric_stats, serialize_geometry, summarize_records
 
 
 class OvertureBuildingSummaryTests(unittest.TestCase):
@@ -11,6 +11,13 @@ class OvertureBuildingSummaryTests(unittest.TestCase):
         self.assertEqual(stats["median"], 3.0)
         self.assertAlmostEqual(stats["p95"], 4.8)
         self.assertEqual(stats["maximum"], 5.0)
+
+    def test_serialize_geometry_supports_geojson_and_wkb(self):
+        geojson = {"type": "Polygon", "coordinates": [[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 0.0]]]}
+        self.assertEqual(serialize_geometry(geojson), {"format": "geojson", "data": geojson})
+        self.assertEqual(serialize_geometry(b"wkb"), {"format": "wkb_hex", "data": "776b62"})
+        self.assertEqual(serialize_geometry(memoryview(b"wkb")), {"format": "wkb_hex", "data": "776b62"})
+        self.assertIsNone(serialize_geometry(None))
 
     def test_summarizes_height_roof_and_source_coverage(self):
         records = [
@@ -58,6 +65,7 @@ class OvertureBuildingSummaryTests(unittest.TestCase):
         summary = summarize_records(records, "building", ["id", "geometry", "height"])
         self.assertEqual(summary["featureCount"], 3)
         self.assertEqual(summary["geometryPresentCount"], 2)
+        self.assertEqual(summary["featureAudit"][0]["geometry"], {"format": "wkb_hex", "data": "776b62"})
         self.assertEqual(summary["bboxPresentCount"], 1)
         self.assertEqual(summary["height"]["presentCount"], 2)
         self.assertAlmostEqual(summary["height"]["coveragePercent"], 66.667)
