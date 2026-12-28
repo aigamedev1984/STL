@@ -19,10 +19,15 @@
   },
   "coverage": {
     "projectArea": "Gateway Arch / downtown St. Louis AOI",
-    "flightYear": 2023,
-    "basis": "MSDIS item information states northern Missouri was collected in 2023 and southern Missouri in 2024; St. Louis lies in the northern flight area.",
+    "flightYear": null,
+    "basis": "MSDIS describes the northern half of Missouri as a 2023 acquisition and southern half as 2024, but the archive's 2024 directory includes StLouisCity products. The service-level description is not sufficient to resolve the AOI-specific acquisition year; county-specific metadata must be checked.",
     "cityOrtho2024Service": "https://maps7.stlouis-mo.gov/arcgis/rest/services/ORTHOS/STL_ORTHO2024/MapServer",
-    "cityOrtho2024Disposition": "Not selected as a source because its ArcGIS item metadata has blank accessInformation and licenseInfo fields; require explicit terms before reuse."
+    "cityOrtho2024Disposition": "Not selected as a source because its ArcGIS item metadata has blank accessInformation and licenseInfo fields; require explicit terms before reuse.",
+    "flightYearStatus": "Unconfirmed at AOI/county level. The service describes northern Missouri as a 2023 acquisition, but the archive's 2024 collection directory also lists StLouisCity imagery and a statewide metadata archive; inspect county-specific flight/metadata before assigning an acquisition year to the downtown AOI.",
+    "metadataArchive": "https://msdis-archive.missouri.edu/archive/Missouri_Imagery/Statewide2024/2024_MO_Orthoimagery_Metadata.zip",
+    "metadataArchiveBytes": 130758820,
+    "stLouisCityUtmArchiveBytes": 2655092519,
+    "archiveEvidence": "The MSDIS Statewide2024 archive directory lists StLouisCity_UTM.zip and a 2024_MO_Orthoimagery_Metadata.zip. This creates an acquisition-year ambiguity for the exact downtown AOI that must be resolved from county-specific metadata."
   },
   "technicalAssessment": {
     "usefulFor": [
@@ -45,7 +50,8 @@
     "The inspected ImageServer metadata does not expose a project-specific horizontal RMSE or independent checkpoint report.",
     "Orthophoto roof edges can be displaced by building height and camera geometry; compare ground-level edges or suitable low-relief features where possible.",
     "The source is temporally later than the 2017 LiDAR and OSM/Overture release; construction/change between acquisition dates can explain differences.",
-    "No imagery has yet been downloaded, measured, or compared to the AOI footprints in this discovery step."
+    "No imagery has yet been downloaded, measured, or compared to the AOI footprints in this discovery step.",
+    "The exact flight/acquisition year for St. Louis City has not been verified from county-specific metadata; do not assume 2023 solely from the statewide northern/southern summary."
   ],
-  "decision": "Approve as a candidate for controlled internal visual/geometric QA after an AOI export, CRS transformation verification, and acquisition/accuracy metadata review. Do not treat it as an independent numeric horizontal control or as a source of 3D heights."
+  "decision": "Approve as a candidate for controlled internal visual/geometric QA after an AOI export, CRS transformation verification, and county-specific acquisition/accuracy metadata review. Do not treat it as an independent numeric horizontal control or as a source of 3D heights."
 }
