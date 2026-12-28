@@ -140,3 +140,17 @@ No class 6 (building) points occur in any of the four tiles. Class 17 is bridge 
 **Processing decision:** do not rely on LAS class 6 for building extraction in this AOI. Next test OSM/Overture footprint-constrained class 1 returns above the class 2 ground surface, excluding water, rail, bridge decks, low-point noise, and overlap duplicates. Compare derived roof elevations and shapes against explicitly tagged Overture/OSM heights and selected landmark checks. Do not call these derived heights authoritative until that validation passes.
 
 The research inspector reports the actual installed package versions at runtime; the prior artifact's reader-version label was a hard-coded typo and did not reflect the pinned requirements. The pinned stack is laspy 2.7.0, lazrs 0.8.2, and pyproj 3.8.0. No browser-runtime dependencies were added.
+
+
+### Raw OpenStreetMap versus Overture source reconciliation
+
+The script at `scripts/research/compare_osm_overture_buildings.py` compares raw OSM building/building-part ways and relations with the OSM source record IDs attached to the pinned Overture Buildings and BuildingPart features. It uses the same provisional WGS84 AOI bbox and the pinned Overture release `2026-12-16.0`; raw OSM objects are queried through the Overpass API. The comparison records raw object counts, Overture-to-OSM ID coverage, and OSM source-version matches/mismatches.
+
+Run only when explicitly refreshing this source comparison:
+
+    python3 -m pip install --disable-pip-version-check -r requirements-research-overture.txt
+    python3 scripts/research/compare_osm_overture_buildings.py --release 2026-12-16.0
+
+The script writes `artifacts/osm-overture-building-comparison.json`. It is triggered by the main-branch commit-title token `[refresh-osm-compare]`; normal PR checks run its standard-library unit tests without querying Overpass.
+
+**Interpretation limits:** the first comparison is object-ID coverage, not a polygon geometry/accuracy comparison. Overpass reflects current OSM state, while Overture is pinned to a historical release; version mismatches are expected and must be reported rather than treated automatically as errors. OSM nodes are excluded because this comparison is intended to assess footprint ways/relations. Both sources are ODbL; preserve attribution and assess share-alike obligations before publishing derivatives.
