@@ -17,11 +17,14 @@ on:
       - "scripts/research/inspect_overture_buildings.py"
       - "scripts/research/compare_osm_overture_buildings.py"
       - "scripts/research/compare_overture_osm_geometry.py"
+      - "scripts/research/derive_lidar_roof_candidates.py"
       - "requirements-research-overture.txt"
+      - "requirements-research-roof-extraction.txt"
       - "tests/research/test_usgs_lidar_resources.py"
       - "tests/research/test_overture_buildings.py"
       - "tests/research/test_osm_overture_comparison.py"
       - "tests/research/test_overture_osm_geometry.py"
+      - "tests/research/test_lidar_roof_extraction.py"
       - "scripts/research/inspect_laz_header.py"
       - "scripts/research/inspect_usgs_accuracy.py"
       - "tests/research/test_laz_header.py"
@@ -63,7 +66,7 @@ jobs:
   preflight:
     name: Query USGS 3DEP index
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -113,6 +116,27 @@ jobs:
           /tmp/stl-overture-venv/bin/python scripts/research/compare_overture_osm_geometry.py \
             --release 2026-12-16.0 \
             --output artifacts/osm-overture-geometry-comparison.json
+
+      - name: Validate isolated LiDAR roof extraction dependencies
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 -m venv /tmp/stl-roof-venv
+          /tmp/stl-roof-venv/bin/python -m pip install --disable-pip-version-check -r requirements-research-roof-extraction.txt
+          /tmp/stl-roof-venv/bin/python -m pip check
+          /tmp/stl-roof-venv/bin/python -c "import laspy, lazrs, overturemaps, numpy, scipy, shapely, pyproj; print('Roof extraction stack', laspy.__version__, numpy.__version__, scipy.__version__, shapely.__version__, pyproj.__version__)"
+          /tmp/stl-roof-venv/bin/python -m unittest discover -s tests/research -p "test_lidar_roof_extraction.py" -v
+
+      - name: Derive footprint-constrained LiDAR roof candidates
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-roofs]')
+        run: |
+          python3 -m venv /tmp/stl-roof-venv
+          /tmp/stl-roof-venv/bin/python -m pip install --disable-pip-version-check -r requirements-research-roof-extraction.txt
+          /tmp/stl-roof-venv/bin/python -m pip check
+          /tmp/stl-roof-venv/bin/python scripts/research/derive_lidar_roof_candidates.py \
+            --inventory research/results/usgs-2017-arch-aoi-vpc-inventory.json \
+            --point-summary research/results/usgs-2017-lidar-point-inventory-summary.json \
+            --release 2026-12-16.0 \
+            --output artifacts/usgs-2017-footprint-roof-candidates.json
 
       - name: Validate isolated LAZ research dependencies
         if: github.event_name == 'pull_request'
