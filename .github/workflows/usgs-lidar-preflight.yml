@@ -42,6 +42,8 @@ on:
       - "research/results/ngs-control-datasheet-summary.json"
       - "research/results/ngs-control-lidar-inspection-summary.json"
       - "research/results/missouri-2023-2024-imagery-qa-source.json"
+      - "scripts/research/inspect_msdis_ortho_metadata.py"
+      - "tests/research/test_msdis_ortho_metadata.py"
       - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
       - "STATUS.md"
   pull_request:
@@ -80,6 +82,8 @@ on:
       - "research/results/ngs-control-datasheet-summary.json"
       - "research/results/ngs-control-lidar-inspection-summary.json"
       - "research/results/missouri-2023-2024-imagery-qa-source.json"
+      - "scripts/research/inspect_msdis_ortho_metadata.py"
+      - "tests/research/test_msdis_ortho_metadata.py"
       - "STATUS.md"
       - "ROADMAP.md"
       - "RESEARCH_AUDIT.md"
@@ -109,6 +113,9 @@ jobs:
 
       - name: Run standard-library unit tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Inspect MSDIS metadata parser unit tests
+        run: python3 -m unittest tests.research.test_msdis_ortho_metadata -v
 
       - name: Validate committed roof candidate summary JSON
         run: python3 -m json.tool research/results/usgs-2017-footprint-roof-candidate-summary.json > /dev/null
@@ -248,6 +255,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y poppler-utils
           pdftotext -v
+
+      - name: Inspect MSDIS St. Louis imagery metadata archive
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]')
+        run: python3 scripts/research/inspect_msdis_ortho_metadata.py --output artifacts/msdis-ortho-metadata.json
 
       - name: Inspect USGS accuracy report and independent checkpoints
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]')
