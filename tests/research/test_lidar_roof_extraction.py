@@ -120,6 +120,52 @@ class RoofExtractionSpatialTests(unittest.TestCase):
         self.assertEqual(len(ground_z), 4)
         self.assertIsNotNone(tree)
 
+    def test_extract_footprint_returns_initializes_overlap_state_and_counts_unique_points(self):
+        import laspy
+        import numpy as np
+        import tempfile
+        from pathlib import Path
+        from shapely.geometry import box
+
+        from scripts.research.derive_lidar_roof_candidates import (
+            build_ground_grid,
+            extract_footprint_returns,
+        )
+
+        header = laspy.LasHeader(point_format=6, version="1.4")
+        header.scales = np.asarray([0.001, 0.001, 0.001])
+        header.offsets = np.asarray([0.0, 0.0, 0.0])
+        las = laspy.LasData(header)
+        las.x = np.asarray([0.5, 2.5, 0.5, 2.5, 1.0, 1.5, 2.0])
+        las.y = np.asarray([0.5, 0.5, 2.5, 2.5, 1.0, 1.5, 2.0])
+        las.z = np.asarray([10.0, 10.0, 10.0, 10.0, 20.0, 21.0, 22.0])
+        las.classification = np.asarray([2, 2, 2, 2, 1, 1, 1], dtype=np.uint8)
+        las.return_number = np.ones(7, dtype=np.uint8)
+        footprint = {
+            "analysisId": "building:test",
+            "footprintAreaSquareMeters": 16.0,
+            "sourceHeightMeters": 12.0,
+            "sourceHeightUsableForComparison": True,
+            "geometry": box(0.0, 0.0, 4.0, 4.0),
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "roof-test.las"
+            las.write(path)
+            ground_tree, ground_z, _ = build_ground_grid(
+                [path], (0.0, 0.0, 4.0, 4.0), 2.0, 10000
+            )
+            audit, summary = extract_footprint_returns(
+                [path], [footprint], ground_tree, ground_z,
+                (0.0, 0.0, 4.0, 4.0), 10000, 15.0
+            )
+
+        self.assertEqual(len(audit), 1)
+        self.assertEqual(audit[0]["candidateFirstReturnClass1PointCount"], 3)
+        self.assertEqual(summary["uniqueCandidatePointsInsideFootprints"], 3)
+        self.assertEqual(summary["duplicatePointToFootprintMatches"], 0)
+        self.assertEqual(summary["pointsMatchingMultipleFootprints"], 0)
+        self.assertGreater(audit[0]["groundReferencedPointCount"], 0)
+
     def test_nearest_ground_idw_uses_valid_cells_and_respects_distance_limit(self):
         import numpy as np
         from scipy.spatial import cKDTree
