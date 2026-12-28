@@ -368,3 +368,6 @@ The Hilton West Tower OSM building part way 481119267 (69 m/22 levels) is absent
 ### Focused OSM relation topology query
 
 The overlay research now also queries explicit parent relations for the six OSM ways involved in the nested residential/tower and Hilton East/West Tower comparisons. It records relation tags, versions/timestamps, and member roles. Geometric containment is not treated as an OSM parent/child relation. If Overpass is unavailable, the report records the error without suppressing the otherwise valid footprint overlay. The next live refresh populates these relation findings.
+
+
+The first live parent-relation request returned HTTP 504 from all Overpass endpoints. The follow-up reduces the query to relation metadata/member references only (no geometry) and reuses way tags/versions from the existing AOI response. Failure remains explicitly reported without blocking the orthophoto QA.
