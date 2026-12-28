@@ -208,3 +208,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** implement a pure deterministic planner that outputs desired/load/evict tile IDs, while keeping I/O and renderer lifecycle outside the policy.
 **Rationale:** deterministic selection can be tested independently from browser scheduling, network behavior, and GPU resource ownership.
 **Status:** planner and unit tests implemented; runtime execution remains future work.
+
+
+### T-025 — Deterministic byte-budgeted resource cache planning
+**Decision:** keep resource-cache admission as a pure engine-neutral policy. Apply a byte budget to caller-supplied resident-memory estimates; reserve capacity for in-flight work; prioritize pinned resources, explicit requested order, then resident resources by last-used sequence and stable ID.
+**Rationale:** tile count is not a useful proxy for memory in a city with highly variable downtown, residential, park, and infrastructure density. A byte-oriented contract allows a future runtime to manage memory without coupling policy to Three.js or browser APIs.
+**Status:** planner and unit tests implemented. Runtime measurement, reservation ownership, asynchronous loading, actual eviction, and GPU disposal remain future work.
