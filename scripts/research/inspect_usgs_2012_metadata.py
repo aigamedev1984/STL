@@ -55,6 +55,16 @@ def summarize_metadata(xml_bytes: bytes) -> dict:
     }
 
 
+def inventory_status(successes: list, failures: list) -> str:
+    if successes and not failures:
+        return "complete"
+    if successes:
+        return "partial"
+    if failures and all(item.get("error", "").startswith("HTTP Error 429:") for item in failures):
+        return "rate_limited"
+    return "failed"
+
+
 def fetch_metadata(tile_number: int, timeout_seconds: int = 30) -> dict:
     url = tile_metadata_url(tile_number)
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"})
@@ -100,6 +110,7 @@ def main() -> int:
         "requestedTileNumbers": args.tile_numbers,
         "successfulTileCount": len(successes),
         "failedTileCount": len(failures),
+        "inventoryStatus": inventory_status(successes, failures),
         "tiles": successes,
         "failures": failures,
         "interpretation": {
@@ -117,7 +128,7 @@ def main() -> int:
         "failedTileCount": report["failedTileCount"],
         "failures": failures,
     }, sort_keys=True))
-    return 0 if successes else 1
+    return 0 if report["inventoryStatus"] in {"complete", "partial", "rate_limited"} else 1
 
 
 if __name__ == "__main__":
