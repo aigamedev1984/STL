@@ -27,7 +27,6 @@ class CityWorksOvertureMatchTests(unittest.TestCase):
                "geometry":{"rings":[esri_ring([(741000,4278000),(741000,4278010),(741001,4278010),(741001,4278000),(741000,4278000)])]}}]
         # Create Overture lon/lat geometry by transforming the same projected polygon back.
         from pyproj import Transformer
-        from shapely.ops import transform
         to_geo=Transformer.from_crs("EPSG:6344","EPSG:4326",always_xy=True)
         projected=Polygon([(741000,4278000),(741000,4278010),(741001,4278010),(741001,4278000),(741000,4278000)])
         geo=shapely_transform(projected,to_geo.transform,interleaved=False)

@@ -88,6 +88,6 @@ At an intersection-over-union threshold of 0.50:
 - No ambiguous CityWorks polygons were found at this threshold.
 - Median IoU among one-to-one matches was 0.813 (p90 0.931).
 
-For 46 one-to-one pairs with IoU at least 0.80 and positive height values in both sources, the City raw-height / Overture-metre ratio had median 5.585, p10 1.0? and p90 10.992, spanning 0.381–32.528. This spread is not consistent with a safe universal unit conversion. Overture has mixed lineage and may share OSM sources; this is a scale diagnostic, not independent validation.
+For 46 one-to-one pairs with IoU at least 0.80 and positive height values in both sources, the City raw-height / Overture-metre ratio had median 5.585, p90 10.992, spanning 0.381–32.528. This spread is not consistent with a safe universal unit conversion. Overture has mixed lineage and may share OSM sources; this is a scale diagnostic, not independent validation.
 
 The exact number of matched CityWorks buildings with a non-null BLDGHEIGHT is now reported separately by the matcher. Do not treat a geometry match as proof of height semantics or positional accuracy. City units, ground/eave/ridge reference, vertical datum, acquisition method, accuracy, and lineage remain unresolved. No City height is production eligible.
