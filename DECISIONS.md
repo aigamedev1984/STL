@@ -241,6 +241,13 @@ A technical choice is not locked merely because it appears in this register. Mar
 
 
 ### T-030 — CityWorks building layer is a gated candidate, not an approved source
-**Decision:** investigate the City of St. Louis CITYWORKS/CW_PRINT BUILDINGS layer (MapServer layer 3) as a potential local source of building heights and roof-form attributes, but do not query or retain feature records, derive game assets, or redistribute its content until the City provides written permission explicitly covering the intended research, derivatives, and public browser-game distribution.
+**Decision:** the original metadata-only restriction is superseded by T-031. Do not sell or redistribute City source records. Permit only the bounded, noncommercial, aggregate-only research pilot authorized in T-031; no raw records, IDs, addresses, or source geometry may be published or bundled in runtime assets.
 **Rationale:** public metadata exposes BLDGHEIGHT, EAVEHEIGHT, ROOFFORM, BASEELEV, and roof direction fields over an apparently citywide polygon layer. However, the City Mapping and Graphics terms prohibit sale or redistribution without written permission, and the layer metadata does not document units, vertical reference, accuracy, acquisition method, or data lineage. The separate Assessor Buildings layer exposes the same height/roof fields, so apparent agreement between the two endpoints may not be independent.
 **Status:** metadata-level research documented in research/CITY_BUILDING_LAYER_VALIDATION.md. Permission, technical data dictionary, source lineage, and independent validation are unresolved. No feature records have been ingested.
+
+
+### T-031 — Bounded noncommercial CityWorks building-layer research
+**Decision:** permit a capped Arch/downtown research query under the project owner's explicit direction that the project is free/noncommercial and will not sell or redistribute City source records. Keep raw records in memory during processing; publish aggregate QA only; do not bundle source features or geometry in the game.
+**Rationale:** the layer may provide local height and roof-form attributes that could improve the known 32% explicit-height coverage. Aggregate-only research tests technical value without turning the repository or game into a mirror of the City's dataset.
+**Caveat:** this project decision is not a legal opinion or grant of rights. If City guidance prohibits the limited evaluation, stop. Public runtime use must not reproduce source records; commercialization or source-exposing downloads require renewed review.
+**Status:** aggregate-only query tool and tests added; units, semantics, vertical datum, accuracy, lineage, and production eligibility remain unresolved.

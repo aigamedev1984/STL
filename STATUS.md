@@ -341,3 +341,7 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [ ] Obtain units, vertical datum, height reference definition, measurement method, accuracy, acquisition date, update cadence, and source lineage.
 - [ ] Only after the preceding gates pass, run a bounded downtown pilot and independent LiDAR validation.
 - **Hard gate:** no CityWorks feature records have been downloaded or ingested into STL. Public endpoint access is not redistribution permission. See research/CITY_BUILDING_LAYER_VALIDATION.md.
+
+
+### CityWorks bounded building-layer pilot
+A capped query tool inspects the CITYWORKS/CW_PRINT BUILDINGS layer over the Arch/downtown AOI. It emits aggregate field completeness/distributions and geometry counts only; feature IDs, addresses, raw attributes, and geometries are excluded from output. Units, height semantics, vertical datum, accuracy, and lineage remain unverified. No source records are committed or attached as public artifacts. Production eligibility remains false.

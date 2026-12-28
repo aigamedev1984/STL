@@ -2,7 +2,7 @@
 
 ## Research status
 
-**Promising schema, not approved for data ingestion.** The CityWorks CITYWORKS/CW_PRINT ArcGIS MapServer exposes a polygon feature layer named BUILDINGS (layer ID 3) with building-height and roof attributes. Its advertised extent appears to cover the City of St. Louis. This is a credible local lead for improving building massing and roof form, but the City GIS terms create a hard redistribution gate.
+**Bounded noncommercial research pilot authorized by project owner; production ingestion remains gated.** The CityWorks CITYWORKS/CW_PRINT ArcGIS MapServer exposes a polygon feature layer named BUILDINGS (layer ID 3) with building-height and roof attributes. Its advertised extent appears to cover the City of St. Louis. This is a credible local lead for improving building massing and roof form, but the City GIS terms create a hard redistribution gate.
 
 Primary references (reviewed 2026-12-28):
 
@@ -24,20 +24,17 @@ Primary references (reviewed 2026-12-28):
 - The published layer metadata does not specify the units or vertical reference of the height/elevation fields, the measurement method, accuracy, acquisition date, maintenance cadence, or source lineage.
 - The layer's copyright text field is blank in the indexed metadata. A blank copyright field is not a grant of rights.
 
-## Legal and provenance gate
+## Use boundary and project-owner direction
 
-The City's Mapping and Graphics terms state that map pages are informational and that no information may be sold or redistributed without written permission from the City. The terms also disclaim completeness and accuracy warranties.
+The project owner has clarified that this is a free, noncommercial city simulation and that the project will not sell or redistribute the City's source dataset. The owner authorizes a bounded technical evaluation of the publicly exposed service. This is an engineering instruction, not a legal determination that every possible use is permitted.
 
-**Do not download, persist, bake, redistribute, or incorporate feature records from this layer into the game until written permission is received.** Public accessibility of the REST endpoint is not a license. Do not infer that noncommercial or free-to-play use is exempt.
+The pilot queries only the Arch/downtown AOI, keeps feature records in memory during processing, and emits aggregate QA statistics only. It does not commit, publish, bundle, or attach feature records, identifiers, addresses, or source geometries to the repository or game. Public runtime outputs must not reproduce City source records. If City guidance or applicable terms are determined to prohibit this limited evaluation, stop and quarantine the source.
 
-The City must explicitly answer whether permission covers:
-1. Accessing and retaining a research copy of the layer and its attributes.
-2. Creating derived building geometry, height/roof attributes, tile packages, screenshots, and other derivative works.
-3. Redistributing those derivatives inside a publicly accessible browser game and its downloadable assets.
-4. Commercial use, if the game ever becomes commercial, or confirmation that the grant is limited to noncommercial use.
-5. Required attribution, notices, update obligations, and any restrictions on source or derivative data publication.
+The City's terms are understood to prohibit sale or redistribution without written permission and to disclaim completeness/accuracy warranties. The project will not sell or redistribute source records. If the game is commercialized, or downloadable assets expose source data, pause and obtain a specific rights review.
 
-Also request the data dictionary and technical lineage: units; height measurement definition (ground-to-eave, ground-to-ridge, maximum roof, or other); vertical datum/geoid; whether BASEELEV is terrain elevation or another base reference; acquisition date and method; horizontal accuracy; QA process; update frequency; and authoritative owner/contact.
+## Technical provenance gate
+
+The following technical metadata must be established before using any field as a measured height or elevation: units; height reference (ground-to-eave, ground-to-ridge, maximum roof, or other); vertical datum/geoid; BASEELEV meaning; acquisition date/method; horizontal/vertical accuracy; QA; update frequency; and data lineage. Public metadata does not currently provide these definitions.
 
 ## Critical independence check
 
@@ -45,18 +42,17 @@ The public Assessor Buildings layer (MapServer layer ID 9) also advertises BLDGH
 
 The Assessor Building Sections dataset remains separately excluded pending written redistribution permission and adequate technical metadata. This newly identified CityWorks layer is not assumed to be independent of that dataset.
 
-## Pilot acceptance plan — only after written permission
+## Bounded pilot acceptance plan
 
-1. Archive the written permission and exact applicable terms with the source snapshot manifest.
-2. Retrieve a bounded downtown pilot, not the full city, with stable source identifiers and source metadata.
-3. Profile null/zero/outlier distributions for all height and roof fields; confirm units and reference semantics with the City before converting values.
-4. Compare footprints with the pinned Overture snapshot using spatial matching, overlap/IoU, centroid displacement, split/merge diagnostics, and manual review of representative cases.
-5. Test height/eave/base-elevation values against independent LiDAR-derived roof-minus-ground measurements with documented ground support, vertical datum transformation, and uncertainty. Never validate LiDAR-derived heights against the same LiDAR surface used to derive them.
-6. Measure coverage and errors by neighborhood, building type, and height band; report unmatched and ambiguous matches rather than silently selecting.
-7. Only promote fields that pass provenance, license, semantic, and accuracy gates. Retain per-feature source identity, raw value/unit, reference definition, transformation, uncertainty, and review state.
+1. Query only the bounded downtown AOI, with a strict feature-count cap.
+2. Profile field completeness and distributions without converting values until units and reference semantics are established.
+3. Compare footprints with pinned Overture using spatial matching, IoU, centroid displacement, split/merge diagnostics, and representative visual QA; publish aggregate findings only.
+4. Compare candidate heights against independent LiDAR roof-minus-ground measurements with documented ground support, vertical datum, and uncertainty. Never validate LiDAR-derived heights against the same LiDAR surface used to derive them.
+5. Report coverage and errors by district and building class, retaining unmatched and ambiguous counts.
+6. Promote no field until provenance, applicable-use, semantic, and independent accuracy gates pass.
 
 ## Decision
 
-**Proceed with the permission and metadata inquiry; do not ingest feature records yet.** If the City grants the necessary rights and supplies sufficient technical definitions, run the bounded pilot. If permission is denied or the required metadata cannot be established, reject the source for game-data redistribution and continue with licensed open sources plus validated LiDAR.
+Proceed with the owner-authorized bounded noncommercial research pilot. The query tool emits aggregate statistics only and leaves production eligibility false. A positive data profile does not establish measurement accuracy or rights to redistribute source records. Do not include City source records or source geometries in public runtime packages. Stop if City guidance or applicable terms prohibit the limited evaluation.
 
-This source investigation does not change the existing rule that unknown building heights remain unknown. The failed floor-count fallback remains rejected.
+Unknown heights remain unknown until units, semantics, provenance, and independent validation pass. The failed floor-count fallback remains rejected.

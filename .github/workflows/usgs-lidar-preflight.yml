@@ -52,6 +52,9 @@ on:
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
       - "scripts/research/inspect_ngs_control_lidar.py"
+      - "scripts/research/inspect_city_buildings.py"
+      - "tests/research/test_city_buildings.py"
+      - "research/CITY_BUILDING_LAYER_VALIDATION.md"
       - "tests/research/test_ngs_control_lidar.py"
       - "research/results/ngs-control-ncat-summary.json"
       - "scripts/research/query_ngs_control.py"
@@ -116,6 +119,9 @@ on:
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
       - "scripts/research/inspect_ngs_control_lidar.py"
+      - "scripts/research/inspect_city_buildings.py"
+      - "tests/research/test_city_buildings.py"
+      - "research/CITY_BUILDING_LAYER_VALIDATION.md"
       - "tests/research/test_ngs_control_lidar.py"
       - "research/results/ngs-control-ncat-summary.json"
       - "scripts/research/query_ngs_control.py"
@@ -413,6 +419,16 @@ jobs:
           python3 scripts/research/inspect_usgs_accuracy.py \
             --snapshot research/results/usgs-2017-arch-aoi-vpc-inventory.json \
             --output artifacts/usgs-lidar-accuracy-inspection.json
+
+      - name: Inspect bounded CityWorks building-layer sample (aggregate only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-city-buildings]')
+        run: |
+          python3 scripts/research/inspect_city_buildings.py \
+            --max-features 5000 \
+            --output artifacts/city-buildings-aggregate-summary.json
+
+      - name: Run CityWorks aggregate inspection tests
+        run: python3 -m unittest tests.research.test_city_buildings -v
 
       - name: Upload research reports and temporary QA imagery
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
