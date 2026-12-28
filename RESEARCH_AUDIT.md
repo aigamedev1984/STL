@@ -307,3 +307,10 @@ Raw OSM returned 434 building objects and 67 building-part objects. Overture ret
 Three parent source versions differ from current OSM: Gateway Arch relation 12813920 is Overture version 11 versus current OSM version 12; way 108706999 is version 31 versus 33; and way 625474290 is version 3 versus 4. All 66 building-part versions match. These differences are consistent with comparing a pinned historical release to current OSM state; they are not by themselves evidence of a geometry error.
 
 **Interpretation:** source-ID coverage is strong, but this test does not compare geometry, topology, or positional accuracy. The next gate is polygon-level comparison using projected geometries and metrics such as validity, intersection-over-union, relative area difference, and centroid offset. The two raw OSM objects absent from Overture source records should be reviewed separately. The compact result and workflow/artifact provenance are committed at `research/results/osm-overture-2026-12-16-source-id-comparison-summary.json`; the full raw OSM/Overture comparison report remains a 30-day workflow artifact.
+
+
+### OSM/Overture polygon geometry comparison — tool prepared
+
+A research-only geometry QA tool is now implemented for the 433 matched parent-building OSM source objects and 66 matched building-part source objects. It requests raw OSM way/relation geometry, reconstructs multipolygon outer/inner rings, decodes pinned Overture WKB, repairs polygonal geometry for measurement while recording original validity, transforms both to EPSG:6344, and calculates IoU, relative area difference, centroid offset, and Hausdorff distance. Per-feature results and summary distributions are retained as a CI artifact; no raw geometry is committed.
+
+The spatial research dependencies are pinned separately from the browser runtime (`overturemaps==2.2.0`, `shapely==2.2.0`, `pyproj==3.8.0`). PR CI validates them in an isolated virtual environment and runs dedicated geometry tests. The live comparison has not yet run; no geometry agreement or positional accuracy is claimed until the opt-in `[refresh-osm-geometry]` workflow completes and its artifact is reviewed.
