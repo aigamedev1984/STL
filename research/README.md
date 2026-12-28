@@ -379,3 +379,6 @@ The first live parent-relation request returned HTTP 504 from all Overpass endpo
 - `results/ngs-control-5km-summary.json`: 61 valid NGS marks and selected modern NAD83(2011) high-accuracy candidates. Network accuracy is not the same as orthophoto point-identification accuracy.
 - `results/msdis-footprint-overlay-qa-2026-12-28.json`: 2024 MSDIS Arch/courthouse overlay counts and hashes. The overlays are qualitative; a 4 m coordinate-operation estimate and lack of local control prevent positional accuracy claims. The focused Overpass relation query failed with HTTP 504.
 - `results/gateway-arch-design-reference-summary.json`: NPS/Osserman mathematical design baseline for a dedicated research-only Arch model.
+
+
+The NGS export command now uses the shared isolated .venv-imagery environment (which includes pinned pyproj 3.8.0). The first attempt used .venv-projection; the follow-up switched to .venv-imagery but still skipped its dependency setup because the NGS refresh token was missing from that step's condition. The workflow now includes [refresh-ngs-control-imagery] in the imagery environment setup.
