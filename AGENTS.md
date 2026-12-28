@@ -1,6 +1,6 @@
 # Engineering Rules for STL
 
-These rules apply to every contributor, automated agent, pull request, and future implementation stage. The project owner does not need to write or review code; changes must be explained in plain language and supplied as testable pull requests.
+These rules apply to every contributor, automated agent, pull request, and future implementation stage. The promoter is not expected to write code or operate GitHub; the assistant is the sole technical operator and must perform repository, coding, review, merge, and deployment work whenever permissions allow. The promoter's role is limited to real-world/browser verification and testing that cannot be performed reliably by the assistant.
 
 ## Product and scope
 - Build a browser-based, real-scale 3D explorer of Saint Louis, Missouri.
@@ -17,7 +17,7 @@ These rules apply to every contributor, automated agent, pull request, and futur
 - Use stable IDs for geographic features, assets, tiles, and tour stops.
 - Keep source acquisition, data processing, validation, baking, and browser runtime separate.
 - Keep tile-format and tile-size decisions open until comparative experiments are complete.
-- Use metres for world units. The approved origin is the ground-level midpoint between the Gateway Arch legs. Proposed horizontal reference is EPSG:26915; vertical datum and transformations must be validated before baking.
+- Use metres for world units. The approved origin is the ground-level midpoint between the Gateway Arch legs. EPSG:6344 is the leading horizontal CRS candidate based on the 2017 survey report, but the ImageServer advertises WKID 26915; neither is approved until original source metadata and control points resolve the discrepancy. Preserve vertical datum and geoid transformations per source.
 
 ## Quality and change control
 - No dependency without checking maintenance activity, license, security posture, browser support, performance, and credible alternatives.
@@ -27,7 +27,7 @@ These rules apply to every contributor, automated agent, pull request, and futur
 - Do not silently change approved scope, stack, coordinate conventions, or quality targets.
 - Keep configuration adjustable and document extension points for likely future systems.
 - Maintain a technical-debt and known-limitations register. Prefer solving root causes over layering patches.
-- Keep pull requests focused on one stage. The project owner merges each stage after review/testing.
+- Keep pull requests focused on one stage. The assistant owns pull request review, correction, merging, and deployment. The promoter is not assigned GitHub operations.
 
 ## Geographic data and provenance
 - Never replace missing authoritative geographic data with invented geometry while presenting it as accurate.
