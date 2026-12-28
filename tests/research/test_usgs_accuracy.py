@@ -6,6 +6,7 @@ import zipfile
 from scripts.research.inspect_usgs_accuracy import (
     column_index,
     metadata_prefix,
+    metric_context_snippets,
     parse_dbf,
     parse_shp_points,
     parse_xlsx,
@@ -103,6 +104,18 @@ class UsgsAccuracyInspectionTests(unittest.TestCase):
     def test_metadata_prefix_decodes_s3_query(self):
         value = metadata_prefix("https://example.gov/index.html?prefix=StagedProducts%2Ffoo%2Fbar")
         self.assertEqual(value, "StagedProducts/foo/bar/")
+
+    def test_metric_context_includes_adjacent_accuracy_table_values(self):
+        text = (
+            "RMSEz (meter) 0.040 0.037 0.044\\n"
+            "95% Confidence Level (meter)\\n"
+            "0.078 0.073 0.086\\n"
+            "95th Percentile (meter)\\n"
+            "0.221"
+        )
+        snippets = metric_context_snippets(text)
+        self.assertTrue(any("0.078 0.073 0.086" in snippet for snippet in snippets))
+        self.assertTrue(any("0.221" in snippet for snippet in snippets))
 
     def test_column_index_supports_multi_letter_columns(self):
         self.assertEqual(column_index("AA12"), 26)
