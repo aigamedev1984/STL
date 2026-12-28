@@ -229,6 +229,31 @@ class MsdisQaExportTests(unittest.TestCase):
         self.assertIsNotNone(result["image"])
         self.assertEqual(result["mosaicCatalogCoverageChecks"][4]["point"], "CENTER")
 
+    def test_ngs_sample_report_does_not_inherit_downtown_acquisition_date(self):
+        no_image = {
+            "imageExportSucceeded": False,
+            "coverageStatus": "unavailable",
+            "image": None,
+            "uncoveredPoints": ["CENTER"],
+        }
+        with tempfile.TemporaryDirectory() as temp_dir, \
+             patch.object(export, "transform_sample_bbox", return_value={"imageBbox": {"xmin": 0, "ymin": 0, "xmax": 256, "ymax": 256}}), \
+             patch.object(export, "export_image_sample", return_value=no_image):
+            report = export.run_export(
+                Path(temp_dir),
+                center_easting=1.0,
+                center_northing=2.0,
+                center_label="NGS DF7917",
+                sample_size_meters=256.0,
+                sample_name="df7917",
+            )
+            saved = json.loads((Path(temp_dir) / "msdis-df7917-qa-sample.json").read_text(encoding="utf-8"))
+        self.assertIsNone(report["sampleAcquisitionDate"])
+        self.assertEqual(report["archDowntownAcquisitionDate"], "2024-02-23")
+        self.assertIsNone(saved["sampleAcquisitionDate"])
+        self.assertEqual(saved["export"]["coverageStatus"], "unavailable")
+        self.assertIn("must not be generalized", saved["sampleAcquisitionDateNote"])
+
     def test_committed_msdis_imagery_qa_summary_has_both_verified_samples(self):
         repository_root = Path(__file__).resolve().parents[2]
         summary_path = repository_root / "research" / "results" / "missouri-2023-2024-imagery-qa-source.json"
