@@ -1,8 +1,9 @@
+import gzip
 import json
 import tempfile
 import unittest
 from pathlib import Path
-from scripts.world.benchmark_runtime_geometry import _glb, _building_mesh, _road_mesh, benchmark, validate_glb
+from scripts.world.benchmark_runtime_geometry import _glb, _building_mesh, _road_mesh, benchmark, validate_glb, _json
 
 class RuntimeGeometryBenchmarkTests(unittest.TestCase):
     def test_glb_container_has_valid_header_and_aligned_chunks(self):
@@ -15,6 +16,12 @@ class RuntimeGeometryBenchmarkTests(unittest.TestCase):
         self.assertEqual(int.from_bytes(data[8:12],"little"),len(data))
         self.assertEqual(len(data)%4,0)
         self.assertEqual(validate_glb(data)["node_count"],1)
+
+    def test_json_reader_supports_gzip_compressed_identity_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"identity.json.gz"
+            path.write_bytes(gzip.compress(json.dumps({"release_id":"r1"}).encode(),mtime=0))
+            self.assertEqual(_json(path)["release_id"],"r1")
 
     def test_glb_validator_rejects_corrupt_container(self):
         with self.assertRaisesRegex(ValueError,"magic/header"):
