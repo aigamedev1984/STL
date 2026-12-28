@@ -410,7 +410,7 @@ def inspect_archive(archive_path: Path) -> dict:
                 continue
             if member_lower.endswith(".dbf"):
                 parsed = parse_dbf(raw)
-                stem = str(Path(info.filename).with_suffix()).replace("\\", "/")
+                stem = str(Path(info.filename).with_suffix("")).replace("\\", "/")
                 dbf_records_by_member[stem] = parsed.get("records", [])
                 field_value_summaries = {}
                 for field in parsed.get("fields", []):
