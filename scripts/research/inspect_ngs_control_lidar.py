@@ -232,7 +232,12 @@ def inspect_controls(
     ncat = json.loads(ncat_summary_path.read_text(encoding="utf-8"))
     datasheets = json.loads(datasheet_summary_path.read_text(encoding="utf-8"))
     controls = build_controls(ncat, datasheets)
-    vpc_tiles = vpc["candidateResourceInspections"][0]["vpcInventory"]["intersectingTiles"]
+    matching_resource = next(
+        item for item in vpc["candidateResourceInspections"]
+        if item.get("project") == point_inventory["source"]["project"]
+        and item.get("workunit") == point_inventory["source"]["workUnit"]
+    )
+    vpc_tiles = matching_resource["vpcInventory"]["intersectingTiles"]
     selected_tiles, control_tiles = select_tiles_for_controls(
         vpc_tiles, point_inventory["tiles"], controls, max_radius
     )
@@ -346,8 +351,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("artifacts/ngs-control-lidar-inspection.json"))
     parser.add_argument("--max-radius-meters", type=float, default=DEFAULT_MAX_RADIUS_METERS)
     args = parser.parse_args()
-    if args.max_radius_meters <= 0:
-        parser.error("--max-radius-meters must be positive")
+    if args.max_radius_meters <= 0 or args.max_radius_meters > max(RADII_METERS):
+        parser.error("--max-radius-meters must be positive and no greater than 20 m")
     inspect_controls(
         args.vpc_inventory, args.point_inventory, args.ncat_summary,
         args.datasheet_summary, args.output, args.max_radius_meters,
