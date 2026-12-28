@@ -91,8 +91,6 @@ on:
   pull_request:
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
-      - "scripts/world/**"
-      - "tests/world/**"
       - "research/TILE_OWNERSHIP_CONTRACT.md"
       - "research/COORDINATE_TRANSFORMS.md"
       - "research/WORLD_DATASET_SCHEMA.md"
