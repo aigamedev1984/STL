@@ -34,6 +34,16 @@ def normalized_features(buildings:dict[str,Any],roads:dict[str,Any])->tuple[list
                     key=(alias["provider"].casefold(),alias["dataset"].casefold(),alias["source_id"])
                     counts[key]+=1; upstream.append((key,alias))
             candidates.append({"id":kind+":"+feature_id,"kind":kind,"provenance":[canonical],"upstream":upstream})
+    connector_ids=set(); connector_reference_count=0
+    for road in roads.get("features",[]):
+        seen_connectors=set()
+        for connector in road.get("connectors") or []:
+            if not isinstance(connector,dict): raise ValueError("road connector references must be objects")
+            connector_id=connector.get("connector_id"); at=connector.get("at")
+            if not isinstance(connector_id,str) or not connector_id.strip(): raise ValueError("road connector ID must be non-empty")
+            if isinstance(at,bool) or not isinstance(at,(int,float)) or not 0<=at<=1: raise ValueError("road connector position must be a finite fraction in [0,1]")
+            if connector_id in seen_connectors: raise ValueError("road feature contains a duplicate connector reference")
+            seen_connectors.add(connector_id); connector_ids.add(connector_id); connector_reference_count+=1
     result=[]
     unique_aliases=0
     for item in candidates:
@@ -42,7 +52,9 @@ def normalized_features(buildings:dict[str,Any],roads:dict[str,Any])->tuple[list
             if counts[key]==1:
                 provenance.append(alias); unique_aliases+=1
         result.append({"id":item["id"],"kind":item["kind"],"provenance":provenance})
-    return result,{"feature_count":len(result),"unique_upstream_alias_count":unique_aliases,"ambiguous_upstream_alias_count":sum(1 for count in counts.values() if count>1)}
+    for connector_id in sorted(connector_ids):
+        result.append({"id":"connector:"+connector_id,"kind":"connector","provenance":[{"provider":"Overture Maps Foundation","dataset":"transportation_connectors","source_id":connector_id,"license":LICENSE}]})
+    return result,{"feature_count":len(result),"connector_count":len(connector_ids),"connector_reference_count":connector_reference_count,"unique_upstream_alias_count":unique_aliases,"ambiguous_upstream_alias_count":sum(1 for count in counts.values() if count>1)}
 def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None,previous_sha256:str|None=None)->dict[str,Any]:
     buildings=json.loads((build_dir/"buildings-preview.json").read_text(encoding="utf-8"))
     roads=json.loads((build_dir/"roads-preview.json").read_text(encoding="utf-8"))
