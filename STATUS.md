@@ -61,7 +61,7 @@
 - [ ] Review the two raw OSM objects absent from Overture source records (`way:1349287640` and `way:481119267`) and validate selected footprints against independent LiDAR/ground evidence.
 - [ ] Define and version the reproducible Arch/downtown AOI and source inventory before baking.
 - [x] Run the isolated chunked LAZ inventory against all four AOI tiles; 24,282,616 points decoded successfully in one-million-point chunks, with download checksums and VPC/header bounds validated. Ground points (class 2) are present in all tiles, but no building points (class 6) occur. Class 17 is bridge deck, not building. See `research/results/usgs-2017-lidar-point-inventory-summary.json`.
-- [ ] Test footprint-constrained extraction from class 1 unclassified returns above the class 2 ground surface. Exclude water, rail, bridge decks, noise, and overlap duplicates; validate selected building roofs and landmark heights before adopting the method.
+- [ ] Run the new footprint-constrained roof candidate experiment: class 1 first returns inside Overture footprints/parts, with a 2 m class-2 ground grid and nearest-ground interpolation. The tool, pinned research stack, checksum verification, and PR tests are being added; live roof measurements remain unverified. Review selected roofs and Gateway Arch part heights before adopting any estimates.
 - [ ] Benchmark OGC 3D Tiles/glTF against a custom documented tile format using the same sample content.
 - [ ] Benchmark 256 m, 512 m, and hierarchical tile strategies; do not commit to a production tile size before measurements.
 - [ ] Establish measured browser load, memory, rendering, and streaming results before committing to production architecture.
@@ -97,4 +97,4 @@
 - Cloudflare Pages preview and real-GPU performance are not yet validated.
 
 ## Next action
-Continue Stage 1 with footprint-constrained analysis of class 1 unclassified LiDAR returns above class 2 ground, review of the two unmatched OSM objects, and independent horizontal/geometric QA. Compare candidate tile formats and dimensions on identical content. Do not start production city-data baking or runtime implementation until the feasibility measurements and remaining source gates are documented.
+Continue Stage 1 by running and reviewing the footprint-constrained LiDAR roof candidate experiment, inspecting the two unmatched OSM objects, and performing independent horizontal/geometric QA. Compare candidate tile formats and dimensions on identical content. Do not start production city-data baking or runtime implementation until the feasibility measurements and remaining source gates are documented.
