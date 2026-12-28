@@ -136,6 +136,9 @@ class MsdisQaExportTests(unittest.TestCase):
             self.assertAlmostEqual(world_values[0], 512.0 / 3414)
             self.assertAlmostEqual(world_values[4], 100.0 + (512.0 / 3414) / 2)
         self.assertEqual(result["image"]["sha256"], hashlib.sha256(image_bytes).hexdigest())
+        self.assertTrue(result["imageExportSucceeded"])
+        self.assertEqual(result["coverageStatus"], "full")
+        self.assertEqual(result["uncoveredPoints"], [])
         self.assertEqual(result["exportRequest"]["bboxSR"], "26915")
         self.assertEqual(result["exportRequest"]["imageSR"], "26915")
         self.assertEqual(result["exportRequest"]["format"], "jpg")
@@ -146,6 +149,85 @@ class MsdisQaExportTests(unittest.TestCase):
             "7440_42788",
         )
         self.assertEqual(result["image"]["georeferencing"]["projectionFile"], projection_path.name)
+
+    def test_export_records_no_coverage_without_aborting_sample_batch(self):
+        service = {
+            "spatialReference": {"wkid": 26915, "latestWkid": 26915},
+            "maxImageWidth": 4096,
+            "maxImageHeight": 4096,
+            "pixelSizeX": 0.15,
+            "pixelSizeY": 0.15,
+        }
+        no_coverage = {"catalogItems": {"fields": [], "features": []}}
+        bbox_result = {
+            "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0},
+            "centerImageCoordinate": {"easting": 356.0, "northing": 456.0},
+            "corners": [
+                {"name": name, "imageCoordinateEPSG26915": {"easting": 100.0, "northing": 200.0}}
+                for name in ("SW", "SE", "NE", "NW")
+            ],
+        }
+        with tempfile.TemporaryDirectory() as temp_dir, \
+             patch.object(export, "_request_json", side_effect=[service] + [no_coverage] * 5) as request, \
+             patch.object(export, "_download_bytes") as download:
+            result = export.export_image_sample(bbox_result, Path(temp_dir), "df7917")
+        self.assertFalse(result["imageExportSucceeded"])
+        self.assertEqual(result["coverageStatus"], "unavailable")
+        self.assertEqual(result["uncoveredPoints"], ["SW", "SE", "NE", "NW", "CENTER"])
+        self.assertIsNone(result["image"])
+        self.assertIsNone(result["exportRequest"])
+        self.assertEqual(request.call_count, 6)
+        download.assert_not_called()
+
+    def test_export_allows_partial_corner_coverage_when_center_is_primary(self):
+        service = {
+            "spatialReference": {"wkid": 26915, "latestWkid": 26915},
+            "maxImageWidth": 4096,
+            "maxImageHeight": 4096,
+            "pixelSizeX": 0.15,
+            "pixelSizeY": 0.15,
+        }
+        covered = {
+            "catalogItems": {
+                "fields": [],
+                "features": [{
+                    "attributes": {"Category": 1, "LowPS": 0.15, "HighPS": 0.15, "Name": "covered"},
+                }],
+            },
+        }
+        uncovered = {"catalogItems": {"fields": [], "features": []}}
+        export_metadata = {
+            "href": "https://example.test/partial.jpg",
+            "width": 3414,
+            "height": 3414,
+            "extent": {
+                "xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0,
+                "spatialReference": {"wkid": 26915},
+            },
+            "pixelSize": {"x": 512.0 / 3414, "y": 512.0 / 3414},
+            "spatialReference": {"wkid": 26915},
+        }
+        bbox_result = {
+            "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0},
+            "centerImageCoordinate": {"easting": 356.0, "northing": 456.0},
+            "corners": [
+                {"name": "SW", "imageCoordinateEPSG26915": {"easting": 100.0, "northing": 200.0}},
+                {"name": "SE", "imageCoordinateEPSG26915": {"easting": 612.0, "northing": 200.0}},
+                {"name": "NE", "imageCoordinateEPSG26915": {"easting": 612.0, "northing": 712.0}},
+                {"name": "NW", "imageCoordinateEPSG26915": {"easting": 100.0, "northing": 712.0}},
+            ],
+        }
+        image_bytes = b"\xff\xd8\xffpartial-jpeg"
+        with tempfile.TemporaryDirectory() as temp_dir, \
+             patch.object(export, "_request_json", side_effect=[service, uncovered, covered, uncovered, covered, covered, export_metadata]), \
+             patch.object(export, "_download_bytes", return_value=(image_bytes, "image/jpeg")), \
+             patch.object(export, "_epsg26915_wkt", return_value="WKT_TEST"):
+            result = export.export_image_sample(bbox_result, Path(temp_dir), "partial")
+        self.assertTrue(result["imageExportSucceeded"])
+        self.assertEqual(result["coverageStatus"], "partial")
+        self.assertEqual(result["uncoveredPoints"], ["SW", "NE"])
+        self.assertIsNotNone(result["image"])
+        self.assertEqual(result["mosaicCatalogCoverageChecks"][4]["point"], "CENTER")
 
     def test_committed_msdis_imagery_qa_summary_has_both_verified_samples(self):
         repository_root = Path(__file__).resolve().parents[2]
