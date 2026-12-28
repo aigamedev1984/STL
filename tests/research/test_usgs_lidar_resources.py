@@ -5,9 +5,10 @@ from scripts.research.inspect_usgs_lidar_resources import (
     aoi_bbox_from_report,
     bbox_intersects,
     extract_geographic_bbox,
+    epsg_codes_from_wkt,
     extract_metadata_details,
     extract_s3_prefix,
-    parse_download_links,
+    geometry_bbox,
 )
 
 
@@ -36,10 +37,25 @@ class UsgsResourceInventoryTests(unittest.TestCase):
         self.assertEqual(details["spatialReferenceMetadata"]["horizdn"], "NAD83(2011)")
         self.assertEqual(details["attributeLabels"], ["Tile_ID"])
 
-    def test_parses_laz_and_las_download_links(self):
-        text = "https://example.gov/data/tile-a.laz\nhttps://example.gov/data/tile-b.las\nhttps://example.gov/data/readme.txt"
-        links = parse_download_links(text)
-        self.assertEqual([item["name"] for item in links], ["tile-a.laz", "tile-b.las"])
+    def test_extracts_bbox_from_nested_geojson_geometry(self):
+        geometry = {
+            "type": "Polygon",
+            "coordinates": [[
+                [-90.2, 38.6, 100],
+                [-90.1, 38.6, 100],
+                [-90.1, 38.7, 150],
+                [-90.2, 38.7, 150],
+                [-90.2, 38.6, 100],
+            ]],
+        }
+        self.assertEqual(
+            geometry_bbox(geometry),
+            {"west": -90.2, "south": 38.6, "east": -90.1, "north": 38.7},
+        )
+
+    def test_extracts_epsg_codes_from_compound_wkt(self):
+        wkt = 'COMPD_CS["local",PROJCS["NAD83(2011)",AUTHORITY["EPSG","6344"]],VERT_CS["NAVD88",AUTHORITY["EPSG","5703"]]]'
+        self.assertEqual(epsg_codes_from_wkt(wkt), ["5703", "6344"])
 
     def test_rejects_incomplete_bbox(self):
         xml = b"<metadata><westbc>-90.2</westbc><eastbc>-90.1</eastbc></metadata>"
