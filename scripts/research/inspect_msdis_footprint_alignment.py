@@ -12,6 +12,10 @@ import argparse
 import json
 import math
 import sys
+import time
+import xml.etree.ElementTree as ET
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -428,6 +432,89 @@ FOCUS_OSM_WAY_IDS = (
     1349287640, 313319770, 481119267, 108704211, 307094662, 481119266,
 )
 
+OSM_API_BASE_URL = "https://api.openstreetmap.org/api/0.6"
+OSM_API_USER_AGENT = "STL-3D-Explorer-Research/1.0 (OSM parent-relation audit; https://github.com/aigamedev1984/STL)"
+
+
+def fetch_osm_way_relations(way_id: int) -> str:
+    request = Request(
+        "{}/way/{}/relations".format(OSM_API_BASE_URL, way_id),
+        headers={"User-Agent": OSM_API_USER_AGENT, "Accept": "application/xml"},
+    )
+    with urlopen(request, timeout=20) as response:
+        return response.read().decode("utf-8")
+
+
+def parse_osm_api_relation_xml(xml_text: str) -> list[dict]:
+    root = ET.fromstring(xml_text)
+    relations = []
+    for relation in root.findall("relation"):
+        members = []
+        for member in relation.findall("member"):
+            try:
+                ref = int(member.attrib.get("ref", ""))
+            except ValueError:
+                continue
+            members.append({
+                "type": member.attrib.get("type"),
+                "ref": ref,
+                "role": member.attrib.get("role", ""),
+            })
+        tags = {
+            tag.attrib["k"]: tag.attrib.get("v", "")
+            for tag in relation.findall("tag")
+            if "k" in tag.attrib
+        }
+        try:
+            relation_id = int(relation.attrib.get("id", ""))
+        except ValueError:
+            continue
+        try:
+            version = int(relation.attrib.get("version", ""))
+        except ValueError:
+            version = None
+        relations.append({
+            "type": "relation",
+            "id": relation_id,
+            "version": version,
+            "timestamp": relation.attrib.get("timestamp"),
+            "tags": tags,
+            "members": members,
+        })
+    return relations
+
+
+def query_osm_api_parent_relations(
+    way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS,
+    focus_way_records: list[dict] | None = None,
+) -> dict:
+    relations_by_id = {}
+    errors = []
+    for index, way_id in enumerate(way_ids):
+        try:
+            for relation in parse_osm_api_relation_xml(fetch_osm_way_relations(way_id)):
+                relations_by_id[relation["id"]] = relation
+        except (HTTPError, URLError, TimeoutError, ValueError, ET.ParseError) as error:
+            errors.append({
+                "wayId": way_id,
+                "error": "{}: {}".format(type(error).__name__, error),
+            })
+        if index + 1 < len(way_ids):
+            time.sleep(0.25)
+    payload = {"elements": list(relations_by_id.values())}
+    result = summarize_osm_parent_relations(
+        payload, OSM_API_BASE_URL + "/way/{id}/relations", way_ids, focus_way_records
+    )
+    result.update({
+        "queryMethod": "osm_api",
+        "queryTimestamp": datetime.now(timezone.utc).isoformat(),
+        "apiRequestCount": len(way_ids),
+        "apiErrors": errors,
+        "querySucceeded": not errors,
+    })
+    return result
+
+
 
 def build_osm_parent_relation_query(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> str:
     if not way_ids or any(not isinstance(value, int) or value <= 0 for value in way_ids):
@@ -496,28 +583,34 @@ def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[
     }
 
 
-def query_osm_parent_relations(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS, focus_way_records: list[dict] | None = None) -> dict:
+def query_osm_parent_relations(
+    way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS,
+    focus_way_records: list[dict] | None = None,
+) -> dict:
+    api_result = query_osm_api_parent_relations(way_ids, focus_way_records)
+    if api_result["querySucceeded"]:
+        return api_result
+
     query = build_osm_parent_relation_query(way_ids)
     try:
         payload, endpoint = fetch_overpass(query)
-    except Exception as error:
+    except Exception as overpass_error:
         return {
             "querySucceeded": False,
+            "queryMethod": "osm_api_and_overpass_failed",
             "focusWayIds": list(way_ids),
-            "focusWaysReturned": {
-                str(item.get("id")): {
-                    "version": item.get("version"),
-                    "timestamp": item.get("timestamp"),
-                    "tags": _selected_osm_tags(item.get("tags") or {}),
-                }
-                for item in (focus_way_records or [])
-                if item.get("type") == "way" and item.get("id") in way_ids
-            },
-            "error": "{}: {}".format(type(error).__name__, error),
-            "parentRelations": [],
-            "focusWayParentRelations": {str(way_id): [] for way_id in way_ids},
+            "focusWaysReturned": api_result.get("focusWaysReturned", {}),
+            "osmApiErrors": api_result.get("apiErrors", []),
+            "overpassError": "{}: {}".format(type(overpass_error).__name__, overpass_error),
+            "parentRelations": api_result.get("parentRelations", []),
+            "focusWayParentRelations": api_result.get(
+                "focusWayParentRelations", {str(way_id): [] for way_id in way_ids}
+            ),
         }
-    return summarize_osm_parent_relations(payload, endpoint, way_ids, focus_way_records)
+    result = summarize_osm_parent_relations(payload, endpoint, way_ids, focus_way_records)
+    result["queryMethod"] = "overpass_fallback"
+    result["osmApiErrors"] = api_result.get("apiErrors", [])
+    return result
 
 
 def summarize_source_provenance(

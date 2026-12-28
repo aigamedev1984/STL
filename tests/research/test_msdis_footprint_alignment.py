@@ -345,5 +345,49 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
             self.assertEqual(rendered["sha256"], hashlib.sha256(output_path.read_bytes()).hexdigest())
 
 
+    def test_parse_osm_api_relation_xml_preserves_members_and_roles(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <osm version="0.6" generator="test">
+          <relation id="900" version="2" timestamp="2025-02-26T05:37:17Z">
+            <member type="way" ref="1349287640" role="outline"/>
+            <member type="way" ref="313319770" role="part"/>
+            <tag k="type" v="building"/>
+            <tag k="name" v="Tower Complex"/>
+          </relation>
+        </osm>"""
+        result = qa.parse_osm_api_relation_xml(xml)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["id"], 900)
+        self.assertEqual(result[0]["tags"]["type"], "building")
+        self.assertEqual(result[0]["members"][0]["role"], "outline")
+        self.assertEqual(result[0]["members"][1]["role"], "part")
+
+    def test_query_osm_api_parent_relations_uses_live_way_membership(self):
+        xml_by_way = {
+            123: """<osm><relation id="900" version="2" timestamp="2025-02-26T05:37:17Z">
+              <member type="way" ref="123" role="outline"/>
+              <member type="way" ref="456" role="part"/>
+              <tag k="type" v="building"/>
+            </relation></osm>""",
+            456: """<osm><relation id="900" version="2" timestamp="2025-02-26T05:37:17Z">
+              <member type="way" ref="123" role="outline"/>
+              <member type="way" ref="456" role="part"/>
+              <tag k="type" v="building"/>
+            </relation></osm>""",
+        }
+        records = [
+            {"type": "way", "id": 123, "version": 1, "timestamp": "2025-01-01T00:00:00Z", "tags": {"building": "yes"}},
+            {"type": "way", "id": 456, "version": 1, "timestamp": "2025-01-01T00:00:00Z", "tags": {"building:part": "yes"}},
+        ]
+        with patch.object(qa, "fetch_osm_way_relations", side_effect=lambda way_id: xml_by_way[way_id]), patch.object(qa.time, "sleep"):
+            result = qa.query_osm_api_parent_relations((123, 456), records)
+        self.assertTrue(result["querySucceeded"])
+        self.assertEqual(result["queryMethod"], "osm_api")
+        self.assertEqual(result["relationCount"], 1)
+        self.assertEqual(result["focusWayParentRelations"]["123"][0]["memberRole"], "outline")
+        self.assertEqual(result["focusWayParentRelations"]["456"][0]["memberRole"], "part")
+
+
+
 if __name__ == "__main__":
     unittest.main()
