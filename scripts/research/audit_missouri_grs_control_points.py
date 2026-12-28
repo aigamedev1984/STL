@@ -272,6 +272,12 @@ def download_station_documents(
         documents.setdefault(
             local_accuracy_url, {"pid": pid, "source": "noaa_ngs_local_accuracy"}
         )
+        photo_list_url = "https://geodesy.noaa.gov/cgi-bin/get_image.prl?" + urlencode(
+            {"PROCESSING": "list", "PID": pid}
+        )
+        documents.setdefault(
+            photo_list_url, {"pid": pid, "source": "noaa_ngs_photo_list"}
+        )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     allowed_hosts = {"agriculture.mo.gov", "www.ngs.noaa.gov", "geodesy.noaa.gov"}
