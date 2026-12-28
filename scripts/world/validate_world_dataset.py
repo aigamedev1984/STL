@@ -87,7 +87,7 @@ def validate_dataset(data: Any) -> dict[str, int]:
             _fail("resolved local origin.horizontal_crs must be EPSG:6344")
         if not isinstance(origin.get("vertical_crs"), str) or not origin["vertical_crs"].strip():
             _fail("resolved local origin.vertical_crs is required")
-        if not isinstance(origin.get("evidence"), list) or not origin["evidence"] or not all(isinstance(item, str) and item.strip() for item in origin["evidence"]:
+        if not isinstance(origin.get("evidence"), list) or not origin["evidence"] or not all(isinstance(item, str) and item.strip() for item in origin["evidence"]):
             _fail("resolved local origin requires evidence references")
     else:
         _fail("local_origin.status must be unresolved or resolved")
