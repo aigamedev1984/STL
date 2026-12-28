@@ -475,11 +475,18 @@ def run_export(
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "provider": "MSDIS Missouri Statewide Aerial Imagery Collection",
         "sampleName": sample_name,
-        "acquisitionDateForArchDowntownAOI": "2024-02-23",
+        "archDowntownAcquisitionDate": "2024-02-23",
+        "sampleAcquisitionDate": "2024-02-23" if sample_name in ("arch", "courthouse") else None,
+        "sampleAcquisitionDateNote": (
+            "Confirmed by MSDIS seamline metadata for the Arch/downtown AOI."
+            if sample_name in ("arch", "courthouse")
+            else "Not established for this NGS control sample; the Arch/downtown seamline date must not be generalized."
+        ),
         "sourceAccuracyContext": {
             "statewideNssdaAccuracy95Meters": 0.5390397769722253,
             "checkpointCount": 60,
-            "note": "Statewide accuracy only; no downtown-local checkpoint. See research/results/missouri-2023-2024-imagery-qa-source.json.",
+            "scope": "Missouri statewide orthophoto accuracy; not a local sample accuracy estimate.",
+            "note": "The 0.539 m NSSDA value is statewide context, not a downtown-local or NGS-mark-specific accuracy guarantee; it does not apply to the Illinois sample. See research/results/missouri-2023-2024-imagery-qa-source.json.",
         },
         "coordinateTransformation": bbox_result,
         "export": image_result,
