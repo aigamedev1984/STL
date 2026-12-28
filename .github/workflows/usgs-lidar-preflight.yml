@@ -59,7 +59,7 @@ jobs:
             --aoi research/aois/arch-downtown-preflight.geojson \
             --output artifacts/usgs-lidar-preflight.json
 
-      - name: Inspect the original LAZ header for the Gateway Arch tile
+      - name: Inspect original LAS headers for all AOI-intersecting tiles
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           python3 scripts/research/inspect_laz_header.py \
