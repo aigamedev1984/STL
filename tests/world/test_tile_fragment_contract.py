@@ -4,7 +4,8 @@ from pathlib import Path
 
 try:
     from scripts.world.validate_tile_fragments import TileFragmentError, validate_tile_fragments
-    from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS
+    from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS, generate_geometry_lods
+    from scripts.world.geometry_clipping import clip_geometry_to_tile
     from scripts.world.validate_tile_manifest import feature_id_set_sha256, tile_bounds, tile_identifier
     AVAILABLE=True
 except ImportError:
@@ -16,6 +17,7 @@ def fixture(root: Path):
     dataset={"features":[{"id":"building:1","kind":"building","geometry":polygon,"height":{"metres":20}}]}
     tiles=[]
     catalog=[{"id":"building:1","kind":"building","ownership_anchor_project_m":[2,2],"anchor_method":"point_on_surface","anchor_method_version":"1.0.0","owner_tile_id":"epsg6344-global-v1/0/0"}]
+    lod_sources={item["lod_id"]:item["geometry"] for item in generate_geometry_lods(polygon)}
     for tx in (0,1):
         tid=tile_identifier("epsg6344-global-v1",tx,0)
         fragment={"fragment_id":f"building:1@{tid}","feature_id":"building:1","owner_tile_id":"epsg6344-global-v1/0/0",
@@ -23,9 +25,13 @@ def fixture(root: Path):
         lod_descriptors={}
         for level in DEFAULT_LOD_LEVELS:
             lod_id=level["lod_id"]
+            lod_geometry=clip_geometry_to_tile(lod_sources[lod_id],[tx*5,0,(tx+1)*5,5])
+            resource_fragments=[] if lod_geometry is None else [
+                {"fragment_id":fragment["fragment_id"],"feature_id":"building:1","geometry":lod_geometry}
+            ]
             resource={"type":"STLTileLODResource","schema_version":"1.0.0","tile_id":tid,"lod_id":lod_id,
                       "source_snapshot":{"snapshot_id":"fixture","release":"1"},
-                      "fragments":[{"fragment_id":fragment["fragment_id"],"feature_id":"building:1","geometry":fragment["geometry"]}]}
+                      "fragments":resource_fragments}
             resource_path=f"lod/{tx}_0_{lod_id}.json"
             resource_file=root/resource_path; resource_file.parent.mkdir(parents=True,exist_ok=True)
             resource_raw=json.dumps(resource,sort_keys=True,separators=(",",":")).encode()
