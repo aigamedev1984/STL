@@ -302,12 +302,15 @@ def fetch_control_points(
 
 
 def _counts(features: list[dict[str, Any]], field: str) -> dict[str, int]:
-    counts = Counter(
-        str(feature[field]).strip()
-        for feature in features
-        if feature.get(field) not in (None, "")
-    )
-    return dict(sorted(counts.items()))
+    values = []
+    for feature in features:
+        raw_value = feature.get(field)
+        if raw_value is None:
+            continue
+        value = str(raw_value).strip()
+        if value:
+            values.append(value)
+    return dict(sorted(Counter(values).items()))
 
 
 def build_audit(
@@ -439,7 +442,7 @@ def build_audit(
                     "lastRecovered": record.get("lastRecovered"),
                 }
                 for record in ngs_radial_records
-                if record.get("netAccHz") not in (None, "", " ")
+                if str(record.get("netAccHz") or "").strip()
             ],
             "records_with_published_horizontal_order": [
                 {
@@ -455,7 +458,7 @@ def build_audit(
                     "lastRecovered": record.get("lastRecovered"),
                 }
                 for record in ngs_radial_records
-                if record.get("posOrder") not in (None, "", " ")
+                if str(record.get("posOrder") or "").strip()
             ],
             "records": ngs_radial_records,
         },
