@@ -37,7 +37,7 @@ This register separates promoter-approved product decisions from technical hypot
 
 ### T-001 — Horizontal CRS
 **Provisional source CRS:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units. The live USGS WESM record for project MO_Saint_Louis_Lidar_2017_B17 / work unit MO_StLouis_2017 reports horiz_crs=6344 for the downtown-intersecting work unit.  
-**Remaining discrepancy:** the same MSDIS ImageServer REST properties expose WKID/EPSG:26915 (NAD83 / UTM zone 15N). WESM and sampled per-tile VPC WKT support EPSG:6344, but original LAS/DEM headers and independent control/check points must confirm the delivered source coordinates before final approval. See RESEARCH_AUDIT.md.  
+**Remaining discrepancy:** the same MSDIS ImageServer REST properties expose WKID/EPSG:26915 (NAD83 / UTM zone 15N). WESM and VPC tile WKT support EPSG:6344, and four intersecting LAZ files are available. A range-only inspection of the Arch tile's original LAS header and independent control/check points must confirm the delivered source coordinates before final approval. See RESEARCH_AUDIT.md.  
 **Status:** EPSG:6344 supported by WESM; original file headers, independent control points, transformation accuracy, and local-origin checks pending.
 
 ### T-002 — Vertical datum
