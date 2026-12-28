@@ -129,4 +129,4 @@ Do not begin production city-data baking or runtime integration until source, ac
 
 ### Pinned building-geometry packaging input
 - [x] Confirmed the Overture inspector retains full parent-building geometry in its feature audit; a deterministic exporter now creates GeoJSON plus a provenance/checksum manifest from that pinned report.
-- [ ] Run the pinned Overture export and inspect feature count, geometry validity, file size, and manifest checksum before using it as benchmark input. Keep output in workflow artifacts, not normal Git history.
+- [x] Run the pinned Overture geometry export from release `2026-12-16.0` / schema `v2.1.0`: 437 parent-building features, all 437 with geometry, zero duplicate IDs, and only valid Polygon/MultiPolygon geometries accepted by the exporter. GeoJSON SHA-256: `5a693512b06178cdc5896c7efadb08d1b8971fbde2d4fe0e83384550d3b6c062`; feature-ID-set SHA-256: `d5b56b07d37d3b3b70df51e851fe723a70a2b9986c8ba7c60d4c9fd1f0e89503`. Workflow run `52336283531` passed and uploaded the GeoJSON, manifest, and source report as artifact `18065583941` (30-day retention). Keep output in workflow artifacts, not normal Git history.
