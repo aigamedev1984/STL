@@ -197,3 +197,8 @@ The independent 1 m DEM sample cross-check completed for all 35 NVA checkpoints:
 - Maximum absolute residual: 0.089469 m.
 
 The independent RMSE is 0.0065 m higher than the report's 0.037 m NVA RMSE, but remains well below the 0.10 m NVA RMSE limit. It is a separate service-based sample, not a replacement for the official report. The sample responses return Esri WKID 102384, which Esri identifies as NAD_1983_2011_UTM_Zone_15N (equivalent to EPSG:6344); the ImageServer REST metadata itself continues to advertise WKID 26915. This returned CRS is consistent with the original LAS and checkpoint source CRS.
+
+
+### Project-specific data-use metadata
+
+USGS 3DEP is generally public-domain, but the project-specific FGDC metadata and any companion best-use XML must still be inspected and preserved. The source inventory tool now extracts `accconst`, `useconst`, `distliab`, disclaimers, citation title/origin/date, abstract, purpose, and metadata standard fields from every discovered XML metadata object. The next explicit source refresh will publish those exact fields into the inventory artifact. No additional project-specific license claim is made until that artifact is reviewed.
