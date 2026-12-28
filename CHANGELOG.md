@@ -50,3 +50,5 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Added `STATUS.md` to the source-refresh workflow push path filter so a documented refresh request can trigger the opt-in LAZ point inventory.
 
 - Completed the first four-tile USGS LAZ point inventory (24.28M points; 108.54 MiB). All downloads, checksums, decoded point counts, CRS and VPC/header bounds validated. The AOI contains no class 6 building points; class 17 is bridge deck and 63.24% of returns are unclassified. Added a provenance-recorded compact summary and corrected the inspector to report actual package versions and LAS class names. The next building-height experiment will constrain unclassified returns by validated OSM/Overture footprints.
+
+- Added a pinned-release, opt-in raw OSM versus Overture Buildings/BuildingPart source-ID comparison for the same Arch/downtown AOI, with Overpass fallback endpoints, version-match reporting, and standard-library unit tests. Live source counts remain unverified until its refresh workflow runs.
