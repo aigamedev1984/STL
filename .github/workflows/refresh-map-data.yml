@@ -51,6 +51,9 @@ jobs:
         run: |
           echo "OVERTURE_RELEASE=$REQUESTED_RELEASE" >> "$GITHUB_ENV"
           echo "Refreshing Overture release: $REQUESTED_RELEASE"
+      - name: Prepare temporary build directories
+        run: mkdir -p artifacts/map-build public/data
+
       - name: Acquire pinned downtown building snapshot
         run: python scripts/research/inspect_overture_buildings.py --release "$OVERTURE_RELEASE" --output artifacts/overture-buildings-aoi.json
       - name: Export provenance-preserving building GeoJSON
