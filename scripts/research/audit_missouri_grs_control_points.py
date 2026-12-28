@@ -257,6 +257,11 @@ def download_station_documents(
             if feature.get("horizontal_order") in ("1", "NET") or pid == "JC0188":
                 source = "noaa_ngs" if host in {"www.ngs.noaa.gov", "geodesy.noaa.gov"} else "missouri_grs"
                 documents.setdefault(url, {"pid": pid, "source": source})
+                if pid:
+                    local_accuracy_url = f"https://www.ngs.noaa.gov/cgi-bin/lna_ret.prl?PID={pid}"
+                    documents.setdefault(
+                        local_accuracy_url, {"pid": pid, "source": "noaa_ngs_local_accuracy"}
+                    )
     ngs_candidates = []
     for record in [*ngs_records, *radial_records]:
         pid = _valid_pid(record.get("pid")) or ""
