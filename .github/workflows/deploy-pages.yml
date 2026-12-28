@@ -85,7 +85,7 @@ jobs:
       - name: Run runtime unit tests
         run: npm test
       - name: Configure GitHub Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[refresh-map-data]')) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
       - name: Upload static site
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'

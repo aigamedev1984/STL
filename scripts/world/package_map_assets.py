@@ -45,7 +45,10 @@ def package(build_dir, output_dir, release):
     if terrain.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise PackageError("Terrain CRS must be EPSG:6344")
     output_dir.mkdir(parents=True,exist_ok=True)
     for old in output_dir.iterdir():
-        if old.is_file() and any(p.fullmatch(old.name) for p in PATTERNS): old.unlink()
+        if old.is_file() and (any(p.fullmatch(old.name) for p in PATTERNS)
+                              or old.name in {"buildings-preview.json", "roads-preview.json",
+                                              "terrain-preview.json", "terrain-preview.bin.gz"}):
+            old.unlink()
     data_name=f"terrain-preview.{sha(db)[:16]}.bin.gz"
     terrain["data_file"]=data_name
     tb=(json.dumps(terrain,sort_keys=True,indent=2,ensure_ascii=False,allow_nan=False)+"\n").encode()

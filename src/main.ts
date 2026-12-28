@@ -210,7 +210,5 @@ requestAnimationFrame(renderFrame);
 window.addEventListener("beforeunload", () => {
   resizeObserver.disconnect();
   renderer.dispose();
-  arch.geometry.dispose();
-  archMaterial.dispose();
   world.traverse((object) => { if (object instanceof Mesh) { object.geometry.dispose(); const material=object.material; if(Array.isArray(material)) material.forEach((item)=>item.dispose()); else material.dispose(); } });
 });
