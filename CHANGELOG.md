@@ -3,6 +3,11 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Merged PR #131: added deterministic byte-budgeted resource-cache planning with pinned resources, request priority, LRU retention, and in-flight reservations.
+- Merged PR #132: added bounded resource-request scheduling, obsolete-request cancellation planning, capped exponential retry backoff, and exact-identity stale-response rejection.
+- Merged PR #133: upgraded tile payloads to v1.2 and emitted independently checksummed per-tile/per-LOD geometry resources; validation reconstructs source-derived partitions at every LOD.
+- Merged PR #134: added screen-space LOD selection using projected pixel error and hysteresis; this is a policy, not a renderer integration.
+- Merged PR #135: added same-input raw/gzip comparison of legacy all-LOD tile payloads against split base-plus-selected-LOD downloads; this is a packaging comparison, not an end-to-end browser benchmark.
 - Fixed the NGS control imagery workflow so [refresh-ngs-control-imagery] installs the isolated projection environment required for four 256 m NCAT-transformed image exports; the first attempt skipped the environment and produced no samples.
 - Replaced the retired Kumi Overpass endpoint with the current Private.coffee global endpoint and added endpoint configuration tests.
 - Added provenance-stamped union-coverage, 5 km NGS control, Gateway Arch mathematical-reference, and MSDIS overlay QA summaries. Added opt-in exports of 256 m orthophoto samples around four high-accuracy NGS control candidates.
