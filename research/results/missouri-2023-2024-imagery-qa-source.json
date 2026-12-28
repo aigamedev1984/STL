@@ -19,15 +19,72 @@
   },
   "coverage": {
     "projectArea": "Gateway Arch / downtown St. Louis AOI",
-    "flightYear": null,
-    "basis": "MSDIS describes the northern half of Missouri as a 2023 acquisition and southern half as 2024, but the archive's 2024 directory includes StLouisCity products. The service-level description is not sufficient to resolve the AOI-specific acquisition year; county-specific metadata must be checked.",
+    "flightYear": 2024,
+    "basis": "The statewide service description broadly says northern Missouri was acquired in 2023, but the AOI-specific seamline geometry is stronger evidence and records the Arch/downtown area on 2024-02-23. Do not apply the statewide regional summary to this local AOI.",
     "cityOrtho2024Service": "https://maps7.stlouis-mo.gov/arcgis/rest/services/ORTHOS/STL_ORTHO2024/MapServer",
     "cityOrtho2024Disposition": "Not selected as a source because its ArcGIS item metadata has blank accessInformation and licenseInfo fields; require explicit terms before reuse.",
-    "flightYearStatus": "Unconfirmed at AOI/county level. The service describes northern Missouri as a 2023 acquisition, but the archive's 2024 collection directory also lists StLouisCity imagery and a statewide metadata archive; inspect county-specific flight/metadata before assigning an acquisition year to the downtown AOI.",
+    "flightYearStatus": "Confirmed for the Gateway Arch/downtown AOI by direct spatial intersection with the WGS84 seamline polygons in the MSDIS 2024 metadata archive. Two polygons intersect the AOI, with source timestamps 02/23/2024 13:27 and 13:28; the approximate Arch locator lies inside the 13:28 polygon.",
     "metadataArchive": "https://msdis-archive.missouri.edu/archive/Missouri_Imagery/Statewide2024/2024_MO_Orthoimagery_Metadata.zip",
     "metadataArchiveBytes": 130758820,
     "stLouisCityUtmArchiveBytes": 2655092519,
-    "archiveEvidence": "The MSDIS Statewide2024 archive directory lists StLouisCity_UTM.zip and a 2024_MO_Orthoimagery_Metadata.zip. This creates an acquisition-year ambiguity for the exact downtown AOI that must be resolved from county-specific metadata."
+    "archiveEvidence": "The MSDIS Statewide2024 archive directory lists StLouisCity_UTM.zip and a 2024_MO_Orthoimagery_Metadata.zip. This creates an acquisition-year ambiguity for the exact downtown AOI that must be resolved from county-specific metadata.",
+    "seamlineEvidence": {
+      "workflowRunId": 52306813923,
+      "jobId": 161767162096,
+      "artifactId": 18054292579,
+      "artifactSha256": "3e795670d77be2f160f00bcf75a7812217a0b5a4656688aa134c01e286b7f2eb",
+      "sourceArchiveSha256": "5712f9e4afc49cf70f1e6090126c6d81739012b17b9bf3a8111d4c7e68f2be0c",
+      "sourceArchiveBytes": 130758820,
+      "shapefile": "2024_Seamlines/2024_mo_seams_wgs.shp",
+      "dbf": "2024_Seamlines/2024_mo_seams_wgs.dbf",
+      "shapefileCrs": "WGS 84 (EPSG:4326)",
+      "shapeRecordCount": 4192,
+      "dbfRecordCount": 4192,
+      "recordCountsMatch": true,
+      "aoiPolygonIntersections": [
+        {
+          "recordNumber": 2135,
+          "sdate": "02/23/2024 13:27",
+          "edate": "02/23/2024 13:27",
+          "bboxWgs84": [
+            -90.17798857208918,
+            38.60906987339291,
+            -90.159398523972,
+            38.63825603098954
+          ],
+          "cameraManufacturer": "Leica Geosystems",
+          "cameraModel": "ContentMapper",
+          "sensorNumber": "Hx5015",
+          "aircraftType": "PA31",
+          "aircraftTailNumber": "CGPBN",
+          "bandCombination": "RGBN"
+        },
+        {
+          "recordNumber": 2136,
+          "sdate": "02/23/2024 13:28",
+          "edate": "02/23/2024 13:28",
+          "bboxWgs84": [
+            -90.23152741363094,
+            38.61193236034966,
+            -90.17133964256661,
+            38.646675024630895
+          ],
+          "cameraManufacturer": "Leica Geosystems",
+          "cameraModel": "ContentMapper",
+          "sensorNumber": "Hx5015",
+          "aircraftType": "PA31",
+          "aircraftTailNumber": "CGPBN",
+          "bandCombination": "RGBN"
+        }
+      ],
+      "archPointMatch": {
+        "recordNumber": 2136,
+        "sdate": "02/23/2024 13:28",
+        "edate": "02/23/2024 13:28"
+      },
+      "timestampTimezone": "Not specified by the source DBF; preserve the timestamp as published without assigning UTC or local time.",
+      "locator": "Approximate center of the Overture Gateway Arch parent feature bbox; used only for seamline date lookup, not as survey control."
+    }
   },
   "technicalAssessment": {
     "usefulFor": [
@@ -52,7 +109,7 @@
       "unavailableGrid": "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
       "gridUrl": "https://cdn.proj.org/us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
       "remainingAvailableOperationAccuracyMeters": 1,
-      "decision": "Do not use the locally available 1 m or ballpark fallback for this QA comparison. Obtain the authoritative NADCON5 grid or use the official NOAA NGS NCAT transformation service, record its local error estimate, and verify the resulting EPSG:26915 coordinates before export."
+      "decision": "Do not use the locally available 1 m or ballpark fallback for this QA comparison. The statewide tile index/workbook use EPSG:6344, but the imagery ImageServer uses EPSG:26915. Obtain the authoritative NADCON5 grid or use the official NOAA NGS NCAT transformation service, record its local error estimate, and verify resulting EPSG:26915 coordinates before export."
     }
   },
   "limitations": [
@@ -61,8 +118,54 @@
     "Orthophoto roof edges can be displaced by building height and camera geometry; compare ground-level edges or suitable low-relief features where possible.",
     "The source is temporally later than the 2017 LiDAR and OSM/Overture release; construction/change between acquisition dates can explain differences.",
     "No imagery has yet been downloaded, measured, or compared to the AOI footprints in this discovery step.",
-    "The exact flight/acquisition year for St. Louis City has not been verified from county-specific metadata; do not assume 2023 solely from the statewide northern/southern summary.",
-    "The local PROJ environment reports no best available operation for EPSG:6344 to EPSG:26915 because a NADCON5 grid is missing; its remaining available operation is 1 m accuracy and is not accepted for this comparison."
+    "The local PROJ environment reports no best available operation for EPSG:6344 to EPSG:26915 because a NADCON5 grid is missing; its remaining available operation is 1 m accuracy and is not accepted for this comparison.",
+    "The exact Arch/downtown acquisition date is confirmed by seamline polygon records as 2024-02-23; the source DBF does not specify the timestamp timezone.",
+    "The 2024 statewide horizontal accuracy workbook reports 60 checkpoints and 0.539 m NSSDA 95% accuracy, but the single checkpoint labeled St Louis is not explicitly St Louis City and is about 25.87 km from the Arch; no downtown-local checkpoint is available.",
+    "The accuracy workbook appears to reverse the E/N coordinate column labels. Radial accuracy metrics are unaffected by axis swap, but axis-specific RMSE labels require source clarification."
   ],
-  "decision": "Approve as a candidate for controlled internal visual/geometric QA after an AOI export, verified NADCON5/NCAT coordinate transformation, and county-specific acquisition/accuracy metadata review. Do not treat it as an independent numeric horizontal control or as a source of 3D heights."
+  "decision": "The exact AOI acquisition date is confirmed as 2024-02-23. The 2024 Missouri imagery has a statewide NSSDA 95% horizontal accuracy of approximately 0.539 m based on 60 checkpoints, but no downtown-local checkpoint is available and the workbook's E/N coordinate labels appear reversed. Approve as a candidate for controlled visual/geometric QA after authoritative EPSG:6344-to-EPSG:26915 transformation; do not treat it as an independent local horizontal control.",
+  "accuracyAssessment": {
+    "source": "2024_Accuracy_Assessment/2024_Missouri_Accuracy_Assessment.xlsx",
+    "sheet": "NSSDA Accuracy Calculations",
+    "project": "2024 Missouri",
+    "workbookDate": "2025-04-04",
+    "checkpointCount": 60,
+    "crsWkt": "NAD83(2011) / UTM zone 15N (EPSG:6344)",
+    "recomputedMetricsMeters": {
+      "rmseXorHeaderVE": 0.13926629165910806,
+      "rmseYorHeaderVN": 0.278566987754716,
+      "rmseR": 0.31143966776763654,
+      "nssdaAccuracy95": 0.5390397769722253
+    },
+    "workbookCriteriaMeters": {
+      "rmseX": 0.3,
+      "rmseY": 0.3,
+      "rmseR": 0.424,
+      "accuracy95": 0.734
+    },
+    "compliance": {
+      "rmseXorHeaderVE": true,
+      "rmseYorHeaderVN": true,
+      "rmseR": true,
+      "nssdaAccuracy95": true
+    },
+    "coordinateAxisAnomaly": {
+      "detected": true,
+      "details": "Values in the workbook column labeled E are northing-scale (~4.0–4.4 million m), while values in the column labeled N are easting-scale (~365,000–840,000 m). The coordinate values appear to be stored N,E despite E,N headers. Radial RMSE and radial 95% accuracy are invariant to swapping axes; axis-specific RMSE labels may be reversed.",
+      "requiresManualSourceClarification": true
+    },
+    "stLouisCheckpoint": {
+      "id": "CKP51",
+      "note": "St Louis",
+      "jurisdictionExplicitlyCity": false,
+      "plausibleSwappedUtmCoordinatesMeters": {
+        "easting": 722460.274,
+        "northing": 4266221.402
+      },
+      "radialResidualMeters": 0.0659999999916181,
+      "distanceFromArchHeadwallMeters": 25871.419660542404,
+      "interpretation": "The single checkpoint note says St Louis, not St Louis City, and is about 25.87 km from the Arch under the plausible UTM axis swap. It is not a downtown-local control point."
+    },
+    "interpretation": "This is a statewide horizontal accuracy assessment for the 2024 Missouri imagery project, not a local downtown accuracy report. Use the 0.539 m NSSDA 95% value as statewide context only; do not claim it as an Arch-specific accuracy statistic."
+  }
 }
