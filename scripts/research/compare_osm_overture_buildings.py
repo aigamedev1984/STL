@@ -151,7 +151,7 @@ def summarize_comparison(
         unique_keys = {item["objectKey"] for item in source_records}
         matched_keys = unique_keys & raw_keys
         version_matches = 0
-        version_mismatches = 0
+        version_mismatches = []
         version_unknown = 0
         for item in source_records:
             current = raw.get(item["objectKey"])
@@ -162,7 +162,12 @@ def summarize_comparison(
             elif item["sourceVersion"] == current["version"]:
                 version_matches += 1
             else:
-                version_mismatches += 1
+                version_mismatches.append({
+                    "featureId": item["featureId"],
+                    "objectKey": item["objectKey"],
+                    "sourceVersion": item["sourceVersion"],
+                    "currentOsmVersion": current["version"],
+                })
 
         return {
             "overtureFeatureCount": len(records),
@@ -173,8 +178,11 @@ def summarize_comparison(
             "uniqueObjectsNotFoundInRawOsm": len(unique_keys - raw_keys),
             "rawOsmObjectsMatched": len(matched_keys),
             "sourceVersionMatches": version_matches,
-            "sourceVersionMismatches": version_mismatches,
+            "sourceVersionMismatches": len(version_mismatches),
+            "sourceVersionMismatchDetails": sorted(version_mismatches, key=lambda item: item["objectKey"]),
             "sourceVersionUnknown": version_unknown,
+            "uniqueObjectsNotFoundInRawOsmDetails": sorted(unique_keys - raw_keys),
+            "rawOsmObjectsNotRepresentedInOvertureSource": sorted(raw_keys - unique_keys),
             "rawOsmObjectCoveragePercent": round(100 * len(matched_keys) / len(raw_keys), 3) if raw_keys else None,
         }
 
