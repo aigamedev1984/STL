@@ -75,3 +75,12 @@ This register separates promoter-approved product decisions from technical hypot
 
 ## Decision policy
 A technical choice is not locked merely because it appears in this register. Mark it **Approved** only after its validation criteria are met and the rationale/alternatives are recorded. Keep a dated change history for reversals.
+
+
+## Overture Buildings — AOI evidence (2026-12-28)
+- Pin release `2026-12-16.0`, schema `v2.1.0`, official client `2.2.0`; collection declares ODbL-1.0.
+- Use the STAC-indexed client for AOI-only reads. Fail closed on STAC index warnings.
+- Overture is accepted as a mixed-source footprint/semantic/part/provenance layer, not a complete height source: explicit parent heights cover 32.037% of 437 buildings in the Stage 1 bbox.
+- The Gateway Arch is matched to OSM relation `r12813920@11`, 192 m height, approximately 74.4 m × 187.6 m bbox, and 32 linked parts. Ignore its 63-floor tag.
+- Reject the 0.027 m Microsoft ML height and quarantine the 13 m roof-height / 8.5 m parent-height conflict.
+- Full evidence: `research/results/overture-2026-12-16-arch-downtown-summary.json` and the associated 30-day workflow artifact.
