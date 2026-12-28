@@ -142,7 +142,7 @@ def overture_record_geometry(record: dict):
 
 
 def _project_polygon(geometry, transformer):
-    from shapely.ops import transform as transform_geometry
+    from shapely import transform as transform_geometry
 
     if geometry is None:
         return None, False
@@ -150,7 +150,7 @@ def _project_polygon(geometry, transformer):
     polygon = _polygonal(geometry)
     if polygon is None:
         return None, original_valid
-    projected = transform_geometry(transformer.transform, polygon)
+    projected = transform_geometry(polygon, transformer.transform, interleaved=False)
     return _polygonal(projected), original_valid
 
 
