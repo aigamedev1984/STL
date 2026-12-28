@@ -130,10 +130,19 @@ def bake_world_dataset(
                 points_by_tile.setdefault(tile_identifier(GRID_ID, ptx, pty), []).append(point)
             for tile_id, points in sorted(points_by_tile.items()):
                 fragment = points[0] if len(points) == 1 else MultiPoint(points)
+                tx, ty = tile_index(*[origin.easting_m + float(points[0].x), origin.northing_m + float(points[0].y)], tile_size)
+                bounds_project = tile_bounds(tx, ty, tile_size)
+                local_bounds = [bounds_project[0] - origin.easting_m, bounds_project[1] - origin.northing_m,
+                                bounds_project[2] - origin.easting_m, bounds_project[3] - origin.northing_m]
+                lod_geometries = {}
+                for lod_id, lod_geojson in lod_sources.items():
+                    lod_fragment = clip_geometry_to_tile(lod_geojson, local_bounds)
+                    if lod_fragment is not None:
+                        lod_geometries[lod_id] = lod_fragment
                 grouped.setdefault(tile_id, []).append({
                     "fragment_id": f"{feature_id}@{tile_id}", "feature_id": feature_id,
                     "owner_tile_id": owner, "geometry": mapping(fragment),
-                    "lod_geometries": {lod_id: mapping(lod_shape) for lod_id, lod_shape in [(key, shape(value)) for key, value in lod_sources.items()]},
+                    "lod_geometries": lod_geometries,
                 })
                 emitted += 1
         else:
