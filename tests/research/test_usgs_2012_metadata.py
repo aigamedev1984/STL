@@ -24,6 +24,16 @@ class Usgs2012MetadataTests(unittest.TestCase):
         self.assertEqual(values["verticalDatum"], "GEOID03")
         self.assertEqual(values["referenceSystem"], "EPSG:26915")
 
+    def test_summarize_metadata_includes_fgdc_vertical_horizontal_and_use_fields(self):
+        xml = b"<metadata><spref><horizsys><planar><gridsys><gridsysn>NAD83 / UTM zone 15N</gridsysn><utm><utmzone>15</utmzone></utm></gridsys></planar></horizsys></spref><dataqual><posacc><vertacc><vertaccr>N/A</vertaccr></vertacc></posacc><lineage><procstep><procdesc>unknown</procdesc></procstep></lineage></dataqual><idinfo><accconst>None</accconst><useconst>No warranty</useconst></idinfo><distinfo><stdorder><fees>NONE</fees></stdorder></distinfo></metadata>"
+        result = summarize_metadata(xml)
+        texts = [item["text"] for item in result["matchingMetadataElements"]]
+        self.assertIn("NAD83 / UTM zone 15N", texts)
+        self.assertIn("N/A", texts)
+        self.assertIn("unknown", texts)
+        self.assertIn("No warranty", texts)
+        self.assertIn("NONE", texts)
+
     def test_malformed_metadata_xml_is_rejected(self):
         with self.assertRaises(ValueError):
             summarize_metadata(b"<broken>")

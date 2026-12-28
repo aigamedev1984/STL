@@ -19,9 +19,10 @@ BASE_URL = (
 USER_AGENT = "STL-3D-Explorer-Research/1.0"
 MAX_METADATA_BYTES = 2 * 1024 * 1024
 KEYWORDS = (
-    "vertical", "datum", "coordinate", "reference", "classification",
-    "point", "horizontal", "constraint", "description", "abstract",
-    "purpose", "citation", "title", "extent", "unit", "projection",
+    "vertical", "vert", "datum", "coordinate", "reference", "classification",
+    "point", "horizontal", "horiz", "constraint", "const", "description",
+    "abstract", "purpose", "citation", "title", "extent", "unit", "projection",
+    "grid", "utm", "fee", "proc", "lineage", "transize", "complete",
 )
 
 

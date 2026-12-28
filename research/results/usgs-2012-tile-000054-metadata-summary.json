@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "source": "USGS FGDC per-tile metadata XML",
+  "tileNumber": 54,
+  "metadataUrl": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/MO_STLOUIS_2012/metadata/USGS_LPC_MO_STLOUIS_2012_000054.xml",
+  "metadataByteCount": 11608,
+  "metadataSha256": "03299b3f7933dd0ca381029fd0138ccf9c0d6d06abbbe80467d7155bb4976325",
+  "publicationDate": "2014-10-01",
+  "collectionStart": "2012-01-29",
+  "collectionEnd": "2012-02-01",
+  "horizontalReference": {
+    "datum": "NAD83",
+    "coordinateSystem": "UTM zone 15N",
+    "epsgCode": "not stated in the FGDC XML"
+  },
+  "verticalReference": {
+    "datum": "not stated",
+    "verticalAccuracy": "N/A",
+    "geoidModel": "not stated"
+  },
+  "processing": {
+    "lineageDescription": "unknown",
+    "dataFormat": "LAZ (compressed LAS)",
+    "dataType": "discrete-return point cloud"
+  },
+  "accessAndUse": {
+    "accessConstraints": "None; downloading and use signify agreement to the USGS Standard Disclaimer.",
+    "useConstraints": "The metadata disclaims any guarantee or warranty concerning data accuracy and completeness; users are warned that temporal changes may have occurred.",
+    "fees": "NONE",
+    "explicitProjectLicense": "not stated"
+  },
+  "projectSpatialBounds": {
+    "westLongitude": -90.2264138,
+    "eastLongitude": -90.1770554,
+    "northLatitude": 38.6518805,
+    "southLatitude": 38.6102138
+  },
+  "interpretation": {
+    "horizontalReferenceSufficientForInitialProjectionResearch": true,
+    "verticalComparisonEligible": false,
+    "heightDerivationPerformed": false,
+    "runtimeDistributionApproved": false,
+    "note": "The original metadata does not identify a vertical datum or vertical accuracy. OpenTopography's GEOID03 label is secondary catalog information and must not be substituted for missing USGS project metadata."
+  }
+}
