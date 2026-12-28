@@ -392,7 +392,10 @@ def compare_feature_type(
                     },
                     "boundsEpsg6344": [round(float(value), 3) for value in projected_raw.bounds],
                 })
+                from shapely.ops import unary_union
+
                 candidates = []
+                candidate_geometries = []
                 for record in records:
                     try:
                         candidate_raw = overture_record_geometry(record)
@@ -400,6 +403,9 @@ def compare_feature_type(
                         candidate_raw = None
                     if candidate_raw is None:
                         continue
+                    projected_candidate, _ = _project_polygon(candidate_raw, transformer)
+                    if projected_candidate is not None and projected_candidate.area > 0:
+                        candidate_geometries.append(projected_candidate)
                     metrics = compare_polygon_geometries(raw_geometry, candidate_raw, transformer)
                     if metrics is None:
                         continue
@@ -419,8 +425,16 @@ def compare_feature_type(
                     reverse=True,
                 )
                 item["bestOvertureGeometryCandidates"] = candidates[:3]
+                if candidate_geometries:
+                    candidate_union = unary_union(candidate_geometries)
+                    item["overtureSameTypeUnionCoveragePercent"] = round(
+                        100.0 * projected_raw.intersection(candidate_union).area / projected_raw.area, 3
+                    )
+                else:
+                    item["overtureSameTypeUnionCoveragePercent"] = 0.0
                 if related_records:
                     related_candidates = []
+                    related_geometries = []
                     for related_record in related_records:
                         try:
                             related_geometry = overture_record_geometry(related_record)
@@ -428,6 +442,9 @@ def compare_feature_type(
                             related_geometry = None
                         if related_geometry is None:
                             continue
+                        projected_related, _ = _project_polygon(related_geometry, transformer)
+                        if projected_related is not None and projected_related.area > 0:
+                            related_geometries.append(projected_related)
                         related_metrics = compare_polygon_geometries(
                             raw_geometry, related_geometry, transformer
                         )
@@ -449,6 +466,13 @@ def compare_feature_type(
                         reverse=True,
                     )
                     item["relatedOvertureParentCandidates"] = related_candidates[:3]
+                    if related_geometries:
+                        related_union = unary_union(related_geometries)
+                        item["relatedOvertureParentUnionCoveragePercent"] = round(
+                            100.0 * projected_raw.intersection(related_union).area / projected_raw.area, 3
+                        )
+                    else:
+                        item["relatedOvertureParentUnionCoveragePercent"] = 0.0
         unmatched_audit.append(item)
 
     audit.sort(key=lambda item: (item.get("osmObject", ""), item.get("featureId") or ""))
