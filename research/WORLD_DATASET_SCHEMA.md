@@ -25,4 +25,4 @@ python3 -m unittest tests.world.test_world_dataset -v
 python3 scripts/world/validate_world_dataset.py path/to/world-dataset.json
 ```
 
-This first schema contract is deliberately narrow. It does not yet define topology reconciliation, roads/network connectivity, terrain raster/mesh encoding, tile ownership, vertical transformations, or runtime streaming state. Those are separate contracts and must be versioned without making the geographic schema renderer-specific.
+This first schema contract is deliberately narrow. It does not yet define topology reconciliation, roads/network connectivity, terrain raster/mesh encoding, tile ownership, or runtime streaming state. Those are separate contracts and must be versioned without making the geographic schema renderer-specific. The source-to-project horizontal transformation and evidence-gated local-origin conversion are defined separately in `research/COORDINATE_TRANSFORMS.md` and implemented by `scripts/world/coordinate_transform.py`.

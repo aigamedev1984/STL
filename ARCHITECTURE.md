@@ -90,3 +90,11 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - The Gateway Arch ground-level midpoint remains the approved origin anchor, but its exact projected coordinates/elevation are unresolved. Do not invent them; datasets must declare origin status as unresolved until evidence is available.
 - Every feature has a stable ID, kind, 3D geometry, and provenance records. Building heights are explicit measured/source-tagged/estimated/unknown values with method, confidence, review state, and method version where applicable.
 - Initial validator is standard-library-only and enforces structural/domain invariants. Topology, source transformation, tile ownership, and runtime streaming remain subsequent contracts.
+
+
+## 11. Coordinate transformation boundary
+- All source-to-project horizontal conversions are explicit, reproducible preprocessing operations into EPSG:6344; source CRS, target CRS, axis policy, selected operation, reported operation accuracy, and library version are retained in the output report.
+- Geographic inputs use longitude/latitude order at the API boundary (`always_xy`); projected inputs use their CRS-defined easting/northing units. Output project coordinates are metres.
+- Local coordinates are derived only from a resolved, evidence-backed Gateway Arch origin in EPSG:6344. The transform refuses unresolved origins, missing source CRS, non-finite values, ballpark-only operations, and mismatched vertical references.
+- Vertical values are not transformed by the initial horizontal converter. Source and origin vertical CRS identifiers must match exactly; otherwise processing stops until an explicit, independently validated vertical operation is implemented.
+- The converter is a Python preprocessing tool and is not imported by the browser runtime.
