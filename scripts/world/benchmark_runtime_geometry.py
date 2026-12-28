@@ -19,8 +19,12 @@ ROAD_WIDTHS = {
 class BenchmarkError(ValueError): pass
 
 def _json(path:Path)->dict[str,Any]:
-    try: value=json.loads(path.read_text(encoding="utf-8"))
-    except (OSError,json.JSONDecodeError) as exc: raise BenchmarkError(f"Cannot read {path}: {exc}") from exc
+    try:
+        raw=path.read_bytes()
+        if raw.startswith(b"\\x1f\\x8b"): raw=gzip.decompress(raw)
+        value=json.loads(raw.decode("utf-8"))
+    except (OSError,UnicodeDecodeError,json.JSONDecodeError,gzip.BadGzipFile) as exc:
+        raise BenchmarkError(f"Cannot read {path}: {exc}") from exc
     if not isinstance(value,dict): raise BenchmarkError(f"{path} must contain a JSON object")
     return value
 
