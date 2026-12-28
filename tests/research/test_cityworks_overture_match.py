@@ -1,6 +1,7 @@
 import unittest
 
 try:
+    from shapely import transform as shapely_transform
     from shapely.geometry import Polygon, mapping
     from scripts.research.match_cityworks_overture import compare_features, esri_polygon
     SPATIAL_DEPS_AVAILABLE = True
@@ -27,22 +28,22 @@ class CityWorksOvertureMatchTests(unittest.TestCase):
                "geometry":{"rings":[esri_ring([(741000,4278000),(741000,4278010),(741001,4278010),(741001,4278000),(741000,4278000)])]}}]
         # Create Overture lon/lat geometry by transforming the same projected polygon back.
         from pyproj import Transformer
-        from shapely.ops import transform
         to_geo=Transformer.from_crs("EPSG:6344","EPSG:4326",always_xy=True)
         projected=Polygon([(741000,4278000),(741000,4278010),(741001,4278010),(741001,4278000),(741000,4278000)])
-        geo=transform(to_geo.transform,projected)
+        geo=shapely_transform(projected,to_geo.transform,interleaved=False)
         overture=[{"geometry":mapping(geo),"properties":{"height_m":30.0}}]
         out=compare_features(city,overture)
         self.assertEqual(out["matching"]["oneToOneMatches"],1)
+        self.assertEqual(out["matching"]["oneToOneCityFeaturesWithHeightCount"],1)
+        self.assertEqual(out["matching"]["oneToOneOvertureFeaturesWithHeightCount"],1)
         self.assertAlmostEqual(out["matching"]["heightScaleRatioCityRawUnitsPerOvertureMetre"]["median"],100/30,places=4)
         self.assertFalse(out["interpretation"]["productionEligible"])
 
     def test_ambiguous_overlapping_city_features_are_not_forced_into_one_to_one(self):
         from pyproj import Transformer
-        from shapely.ops import transform
         to_geo=Transformer.from_crs("EPSG:6344","EPSG:4326",always_xy=True)
         projected=Polygon([(741000,4278000),(741000,4278010),(741001,4278010),(741001,4278000),(741000,4278000)])
-        geo=transform(to_geo.transform,projected)
+        geo=shapely_transform(projected,to_geo.transform,interleaved=False)
         feature={"geometry":mapping(geo),"properties":{"height_m":30.0}}
         city=[]
         for h in (90.0,100.0):

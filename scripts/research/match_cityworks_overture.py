@@ -5,8 +5,8 @@ from collections import Counter
 from pathlib import Path
 
 from pyproj import Transformer
-from shapely.geometry import Polygon, MultiPolygon, Point, shape
-from shapely.ops import transform as transform_geometry
+from shapely import transform as shapely_transform
+from shapely.geometry import Polygon, MultiPolygon, shape
 from shapely.strtree import STRtree
 
 try:
@@ -49,7 +49,7 @@ def numeric_summary(values):
     def q(p):
         x=(len(v)-1)*p; lo=math.floor(x); hi=math.ceil(x)
         return v[lo] if lo==hi else v[lo]+(v[hi]-v[lo])*(x-lo)
-    return {"count":len(v),"min":v[0],"median":statistics.median(v),"p90":q(.9),"max":v[-1]}
+    return {"count":len(v),"min":v[0],"p10":q(.1),"median":statistics.median(v),"p90":q(.9),"max":v[-1]}
 
 
 def fetch_city_features(max_features=5000,page_size=500):
@@ -87,7 +87,7 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
     overture_geoms=[]; overture_heights=[]
     for feature in overture_features:
         geom=shape(feature["geometry"])
-        geom=transform_geometry(transformer.transform,geom)
+        geom=shapely_transform(geom,transformer.transform,interleaved=False)
         if geom.is_empty or not geom.is_valid or geom.area<=0: continue
         raw=(feature.get("properties") or {}).get("height_m")
         height=float(raw) if isinstance(raw,(int,float)) and not isinstance(raw,bool) and math.isfinite(float(raw)) and raw>0 else None
@@ -118,6 +118,8 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
             one_to_one.append((ci,hits[0][0],hits[0][1]))
     matched_overture={oi for _,oi,_ in one_to_one}
     ious=[iou for _,_,iou in one_to_one]
+    matched_city_height_count=sum(city_items[ci][1] is not None for ci,_,_ in one_to_one)
+    matched_overture_height_count=sum(overture_heights[oi] is not None for _,oi,_ in one_to_one)
     ratios=[]
     for ci,oi,iou in one_to_one:
         city_height=city_items[ci][1]; overture_height=overture_heights[oi]
@@ -127,6 +129,9 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
       "matching":{"minimumIntersectionOverUnion":minimum_iou,"heightScaleDiagnosticMinimumIoU":height_iou,
         "cityExistingPolygonCount":len(city_items),"overtureParentPolygonCount":len(overture_geoms),
         "oneToOneMatches":len(one_to_one),"ambiguousCityPolygons":ambiguous_city,
+        "cityExistingWithHeightCount":sum(height is not None for _,height in city_items),
+        "oneToOneCityFeaturesWithHeightCount":matched_city_height_count,
+        "oneToOneOvertureFeaturesWithHeightCount":matched_overture_height_count,
         "unmatchedCityPolygons":unmatched_city,"overturePolygonsInOneToOneMatches":len(matched_overture),
         "overturePolygonsWithAnyCandidate":len(candidate_overture),
         "overturePolygonsWithoutAnyCandidate":len(overture_geoms)-len(candidate_overture),

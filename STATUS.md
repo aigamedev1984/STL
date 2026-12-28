@@ -349,3 +349,7 @@ A capped query tool inspects the CITYWORKS/CW_PRINT BUILDINGS layer over the Arc
 
 ### CityWorks first live aggregate result (2026-12-28)
 The capped query returned 177 polygon features (167 Existing, 10 Demolition) in the downtown AOI. BLDGHEIGHT is populated on 165 records; ROOFFORM and BASEELEV are likewise populated on 165. The layer's count is substantially below the 437 Overture parent-building features in the broad AOI, so its 165 height values cannot be described as citywide coverage. BLDGHEIGHT median is 70.017 and p90 is 225.113 in unverified source units. EAVEHEIGHT has a zero median and p90 and remains suspect. Units, height reference, vertical datum, accuracy, lineage, and independent validation are unresolved; no City values are production eligible. See research/CITY_BUILDING_LAYER_VALIDATION.md.
+
+
+### CityWorks-to-Overture spatial comparison (2026-12-28)
+The live matcher compared 167 Existing CityWorks polygons to 437 pinned Overture parent polygons. At IoU >= 0.50 it found 124 one-to-one matches, 43 unmatched CityWorks polygons, 313 Overture polygons without any CityWorks candidate, and zero ambiguous CityWorks matches. Median IoU was 0.813 (p90 0.931). Of the 167 CityWorks Existing records, 158 have BLDGHEIGHT. The ratio between City raw height and Overture metres across 46 high-IoU pairs had median 5.585 and range 0.381–32.528, which does not support a universal unit conversion. This is correspondence/scale diagnostics only; no independent accuracy validation or production approval. See research/CITY_BUILDING_LAYER_VALIDATION.md.
