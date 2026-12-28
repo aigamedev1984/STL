@@ -145,15 +145,50 @@ def bake_world_dataset(
     validate_manifest(manifest, payload_root=output_dir)
     manifest_path = output_dir / "tile-manifest.json"
     manifest_path.write_bytes(canonical_bytes(manifest) + b"\n")
+    manifest_digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    outputs = sorted(payload_records + [{
+        "path": "tile-manifest.json", "sha256": manifest_digest,
+        "byte_count": manifest_path.stat().st_size,
+    }], key=lambda item: item["path"])
+    snapshots = sorted(source_snapshots, key=lambda item: item.get("source_id", ""))
+    operations = sorted(coordinate_operations, key=lambda item: item.get("source_crs", ""))
+    world_digest = hashlib.sha256(canonical_bytes(dataset)).hexdigest()
+    build_inputs = {
+        "pipeline_version": PIPELINE_VERSION,
+        "world_schema_version": "1.0.0",
+        "world_dataset_sha256": world_digest,
+        "local_origin": dataset["local_origin"],
+        "source_snapshots": snapshots,
+        "coordinate_operations": operations,
+        "tile_manifest": {"path": "tile-manifest.json", "sha256": manifest_digest, "schema_version": "1.0.0"},
+        "bake_settings": {
+            "tile_size_m": float(tile_size_m),
+            "geometry_policy": "complete_feature_in_canonical_owner_tile_no_clipping",
+            "anchor_method_version": ANCHOR_VERSION,
+            "payload_encoding": "canonical-json-utf8",
+        },
+    }
+    bake_manifest = {
+        "type": "STLBakeManifest",
+        "schema_version": "1.0.0",
+        "build_inputs": build_inputs,
+        "build_id": build_id_for_inputs(build_inputs),
+        "outputs": outputs,
+    }
+    validate_bake_manifest(bake_manifest, output_root=output_dir)
+    bake_manifest_path = output_dir / "bake-manifest.json"
+    bake_manifest_path.write_bytes(canonical_bytes(bake_manifest) + b"\n")
     report = {
         "pipeline_version": PIPELINE_VERSION,
+        "build_id": bake_manifest["build_id"],
+        "bake_manifest_sha256": hashlib.sha256(bake_manifest_path.read_bytes()).hexdigest(),
         "source_snapshot_id": snapshot_id,
         "source_release": release,
-        "world_dataset_sha256": hashlib.sha256(canonical_bytes(dataset)).hexdigest(),
-        "tile_manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "world_dataset_sha256": world_digest,
+        "tile_manifest_sha256": manifest_digest,
         "feature_count": len(source_ids),
         "tile_count": len(tile_records),
-        "outputs": sorted(payload_records + [{"path": "tile-manifest.json", "sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(), "byte_count": manifest_path.stat().st_size}], key=lambda item: item["path"]),
+        "outputs": outputs,
         "geometry_policy": "complete_feature_in_canonical_owner_tile_no_clipping",
         "anchor_method_version": ANCHOR_VERSION,
     }
@@ -168,10 +203,15 @@ def main() -> int:
     parser.add_argument("--release", required=True)
     parser.add_argument("--tile-size-m", type=float, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--source-snapshots-json", type=Path, required=True)
+    parser.add_argument("--coordinate-operations-json", type=Path, required=True)
     args = parser.parse_args()
     dataset = json.loads(args.dataset.read_text(encoding="utf-8"))
+    source_snapshots = json.loads(args.source_snapshots_json.read_text(encoding="utf-8"))
+    coordinate_operations = json.loads(args.coordinate_operations_json.read_text(encoding="utf-8"))
     report = bake_world_dataset(dataset, snapshot_id=args.snapshot_id, release=args.release,
-                                tile_size_m=args.tile_size_m, output_dir=args.output_dir)
+                                tile_size_m=args.tile_size_m, output_dir=args.output_dir,
+                                source_snapshots=source_snapshots, coordinate_operations=coordinate_operations)
     print(json.dumps(report, sort_keys=True, indent=2))
     return 0
 
