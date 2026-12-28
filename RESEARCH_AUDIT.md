@@ -588,3 +588,10 @@ The workflow correction adds [refresh-ngs-control-imagery] to the projection dep
 ### Hilton West Tower union-coverage clarification
 
 The 77.97% figure is the intersection coverage from the named Hilton hotel parent polygon alone. The 99.998% figure is the union of two Overture parent polygons: the Hilton hotel parent (704.273 m², 77.97% of the part) plus an adjacent parking parent (198.971 m², 22.028% of the part). This union almost completely covers the West Tower's 2D plan footprint, but it does not create a dedicated 69 m building_part feature. The parking polygon is not the West Tower, and the hotel parent's 8.2349 m height is not a valid proxy for it. Thus the remaining gap is vertical segmentation/semantics, not a missing 2D plan footprint. Preserve the exact distinction in future coverage metrics.
+
+
+### NGS imagery batch success and official OSM relation CLI import failure — 2026-12-28
+
+The follow-up live workflow run 52328892490 completed the NGS image export step successfully for AA8572, AA8573, and AA8574. It generated the same three JPEG checksums recorded above at approximately 0.14997 m/pixel. DF7917 was correctly removed from the Missouri-only export list because the MSDIS ImageServer has no 15 cm primary imagery coverage in Illinois.
+
+The next step, the focused official OSM API relation audit, failed before making any network request with ModuleNotFoundError: No module named scripts. The CLI was invoked as a file under scripts/research, so Python placed that directory—not the repository root—on sys.path. The fix adds the repository root to sys.path before importing scripts.research.inspect_msdis_footprint_alignment. A regression test verifies this standalone-launch behavior. The failed relation step prevented the final artifact upload, so the three successful JPEGs still need to be preserved by a clean rerun.
