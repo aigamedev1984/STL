@@ -1,0 +1,64 @@
+import unittest
+import xml.etree.ElementTree as ET
+
+from scripts.research.inspect_usgs_lidar_resources import (
+    aoi_bbox_from_report,
+    bbox_intersects,
+    extract_geographic_bbox,
+    extract_s3_prefix,
+    list_lpc_directory,
+)
+
+
+class UsgsResourceInventoryTests(unittest.TestCase):
+    def test_extracts_s3_prefix(self):
+        link = "https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts%2FElevation%2Fmetadata%2FMO_StLouis_2017"
+        self.assertEqual(
+            extract_s3_prefix(link),
+            "StagedProducts/Elevation/metadata/MO_StLouis_2017",
+        )
+
+    def test_extracts_fgdc_geographic_bbox(self):
+        xml = b"""<?xml version="1.0"?>
+        <metadata><idinfo><spdom><bounding>
+        <westbc>-90.20</westbc><eastbc>-90.17</eastbc>
+        <northbc>38.64</northbc><southbc>38.61</southbc>
+        </bounding></spdom></idinfo></metadata>"""
+        self.assertEqual(
+            extract_geographic_bbox(xml),
+            {"west": -90.20, "east": -90.17, "north": 38.64, "south": 38.61},
+        )
+
+    def test_rejects_incomplete_bbox(self):
+        xml = b"<metadata><westbc>-90.2</westbc><eastbc>-90.1</eastbc></metadata>"
+        self.assertIsNone(extract_geographic_bbox(xml))
+
+    def test_bbox_intersection(self):
+        aoi = {"west": -90.196, "south": 38.615, "east": -90.1735, "north": 38.634}
+        touching = {"west": -90.2, "south": 38.62, "east": -90.19, "north": 38.63}
+        outside = {"west": -90.4, "south": 38.62, "east": -90.3, "north": 38.63}
+        self.assertTrue(bbox_intersects(aoi, touching))
+        self.assertFalse(bbox_intersects(aoi, outside))
+
+    def test_aoi_bbox_from_preflight_report(self):
+        report = {
+            "aoi": {
+                "geometry": {
+                    "coordinates": [[
+                        [-90.2, 38.6],
+                        [-90.1, 38.6],
+                        [-90.1, 38.7],
+                        [-90.2, 38.7],
+                        [-90.2, 38.6],
+                    ]]
+                }
+            }
+        }
+        self.assertEqual(
+            aoi_bbox_from_report(report),
+            {"west": -90.2, "south": 38.6, "east": -90.1, "north": 38.7},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
