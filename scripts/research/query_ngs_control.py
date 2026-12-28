@@ -86,8 +86,6 @@ def pid_query_url(pids: list[str]) -> str:
     clean_pids = sorted({pid.strip().upper() for pid in pids if pid and pid.strip()})
     if not clean_pids:
         raise ValueError("At least one NGS PID is required.")
-    if len(clean_pids) > 200:
-        raise ValueError("NGS PID batch is limited to 200 identifiers.")
     return PID_API_URL + "?" + urlencode({"pid": ",".join(clean_pids)})
 
 
