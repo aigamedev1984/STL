@@ -6,6 +6,7 @@ from pathlib import Path
 
 try:
     from PIL import Image, ImageDraw
+    from shapely import wkb
     from shapely.geometry import box
     from scripts.research import inspect_msdis_footprint_alignment as qa
     QA_DEPENDENCIES_AVAILABLE = True
@@ -15,6 +16,54 @@ except ImportError:
 
 @unittest.skipUnless(QA_DEPENDENCIES_AVAILABLE, "Install requirements-research-imagery.txt for geospatial overlay tests.")
 class MsdisFootprintAlignmentTests(unittest.TestCase):
+    def test_decode_overture_geometry_supports_geojson_and_wkb(self):
+        geojson = {
+            "type": "Polygon",
+            "coordinates": [[[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]],
+        }
+        geo = qa._decode_overture_geometry({"geometry": {"format": "geojson", "data": geojson}})
+        binary = wkb.dumps(box(0, 0, 3, 3)).hex()
+        binary_geometry = qa._decode_overture_geometry({"geometry": {"format": "wkb_hex", "data": binary}})
+        self.assertAlmostEqual(geo.area, 4.0)
+        self.assertAlmostEqual(binary_geometry.area, 9.0)
+        self.assertIsNone(qa._decode_overture_geometry({"geometry": None}))
+
+    def test_load_overture_artifact_checks_release_aoi_and_geometry(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "overture.json"
+            geometry = {"format": "geojson", "data": {
+                "type": "Polygon",
+                "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]],
+            }}
+            report = {
+                "provider": "Overture Maps Foundation",
+                "release": qa.OVERTURE_RELEASE,
+                "schemaVersion": qa.OVERTURE_SCHEMA_VERSION,
+                "generatedAt": "2026-12-28T00:00:00Z",
+                "aoiWgs84": {
+                    "west": qa.AOI["west"], "south": qa.AOI["south"],
+                    "east": qa.AOI["east"], "north": qa.AOI["north"],
+                },
+                "aoiResults": {
+                    "building": {
+                        "featureCount": 1,
+                        "featureAudit": [{
+                            "id": "feature-1",
+                            "geometry": geometry,
+                            "sources": [{"dataset": "OpenStreetMap", "record_id": "w123@1"}],
+                        }],
+                    }
+                },
+            }
+            path.write_text(json.dumps(report), encoding="utf-8")
+            records, metadata = qa._load_overture_records(path, qa.OVERTURE_RELEASE)
+            self.assertEqual(len(records), 1)
+            self.assertAlmostEqual(records[0]["geometry"].area, 1.0)
+            self.assertEqual(metadata["schemaVersion"], qa.OVERTURE_SCHEMA_VERSION)
+            self.assertEqual(qa._source_osm_keys(records[0]), {"way:123"})
+            with self.assertRaises(ValueError):
+                qa._load_overture_records(path, "different-release")
+
     def test_world_file_loads_north_up_transform(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "sample.jgw"
