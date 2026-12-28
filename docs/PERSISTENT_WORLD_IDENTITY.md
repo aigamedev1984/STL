@@ -22,7 +22,11 @@ Each entry includes identity_id, entity_type, canonical_source, source_aliases, 
     python -m scripts.world.semantic_identity normalized-features.json artifacts/world-identities.json --release-id overture-2026-12-16.0
     python -m scripts.world.semantic_identity normalized-features-next.json artifacts/world-identities-next.json --release-id refresh-2027-01 --previous artifacts/world-identities.json
 
-normalized-features.json is a JSON array using the engine-neutral feature kind and provenance fields. The tool is standard-library-only and deterministic. The previous registry should be version-controlled with the generated world package when this contract is integrated into the production bake. This first implementation establishes the identity policy and tested registry builder; it does not yet attach identities to the browser preview or save system.
+normalized-features.json is a JSON array using the engine-neutral feature kind and provenance fields. The tool is standard-library-only and deterministic. The previous registry should be version-controlled with the generated world package when this contract is integrated into the production bake. This implementation establishes the identity policy, tested registry builder, and packaged runtime resolver. The local map package includes the registry; `src/world/worldIdentity.ts` builds a validated in-memory index that resolves `building:<feature-id>` and `road:<feature-id>` bindings to persistent IDs. It rejects malformed IDs, duplicate bindings, dangling references, and entity-type mismatches. Gameplay state and save files do not yet consume the resolver; when introduced, they must store only persistent identity IDs and must validate them against the registry/migration contract.
+
+## Runtime integration
+
+`loadLocalMapAssets()` returns the validated `identityRegistry` and `identityIndex`. Runtime systems should resolve a source feature ID once when binding an entity, then retain the persistent identity ID. They must not retain a mesh index, tile ID, feature-array offset, or geometry hash as identity. A missing binding is an error, not a cue to infer identity spatially.
 
 ## Future semantic graph
 
