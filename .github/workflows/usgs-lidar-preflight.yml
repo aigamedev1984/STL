@@ -52,7 +52,7 @@ on:
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
       - "scripts/research/inspect_ngs_control_lidar.py"
-      - "scripts/research/inspect_city_buildings.py"
+      - "scripts/research/inspect_city_buildings.py"\n      - "scripts/research/match_cityworks_overture.py"\n      - "tests/research/test_cityworks_overture_match.py"
       - "tests/research/test_city_buildings.py"
       - "research/CITY_BUILDING_LAYER_VALIDATION.md"
       - "tests/research/test_ngs_control_lidar.py"
@@ -194,7 +194,7 @@ jobs:
           .venv-projection/bin/python -m unittest tests.world.test_coordinate_transform -v
 
       - name: Validate isolated orthophoto overlay dependencies and tests
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-osm-relations]')))
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-osm-relations]') || contains(github.event.head_commit.message, '[refresh-city-buildings]')))
         run: |
           python3 -m venv .venv-imagery
           .venv-imagery/bin/python -m pip install --disable-pip-version-check -r requirements-research-imagery.txt
@@ -428,7 +428,7 @@ jobs:
             --output artifacts/city-buildings-aggregate-summary.json
 
       - name: Run CityWorks aggregate inspection tests
-        run: python3 -m unittest tests.research.test_city_buildings -v
+        run: |\n          python3 -m unittest tests.research.test_city_buildings -v\n          .venv-imagery/bin/python -m unittest tests.research.test_cityworks_overture_match -v
 
       - name: Upload research reports and temporary QA imagery
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
