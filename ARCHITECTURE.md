@@ -116,3 +116,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Every bake records a canonical build-input object and SHA-256 build ID covering pipeline/schema versions, all source snapshots and licenses, world dataset hash, coordinate operations, resolved origin evidence, tile-manifest hash, and explicit bake settings.
 - Outputs are listed with deterministic relative paths, byte counts, and SHA-256 checksums. CI can verify output files without trusting filenames or metadata alone.
 - Production bake validation is blocked until the approved Gateway Arch origin is resolved from independent evidence. Research benchmarks remain separately labelled and cannot be promoted by changing a status field.
+
+
+## 15. Deterministic owner-tile geometry bake
+- A research-only Shapely/GEOS preprocessing tool computes polygon point-on-surface, line length-midpoint, and point representative ownership anchors in local coordinates, restores the project EPSG:6344 origin, and assigns exactly one global-grid owner tile per feature.
+- Tile payloads preserve full feature geometry and provenance, sorted feature IDs, canonical JSON serialization, and SHA-256 checksums. The existing tile manifest validator verifies output payloads.
+- The first bake intentionally does not clip geometry at tile boundaries. This is a deterministic ownership baseline, not a production streaming package. Seam clipping, non-owning fragments, LOD, and OGC 3D Tiles remain separate stages.

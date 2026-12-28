@@ -1,0 +1,25 @@
+# Deterministic owner-tile geometry baker
+
+## Scope
+
+The first baker is a research/build-tool prototype, not a production city asset pipeline. It consumes an already transformed, schema-valid STL world dataset in local [east,north,up] metres and requires an evidence-backed resolved Gateway Arch origin. It uses Shapely/GEOS to compute deterministic ownership anchors: polygon point-on-surface, line length midpoint, and representative points for point geometries. Local horizontal anchors are translated back into EPSG:6344 project coordinates using the dataset origin before global tile indexing.
+
+## Output
+
+The baker writes canonical JSON tile payloads and an STLTileManifest. Feature IDs and tile records are sorted. Each feature is stored in exactly one canonical owner tile, with source geometry and provenance retained. Payloads are content-hashed and immediately checked by the existing tile manifest validator. A bake report records the source dataset digest, manifest digest, pipeline version, anchor method version, output digests, and geometry policy.
+
+## Boundary policy and current limitation
+
+This baseline deliberately stores the complete feature geometry in its owner tile. It does not clip geometry to tile bounds, create non-owning seam fragments, simplify geometry, build LODs, quantize positions, or generate 3D Tiles. Long roads and large polygons may therefore extend beyond their owner's tile bounds. This is a correctness-first ownership baseline for deterministic package experiments, not yet suitable for production streaming. A later clipping stage must preserve one canonical owner ID and prove seam continuity and no gaps/overlaps before replacing this policy.
+
+## Reproduction
+
+Install the isolated research dependencies from `requirements-research-overture.txt` (includes pinned Shapely and pyproj), then run:
+
+`python3 scripts/world/bake_world_tiles.py dataset.json --snapshot-id SNAPSHOT --release RELEASE --tile-size-m 256 --output-dir build/world`
+
+The dataset must pass `validate_world_dataset.py` and have a resolved evidence-backed origin. Outputs can be checked with `validate_tile_manifest.py build/world/tile-manifest.json --payload-root build/world`.
+
+## Non-goals
+
+No renderer/runtime integration, tile streaming, 3D Tiles serialization, geometry clipping, LOD generation, height recovery, vertical datum conversion, or positional accuracy claim is included.

@@ -1,0 +1,65 @@
+from __future__ import annotations
+import hashlib, json, tempfile, unittest
+from pathlib import Path
+from scripts.world.bake_world_tiles import bake_world_dataset, geometry_anchor
+from scripts.world.validate_tile_manifest import validate_manifest
+
+def sample_dataset():
+    origin={"status":"resolved","anchor":"Gateway Arch ground-level midpoint",
+            "projected_easting_northing_m":[743000.0,4276000.0],"elevation_m":130.0,
+            "horizontal_crs":"EPSG:6344","vertical_crs":"EPSG:5703","evidence":["survey:arch-control-report"]}
+    provenance=[{"provider":"test-fixture","dataset":"fixture","source_id":"fixture:1","license":"CC0-1.0"}]
+    return {"type":"STLWorldDataset","schema_version":"1.0.0",
+            "coordinate_reference":{"horizontal":"EPSG:6344","linear_unit":"metre","axis_order":["east","north","up"]},
+            "local_origin":origin,
+            "features":[
+                {"id":"building:1","kind":"building","geometry":{"type":"Polygon","coordinates":[[[10,10,5],[30,10,5],[30,30,5],[10,30,5],[10,10,5]]]},
+                 "provenance":provenance,"height":{"metres":5,"method":"authoritative_source","method_version":"1","confidence":"high","review_state":"accepted"}},
+                {"id":"road:1","kind":"road","geometry":{"type":"LineString","coordinates":[[250,20,0],[270,20,0]]},"provenance":provenance},
+                {"id":"landmark:1","kind":"landmark","geometry":{"type":"Point","coordinates":[-1,-1,0]},"provenance":provenance}
+            ]}
+
+class WorldTileBakerTests(unittest.TestCase):
+    def test_anchor_methods_are_geometry_appropriate(self):
+        _,_,polygon_method=geometry_anchor({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]})
+        _,_,line_method=geometry_anchor({"type":"LineString","coordinates":[[0,0],[10,0]]})
+        _,_,point_method=geometry_anchor({"type":"Point","coordinates":[2,3]})
+        self.assertEqual(polygon_method,"point_on_surface")
+        self.assertEqual(line_method,"length_midpoint")
+        self.assertEqual(point_method,"point_representative")
+
+    def test_bake_is_deterministic_and_manifest_validates(self):
+        data=sample_dataset()
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            a=bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(first))
+            b=bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(second))
+            self.assertEqual(a,b)
+            for relative in ["tile-manifest.json","bake-report.json","tiles/2902_16703.json","tiles/2903_16703.json","tiles/2902_16718.json"]:
+                pa,pb=Path(first)/relative,Path(second)/relative
+                if pa.exists() or pb.exists():
+                    self.assertEqual(pa.read_bytes(),pb.read_bytes())
+            manifest=json.loads((Path(first)/"tile-manifest.json").read_text())
+            self.assertEqual(validate_manifest(manifest,payload_root=Path(first))["feature_count"],3)
+
+    def test_all_features_have_one_owner_even_when_geometry_crosses_tile_edge(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(directory))
+            manifest=json.loads((Path(directory)/"tile-manifest.json").read_text())
+            self.assertEqual(sum(len(tile["owned_feature_ids"]) for tile in manifest["tiles"]),3)
+            road=next(f for f in manifest["feature_catalog"] if f["id"]=="road:1")
+            self.assertEqual(road["anchor_method"],"length_midpoint")
+
+    def test_rejects_unresolved_origin_before_writing(self):
+        data=sample_dataset(); data["local_origin"]["status"]="unresolved"
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(Exception):
+                bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(directory))
+            self.assertEqual(list(Path(directory).iterdir()),[])
+
+    def test_rejects_invalid_geometry(self):
+        data=sample_dataset(); data["features"][0]["geometry"]["coordinates"]=[[[0,0,0],[1,1,1]]]
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(Exception):
+                bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(directory))
+
+if __name__=="__main__": unittest.main()
