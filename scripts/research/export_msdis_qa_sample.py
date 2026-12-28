@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Transform and export a small georeferenced MSDIS Arch-area QA image.
+"""Transform and export a small georeferenced MSDIS downtown QA image.
 
 Project EPSG:6344 coordinates are first converted to NAD83(2011) geographic
 coordinates with a verified inverse UTM operation, then transformed to
@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -33,8 +34,10 @@ USER_AGENT = "STL-3D-Explorer-Research/1.0 (open geospatial QA)"
 PROJECT_CRS = "EPSG:6344"
 PROJECT_GEOGRAPHIC_CRS = "EPSG:6318"
 IMAGE_CRS = "EPSG:26915"
-CENTER_EASTING = 745052.345
-CENTER_NORTHING = 4278828.094
+DEFAULT_CENTER_EASTING = 745052.345
+DEFAULT_CENTER_NORTHING = 4278828.094
+DEFAULT_CENTER_LABEL = "NGS JC0188 Gateway Arch headwall mark"
+DEFAULT_SAMPLE_NAME = "arch"
 SAMPLE_SIZE_METERS = 512.0
 EXPECTED_GSD_METERS = 0.15
 MAX_IMAGE_BYTES = 100_000_000
@@ -79,17 +82,20 @@ def _download_bytes(url: str, limit: int = MAX_IMAGE_BYTES, timeout: int = 120) 
     return data, content_type
 
 
-def project_sample_corners(half_size_meters: float = SAMPLE_SIZE_METERS / 2) -> dict:
-    if half_size_meters <= 0 or half_size_meters > 1000:
-        raise ValueError("Sample half-size must be in (0, 1000] metres.")
-    x0, y0 = CENTER_EASTING, CENTER_NORTHING
+def project_sample_corners(
+    center_easting: float = DEFAULT_CENTER_EASTING,
+    center_northing: float = DEFAULT_CENTER_NORTHING,
+    sample_size_meters: float = SAMPLE_SIZE_METERS,
+) -> dict:
+    if sample_size_meters <= 0 or sample_size_meters > 2000:
+        raise ValueError("Sample size must be in (0, 2000] metres.")
+    half_size_meters = sample_size_meters / 2.0
     return {
-        "SW": (x0 - half_size_meters, y0 - half_size_meters),
-        "SE": (x0 + half_size_meters, y0 - half_size_meters),
-        "NE": (x0 + half_size_meters, y0 + half_size_meters),
-        "NW": (x0 - half_size_meters, y0 + half_size_meters),
+        "SW": (center_easting - half_size_meters, center_northing - half_size_meters),
+        "SE": (center_easting + half_size_meters, center_northing - half_size_meters),
+        "NE": (center_easting + half_size_meters, center_northing + half_size_meters),
+        "NW": (center_easting - half_size_meters, center_northing + half_size_meters),
     }
-
 
 def _verified_project_to_geographic_transform():
     try:
@@ -165,14 +171,19 @@ def query_ncat_project_corner(name: str, easting: float, northing: float, transf
     }
 
 
-def transform_sample_bbox() -> dict:
+def transform_sample_bbox(
+    center_easting: float = DEFAULT_CENTER_EASTING,
+    center_northing: float = DEFAULT_CENTER_NORTHING,
+    center_label: str = DEFAULT_CENTER_LABEL,
+    sample_size_meters: float = SAMPLE_SIZE_METERS,
+) -> dict:
     transformer, operation = _verified_project_to_geographic_transform()
-    corners = project_sample_corners()
+    corners = project_sample_corners(center_easting, center_northing, sample_size_meters)
     transformed = [
         query_ncat_project_corner(name, easting, northing, transformer)
         for name, (easting, northing) in corners.items()
     ]
-    center_transform = query_ncat_project_corner("CENTER", CENTER_EASTING, CENTER_NORTHING, transformer)
+    center_transform = query_ncat_project_corner("CENTER", center_easting, center_northing, transformer)
     all_transforms = transformed + [center_transform]
     eastings = [item["imageCoordinateEPSG26915"]["easting"] for item in transformed]
     northings = [item["imageCoordinateEPSG26915"]["northing"] for item in transformed]
@@ -186,16 +197,17 @@ def transform_sample_bbox() -> dict:
     ]
     bbox_width = bbox[2] - bbox[0]
     bbox_height = bbox[3] - bbox[1]
-    if abs(bbox_width - SAMPLE_SIZE_METERS) > 1.0 or abs(bbox_height - SAMPLE_SIZE_METERS) > 1.0:
+    if abs(bbox_width - sample_size_meters) > 1.0 or abs(bbox_height - sample_size_meters) > 1.0:
         raise ValueError("NCAT-transformed sample bbox dimensions are unexpectedly distorted.")
     return {
         "projectCenter": {
-            "easting": CENTER_EASTING,
-            "northing": CENTER_NORTHING,
+            "easting": center_easting,
+            "northing": center_northing,
             "crs": PROJECT_CRS,
-            "reference": "NGS JC0188 Arch subway headwall mark; used only as a QA sample center, not the approved world origin.",
+            "label": center_label,
+            "reference": "Locator only; not the approved game world origin or an accuracy control for this image export.",
         },
-        "sampleSizeMeters": SAMPLE_SIZE_METERS,
+        "sampleSizeMeters": sample_size_meters,
         "projectBbox": {
             "crs": PROJECT_CRS,
             "xmin": corners["SW"][0],
@@ -223,7 +235,6 @@ def transform_sample_bbox() -> dict:
         "maximumReportedNcatHorizontalErrorMeters": max(local_errors),
         "transformedBboxDimensionsMeters": {"width": bbox_width, "height": bbox_height},
     }
-
 
 def identify_mosaic_catalog_items(point_name: str, point_coordinate: dict) -> dict:
     geometry = {
@@ -312,7 +323,7 @@ def _write_world_file(image_path: Path, extent: dict, width: int, height: int, p
         "spatialReference": IMAGE_CRS,
     }
 
-def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
+def export_image_sample(bbox_result: dict, output_dir: Path, sample_name: str = DEFAULT_SAMPLE_NAME) -> dict:
     metadata_url = IMAGE_SERVICE_URL + "?f=pjson"
     service_metadata = _request_json(metadata_url)
     service_sr = service_metadata.get("spatialReference", {})
@@ -379,7 +390,7 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     if not image_bytes.startswith(b"\xff\xd8\xff"):
         raise ValueError("MSDIS export did not return an RGB JPEG image (Content-Type={!r}).".format(content_type))
     output_dir.mkdir(parents=True, exist_ok=True)
-    image_path = output_dir / "msdis-arch-qa-sample.jpg"
+    image_path = output_dir / "msdis-{}-qa-sample.jpg".format(sample_name)
     image_path.write_bytes(image_bytes)
     returned_extent = export_metadata.get("extent") or {
         "xmin": bbox["xmin"], "ymin": bbox["ymin"], "xmax": bbox["xmax"], "ymax": bbox["ymax"]
@@ -429,13 +440,23 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     return summary
 
 
-def run_export(output_dir: Path) -> dict:
-    bbox_result = transform_sample_bbox()
-    image_result = export_image_sample(bbox_result, output_dir)
+def run_export(
+    output_dir: Path,
+    center_easting: float = DEFAULT_CENTER_EASTING,
+    center_northing: float = DEFAULT_CENTER_NORTHING,
+    center_label: str = DEFAULT_CENTER_LABEL,
+    sample_size_meters: float = SAMPLE_SIZE_METERS,
+    sample_name: str = DEFAULT_SAMPLE_NAME,
+) -> dict:
+    bbox_result = transform_sample_bbox(
+        center_easting, center_northing, center_label, sample_size_meters
+    )
+    image_result = export_image_sample(bbox_result, output_dir, sample_name)
     report = {
         "schemaVersion": 1,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "provider": "MSDIS Missouri Statewide Aerial Imagery Collection",
+        "sampleName": sample_name,
         "acquisitionDateForArchDowntownAOI": "2024-02-23",
         "sourceAccuracyContext": {
             "statewideNssdaAccuracy95Meters": 0.5390397769722253,
@@ -445,7 +466,7 @@ def run_export(output_dir: Path) -> dict:
         "coordinateTransformation": bbox_result,
         "export": image_result,
         "interpretation": [
-            "The 512 m square is centered on NGS mark JC0188 for a reproducible image-export test; this is not the approved game world origin.",
+            "The {} m square is centered on {}; this is a reproducible QA locator, not the approved game world origin.".format(sample_size_meters, center_label),
             "The image is a QA visual reference, not a survey control dataset or a source of 3D heights.",
             "The ImageServer high-resolution primary imagery catalog was checked at all four sample corners and the center; the export uses the service's default mosaic behavior across tile boundaries.",
             "The source imagery is RGBN; the JPEG deliberately preserves RGB only and does not mislabel NIR as alpha.",
@@ -453,7 +474,7 @@ def run_export(output_dir: Path) -> dict:
         ],
     }
     output_dir.mkdir(parents=True, exist_ok=True)
-    report_path = output_dir / "msdis-arch-qa-sample.json"
+    report_path = output_dir / "msdis-{}-qa-sample.json".format(sample_name)
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({
         "report": str(report_path),
@@ -462,6 +483,7 @@ def run_export(output_dir: Path) -> dict:
         "ncatErrorMeters": {
             "latitude": bbox_result["maximumReportedNcatLatitudeErrorMeters"],
             "longitude": bbox_result["maximumReportedNcatLongitudeErrorMeters"],
+            "horizontal": bbox_result["maximumReportedNcatHorizontalErrorMeters"],
         },
     }, indent=2))
     return report
@@ -470,10 +492,24 @@ def run_export(output_dir: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/msdis-arch-qa"))
+    parser.add_argument("--sample-name", default=DEFAULT_SAMPLE_NAME)
+    parser.add_argument("--center-east", type=float, default=DEFAULT_CENTER_EASTING)
+    parser.add_argument("--center-north", type=float, default=DEFAULT_CENTER_NORTHING)
+    parser.add_argument("--center-label", default=DEFAULT_CENTER_LABEL)
+    parser.add_argument("--sample-size", type=float, default=SAMPLE_SIZE_METERS)
     args = parser.parse_args()
-    run_export(args.output_dir)
+    sample_name = re.sub(r"[^a-z0-9-]+", "-", args.sample_name.lower()).strip("-")
+    if not sample_name:
+        parser.error("--sample-name must contain at least one alphanumeric character.")
+    run_export(
+        args.output_dir,
+        args.center_east,
+        args.center_north,
+        args.center_label,
+        args.sample_size,
+        sample_name,
+    )
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

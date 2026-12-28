@@ -14,8 +14,8 @@ class FakeTransformer:
     definition = "proj=noop"
 
     def transform(self, easting, northing):
-        return (-90.18 + (easting - export.CENTER_EASTING) / 100000.0,
-                38.62 + (northing - export.CENTER_NORTHING) / 100000.0)
+        return (-90.18 + (easting - export.DEFAULT_CENTER_EASTING) / 100000.0,
+                38.62 + (northing - export.DEFAULT_CENTER_NORTHING) / 100000.0)
 
 
 class MsdisQaExportTests(unittest.TestCase):
@@ -25,6 +25,11 @@ class MsdisQaExportTests(unittest.TestCase):
         self.assertEqual(corners["NE"], (745308.345, 4279084.094))
         self.assertEqual(corners["SE"][0] - corners["SW"][0], 512.0)
         self.assertEqual(corners["NW"][1] - corners["SW"][1], 512.0)
+
+    def test_project_sample_corners_supports_old_courthouse_locator(self):
+        corners = export.project_sample_corners(744682.340, 4278988.444, 512.0)
+        self.assertEqual(corners["SW"], (744426.340, 4278732.444))
+        self.assertEqual(corners["NE"], (744938.340, 4279244.444))
 
     def test_ncat_corner_query_uses_nad83_2011_to_nad83_1986(self):
         response = {
