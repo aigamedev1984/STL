@@ -238,3 +238,25 @@ The pinned Overture Maps release `2026-12-16.0` (schema `v2.1.0`, official Pytho
 **Interpretation:** Overture is useful for footprint coverage, semantics, provenance, and some height/floor tags. It is not a complete height source: two-thirds of the building features have no explicit height, and roof-height coverage is negligible on parent buildings. Building-part heights are more complete, but the values must be checked against geometry and known landmark dimensions before use. The building height distribution includes a minimum positive value of 0.0272 m and a maximum of 192 m; these are flagged for per-feature review, not accepted as correct by default. The 192 m value is dimensionally consistent with the Gateway Arch's published height, but spatial geometry confirmation is still required before identifying it as the Arch.
 
 The report is retained as a 30-day GitHub Actions artifact. The research script is being extended to preserve each feature's bbox, source list, and suspicious-value flags so the tall/short outliers can be checked spatially without committing raw geometries.
+
+
+### Overture per-feature review and Gateway Arch match
+
+A second opt-in query preserved per-feature bboxes, source records, and attribute values for all 503 AOI features (437 buildings and 66 building parts), without retaining raw geometry in the repository. All 503 have geometry and bbox; there are no duplicate IDs. Every one of the 66 building parts links to a parent building in the same AOI query.
+
+The strongest finding is the Gateway Arch:
+- Overture parent feature ID `a185e8da-ec77-4bbb-bb7e-55b882691d51`, sourced from OSM relation `r12813920@11`.
+- Parent height: 192 m; bbox: approximately 74.41 m east-west × 187.59 m north-south.
+- The bbox location and north-south span, together with the 192 m tagged height, strongly match the Gateway Arch and the NPS-published 630 ft / 192 m height.
+- It has 32 linked OSM building parts, all with explicit heights (82.5–192 m).
+- The parent feature's `num_floors=63` is semantically invalid for the Arch and is explicitly rejected as a geometry input.
+
+Flagged anomalies:
+- One Microsoft ML Buildings feature reports height 0.0272 m. It has no OSM source record or confidence value and is rejected as a usable building height.
+- One religious building feature reports total height 8.50 m and roof height 13 m. It is quarantined pending source/geometry reconciliation.
+- One parent building is the sole feature above 150 m; it is the Arch. Its 63-floor attribute accounts for the sole parent-building floor count above 50.
+- Twenty-four building parts exceed 150 m; these are primarily segments of the Arch's 32-part decomposition and should not be interpreted as 24 separate tall buildings.
+
+**Source decision:** Overture is useful for footprint coverage, semantics, part relationships, source provenance, and selected explicit heights after validation. It is not a complete height truth layer: only 32.0% of parent buildings have explicit heights, and source quality varies. Fill missing heights from independently validated lidar derivation or labeled estimates; never silently substitute.
+
+The compact reviewed summary and provenance are committed at `research/results/overture-2026-12-16-arch-downtown-summary.json`. The full feature-level report remains in the 30-day GitHub Actions artifact.
