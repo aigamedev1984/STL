@@ -122,7 +122,7 @@ def project_aoi_bounds(aoi_path: Path, source_epsg: int = 4326, target_epsg: int
 
 def inspect_tile_header(tile_number: int) -> dict:
     url = tile_url(tile_number)
-    first = fetch_range(url, 0, 16_384, timeout_seconds=25)
+    first = fetch_range(url, 0, 16_384, timeout_seconds=10, max_attempts=2)
     header = parse_las_header(first["data"])
     # LAS VLRs can extend beyond the first 16 KiB. Re-read a larger header
     # window only when the parser reports a truncated VLR.
