@@ -239,12 +239,17 @@ def download_station_documents(
 ) -> list[dict[str, Any]]:
     """Download only nearby candidate station sheets into the ephemeral CI artifact."""
     documents: dict[str, dict[str, str]] = {}
+    existing_ngs_urls: dict[str, str] = {}
     for feature in features:
         pid = str(feature.get("pid") or "").strip().upper()
-        if feature.get("horizontal_order") in ("1", "NET") or pid == "JC0188":
-            url = feature.get("station_details_url")
-            if isinstance(url, str) and url.strip():
-                documents.setdefault(url, {"pid": pid, "source": "missouri_grs"})
+        url = feature.get("station_details_url")
+        if isinstance(url, str) and url.strip():
+            host = urlparse(url).hostname
+            if host in {"www.ngs.noaa.gov", "geodesy.noaa.gov"}:
+                existing_ngs_urls.setdefault(pid, url)
+            if feature.get("horizontal_order") in ("1", "NET") or pid == "JC0188":
+                source = "noaa_ngs" if host in {"www.ngs.noaa.gov", "geodesy.noaa.gov"} else "missouri_grs"
+                documents.setdefault(url, {"pid": pid, "source": source})
     ngs_candidates = []
     for record in [*ngs_records, *radial_records]:
         pid = str(record.get("pid") or "").strip().upper()
@@ -254,7 +259,7 @@ def download_station_documents(
             if pid and len(pid) == 6:
                 ngs_candidates.append(pid)
     for pid in sorted(set(ngs_candidates)):
-        url = f"https://geodesy.noaa.gov/cgi-bin/ds_mark.prl?PidBox={pid}.pdf"
+        url = existing_ngs_urls.get(pid) or f"https://geodesy.noaa.gov/cgi-bin/ds_mark.prl?PidBox={pid}.pdf"
         documents.setdefault(url, {"pid": pid, "source": "noaa_ngs"})
 
     output_dir.mkdir(parents=True, exist_ok=True)
