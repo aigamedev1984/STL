@@ -9,7 +9,7 @@ function assetPath(asset:MapAssetDescriptor,label:string):string {
  if(!/^[0-9a-f]{64}$/.test(asset.sha256)||!Number.isSafeInteger(asset.bytes)||asset.bytes<=0) throw new Error("Invalid local map "+label+" integrity metadata.");
  return "./data/"+asset.file;
 }
-async function sha256(bytes:Uint8Array):Promise<string> { const digest=await crypto.subtle.digest("SHA-256",bytes); return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join(""); }
+async function sha256(bytes:Uint8Array):Promise<string> { const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer; const digest=await crypto.subtle.digest("SHA-256",buffer); return Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join(""); }
 async function fetchVerified(asset:MapAssetDescriptor,label:string):Promise<Uint8Array> {
  const response=await fetch(assetPath(asset,label),{cache:"force-cache"});
  if(!response.ok) throw new Error("Local map "+label+" request failed: HTTP "+response.status);
