@@ -149,6 +149,65 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
         part_parent_candidate = result["osmBuildingPartsMissingFromOvertureSourceRecords"][0]["nearestOvertureParentBuildingCandidates"][0]
         self.assertEqual(part_parent_candidate["featureId"], "parent-feature")
 
+    def test_build_osm_parent_relation_query_validates_focus_way_ids(self):
+        query = qa.build_osm_parent_relation_query((123, 456))
+        self.assertIn("way(id:123,456)->.focusWays;", query)
+        self.assertIn("rel(bw.focusWays)->.parentRelations;", query)
+        with self.assertRaises(ValueError):
+            qa.build_osm_parent_relation_query(())
+        with self.assertRaises(ValueError):
+            qa.build_osm_parent_relation_query((123, 123))
+        with self.assertRaises(ValueError):
+            qa.build_osm_parent_relation_query((0,))
+
+    def test_summarize_osm_parent_relations_reports_exact_membership_and_roles(self):
+        payload = {
+            "osm3s": {"timestamp_osm_base": "2026-12-28T15:00:00Z"},
+            "elements": [
+                {
+                    "type": "way", "id": 1349287640, "version": 3,
+                    "timestamp": "2025-01-18T20:23:54Z",
+                    "tags": {"building": "residential", "building:levels": "2"},
+                },
+                {
+                    "type": "relation", "id": 900, "version": 2,
+                    "timestamp": "2025-02-26T05:37:17Z",
+                    "tags": {"type": "building", "building": "yes", "name": "Tower Complex"},
+                    "members": [
+                        {"type": "way", "ref": 1349287640, "role": "outline"},
+                        {"type": "way", "ref": 313319770, "role": "part"},
+                    ],
+                },
+                {
+                    "type": "relation", "id": 901, "version": 1,
+                    "timestamp": "2024-11-02T02:55:19Z",
+                    "tags": {"type": "building", "name": "Hilton"},
+                    "members": [
+                        {"type": "way", "ref": 481119267, "role": "part"},
+                        {"type": "way", "ref": 108704211, "role": "outline"},
+                    ],
+                },
+            ],
+        }
+        result = qa.summarize_osm_parent_relations(payload, "https://overpass.test/api", (1349287640, 313319770, 481119267))
+        self.assertTrue(result["querySucceeded"])
+        self.assertEqual(result["relationCount"], 2)
+        self.assertEqual(result["osmTimestamp"], "2026-12-28T15:00:00Z")
+        self.assertEqual(result["focusWaysReturned"]["1349287640"]["tags"]["building"], "residential")
+        self.assertEqual(result["focusWayParentRelations"]["1349287640"][0]["relationId"], 900)
+        self.assertEqual(result["focusWayParentRelations"]["1349287640"][0]["memberRole"], "outline")
+        self.assertEqual(result["focusWayParentRelations"]["313319770"][0]["memberRole"], "part")
+        self.assertEqual(result["focusWayParentRelations"]["481119267"][0]["relationId"], 901)
+        self.assertEqual(result["parentRelations"][0]["tags"]["type"], "building")
+
+    def test_query_osm_parent_relations_fails_closed_with_diagnostic(self):
+        with patch.object(qa, "fetch_overpass", side_effect=RuntimeError("Overpass unavailable")):
+            result = qa.query_osm_parent_relations((123,))
+        self.assertFalse(result["querySucceeded"])
+        self.assertEqual(result["focusWayIds"], [123])
+        self.assertIn("Overpass unavailable", result["error"])
+        self.assertEqual(result["focusWayParentRelations"]["123"], [])
+
     def test_project_uses_shapely_transform_with_xy_callback(self):
         class FakeTransformer:
             def transform(self, x, y):
