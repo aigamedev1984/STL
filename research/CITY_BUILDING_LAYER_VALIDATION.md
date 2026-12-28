@@ -76,3 +76,18 @@ This suggests a potentially useful height attribute for a subset, but it is not 
 The first report is aggregate-only. It contains no feature IDs, addresses, raw feature records, or source geometries. Artifact: GitHub Actions run 52359675951, artifact 18077826045 (30-day retention). Its SHA-256 is `ad25b0761584af91d9258fca57ef8c05aa10da0202447962ecc3d1379552cb9a`.
 
 **Current result:** promising candidate for geometry-matched height enrichment, not an approved production height source. Next: spatially match the 177 CityWorks footprints to the pinned Overture snapshot, quantify one-to-one/ambiguous/unmatched matches, and compare candidate height scales only as a diagnostic. Do not treat agreement with Overture as independent validation where source lineage overlaps.
+
+## Spatial correspondence result — pinned Overture 2026-12-16.0
+
+A second live, aggregate-only run compared the CityWorks layer against the pinned Overture parent-building snapshot in EPSG:6344. The City layer returned 167 `Existing` polygons; 158 have a non-null BLDGHEIGHT attribute (94.6% of this layer's existing records). This is not citywide coverage.
+
+At an intersection-over-union threshold of 0.50:
+- 124 of 167 CityWorks existing polygons matched one-to-one to Overture parents.
+- 43 CityWorks existing polygons had no candidate at or above the threshold.
+- 124 of 437 Overture parent polygons had a CityWorks candidate; 313 had none.
+- No ambiguous CityWorks polygons were found at this threshold.
+- Median IoU among one-to-one matches was 0.813 (p90 0.931).
+
+For 46 one-to-one pairs with IoU at least 0.80 and positive height values in both sources, the City raw-height / Overture-metre ratio had median 5.585, p10 1.0? and p90 10.992, spanning 0.381–32.528. This spread is not consistent with a safe universal unit conversion. Overture has mixed lineage and may share OSM sources; this is a scale diagnostic, not independent validation.
+
+The exact number of matched CityWorks buildings with a non-null BLDGHEIGHT is now reported separately by the matcher. Do not treat a geometry match as proof of height semantics or positional accuracy. City units, ground/eave/ridge reference, vertical datum, acquisition method, accuracy, and lineage remain unresolved. No City height is production eligible.
