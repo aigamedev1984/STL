@@ -272,3 +272,5 @@ The script deletes each source LAZ file after inspection and uploads only the co
 
 
 The first main-branch attempt exposed a dependency-resolution conflict: laspy 2.7.0 requires `lazrs>=0.8.0,<0.9.0`, so lazrs 0.9.0 cannot be paired with it. The research pin is corrected to lazrs 0.8.2. Pull-request CI now installs and imports the isolated research dependencies and runs `pip check`, so a mismatch is caught before merge. No LAZ point data were processed in the failed attempt.
+
+The compatible package versions installed successfully in CI, but the initial `pip check` ran against the runner's system Python and reported an unrelated pre-existing `python-debian` / `charset-normalizer` package inconsistency. The dependency validation now uses a dedicated virtual environment so it checks only the project's pinned research dependencies.
