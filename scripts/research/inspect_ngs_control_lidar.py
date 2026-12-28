@@ -90,6 +90,7 @@ def select_tiles_for_controls(vpc_tiles: list[dict], inventory_tiles: list[dict]
                 "id": tile_id,
                 "url": vpc_tile["dataUrl"],
                 "expectedBytes": int(inventory["downloadBytes"]),
+                "expectedPointCount": int(inventory["pointCount"]),
                 "expectedSha256": inventory["sha256"],
                 "controlPids": sorted(intersects),
             }
@@ -254,9 +255,14 @@ def inspect_controls(
                 "bytes": download["bytes"],
                 "sha256": download["sha256"],
                 "httpStatus": download["httpStatus"],
+                "pointCount": tile["expectedPointCount"],
                 "controlPids": tile["controlPids"],
             })
             with laspy.open(local_path) as reader:
+                if str(reader.header.version) != "1.4" or int(reader.header.point_format.id) != 6:
+                    raise ValueError("Tile {} is not LAS 1.4 point format 6".format(tile["id"]))
+                if int(reader.header.point_count) != tile["expectedPointCount"]:
+                    raise ValueError("Tile {} point count differs from the validated inventory".format(tile["id"]))
                 header_crs = reader.header.parse_crs()
                 if header_crs is None:
                     raise ValueError("Tile {} has no parseable CRS".format(tile["id"]))
