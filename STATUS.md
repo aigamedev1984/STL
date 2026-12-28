@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current stage:** Stage 1 — Downtown Feasibility Laboratory  
-**Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source's CRS, vertical accuracy, independent NVA sampling, and 3DEP program terms. The pinned Overture Buildings AOI query is complete; local height quality and horizontal/geometric QA, source comparison, and format/performance experiments remain.  
+**Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source's CRS, vertical accuracy, independent NVA sampling, and 3DEP program terms. The pinned Overture Buildings AOI query and four-tile LAZ point inventory are complete. Source classification reveals no LAS class 6 building points; footprint-constrained analysis of unclassified returns is the next building-height experiment. Horizontal/geometric QA, source comparison, and format/performance experiments remain.  
 **Implementation state:** No game runtime, city geometry, or production baking pipeline has been implemented. Only research tooling and project documentation exist.
 
 ## Approved product baseline
@@ -58,7 +58,8 @@
 - [x] Inspect all Overture features flagged for extreme height/floor/roof values and preserve bbox/source metadata. The 192 m OSM-tagged feature is spatially matched to the Gateway Arch (32 linked building parts); its 63-floor tag is rejected. A 0.027 m Microsoft ML height is rejected; one conflicting roof-height value is quarantined.
 - [ ] Compare raw OSM building coverage against Overture's conflated buildings for the same AOI.
 - [ ] Define and version the reproducible Arch/downtown AOI and source inventory before baking.
-- [ ] Run the new isolated chunked LAZ inventory against all four AOI tiles; inspect classifications, point density, return distributions, ground/building separation, and tile-edge consistency. The script and pinned research dependencies are added; no source LAZ files are committed.
+- [x] Run the isolated chunked LAZ inventory against all four AOI tiles; 24,282,616 points decoded successfully in one-million-point chunks, with download checksums and VPC/header bounds validated. Ground points (class 2) are present in all tiles, but no building points (class 6) occur. Class 17 is bridge deck, not building. See `research/results/usgs-2017-lidar-point-inventory-summary.json`.
+- [ ] Test footprint-constrained extraction from class 1 unclassified returns above the class 2 ground surface. Exclude water, rail, bridge decks, noise, and overlap duplicates; validate selected building roofs and landmark heights before adopting the method.
 - [ ] Benchmark OGC 3D Tiles/glTF against a custom documented tile format using the same sample content.
 - [ ] Benchmark 256 m, 512 m, and hierarchical tile strategies; do not commit to a production tile size before measurements.
 - [ ] Establish measured browser load, memory, rendering, and streaming results before committing to production architecture.
@@ -71,13 +72,14 @@
 - `research/results/usgs-2017-aoi-laz-header-inspections.json`
 - `research/results/usgs-2017-accuracy-report-summary.json`
 - `research/results/usgs-2017-source-terms-summary.json`
+- `research/results/usgs-2017-lidar-point-inventory-summary.json`
 - Overture 2026-12-16.0 AOI feature inventory is preserved in the main-branch workflow artifact; compact metrics, the Gateway Arch match, outlier decisions, and provenance are in `research/results/overture-2026-12-16-arch-downtown-summary.json`.
 - Main-branch GitHub Actions artifacts preserve the full source inventory and parsed report output for 30 days; compact evidence summaries are committed in the repository.
 
 ## Stage 1 tooling
 - Routine CI runs the standard-library unit suite and the live WESM preflight query.
 - Full LAS-header and accuracy/checkpoint inspections are opt-in through merge-title refresh tokens to avoid redundant public-source downloads and rate limits.
-- Latest verified research suite: 40 unit tests passed in the per-feature audit PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts. Per-feature bbox/provenance review identifies the 192 m Gateway Arch feature and rejects/quarantines flagged height anomalies. The isolated LAZ point inventory script is added. Its first main-branch attempt exposed an incompatible lazrs pin before any point data were read. The fix is merged: laspy 2.7.0 + lazrs 0.8.2 + pyproj 3.8.0 now install cleanly in a dedicated virtual environment, `pip check` passes, and all 43 tests pass. The four-tile point inventory is ready to rerun. The push path filter now includes STATUS.md so this documented refresh request triggers the opt-in main-branch job.
+- Latest verified research suite before this PR: 43 tests passed. The opt-in main-branch LAZ run (52208246101) decoded all 24,282,616 points across four tiles; each download matched the VPC byte count and SHA-256 was recorded, decoded point counts matched VPC, and LAS bounds matched VPC within 5 cm. The combined classification is 63.242% unclassified (class 1), 30.940% ground (class 2), 2.150% water (class 9), 3.569% bridge deck (class 17), 0.059% low-point noise (class 7), and 0.039% rail (class 10). No class 6 building points were present. The new compact summary is committed. The inspector now records the actual installed laspy/lazrs/pyproj versions and names the LAS classes instead of hard-coding an incorrect lazrs version string.
 
 ## Current blockers / risks
 - Horizontal accuracy is not numerically quantified by the 2017 report; independent geometric QA remains.
@@ -85,9 +87,10 @@
 - The 2012 fallback has unresolved vertical datum metadata and is not approved.
 - City Assessor redistribution requires written permission.
 - Overture AOI coverage is verified, but only 32.0% of parent building features have explicit heights; the remaining buildings require lidar-derived or clearly labeled estimates. The identified Microsoft sub-metre height is rejected and the roof-height conflict quarantined.
+- The 2017 downtown LAZ tiles contain no class 6 building points. Class 1 returns are unclassified and cannot be assumed to be buildings; footprint-constrained extraction and QA are required before deriving heights.
 - OSM raw coverage has not yet been compared against Overture's conflated Buildings layer.
 - Tile format and dimensions remain experimental.
 - Cloudflare Pages preview and real-GPU performance are not yet validated.
 
 ## Next action
-Continue Stage 1 with horizontal/geometric QA and the isolated four-tile data experiment. Compare the candidate tile formats and dimensions on identical content. Do not start production city-data baking or runtime implementation until the feasibility measurements and remaining source gates are documented.
+Continue Stage 1 with footprint-constrained analysis of unclassified LiDAR returns, independent horizontal/geometric QA, and raw OSM-versus-Overture comparison. Compare candidate tile formats and dimensions on identical content. Do not start production city-data baking or runtime implementation until the feasibility measurements and remaining source gates are documented.
