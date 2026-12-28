@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.research.query_ngs_control import build_report, datasheet_url, ncat_transform_url, normalize_records, pid_query_url, records_from_payload, select_datasheet_pids
+from scripts.research.query_ngs_control import build_report, datasheet_url, ncat_transform_url, normalize_ncat_input_datum, normalize_records, pid_query_url, records_from_payload, select_datasheet_pids
 
 
 class NgsControlInventoryTests(unittest.TestCase):
@@ -32,6 +32,20 @@ class NgsControlInventoryTests(unittest.TestCase):
         self.assertIn("pid=JC0188%2CJC0191", url)
         with self.assertRaises(ValueError):
             pid_query_url([])
+
+    def test_missouri_1997_realization_maps_to_ncat_harn_frame(self):
+        self.assertEqual(
+            normalize_ncat_input_datum("NAD 83(1997)", "MO,C OF ST LOUIS"),
+            "nad83(harn)",
+        )
+        self.assertEqual(
+            normalize_ncat_input_datum("NAD 83(1986)", "MO,C OF ST LOUIS"),
+            "nad83(1986)",
+        )
+        self.assertEqual(
+            normalize_ncat_input_datum("NAD 83(1997)", "AR,WASHINGTON"),
+            "nad83(1997)",
+        )
 
     def test_ncat_transform_url_uses_explicit_frames_and_utm_zone(self):
         url = ncat_transform_url(38.6, -90.2, "NAD 83(1997)")
