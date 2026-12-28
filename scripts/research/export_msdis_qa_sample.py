@@ -134,11 +134,16 @@ def query_ncat_project_corner(name: str, easting: float, northing: float, transf
         utm_zone=15,
     )
     response = _request_json(url)
+    source_datum = str(response.get("srcDatum", "")).upper()
     destination_datum = str(response.get("destDatum", "")).upper()
+    if "2011" not in source_datum:
+        raise ValueError("NCAT did not use NAD83(2011) input: {!r}".format(source_datum))
     if "1986" not in destination_datum:
         raise ValueError("NCAT did not return NAD83(1986): {!r}".format(destination_datum))
     if "15" not in str(response.get("utmZone", "")):
         raise ValueError("NCAT did not return UTM zone 15.")
+    if str(response.get("nadconVersion", "")) != "5.0":
+        raise ValueError("NCAT did not report NADCON 5.0: {!r}".format(response.get("nadconVersion")))
     return {
         "name": name,
         "projectCoordinateEPSG6344": {"easting": easting, "northing": northing},
@@ -170,6 +175,17 @@ def transform_sample_bbox() -> dict:
     eastings = [item["imageCoordinateEPSG26915"]["easting"] for item in transformed]
     northings = [item["imageCoordinateEPSG26915"]["northing"] for item in transformed]
     bbox = [min(eastings), min(northings), max(eastings), max(northings)]
+    local_errors = [
+        math.hypot(
+            _number(item["ncat"]["latitudeLocalErrorMeters"], "sigLat_m"),
+            _number(item["ncat"]["longitudeLocalErrorMeters"], "sigLon_m"),
+        )
+        for item in transformed
+    ]
+    bbox_width = bbox[2] - bbox[0]
+    bbox_height = bbox[3] - bbox[1]
+    if abs(bbox_width - SAMPLE_SIZE_METERS) > 1.0 or abs(bbox_height - SAMPLE_SIZE_METERS) > 1.0:
+        raise ValueError("NCAT-transformed sample bbox dimensions are unexpectedly distorted.")
     return {
         "projectCenter": {
             "easting": CENTER_EASTING,
@@ -200,6 +216,8 @@ def transform_sample_bbox() -> dict:
         "maximumReportedNcatLongitudeErrorMeters": max(
             _number(item["ncat"]["longitudeLocalErrorMeters"], "sigLon_m") for item in transformed
         ),
+        "maximumReportedNcatHorizontalErrorMeters": max(local_errors),
+        "transformedBboxDimensionsMeters": {"width": bbox_width, "height": bbox_height},
     }
 
 
@@ -216,6 +234,8 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     pixel_size_y = abs(float(service_metadata.get("pixelSizeY") or EXPECTED_GSD_METERS))
     if not (0 < pixel_size_x <= 1 and 0 < pixel_size_y <= 1):
         raise ValueError("Unexpected ImageServer pixel size.")
+    if abs(pixel_size_x - EXPECTED_GSD_METERS) > 0.02 or abs(pixel_size_y - EXPECTED_GSD_METERS) > 0.02:
+        raise ValueError("ImageServer source GSD differs materially from the documented 0.15 m pixel size.")
     bbox = bbox_result["imageBbox"]
     width_m = bbox["xmax"] - bbox["xmin"]
     height_m = bbox["ymax"] - bbox["ymin"]
@@ -237,6 +257,10 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     }
     export_url = IMAGE_SERVICE_URL + "/exportImage?" + urlencode(params)
     export_metadata = _request_json(export_url)
+    returned_pixel_size = export_metadata.get("pixelSize") or {}
+    if returned_pixel_size:
+        if float(returned_pixel_size.get("x", 0)) > 0.20 or float(returned_pixel_size.get("y", 0)) > 0.20:
+            raise ValueError("Returned image pixel size is coarser than the 0.20 m QA limit.")
     href = export_metadata.get("href") or export_metadata.get("url") or export_metadata.get("imageUrl")
     if href:
         image_url = urljoin(IMAGE_SERVICE_URL + "/", href)
