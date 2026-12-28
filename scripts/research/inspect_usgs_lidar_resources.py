@@ -256,7 +256,7 @@ def geometry_bbox(geometry: dict) -> dict | None:
 
 
 def epsg_codes_from_wkt(wkt: str) -> list[str]:
-    return sorted(set(re.findall(r'AUTHORITY\\["EPSG","(\\d+)"\\]', wkt or "")))
+    return sorted(set(re.findall(r'AUTHORITY\["EPSG","(\d+)"\]', wkt or "")))
 
 
 def head_file(url: str) -> dict:
