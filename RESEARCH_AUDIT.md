@@ -276,3 +276,5 @@ The first main-branch attempt exposed a dependency-resolution conflict: laspy 2.
 The compatible package versions installed successfully in CI, but the initial `pip check` ran against the runner's system Python and reported an unrelated pre-existing `python-debian` / `charset-normalizer` package inconsistency. The dependency validation now uses a dedicated virtual environment so it checks only the project's pinned research dependencies.
 
 The corrected research dependency set (`laspy 2.7.0`, `lazrs 0.8.2`, `pyproj 3.8.0`) installed successfully in a clean virtual environment; `pip check` found no broken requirements and the package import/version check passed. The PR suite also passed all 43 tests. The four-tile point inventory has not yet been run; this follow-up merge triggers the live source processing.
+
+The first corrected refresh request did not start because the workflow's push path filter did not include the documentation-only trigger commit. The filter now includes `STATUS.md`; the next merge title token will start the opt-in LAZ point inventory.
