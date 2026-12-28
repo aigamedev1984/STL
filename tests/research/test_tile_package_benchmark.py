@@ -44,6 +44,14 @@ class TilePackageBenchmarkTests(unittest.TestCase):
         a={"source_snapshot_sha256":"a","feature_count":1,"candidate":"a","scenarios":[]}
         b={"source_snapshot_sha256":"b","feature_count":1,"candidate":"b","scenarios":[]}
         with self.assertRaisesRegex(ValueError,"different source snapshots"): compare_reports(a,b)
+    def test_compare_rejects_different_feature_ids_with_same_count(self):
+        a={"source_snapshot_sha256":"a","feature_count":1,"feature_id_sha256":"x","candidate":"ogc-3d-tiles","scenarios":[]}
+        b={"source_snapshot_sha256":"a","feature_count":1,"feature_id_sha256":"y","candidate":"custom-index","scenarios":[]}
+        with self.assertRaisesRegex(ValueError,"different feature ID sets"): compare_reports(a,b)
+    def test_compare_rejects_different_scenario_bounds(self):
+        a={"source_snapshot_sha256":"a","feature_count":1,"feature_id_sha256":"x","candidate":"ogc-3d-tiles","scenarios":[{"id":"x","bounds":[0,0,0,1,1,1]}]}
+        b={"source_snapshot_sha256":"a","feature_count":1,"feature_id_sha256":"x","candidate":"custom-index","scenarios":[{"id":"x","bounds":[0,0,0,2,2,2]}]}
+        with self.assertRaisesRegex(ValueError,"different scenario bounds"): compare_reports(a,b)
     def test_compare_rejects_different_scenarios(self):
         a={"source_snapshot_sha256":"a","feature_count":1,"candidate":"a","scenarios":[{"id":"x"}]}
         b={"source_snapshot_sha256":"a","feature_count":1,"candidate":"b","scenarios":[{"id":"y"}]}
