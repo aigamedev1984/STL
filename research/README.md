@@ -85,3 +85,8 @@ The accuracy inspector also samples the 35 NVA checkpoint locations from the pub
 
 
 The first independent sample returned all 35 NVA values (no NoData) and identical results for both interpolation requests. The resulting residual statistics were mean bias -0.018872 m, RMSE 0.043492 m, MAE 0.033573 m, 95th-percentile absolute residual 0.084463 m, and maximum absolute residual 0.089469 m. Returned sample coordinates use Esri WKID 102384 (NAD83(2011)/UTM Zone 15N), consistent with EPSG:6344. The official report's NVA RMSE is 0.037 m; the independent sample is close and remains below the 0.10 m limit.
+
+
+### Project-specific source terms
+
+The source inventory tool extracts FGDC access constraints, use constraints, distribution liability, disclaimers, citation details and metadata-standard fields from the project's XML metadata. It runs on the explicit `[refresh-lidar-headers]` source refresh, alongside the LAS header inventory. General USGS 3DEP public-domain guidance does not replace inspection of the actual project metadata.
