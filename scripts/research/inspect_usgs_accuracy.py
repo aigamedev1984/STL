@@ -353,7 +353,7 @@ def extract_pdf_text(pdf_bytes: bytes) -> dict:
         "available": True,
         "exitCode": process.returncode,
         "characterCount": len(text),
-        "pageCount": len(text.split(chr(12))),
+        "pageCount": sum(1 for page in text.split(chr(12)) if page.strip()),
         "relevantLines": relevant[:200],
         "metricContextSnippets": metric_context_snippets(text),
         "textPreview": text[:6000],
