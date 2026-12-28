@@ -141,23 +141,41 @@ def _finite_number(value: Any) -> float | None:
 def fetch_ngs_records(
     pids: list[str],
     request_json: Callable[[str], Any] = _request_json,
-) -> list[dict[str, Any]]:
-    """Cross-reference station PIDs against NOAA NGS Data Explorer."""
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Cross-reference station PIDs against NOAA NGS Data Explorer.
+
+    NGS rejects an entire comma-separated request when even one PID is invalid.
+    Query one PID at a time so a local/non-NGS identifier cannot suppress all
+    otherwise valid station records.
+    """
     normalized_pids = sorted(
         {pid.strip().upper() for pid in pids if isinstance(pid, str) and len(pid.strip()) == 6}
     )
-    if not normalized_pids:
-        return []
-    url = NGS_PID_API_URL + "?" + urlencode({"pid": ",".join(normalized_pids)})
-    payload = request_json(url)
-    if not isinstance(payload, list):
-        raise ControlAuditError("NGS PID API did not return the documented JSON array")
-    records = [
-        record for record in payload
-        if isinstance(record, dict) and str(record.get("pid", "")).upper() in normalized_pids
-    ]
+    records: list[dict[str, Any]] = []
+    errors: dict[str, str] = {}
+    for pid in normalized_pids:
+        url = NGS_PID_API_URL + "?" + urlencode({"pid": pid})
+        try:
+            payload = request_json(url)
+        except ControlAuditError as exc:
+            message = str(exc)
+            if "Invalid pid" in message:
+                errors[pid] = message
+                continue
+            raise
+        if not isinstance(payload, list):
+            errors[pid] = "NGS PID API did not return the documented JSON array"
+            continue
+        matching = [
+            record for record in payload
+            if isinstance(record, dict) and str(record.get("pid", "")).upper() == pid
+        ]
+        if matching:
+            records.extend(matching)
+        else:
+            errors[pid] = "No published NGS record returned for this PID"
     records.sort(key=lambda record: str(record.get("pid", "")))
-    return records
+    return records, errors
 
 
 def _normalize_features(
@@ -417,12 +435,13 @@ def run_audit(
         if isinstance(feature.get("pid"), str) and len(feature["pid"].strip()) == 6
     })
     try:
-        ngs_records = fetch_ngs_records(requested_pids)
+        ngs_records, ngs_errors = fetch_ngs_records(requested_pids)
         returned_pids = {str(record.get("pid", "")).upper() for record in ngs_records}
         ngs_status = {
-            "status": "success",
+            "status": "success" if not ngs_errors else "partial",
             "matched_pid_count": len(returned_pids),
             "unmatched_pids": sorted(set(requested_pids) - returned_pids),
+            "pid_errors": ngs_errors,
         }
     except ControlAuditError as exc:
         ngs_records = []
