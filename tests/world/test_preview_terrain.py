@@ -37,8 +37,11 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
                     dataset.write(array,1)
                 return memory.read()
         bounds={"xmin":100,"ymin":192,"xmax":108,"ymax":200}
-        with self.assertRaisesRegex(TerrainPreviewError,"NoData"):
-            build_products(tiff("EPSG:6344",-9999),bounds,104,196,2,2)
+        header,compressed=build_products(tiff("EPSG:6344",-9999),bounds,102,198,2,2)
+        values=np.frombuffer(gzip.decompress(compressed),dtype="<f4").reshape(2,2)
+        self.assertEqual(header["no_data_count"],1)
+        self.assertTrue(np.isnan(values[1,1]))
+        self.assertAlmostEqual(float(values[0,0]),0)
         clean=np.ones((2,2),dtype=np.float32)
         with MemoryFile() as memory:
             with memory.open(driver="GTiff",height=2,width=2,count=1,dtype="float32",

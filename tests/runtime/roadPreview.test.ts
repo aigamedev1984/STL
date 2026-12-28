@@ -19,6 +19,13 @@ describe("downtown road preview geometry", () => {
     expect(mesh.geometry.getAttribute("normal").getY(0)).toBeGreaterThan(0.99);
     result.group.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();(object.material as import("three").Material).dispose();}});
   });
+  it("omits road edges that cross terrain NoData", () => {
+    const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
+      features:[{id:"water-bridge",geometry:{type:"LineString",coordinates:[[0,0],[10,0]]},road_class:"primary"}]};
+    const result=createRoadPreview(layer,-8.5,()=>null);
+    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(1);
+    expect(result.group.children).toHaveLength(0);
+  });
   it("supports MultiLineString and skips zero-length edges", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"multi",geometry:{type:"MultiLineString",coordinates:[[[0,0],[0,0],[10,0]],[[20,0],[20,10]]]},road_class:"footway"}]};

@@ -76,9 +76,10 @@ def bilinear_sample(array,transform,x,y):
     fx=col_f-col0; fy=row_f-row0
     v00=float(array[row0,col0]); v10=float(array[row0,col1])
     v01=float(array[row1,col0]); v11=float(array[row1,col1])
-    if not all(math.isfinite(value) for value in (v00,v10,v01,v11)):
+    weighted=((v00,(1-fx)*(1-fy)),(v10,fx*(1-fy)),(v01,(1-fx)*fy),(v11,fx*fy))
+    if any(weight>1e-12 and not math.isfinite(value) for value,weight in weighted):
         raise TerrainPreviewError("vertical anchor bilinear sample intersects NoData")
-    return (v00*(1-fx)*(1-fy)+v10*fx*(1-fy)+v01*(1-fx)*fy+v11*fx*fy)
+    return sum(value*weight for value,weight in weighted if weight>1e-12)
 
 def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
     try:
