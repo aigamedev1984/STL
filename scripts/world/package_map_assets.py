@@ -32,9 +32,6 @@ def package(build_dir, output_dir, release):
     buildings=load(bp); roads=load(rp); terrain=load(tp); identities=load(ip)
     validate_identity_registry(identities)
     if identities.get("release_id")!=release: raise PackageError("identity registry release does not match map source release")
-    expected_bindings={("building:"+f["id"]) for f in buildings.get("features",[])} | {("road:"+f["id"]) for f in roads.get("features",[])}
-    actual_bindings={b.get("feature_id") for b in identities.get("feature_bindings",[])}
-    if actual_bindings!=expected_bindings: raise PackageError("identity feature bindings do not exactly cover building and road preview features")
     for layer,kind,label in ((buildings,"STLPreviewBuildingLayer","buildings"),(roads,"STLPreviewRoadLayer","roads"),(terrain,"STLPreviewTerrainGrid","terrain")):
         if layer.get("type")!=kind: raise PackageError(f"Unsupported {label} layer")
     for layer,label in ((buildings,"buildings"),(roads,"roads")):
@@ -43,6 +40,9 @@ def package(build_dir, output_dir, release):
         source=layer.get("source") or {}
         if source.get("release")!=release or source.get("license")!="ODbL-1.0":
             raise PackageError(f"{label} layer has an unexpected release or license")
+    expected_bindings={("building:"+f["id"]) for f in buildings.get("features",[])} | {("road:"+f["id"]) for f in roads.get("features",[])}
+    actual_bindings={b.get("feature_id") for b in identities.get("feature_bindings",[])}
+    if actual_bindings!=expected_bindings: raise PackageError("identity feature bindings do not exactly cover building and road preview features")
     try: raw=gzip.decompress(db)
     except OSError as error: raise PackageError(f"Invalid terrain gzip: {error}") from error
     if sha(db)!=terrain.get("data_gzip_sha256") or sha(raw)!=terrain.get("data_sha256") or len(raw)!=terrain.get("data_bytes"):
