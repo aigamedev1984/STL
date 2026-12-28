@@ -290,3 +290,10 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Select the coarsest declared LOD that satisfies a caller-supplied pixel-error budget.
 - [x] Add hysteresis margins to reduce rapid LOD oscillation during movement.
 - **Limit:** policy only. The runtime must provide conservative distances, per-tile previous LOD state, resource requests, transitions, and GPU lifecycle. LOD tolerances remain provisional until visual calibration. See research/TILE_LOD_SELECTION_POLICY.md.
+
+
+## LOD package byte comparison (2026-12-28)
+- [x] Reconstruct the legacy monolithic v1.1 tile payload from the exact same bake inputs and geometry fragments.
+- [x] Compare legacy all-LOD bytes with v1.2 base-plus-one-selected-LOD bytes for each declared LOD.
+- [x] Report raw and deterministic gzip totals and deltas for selected-LOD and all-LOD downloads.
+- **Limit:** packaging-only comparison. It excludes HTTP/CDN behavior, browser decoding, GPU memory, and frame time; no end-to-end performance conclusion is claimed.

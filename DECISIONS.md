@@ -232,3 +232,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** choose tile LOD from a caller-supplied projected pixel-error budget rather than fixed world-distance bands. Estimate projected error from horizontal tolerance, viewport height, vertical FOV, and camera distance. Apply a hysteresis margin when coarsening or refining.
 **Rationale:** the same world-space geometric error occupies different screen area at different viewport sizes and camera FOVs. A pixel-error contract adapts more coherently to resolution and camera settings, while hysteresis prevents repeated resource swaps near a threshold.
 **Status:** deterministic policy and tests implemented. Runtime camera integration, per-tile state, resource loading/transitions, and visual/performance calibration remain open.
+
+
+### T-029 — Same-input LOD packaging comparison
+**Decision:** benchmark independent LOD packaging against the former monolithic payload using identical tile IDs, metadata, base geometry, whole-feature LOD geometry, and source snapshot. Compare both selected-LOD downloads (base plus one LOD resource) and full all-LOD package totals.
+**Rationale:** independent resources only improve transfer efficiency if the selected-resource package is measurably smaller for the same geometry. Comparing unrelated datasets or different LOD quality would produce misleading results.
+**Status:** same-input raw/gzip packaging metrics implemented in the research baker. HTTP/CDN, browser decode, GPU, and frame-time benchmarking remain separate validation work.
