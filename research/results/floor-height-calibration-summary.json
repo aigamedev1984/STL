@@ -3,12 +3,22 @@
   "source": {
     "provider": "Overture Maps Foundation",
     "release": "2026-12-16.0",
-    "workflowRunId": 52355147573,
-    "artifactId": 18073478931,
-    "sourceCommit": "4da21c3d027eec8cb4578e91e190bac4d360128c",
     "inputFile": "overture-buildings-aoi.json",
-    "artifactInputSha256": "5e21fa60a426cbaf0f44e752ad93c11898bedeea899af4eb46a136c36615fa48",
-    "featureDataSha256": "c6b23e79bb45e916a6b96cafd3249aa5618e1946070e811f6237db84da44fac1"
+    "featureDataSha256": "c6b23e79bb45e916a6b96cafd3249aa5618e1946070e811f6237db84da44fac1",
+    "initialAuditWorkflowRunId": 52355147573,
+    "initialAuditArtifactId": 18073478931,
+    "initialAuditSourceCommit": "4da21c3d027eec8cb4578e91e190bac4d360128c",
+    "initialAuditInputSha256": "5e21fa60a426cbaf0f44e752ad93c11898bedeea899af4eb46a136c36615fa48",
+    "qualityGateVerification": {
+      "workflowRunId": 52357216040,
+      "artifactId": 18076506338,
+      "sourceCommit": "e528268413e9eaae8898b2abd24b41e394b00342",
+      "artifactDigest": "sha256:6a0d635ce51b5e1b41fbdb18fae89fa618de6e81c6497a8c1aa5b92c38360014",
+      "rawInputSha256": "17b512e731bf8f0e5734b7824664f6b4373e5034baccf648c61fd660b543ae7a",
+      "featureDataSha256": "c6b23e79bb45e916a6b96cafd3249aa5618e1946070e811f6237db84da44fac1",
+      "reportSha256": "0ba182fd9c7a85eae21cbae496fa1c6f2431550c7c8ba3c416338381d6fe64f5",
+      "verifiedAt": "2026-12-28T18:22:59Z"
+    }
   },
   "rawParentCoverage": {
     "parentCount": 437,
@@ -28,7 +38,10 @@
     "selectedWithExplicitHeightCount": 68,
     "selectedWithFloorCount": 245,
     "pairedCalibrationCount": 49,
-    "floorOnlyCandidatePoolCount": 193
+    "floorOnlyCandidatePoolCount": 193,
+    "floorOnlyWithModelCount": 0,
+    "floorOnlyWithoutModelCount": 0,
+    "floorOnlyRejectedByQualityGateCount": 193
   },
   "overallModel": {
     "sampleCount": 49,
@@ -96,7 +109,11 @@
     },
     "overallModelPass": false,
     "subtypeModelPass": {
+      "civic": false,
       "commercial": false,
+      "education": false,
+      "outbuilding": false,
+      "religious": false,
       "residential": false,
       "unspecified": false
     },
