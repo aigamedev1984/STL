@@ -356,3 +356,16 @@ All 32 Gateway Arch building-part source versions match current OSM versions and
 ### Nearest-geometry findings and cross-collection check
 
 The live same-collection comparison (run 52320821687, artifact 18059398850) found that OSM parent way 1349287640 partially overlaps an Overture parent feature (IoU 0.614812; 1,236.880 m² overlap; Overture height 87 m), but the source tags conflict with the OSM two-level residential classification. The unmatched Hilton West Tower building part way 481119267 has no intersecting Overture building_part candidate; its nearest part is 51.225 m away. A cross-collection comparison is required before deciding whether the Hilton part is represented by an Overture parent building. Candidate-source OSM tags and versions are now included in that follow-up. Treat these metrics as geometry-source diagnostics only, not positional accuracy.
+
+
+### Cross-collection source-gap and union coverage refresh (2026-12-28)
+
+The live cross-collection report (workflow 52321799941, artifact 18059059362) and union-coverage report (workflow 52319658811, artifact 18059574247) distinguish horizontal footprint coverage from building-part semantics. OSM way 1349287640 has 61.481% same-type Overture union coverage and only partial overlap with an 87 m Overture candidate, despite its own two-level residential tags. OSM Hilton West Tower part way 481119267 has no intersecting Overture building_part, but 99.998% of its horizontal footprint is covered by the union of a hotel parent and adjacent parking parent. This means the Hilton case is principally a missing vertical part segmentation, not an absent footprint. Do not use the 8.235 m hotel parent height as a proxy for the 69 m West Tower.
+
+### Extended NGS control inventory and imagery samples
+
+The 5 km NGS query (workflow 52320375797, artifact 18059628747) returned 61 valid marks and six adjusted NAD83(2011) positions with 95% horizontal network accuracy estimates of 0.91–1.48 cm. Three Missouri sidewalk disks (AA8572, AA8573, AA8574) have good recorded condition and 2011 recovery notes; all are outside the current four-tile LiDAR inventory. DF7917 is a secondary cross-river candidate. The workflow now exports 256 m MSDIS imagery samples around these four marks for visual recovery/identification checks. Network accuracy is not the same as the accuracy with which a monument can be located in an orthophoto; no point is accepted until the mark or its recovery ties are positively identified.
+
+### Gateway Arch parametric reference
+
+Use the NPS/Osserman flattened/weighted-catenary design reference in `research/results/gateway-arch-design-reference-summary.json` for a dedicated Arch mesh experiment. The centroid curve is `y = A(cosh(Bx)-1)` with A=68.7672 ft and B=0.0100333 ft⁻¹; the cross-sectional area tapers linearly from 1,262.6651 ft² at the base to 125.1406 ft² at the apex, producing equilateral triangle sides of 54 ft and 17 ft. This reference supports a research-only parametric prototype; it is not an as-built survey and does not authorize runtime integration.
