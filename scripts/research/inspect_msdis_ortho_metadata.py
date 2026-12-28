@@ -217,6 +217,7 @@ def inspect_msdis_metadata(
         "inspection": archive_summary,
         "interpretation": {
             "cityMetadataFound": archive_summary["cityMetadataRecordCount"] > 0,
+            "cityReferenceFoundInAnyTextMember": len(archive_summary["cityTextMatches"]) > 0,
             "acquisitionYear": "unresolved_until_city_metadata_dates_are_reviewed",
             "horizontalAccuracy": "unresolved_until_city_metadata_accuracy_fields_are_reviewed",
             "license": "CC BY 4.0 per the MSDIS Missouri Statewide Aerial Imagery Collection registry entry; retain attribution.",
