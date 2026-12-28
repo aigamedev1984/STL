@@ -66,7 +66,8 @@ class MissouriGRSControlPointTests(unittest.TestCase):
         page_one = {
             "spatialReference": {"wkid": 26915},
             "features": [
-                {"attributes": {"OBJECTID": 1, "STANAME": "A"}, "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y}}
+                {"attributes": {"OBJECTID": 1, "STANAME": "A"}, "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y}},
+                {"attributes": {"OBJECTID": 2, "STANAME": "B"}, "geometry": {"x": SEARCH_CENTER_X + 10, "y": SEARCH_CENTER_Y}},
             ],
             "exceededTransferLimit": True,
         }
@@ -74,21 +75,25 @@ class MissouriGRSControlPointTests(unittest.TestCase):
             "spatialReference": {"wkid": 26915},
             "features": [
                 {"attributes": {"OBJECTID": 1, "STANAME": "A"}, "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y}},
-                {"attributes": {"OBJECTID": 2, "STANAME": "B"}, "geometry": {"x": SEARCH_CENTER_X + 20, "y": SEARCH_CENTER_Y}},
+                {"attributes": {"OBJECTID": 3, "STANAME": "C"}, "geometry": {"x": SEARCH_CENTER_X + 20, "y": SEARCH_CENTER_Y}},
             ],
             "exceededTransferLimit": False,
         }
 
         def fake_request(url: str) -> dict:
             calls.append(url)
-            return page_one if len(calls) == 1 else page_two
+            if len(calls) == 1:
+                return page_one
+            if len(calls) == 2:
+                return page_two
+            return {"spatialReference": {"wkid": 26915}, "features": []}
 
         features, missing = fetch_control_points(
-            SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000, request_json=fake_request, page_size=1
+            SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000, request_json=fake_request, page_size=2
         )
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 3)
         self.assertEqual(missing, 0)
-        self.assertEqual([item["object_id"] for item in features], [1, 2])
+        self.assertEqual([item["object_id"] for item in features], [1, 2, 3])
 
     def test_wrong_output_crs_is_rejected(self) -> None:
         def fake_request(url: str) -> dict:
