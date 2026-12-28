@@ -105,7 +105,8 @@ def inspect_manifest(manifest_path: Path) -> dict[str, Any]:
             "estimated_gzip_bytes": sum(t["gzip_bytes"] for t in visible),
             "visible_tile_ids": [t["id"] for t in visible]})
     return {"report_schema_version": 1, "candidate": candidate, "source_snapshot_sha256": snapshot.lower(),
-        "tile_count": len(metrics), "feature_count": len(expected),\n        "feature_id_sha256": hashlib.sha256("\\n".join(sorted(expected)).encode("utf-8")).hexdigest(), "total_raw_bytes": raw_total,
+        "tile_count": len(metrics), "feature_count": len(expected),
+        "feature_id_sha256": hashlib.sha256("\n".join(sorted(expected)).encode("utf-8")).hexdigest(), "total_raw_bytes": raw_total,
         "total_gzip_bytes": gzip_total, "largest_tile_raw_bytes": max(t["raw_bytes"] for t in metrics),
         "largest_tile_gzip_bytes": max(t["gzip_bytes"] for t in metrics), "tiles": metrics,
         "scenarios": scenario_metrics,
