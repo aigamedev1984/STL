@@ -31,6 +31,8 @@ DEFAULT_URL = (
     "Statewide2024/2024_MO_Orthoimagery_Metadata.zip"
 )
 EXPECTED_BYTES = 130_758_820
+AOI_BBOX_WGS84 = (-90.196, 38.615, -90.1735, 38.634)
+ARCH_POINT_WGS84 = (-90.18497467, 38.6246123)  # approximate center of the Overture Gateway Arch bbox; used only for seamline date lookup
 MAX_DOWNLOAD_BYTES = 200_000_000
 MAX_METADATA_MEMBER_BYTES = 20_000_000
 TEXT_SUFFIXES = (".xml", ".xml.gz", ".txt", ".txt.gz", ".html", ".json", ".csv", ".prj", ".met", ".md")
@@ -347,8 +349,11 @@ def inspect_archive(archive_path: Path) -> dict:
     text_members_scanned = 0
     xml_members_scanned = 0
     workbook_summaries = []
+    accuracy_assessments = []
     dbf_summaries = []
+    dbf_records_by_member = {}
     projection_files = []
+    seamline_shp_info = None
     with zipfile.ZipFile(archive_path, "r") as archive:
         for info in archive.infolist():
             member_lower = info.filename.lower()
@@ -364,6 +369,9 @@ def inspect_archive(archive_path: Path) -> dict:
                     "compressedBytes": info.compress_size,
                 })
             if info.is_dir():
+                continue
+            if member_lower.endswith(".shp") and "seamline" in member_lower:
+                seamline_shp_info = info
                 continue
             if info.file_size > MAX_METADATA_MEMBER_BYTES:
                 continue
@@ -397,14 +405,33 @@ def inspect_archive(archive_path: Path) -> dict:
                     "sheetCount": parsed.get("sheetCount", 0),
                     "sheets": sheet_summaries,
                 })
+                accuracy_assessments.append({
+                    "member": info.filename,
+                    **summarize_accuracy_workbook(parsed),
+                })
                 continue
             if member_lower.endswith(".dbf"):
                 parsed = parse_dbf(raw)
+                stem = str(Path(info.filename).with_suffix()).replace("\\", "/")
+                dbf_records_by_member[stem] = parsed.get("records", [])
+                field_value_summaries = {}
+                for field in parsed.get("fields", []):
+                    name = field["name"]
+                    values = [str(row[name]) for row in parsed.get("records", []) if row.get(name) is not None]
+                    counts = {}
+                    for value in values:
+                        counts[value] = counts.get(value, 0) + 1
+                    field_value_summaries[name] = {
+                        "distinctValueCount": len(counts),
+                        "mostCommonValues": sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:10],
+                        "sampleValues": sorted(counts)[:20],
+                    }
                 dbf_summaries.append({
                     "member": info.filename,
                     "bytes": info.file_size,
                     "recordCount": parsed.get("recordCount", 0),
                     "fields": parsed.get("fields", []),
+                    "fieldValueSummaries": field_value_summaries,
                     "cityMatchingRecords": _city_rows(parsed),
                     "cityMatchingRecordCount": len(_city_rows(parsed)),
                 })
@@ -441,6 +468,17 @@ def inspect_archive(archive_path: Path) -> dict:
                         "parseError": str(error),
                         "matchedCityText": True,
                     })
+        seamline_dbf_stem = "2024_Seamlines/2024_mo_seams_wgs"
+        seamline_records = dbf_records_by_member.get(seamline_dbf_stem, [])
+        seamline_spatial = None
+        if seamline_shp_info is not None and seamline_records:
+            seamline_spatial = inspect_seamline_shapefile(
+                archive,
+                seamline_shp_info,
+                seamline_records,
+                AOI_BBOX_WGS84,
+                ARCH_POINT_WGS84,
+            )
     return {
         "archiveMemberCount": len(archive_inventory),
         "archiveMemberInventory": archive_inventory[:1000],
@@ -452,8 +490,16 @@ def inspect_archive(archive_path: Path) -> dict:
         "cityMetadataRecords": records,
         "cityMetadataRecordCount": len(records),
         "workbooks": workbook_summaries,
+        "accuracyAssessments": accuracy_assessments,
         "dbfDatasets": dbf_summaries,
         "projectionFiles": projection_files,
+        "seamlineSpatialMatches": seamline_spatial,
+        "aoiBboxWgs84": list(AOI_BBOX_WGS84),
+        "archPointWgs84ForSeamlineLookup": {
+            "longitude": ARCH_POINT_WGS84[0],
+            "latitude": ARCH_POINT_WGS84[1],
+            "source": "Approximate center of the Overture Gateway Arch parent feature bbox; locator only, not a survey control point.",
+        },
     }
 
 def download_archive(url: str, destination: Path, expected_bytes: int = EXPECTED_BYTES) -> dict:
