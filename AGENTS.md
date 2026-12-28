@@ -61,6 +61,7 @@ These rules apply to every contributor, automated agent, pull request, and futur
 - Do not repeatedly download large or rate-limited public-source metadata when the exact source snapshot and inspection report are already versioned.
 - The expensive LAS-header and accuracy-report inspections are opt-in main-branch checks. Use merge commit title token `[refresh-lidar-headers]` for original LAZ header byte-range validation and `[refresh-lidar-accuracy]` for the accuracy/checkpoint report inspection. Include both tokens when both need refreshing.
 - Refresh only when the source release/snapshot changes, parser logic changes in a way that needs live validation, or a documented research question requires it. Preserve resulting reports with provenance.
+- Inspect the MSDIS 2023/2024 county-level imagery metadata archive only on explicit main-branch commits titled with `[refresh-msdis-imagery]`. The metadata archive is temporary; retain only a compact source report with checksum, exact St. Louis City acquisition/accuracy metadata, and license/provenance findings. Never download the multi-gigabyte county imagery ZIP for this metadata question.
 
 
 ## Overture data access discipline
