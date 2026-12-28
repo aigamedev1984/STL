@@ -78,3 +78,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Inspected all 26 NOAA NGS PID detail records. The only two adjusted horizontal-position candidates are courthouse/church spires (NAD 83(1997), order 3); the closest ground benchmark has HD_HELD1 position quality but NAVD 88 vertical order 1, class 1. A nearby SCALED mark is reported MARK NOT FOUND. No mark is accepted for horizontal accuracy QA yet; original datasheets are queued for inspection.
+
+
+- Retrieved and reviewed three original NGS datasheets. Identified JC0188 as a first-order Class I NAVD 88 benchmark physically located on the Gateway Arch pedestrian-subway headwall (136.310 m), with ±3 m horizontal position and stability class C. Confirmed JC1598 and JC1590 are third-order adjusted spire-top horizontal landmarks without published orthometric heights. Added official NCAT transformations as the next datum-validation step; no point is yet accepted as a horizontal accuracy checkpoint.
