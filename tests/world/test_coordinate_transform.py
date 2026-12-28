@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import unittest
 
+try:
+    import pyproj  # noqa: F401
+except ModuleNotFoundError:
+    raise unittest.SkipTest("pyproj tests run in the isolated projection dependency job")
+
 from scripts.world.coordinate_transform import (
     CoordinateTransformError,
     LocalOrigin,

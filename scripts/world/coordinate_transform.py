@@ -14,7 +14,6 @@ from typing import Any
 
 import pyproj
 from pyproj import CRS, Transformer
-from pyproj.enums import TransformDirection
 
 PROJECT_CRS = "EPSG:6344"
 AXIS_ORDER = ("east", "north", "up")
