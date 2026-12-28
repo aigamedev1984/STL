@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from scripts.world.benchmark_runtime_geometry import _glb, _building_mesh, _road_mesh, benchmark
+from scripts.world.benchmark_runtime_geometry import _glb, _building_mesh, _road_mesh, benchmark, validate_glb
 
 class RuntimeGeometryBenchmarkTests(unittest.TestCase):
     def test_glb_container_has_valid_header_and_aligned_chunks(self):
@@ -14,6 +14,11 @@ class RuntimeGeometryBenchmarkTests(unittest.TestCase):
         self.assertEqual(int.from_bytes(data[4:8],"little"),2)
         self.assertEqual(int.from_bytes(data[8:12],"little"),len(data))
         self.assertEqual(len(data)%4,0)
+        self.assertEqual(validate_glb(data)["node_count"],1)
+
+    def test_glb_validator_rejects_corrupt_container(self):
+        with self.assertRaisesRegex(ValueError,"magic/header"):
+            validate_glb(b"not-a-glb")
 
     def test_building_geometry_preserves_unknown_footprint_as_outline(self):
         feature={"geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]},"height_m":None}
