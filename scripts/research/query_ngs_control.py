@@ -142,7 +142,7 @@ def main() -> int:
     payload = query_ngs(args.latitude, args.longitude, args.radius_meters)
     report = build_report(payload, args.latitude, args.longitude, args.radius_meters)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({key: value for key, value in report.items() if key != "records"}, indent=2))
     print("NGS control inventory written to {}".format(args.output))
     return 0
