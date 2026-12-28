@@ -136,7 +136,7 @@ const onKeyDown = (event: KeyboardEvent): void => {
     keyState.add(key);
   }
 };
-const onKeyUp = (event: KeyboardEvent): void => keyState.delete(event.key.toLowerCase());
+const onKeyUp = (event: KeyboardEvent): void => { keyState.delete(event.key.toLowerCase()); };
 window.addEventListener("keydown", onKeyDown);
 window.addEventListener("keyup", onKeyUp);
 window.addEventListener("blur", () => keyState.clear());
@@ -212,7 +212,11 @@ window.addEventListener("beforeunload", () => {
   ground.geometry.dispose();
   (ground.material as MeshStandardMaterial).dispose();
   grid.geometry.dispose();
-  (grid.material as MeshStandardMaterial).dispose();
+  if (Array.isArray(grid.material)) {
+    for (const material of grid.material) material.dispose();
+  } else {
+    grid.material.dispose();
+  }
   archFootprint.geometry.dispose();
   (archFootprint.material as MeshStandardMaterial).dispose();
 });
