@@ -26,6 +26,13 @@ describe("downtown road preview geometry", () => {
     expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(1);
     expect(result.group.children).toHaveLength(0);
   });
+  it("skips road edges beyond the terrain grid instead of aborting the layer", () => {
+    const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
+      features:[{id:"outside",geometry:{type:"LineString",coordinates:[[0,0],[10,0]]},road_class:"primary"}]};
+    const result=createRoadPreview(layer,-8.5,()=>{throw new Error("Terrain sample lies outside the preview grid.");});
+    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(1);
+    expect(result.group.children).toHaveLength(0);
+  });
   it("supports MultiLineString and skips zero-length edges", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"multi",geometry:{type:"MultiLineString",coordinates:[[[0,0],[0,0],[10,0]],[[20,0],[20,10]]]},road_class:"footway"}]};

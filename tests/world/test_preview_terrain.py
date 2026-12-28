@@ -24,6 +24,8 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
         values=np.frombuffer(decoded,dtype="<f4").reshape(3,3)
         self.assertEqual(header["type"],"STLPreviewTerrainGrid")
         self.assertAlmostEqual(header["anchor_elevation_metres"],100)
+        self.assertAlmostEqual(header["origin_east"],-4)
+        self.assertAlmostEqual(header["origin_north"],4)
         self.assertAlmostEqual(float(values[1,1]),0)
         self.assertAlmostEqual(float(values[0,0]),0.0)
         self.assertEqual(header["data_bytes"],36)

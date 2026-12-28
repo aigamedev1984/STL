@@ -36,6 +36,7 @@ export interface BuildingPreviewResult {
   footprintCount: number;
   extrudedBuildingCount: number;
   quarantinedHeightCount: number;
+  skippedTerrainPolygonCount: number;
 }
 
 function finiteCoordinate(value: unknown, label: string): number {
@@ -105,6 +106,17 @@ export function createBuildingPreview(
   let footprintCount = 0;
   let extrudedBuildingCount = 0;
   let quarantinedHeightCount = 0;
+  let skippedTerrainPolygonCount = 0;
+
+  const safeTerrainSample = (east: number, north: number): number | null => {
+    if (!terrainHeightAt) return 0;
+    try {
+      return terrainHeightAt(east, north);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("outside the preview grid")) return null;
+      throw error;
+    }
+  };
 
   for (const feature of layer.features) {
     if (!feature || typeof feature.id !== "string" || !feature.id || seen.has(feature.id)) {
@@ -120,26 +132,37 @@ export function createBuildingPreview(
     if (feature.height_status === "quarantined_outlier") quarantinedHeightCount += 1;
 
     for (const polygon of polygons) {
-      const shape = buildShape(polygon);
-      footprintCount += 1;
       const outer = polygon[0];
       const centroidPoints = outer.slice(0, -1);
       const centerEast = centroidPoints.reduce((sum, point) => sum + finiteCoordinate(point[0], "easting"), 0) / centroidPoints.length;
       const centerNorth = centroidPoints.reduce((sum, point) => sum + finiteCoordinate(point[1], "northing"), 0) / centroidPoints.length;
-      const sampledBase = terrainHeightAt ? terrainHeightAt(centerEast, centerNorth) : 0;
-      if (sampledBase === null) throw new Error("Building " + feature.id + " has no valid terrain sample at its footprint.");
-      const polygonBaseY = baseY + sampledBase;
-      for (let index = 0; index < outer.length - 1; index += 1) {
-        const start = outer[index];
-        const end = outer[index + 1];
-        const startHeight = terrainHeightAt ? terrainHeightAt(start[0], start[1]) : 0;
-        const endHeight = terrainHeightAt ? terrainHeightAt(end[0], end[1]) : 0;
-        if (startHeight === null || endHeight === null) throw new Error("Building " + feature.id + " footprint outline intersects terrain NoData.");
-        outlinePositions.push(
-          finiteCoordinate(start[0], "easting"), baseY + startHeight + 0.16, -finiteCoordinate(start[1], "northing"),
-          finiteCoordinate(end[0], "easting"), baseY + endHeight + 0.16, -finiteCoordinate(end[1], "northing"),
-        );
+      const centerHeight = safeTerrainSample(centerEast, centerNorth);
+      const localOutline: number[] = [];
+      let polygonHasTerrain = centerHeight !== null;
+      if (polygonHasTerrain) {
+        for (let index = 0; index < outer.length - 1; index += 1) {
+          const first = outer[index], second = outer[index + 1];
+          const firstHeight = safeTerrainSample(first[0], first[1]);
+          const secondHeight = safeTerrainSample(second[0], second[1]);
+          if (firstHeight === null || secondHeight === null) {
+            polygonHasTerrain = false;
+            break;
+          }
+          localOutline.push(
+            finiteCoordinate(first[0], "easting"), baseY + firstHeight + 0.16, -finiteCoordinate(first[1], "northing"),
+            finiteCoordinate(second[0], "easting"), baseY + secondHeight + 0.16, -finiteCoordinate(second[1], "northing"),
+          );
+        }
       }
+      if (!polygonHasTerrain) {
+        skippedTerrainPolygonCount += 1;
+        continue;
+      }
+
+      const shape = buildShape(polygon);
+      footprintCount += 1;
+      outlinePositions.push(...localOutline);
+      const polygonBaseY = baseY + (centerHeight ?? 0);
       if (validHeight) {
         const geometry = new ExtrudeGeometry(shape, {
           depth: feature.height_m as number,
@@ -162,16 +185,11 @@ export function createBuildingPreview(
     merged.computeVertexNormals();
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
-    const material = new MeshStandardMaterial({
-      color: 0x899995,
-      roughness: 0.88,
-      metalness: 0.04,
-    });
+    const material = new MeshStandardMaterial({ color: 0x899995, roughness: 0.88, metalness: 0.04 });
     const buildings = new Mesh(merged, material);
     buildings.name = "overture-source-tagged-building-massing";
     group.add(buildings);
   }
-
   if (outlinePositions.length > 0) {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(outlinePositions, 3));
@@ -180,6 +198,5 @@ export function createBuildingPreview(
     outlines.name = "overture-building-footprint-outlines";
     group.add(outlines);
   }
-
-  return { group, footprintCount, extrudedBuildingCount, quarantinedHeightCount };
+  return { group, footprintCount, extrudedBuildingCount, quarantinedHeightCount, skippedTerrainPolygonCount };
 }
