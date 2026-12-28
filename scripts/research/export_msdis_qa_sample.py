@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -33,8 +34,10 @@ USER_AGENT = "STL-3D-Explorer-Research/1.0 (open geospatial QA)"
 PROJECT_CRS = "EPSG:6344"
 PROJECT_GEOGRAPHIC_CRS = "EPSG:6318"
 IMAGE_CRS = "EPSG:26915"
-CENTER_EASTING = 745052.345
-CENTER_NORTHING = 4278828.094
+DEFAULT_CENTER_EASTING = 745052.345
+DEFAULT_CENTER_NORTHING = 4278828.094
+DEFAULT_CENTER_LABEL = "NGS JC0188 Gateway Arch headwall mark"
+DEFAULT_SAMPLE_NAME = "arch"
 SAMPLE_SIZE_METERS = 512.0
 EXPECTED_GSD_METERS = 0.15
 MAX_IMAGE_BYTES = 100_000_000
