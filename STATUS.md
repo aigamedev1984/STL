@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current stage:** Stage 1 — Downtown Feasibility Laboratory  
-**Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source's CRS, vertical accuracy, independent NVA sampling, and 3DEP program terms. The pinned Overture Buildings AOI query and four-tile LAZ point inventory are complete. Source classification reveals no LAS class 6 building points; footprint-constrained analysis of unclassified returns is the next building-height experiment. Horizontal/geometric QA, source comparison, and format/performance experiments remain.  
+**Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source's CRS, vertical accuracy, independent NVA sampling, and 3DEP program terms. The pinned Overture Buildings AOI query, four-tile LAZ inventory, OSM source reconciliation, and OSM/Overture geometry-preservation comparison are complete. The first footprint-constrained class-1 roof-candidate run completed and shows useful but inconsistent height signals; it is not production-ready. Independent horizontal accuracy, robust building-height validation, tile-format/performance experiments, and deployment validation remain.  
 **Implementation state:** No game runtime, city geometry, or production baking pipeline has been implemented. Only research tooling and project documentation exist.
 
 ## Approved product baseline
@@ -59,9 +59,10 @@
 - [x] Compare raw OSM and pinned Overture source IDs for the same AOI: all 433 Overture parent-building OSM source IDs and all 66 building-part source IDs exist in current OSM. Raw OSM coverage is 99.77% for buildings (433/434) and 98.507% for parts (66/67). One raw parent and one raw part are not represented in Overture source records; three parent source versions differ. See `research/results/osm-overture-2026-12-16-source-id-comparison-summary.json`.
 - [x] Compare OSM and pinned Overture polygon geometry for 433 parent buildings and 66 building parts. All 499 pairs have IoU >=0.98; all geometries are present and valid before repair. Median IoU is 1.0 for both groups; the largest parent difference is IoU 0.997443 / 1.38 m Hausdorff. This is source-geometry preservation, not independent positional accuracy, because Overture cites the same OSM objects. See `research/results/osm-overture-2026-12-16-geometry-comparison-summary.json`.
 - [ ] Review the two raw OSM objects absent from Overture source records (`way:1349287640` and `way:481119267`) and validate selected footprints against independent LiDAR/ground evidence.
+- [ ] Improve roof-candidate QA: resolve overlapping-footprint duplicate assignments, investigate the four anomalous Gateway Arch parts and extreme building-height residuals, and compare selected ordinary buildings against independent height references.
 - [ ] Define and version the reproducible Arch/downtown AOI and source inventory before baking.
 - [x] Run the isolated chunked LAZ inventory against all four AOI tiles; 24,282,616 points decoded successfully in one-million-point chunks, with download checksums and VPC/header bounds validated. Ground points (class 2) are present in all tiles, but no building points (class 6) occur. Class 17 is bridge deck, not building. See `research/results/usgs-2017-lidar-point-inventory-summary.json`.
-- [ ] Run the new footprint-constrained roof candidate experiment: class 1 first returns inside Overture footprints/parts, with a 2 m class-2 ground grid and nearest-ground interpolation. The tool, pinned research stack, and LAZ checksum verification are merged. PR #41 fixed the ground-grid iteration and added a real LAS fixture test; 6 dedicated extraction tests pass. The first live roof measurement run is being queued. Review selected roofs and Gateway Arch part heights before adopting any estimates.
+- [x] Run the first footprint-constrained roof-candidate experiment. The live run evaluated 451 selected footprints, with 31 parent footprints skipped for insufficient LiDAR coverage. Of 168 footprints eligible for comparison with explicit Overture heights, 106 candidate p95 values were within 5 m and 137 within 10 m; the median difference was +2.024 m, but outliers ranged from -122.274 m to +101.81 m. The Gateway Arch had 31/32 parts with at least 20 ground-referenced returns; 20/31 p95 values were within 5 m of Overture heights, while four parts produced near-ground p95 values and one had no candidate returns. The experiment also found 42,289 duplicate point-to-footprint matches and 27.337% of candidate matches lacked ground support within 15 m. These results are feasibility evidence only. See `research/results/usgs-2017-footprint-roof-candidate-summary.json`.
 - [ ] Benchmark OGC 3D Tiles/glTF against a custom documented tile format using the same sample content.
 - [ ] Benchmark 256 m, 512 m, and hierarchical tile strategies; do not commit to a production tile size before measurements.
 - [ ] Establish measured browser load, memory, rendering, and streaming results before committing to production architecture.
@@ -77,6 +78,7 @@
 - `research/results/usgs-2017-lidar-point-inventory-summary.json`
 - `research/results/osm-overture-2026-12-16-source-id-comparison-summary.json`
 - `research/results/osm-overture-2026-12-16-geometry-comparison-summary.json`
+- `research/results/usgs-2017-footprint-roof-candidate-summary.json`
 - Overture 2026-12-16.0 AOI feature inventory is preserved in the main-branch workflow artifact; compact metrics, the Gateway Arch match, outlier decisions, and provenance are in `research/results/overture-2026-12-16-arch-downtown-summary.json`.
 - Main-branch GitHub Actions artifacts preserve the full source inventory and parsed report output for 30 days; compact evidence summaries are committed in the repository.
 
@@ -97,4 +99,4 @@
 - Cloudflare Pages preview and real-GPU performance are not yet validated.
 
 ## Next action
-Continue Stage 1 by running and reviewing the footprint-constrained LiDAR roof candidate experiment, inspecting the two unmatched OSM objects, and performing independent horizontal/geometric QA. Compare candidate tile formats and dimensions on identical content. Do not start production city-data baking or runtime implementation until the feasibility measurements and remaining source gates are documented.
+Continue Stage 1 by improving footprint-constrained LiDAR height QA (especially overlapping footprints and anomalous Arch parts), reviewing the two unmatched OSM objects, and performing independent horizontal/geometric QA. Then compare candidate tile formats and dimensions on identical content. Do not start production city-data baking or runtime implementation until the feasibility measurements and remaining source gates are documented.
