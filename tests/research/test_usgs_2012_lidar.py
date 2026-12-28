@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.research.inspect_usgs_2012_lidar import bounds_intersect, tile_url
+from scripts.research.inspect_usgs_2012_lidar import bounds_intersect, projected_ring_bounds, tile_url
 
 
 class Usgs2012LidarInventoryTests(unittest.TestCase):
@@ -27,6 +27,16 @@ class Usgs2012LidarInventoryTests(unittest.TestCase):
                 {"minX": 0, "minY": 0, "maxX": float("inf"), "maxY": 1},
                 {"minX": 0, "minY": 0, "maxX": 1, "maxY": 1},
             )
+
+
+    def test_projected_ring_bounds_densifies_and_preserves_envelope(self):
+        ring = [[0, 0], [2, 0], [2, 1], [0, 1], [0, 0]]
+        bounds = projected_ring_bounds(ring, lambda x, y: (x, y), subdivisions=2)
+        self.assertEqual(bounds, {"minX": 0.0, "minY": 0.0, "maxX": 2.0, "maxY": 1.0})
+
+    def test_projected_ring_bounds_rejects_open_ring(self):
+        with self.assertRaises(ValueError):
+            projected_ring_bounds([[0, 0], [1, 0], [1, 1]], lambda x, y: (x, y))
 
     def test_bounds_do_not_intersect_when_separated(self):
         self.assertFalse(bounds_intersect(
