@@ -17,6 +17,7 @@ def sample_manifest():
                                   "operation_accuracy_m":2.0,"pyproj_version":"3.8.0","proj_version":"9.5.1",
                                   "vertical_operation":"none; source and origin both EPSG:5703"}],
         "tile_manifest":{"path":"tiles/manifest.json","sha256":"3"*64,"schema_version":"1.0.0"},
+        "spatial_index":{"path":"tiles/spatial-index.json","sha256":"4"*64,"schema_version":"1.0.0"},
         "bake_settings":{"tile_size_m":256,"geometry_lod":"source","payload_profile":"benchmark-baseline"}
     }
     return {"type":"STLBakeManifest","schema_version":"1.0.0","build_inputs":inputs,
