@@ -128,7 +128,8 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
     return {
       "matching":{"minimumIntersectionOverUnion":minimum_iou,"heightScaleDiagnosticMinimumIoU":height_iou,
         "cityExistingPolygonCount":len(city_items),"overtureParentPolygonCount":len(overture_geoms),
-        "oneToOneMatches":len(one_to_one),"ambiguousCityPolygons":ambiguous_city,\n        "cityExistingWithHeightCount":sum(height is not None for _,height in city_items),\n        "oneToOneCityFeaturesWithHeightCount":matched_city_height_count,\n        "oneToOneOvertureFeaturesWithHeightCount":matched_overture_height_count,
+        "oneToOneMatches":len(one_to_one),"ambiguousCityPolygons":ambiguous_city,
+        "cityExistingWithHeightCount":sum(height is not None for _,height in city_items),\n        "oneToOneCityFeaturesWithHeightCount":matched_city_height_count,\n        "oneToOneOvertureFeaturesWithHeightCount":matched_overture_height_count,
         "unmatchedCityPolygons":unmatched_city,"overturePolygonsInOneToOneMatches":len(matched_overture),
         "overturePolygonsWithAnyCandidate":len(candidate_overture),
         "overturePolygonsWithoutAnyCandidate":len(overture_geoms)-len(candidate_overture),
