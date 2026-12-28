@@ -388,3 +388,6 @@ For the Hilton West Tower, the named hotel parent polygon alone covers 77.97% of
 
 
 The 2026-12-28 NGS imagery refresh exported the three Missouri candidates AA8572, AA8573, and AA8574 successfully at approximately 0.15 m/pixel. The Illinois candidate DF7917 was not exported: the Missouri ImageServer returned no high-resolution primary imagery catalog item at any of its four corners or center. This is a geographic source-coverage limitation, not an exporter defect. DF7917 remains an NGS research candidate only; do not treat it as an imagery checkpoint or repeatedly retry it against the Missouri-only service. The three Missouri images are temporary CI artifacts and still require visual inspection before any monument is accepted.
+
+
+The three Missouri NGS imagery exports succeeded in run 52328892490, but the subsequent official OSM API relation CLI failed before querying because the repository root was missing from Python's import path. The standalone CLI now inserts the repository root before importing the research module; a regression test covers script-style execution. A clean rerun is needed to upload the three successful JPEGs and the relation audit together.
