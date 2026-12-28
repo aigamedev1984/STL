@@ -411,7 +411,7 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
             "height": export_metadata.get("height"),
             "extent": export_metadata.get("extent"),
             "pixelSize": georeferencing["pixelSizeMeters"],
-            "spatialReference": export_metadata.get("spatialReference"),
+            "spatialReference": returned_sr,
             "bandCount": 3,
             "sourceBandCount": service_metadata.get("bandCount"),
             "sourceBandCombination": "RGBN (seamline metadata)",
