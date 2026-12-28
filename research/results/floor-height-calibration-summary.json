@@ -8,7 +8,7 @@
     "sourceCommit": "4da21c3d027eec8cb4578e91e190bac4d360128c",
     "inputFile": "overture-buildings-aoi.json",
     "artifactInputSha256": "5e21fa60a426cbaf0f44e752ad93c11898bedeea899af4eb46a136c36615fa48",
-    "featureDataSha256": "4786bc77751ccb87f0569aa1a18d0537ec053816d422ca8885129a81e72b9793"
+    "featureDataSha256": "c6b23e79bb45e916a6b96cafd3249aa5618e1946070e811f6237db84da44fac1"
   },
   "rawParentCoverage": {
     "parentCount": 437,
