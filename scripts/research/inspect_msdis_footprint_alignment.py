@@ -190,7 +190,7 @@ def _decode_overture_geometry(feature: dict):
     raise ValueError("Unsupported serialized Overture geometry format: {!r}".format(geometry_format))
 
 
-def _load_overture_records(report_path: Path, release: str) -> tuple[list[dict], dict]:
+def _load_overture_records(report_path: Path, release: str) -> tuple[list[dict], list[dict], dict]:
     report = json.loads(report_path.read_text(encoding="utf-8"))
     if report.get("provider") != "Overture Maps Foundation":
         raise ValueError("Unexpected Overture report provider.")
@@ -203,33 +203,47 @@ def _load_overture_records(report_path: Path, release: str) -> tuple[list[dict],
     for key, value in expected.items():
         if key not in aoi or abs(float(aoi[key]) - value) > 1e-9:
             raise ValueError("Overture artifact AOI does not match the approved Arch/downtown bbox.")
-    result = report.get("aoiResults", {}).get("building", {})
-    features = result.get("featureAudit") or []
-    if not features or len(features) != int(result.get("featureCount", -1)):
-        raise ValueError("Overture building artifact is missing per-feature geometry audit records.")
-    records = []
-    missing_geometry = 0
-    for feature in features:
-        geometry = _decode_overture_geometry(feature)
-        if geometry is None:
-            missing_geometry += 1
-        records.append({
-            "id": feature.get("id"),
-            "sources": feature.get("sources") or [],
-            "geometry": geometry,
-        })
+
+    def load_collection(collection_name: str) -> tuple[list[dict], int]:
+        result = report.get("aoiResults", {}).get(collection_name, {})
+        features = result.get("featureAudit") or []
+        if not features or len(features) != int(result.get("featureCount", -1)):
+            raise ValueError("Overture {} artifact is missing per-feature geometry audit records.".format(collection_name))
+        records = []
+        missing_geometry = 0
+        for feature in features:
+            geometry = _decode_overture_geometry(feature)
+            if geometry is None:
+                missing_geometry += 1
+            records.append({
+                "id": feature.get("id"),
+                "buildingId": feature.get("buildingId"),
+                "sources": feature.get("sources") or [],
+                "geometry": geometry,
+                "heightMeters": feature.get("heightMeters"),
+                "minHeightMeters": feature.get("minHeightMeters"),
+                "roofHeightMeters": feature.get("roofHeightMeters"),
+                "roofShape": feature.get("roofShape"),
+                "subtype": feature.get("subtype"),
+                "class": feature.get("class"),
+                "numFloors": feature.get("numFloors"),
+            })
+        if missing_geometry:
+            raise ValueError("Pinned Overture {} artifact has {} features without geometry.".format(collection_name, missing_geometry))
+        return records, missing_geometry
+
+    records, missing_parent_geometry = load_collection("building")
+    part_records, missing_part_geometry = load_collection("building_part")
     metadata = {
         "generatedAt": report.get("generatedAt"),
         "release": report.get("release"),
         "schemaVersion": report.get("schemaVersion"),
         "featureCount": len(records),
-        "featuresMissingGeometry": missing_geometry,
+        "buildingPartFeatureCount": len(part_records),
+        "featuresMissingGeometry": missing_parent_geometry + missing_part_geometry,
         "sourceReportPath": str(report_path),
     }
-    if missing_geometry:
-        raise ValueError("Pinned Overture artifact has {} building features without geometry.".format(missing_geometry))
-    return records, metadata
-
+    return records, part_records, metadata
 
 def _project(geometry, transformer):
     if geometry is None:
