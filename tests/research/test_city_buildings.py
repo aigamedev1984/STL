@@ -8,8 +8,8 @@ class CityBuildingsTests(unittest.TestCase):
     @patch("scripts.research.inspect_city_buildings.request_json")
     def test_aggregate_only_output_and_closed_gates(self, req):
         req.side_effect=[
-          {"name":"BUILDINGS","objectIdField":"OBJECTID","hasZ":False,"extent":{"spatialReference":{"wkid":102100}},
-           "fields":[{"name":n} for n in ("OBJECTID","BLDGHEIGHT","ROOFFORM","Boundary_T")]},
+          {"name":"BUILDINGS","hasZ":False,"extent":{"spatialReference":{"wkid":102100}},
+           "fields":[{"name":n,"type":"esriFieldTypeOID" if n=="OBJECTID" else "esriFieldTypeString"} for n in ("OBJECTID","BLDGHEIGHT","ROOFFORM","Boundary_T")]},
           {"features":[
             {"attributes":{"OBJECTID":1,"BLDGHEIGHT":12.0,"ROOFFORM":"Flat","Boundary_T":"Existing"},"geometry":{"rings":[[[0,0],[1,0],[1,1],[0,0]]]}},
             {"attributes":{"OBJECTID":2,"BLDGHEIGHT":None,"ROOFFORM":"Gable","Boundary_T":"Demolition"},"geometry":{"rings":[[[0,0],[1,0],[1,1],[0,0]]]}}

@@ -31,6 +31,9 @@ def inspect(max_features=5000,page_size=500):
     available={x.get("name","").casefold():x.get("name") for x in meta.get("fields",[])}
     fields=[available[x.casefold()] for x in WANTED if x.casefold() in available]
     oid=meta.get("objectIdField") or meta.get("objectIdFieldName")
+    if not oid:
+        oid=next((field.get("name") for field in meta.get("fields", [])
+                  if field.get("type") == "esriFieldTypeOID"), None)
     if not oid: raise CityServiceError("Missing object ID field in metadata")
     records=[]; offset=0
     while len(records)<max_features:
