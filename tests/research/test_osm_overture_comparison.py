@@ -54,6 +54,8 @@ class OSMOvertureComparisonTests(unittest.TestCase):
         self.assertEqual(result["overtureBuildings"]["uniqueObjectsMatchedInRawOsm"], 1)
         self.assertEqual(result["overtureBuildings"]["sourceVersionMismatches"], 1)
         self.assertEqual(result["overtureBuildings"]["rawOsmObjectCoveragePercent"], 50.0)
+        self.assertEqual(result["overtureBuildings"]["rawOsmObjectsNotRepresentedInOvertureSource"], ["way:789"])
+        self.assertEqual(result["overtureBuildings"]["sourceVersionMismatchDetails"], [{"featureId": "b1", "objectKey": "way:123", "sourceVersion": 7, "currentOsmVersion": 8}])
         self.assertEqual(result["overtureBuildingParts"]["sourceVersionMatches"], 1)
         self.assertEqual(result["overtureBuildingParts"]["rawOsmObjectCoveragePercent"], 100.0)
         self.assertEqual(result["overtureBuildings"]["featuresWithOpenStreetMapSource"], 1)
