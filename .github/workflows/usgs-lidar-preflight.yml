@@ -1,5 +1,7 @@
 name: USGS lidar source preflight
 
+# Expensive original-source inspections are opt-in via the refresh tokens below.
+
 on:
   push:
     branches:
