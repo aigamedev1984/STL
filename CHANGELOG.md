@@ -3,6 +3,7 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Merged Stage 1 source-validation research PR #2 (squash commit 92e2f159320986b98a1870fce4227c27a615825a).
 - Completed assistant review and merged Stage 0 PR #1 using squash merge.
 - Corrected the operating model: the assistant owns all coding, repository operations, pull request review/merging, and deployment; the promoter's role is limited to browser/real-world verification.
 - Clarified that the 2017 lidar horizontal CRS remains unresolved pending original source metadata and control-point validation.
