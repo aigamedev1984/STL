@@ -64,12 +64,14 @@ class MissouriGRSControlPointTests(unittest.TestCase):
     def test_pagination_collects_all_pages_and_deduplicates(self) -> None:
         calls: list[str] = []
         page_one = {
+            "spatialReference": {"wkid": 26915},
             "features": [
                 {"attributes": {"OBJECTID": 1, "STANAME": "A"}, "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y}}
             ],
             "exceededTransferLimit": True,
         }
         page_two = {
+            "spatialReference": {"wkid": 26915},
             "features": [
                 {"attributes": {"OBJECTID": 1, "STANAME": "A"}, "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y}},
                 {"attributes": {"OBJECTID": 2, "STANAME": "B"}, "geometry": {"x": SEARCH_CENTER_X + 20, "y": SEARCH_CENTER_Y}},
@@ -87,6 +89,13 @@ class MissouriGRSControlPointTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(missing, 0)
         self.assertEqual([item["object_id"] for item in features], [1, 2])
+
+    def test_wrong_output_crs_is_rejected(self) -> None:
+        def fake_request(url: str) -> dict:
+            return {"spatialReference": {"wkid": 4326}, "features": []}
+
+        with self.assertRaisesRegex(ControlAuditError, "Expected EPSG:26915"):
+            fetch_control_points(request_json=fake_request)
 
     def test_api_error_is_rejected(self) -> None:
         def fake_request(url: str) -> dict:
