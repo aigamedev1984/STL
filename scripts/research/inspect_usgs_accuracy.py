@@ -41,6 +41,7 @@ FILES = {
     "calibrationControlPointsShp": "Shapefiles/MSD_Calibration_Control_Points_UTM15.shp",
     "nvaProjection": "Shapefiles/MSD_NVA_Survey_Check_Points_UTM15.prj",
     "vvaProjection": "Shapefiles/MSD_VVA_Survey_Check_Points_UTM15.prj",
+    "calibrationProjection": "Shapefiles/MSD_Calibration_Control_Points_UTM15.prj",
 }
 
 
@@ -66,7 +67,10 @@ def dbf_value(raw: bytes, field_type: str, decimals: int):
         text = raw.decode("ascii", errors="replace").strip()
         if not text:
             return None
-        value = float(text)
+        try:
+            value = float(text)
+        except ValueError:
+            return text
         if decimals == 0 and value.is_integer():
             return int(value)
         return value
@@ -379,6 +383,21 @@ def create_report(snapshot: dict) -> dict:
         limit = 5_000_000 if name.endswith("Pdf") else 1_000_000
         files[name] = inspect_file(prefix, name, relative_path, parser=parser, limit=limit)
 
+    cross_checks = {}
+    for label, dbf_name, shp_name, prj_name in (
+        ("nva", "nvaCheckPointsDbf", "nvaCheckPointsShp", "nvaProjection"),
+        ("vva", "vvaCheckPointsDbf", "vvaCheckPointsShp", "vvaProjection"),
+        ("calibration", "calibrationControlPointsDbf", "calibrationControlPointsShp", "calibrationProjection"),
+    ):
+        dbf_report = files[dbf_name].get("parsed") or {}
+        shp_report = files[shp_name].get("parsed") or {}
+        cross_checks[label] = {
+            "dbfActiveRecordCount": dbf_report.get("activeRecordCount"),
+            "shapefileRecordCount": shp_report.get("recordCount"),
+            "dbfShpRecordCountsMatch": dbf_report.get("activeRecordCount") == shp_report.get("recordCount"),
+            "projectionWkt": files[prj_name].get("parsed"),
+        }
+
     return {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "source": {
@@ -387,7 +406,8 @@ def create_report(snapshot: dict) -> dict:
             "workunit": snapshot["source"]["workunit"],
             "metadataLink": metadata_link,
         },
-        "method": "Downloaded only project accuracy PDFs, small QC/calibration XLSX files, and DBF/PRJ checkpoint tables. No LAS/LAZ point-cloud files were downloaded.",
+        "method": "Downloaded only project accuracy PDFs, small QC/calibration XLSX files, and DBF/SHP/PRJ checkpoint metadata. No LAS/LAZ point-cloud files were downloaded.",
+        "crossChecks": cross_checks,
         "files": files,
     }
 
