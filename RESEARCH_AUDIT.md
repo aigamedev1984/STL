@@ -242,7 +242,7 @@ The report is retained as a 30-day GitHub Actions artifact. The research script 
 
 ### Overture per-feature review and Gateway Arch match
 
-A second opt-in query preserved per-feature bboxes, source records, and attribute values for all 503 AOI features (437 buildings and 66 building parts), without retaining raw geometry in the repository. All 503 have geometry and bbox; there are no duplicate IDs. Every one of the 66 building parts links to a parent building in the same AOI query.
+A second opt-in query preserves per-feature bboxes, source records, attribute values, and serializable geometry for all 503 AOI features (437 buildings and 66 building parts) in a temporary GitHub Actions artifact, without committing raw geometry. Geometry is encoded as GeoJSON where available or WKB hex otherwise, for later visual overlay against the MSDIS imagery. All 503 have geometry and bbox; there are no duplicate IDs. Every one of the 66 building parts links to a parent building in the same AOI query.
 
 The strongest finding is the Gateway Arch:
 - Overture parent feature ID `a185e8da-ec77-4bbb-bb7e-55b882691d51`, sourced from OSM relation `r12813920@11`.
