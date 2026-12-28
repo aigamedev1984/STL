@@ -42,7 +42,7 @@ class RuntimeGeometryBenchmarkTests(unittest.TestCase):
             (output/"buildings.json").write_text(json.dumps({"type":"STLPreviewBuildingLayer","features":[{"id":"b1","geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]},"height_m":None}]}))
             (output/"roads.json").write_text(json.dumps({"type":"STLPreviewRoadLayer","features":[]}))
             (output/"ids.json").write_text(json.dumps({"type":"STLWorldIdentityRegistry","schema_version":"1.1.0","registry_id":"stl:saint-louis","release_id":"r1","entries":[],"feature_bindings":[]}))
-            (output/"manifest.json").write_text(json.dumps({"assets":{"buildings":{"file":"buildings.json"},"roads":{"file":"roads.json"},"identities":{"file":"ids.json"}}}))
+            (output/"map-manifest.json").write_text(json.dumps({"assets":{"buildings":{"file":"buildings.json"},"roads":{"file":"roads.json"},"identities":{"file":"ids.json"}}}))
             with self.assertRaisesRegex(ValueError,"Missing persistent identity"):
                 benchmark(output,root/"benchmark")
 
