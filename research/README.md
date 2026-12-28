@@ -196,3 +196,12 @@ Ground is estimated from LAS class 2 points by averaging valid returns in a 2 m 
 The stack is isolated in `requirements-research-roof-extraction.txt` and pins the existing LAS/Overture spatial stacks plus NumPy 2.5.5 and SciPy 1.18.1. SciPy provides the bounded nearest-ground search; it is research-only and never enters the browser runtime. PR CI installs the stack in a clean virtual environment, runs `pip check`, and executes the extraction tests. The live experiment is opt-in through `[refresh-lidar-roofs]`.
 
 **Interpretation limits:** class 1 is unclassified and can include vegetation; footprint containment alone does not prove a point is on a roof. The ground model is interpolated from the same acquisition, and Overture heights are mixed-source comparison references, not truth. Results are candidate measurements only, not production building heights or independent survey accuracy.
+
+
+#### Measured first-run result and decision
+
+The first live run completed on 2026-12-28 (GitHub Actions run `52218621333`). It analyzed 451 footprints (385 parents and 66 parts), skipped 31 parent footprints for insufficient LiDAR coverage, and produced 168 footprints eligible for comparison with explicit Overture heights. The candidate p95-minus-source-height median was +2.024 m; 106/168 were within 5 m and 137/168 within 10 m, but extremes ranged from -122.274 m to +101.81 m. The 2 m ground grid had 50.385% valid cells; 27.337% of candidate matches lacked ground support within 15 m. There were 42,289 duplicate point-to-footprint matches, indicating overlapping selected footprints.
+
+For the Gateway Arch, 31/32 parts had at least 20 ground-referenced returns; 20/31 p95 values were within 5 m of Overture part heights. Four parts had p95 below 1 m and one had no candidate returns. Some upper parts measured near 191 m, consistent with the published 192 m overall dimension, but this does not establish a complete Arch reconstruction.
+
+**Decision:** do not use these candidates as production heights. LAS class 1 remains unclassified, footprint membership is not proof of a roof return, Overture heights are mixed-source references, and the ground surface is interpolated from the same acquisition. Fix overlapping-footprint assignment, investigate the Arch and other extreme residuals, and obtain independent height checks before adopting the method. Compact aggregate results are in `research/results/usgs-2017-footprint-roof-candidate-summary.json`; the full per-feature audit is retained in the workflow artifact for 30 days.
