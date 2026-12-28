@@ -70,3 +70,12 @@ The bake now emits `tile-spatial-index.json` alongside tile payloads and the can
 ## Tile residency planning contract
 
 A pure, deterministic planning primitive now selects a bounded desired tile set from the spatial index using point-to-tile-AABB distance, optional non-negative importance weights, stable ID tie-breaking, and mandatory pinned tiles. It returns explicit load and eviction candidates but performs no I/O. It is not a streaming manager: it does not model frustum visibility, asynchronous requests, cancellation, memory-byte budgets, decode/GPU costs, cache recency, or failure recovery.
+
+
+## Independent LOD resource package contract (2026-12-28)
+
+Tile payload schema 1.2.0 keeps canonical owner metadata and base geometry fragments, but no longer embeds all simplified geometries. Each tile payload references one separately addressable resource for each declared LOD. Resource paths, byte counts, and SHA-256 digests are recorded in the payload and included in the reproducible bake output inventory.
+
+Each LOD resource uses schema 1.0.0 and identifies its tile, LOD, source snapshot, and sorted fragment geometries. The validator verifies resource paths stay inside the bake root, checks byte counts and hashes, matches each resource fragment to a base fragment, and reconstructs every whole-feature LOD partition across all tiles. Whole-feature simplification still occurs before clipping; per-fragment simplification remains prohibited.
+
+The bake report records raw and deterministic gzip byte counts separately for tile payloads and LOD resources, including combined totals. These gzip values are local estimates, not measured HTTP transfer sizes. Independent resources enable selective LOD downloads, but a browser runtime and camera-distance LOD selector are not yet implemented.

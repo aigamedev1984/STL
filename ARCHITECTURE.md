@@ -184,3 +184,7 @@ A pure cache policy complements tile residency selection. It plans by estimated 
 
 ### Deterministic asynchronous request scheduling
 A pure request planner now defines bounded concurrency, desired-order prioritization, cancellation candidates for obsolete work, deterministic request identities, retry deadlines, capped exponential backoff, and exact-identity stale-response rejection. It does not execute requests or aborts. A future browser adapter must own network operations, persistence, payload validation, and GPU lifecycle.
+
+
+### Independently addressable geometry LOD resources
+Tile payload schema 1.2.0 contains canonical feature metadata and base geometry fragments. Each tile references separate checksummed LOD resources, one per declared LOD, with source snapshot identity and deterministic fragment ordering. The bake validator verifies all resource bytes and reconstructs source-derived whole-feature partitions at every LOD. Runtime fetching and camera-distance selection remain separate implementation work.
