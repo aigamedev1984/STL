@@ -1,0 +1,46 @@
+{
+  "snapshotDate": "2026-12-28",
+  "provider": "OpenStreetMap via Overpass API and Overture Maps Foundation",
+  "aoiWgs84": {"west": -90.196, "south": 38.615, "east": -90.1735, "north": 38.634},
+  "overture": {"release": "2026-12-16.0", "schema": "v2.1.0", "license": "ODbL-1.0", "parentBuildingFeatures": 437, "buildingPartFeatures": 66},
+  "openStreetMap": {"license": "ODbL-1.0", "overpassTimestamp": "2026-12-28T03:30:06Z", "parentBuildingWaysAndRelations": 434, "buildingPartWaysAndRelations": 67},
+  "comparison": {
+    "horizontalCRS": "EPSG:6344",
+    "geometryPairs": {"parentBuildings": 433, "buildingParts": 66},
+    "missingOsmGeometry": {"parentBuildings": 0, "buildingParts": 0},
+    "missingOvertureGeometry": {"parentBuildings": 0, "buildingParts": 0},
+    "invalidOsmGeometryBeforeRepair": {"parentBuildings": 0, "buildingParts": 0},
+    "invalidOvertureGeometryBeforeRepair": {"parentBuildings": 0, "buildingParts": 0},
+    "parentBuildingIoU": {"count": 433, "minimum": 0.997443, "median": 1.0, "p90": 1.0, "p95": 1.0, "maximum": 1.0},
+    "parentBuildingIoUBands": {"atLeast0_98": 433},
+    "parentBuildingAbsoluteAreaDifferencePercent": {"median": 0.0, "maximum": 0.047},
+    "parentBuildingCentroidOffsetMeters": {"median": 0.0, "maximum": 0.13},
+    "parentBuildingHausdorffDistanceMeters": {"median": 0.0, "maximum": 1.38},
+    "buildingPartIoU": {"count": 66, "minimum": 1.0, "median": 1.0, "p90": 1.0, "p95": 1.0, "maximum": 1.0},
+    "buildingPartIoUBands": {"atLeast0_98": 66},
+    "buildingPartAbsoluteAreaDifferencePercent": {"median": 0.0, "maximum": 0.0},
+    "buildingPartCentroidOffsetMeters": {"median": 0.0, "maximum": 0.0},
+    "buildingPartHausdorffDistanceMeters": {"median": 0.0, "maximum": 0.0},
+    "rawOsmObjectsNotRepresentedInOvertureSource": {"parentBuilding": ["way:1349287640"], "buildingPart": ["way:481119267"]},
+    "overtureSourceObjectsNotFoundInCurrentOsm": {"parentBuilding": [], "buildingPart": []},
+    "sourceVersionMismatches": [
+      {"osmObject": "relation:12813920", "overtureVersion": 11, "currentOsmVersion": 12, "identity": "Gateway Arch", "intersectionOverUnion": 1.0},
+      {"osmObject": "way:108706999", "overtureVersion": 31, "currentOsmVersion": 33, "intersectionOverUnion": 1.0},
+      {"osmObject": "way:625474290", "overtureVersion": 3, "currentOsmVersion": 4, "intersectionOverUnion": 0.999724, "absoluteAreaDifferencePercent": 0.028, "centroidOffsetMeters": 0.001, "hausdorffDistanceMeters": 0.005}
+    ],
+    "largestParentGeometryDifference": {"osmObject": "relation:2511955", "overtureFeatureId": "92d6f3f1-341f-43ae-b4ee-0e46f712c3a3", "intersectionOverUnion": 0.997443, "absoluteAreaDifferencePercent": 0.047, "centroidOffsetMeters": 0.13, "hausdorffDistanceMeters": 1.38}
+  },
+  "interpretation": {
+    "sourceGeometryPreservation": "High: all 499 matched source pairs have IoU >= 0.98; all 66 building parts and 431 of 433 parent buildings are exact at reported precision.",
+    "independence": "Not an independent accuracy test. Overture records identify the same OSM source objects; this measures geometry preservation/conflation differences between representations, not absolute positional accuracy.",
+    "geometryRepair": "No OSM or Overture geometry was invalid before repair in the matched pairs; no missing geometries were observed.",
+    "nextDecision": "Use Overture's source-linked geometry as a convenient normalized footprint representation with full provenance. Validate against independent lidar/ground evidence before treating footprints as accurate; use matched footprints to constrain class 1 unclassified LiDAR roof candidates above class 2 ground. Review unmatched raw OSM parent way 1349287640 and building-part way 481119267 separately."
+  },
+  "provenance": {
+    "workflowRunId": 52217400431,
+    "workflowCommit": "9ce37029d66184da7b543a7216654e5f72fcc66b",
+    "artifactId": 18018019333,
+    "artifactSha256": "c778cb81dcfd992edb27473b472fc55e93d41e6f29251d57df2a3c62bba6a303",
+    "overpassEndpoint": "https://overpass-api.de/api/interpreter"
+  }
+}
