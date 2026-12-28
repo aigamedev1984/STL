@@ -39,10 +39,6 @@ class NgsControlInventoryTests(unittest.TestCase):
             datasheet_url(" ")
 
     def test_datasheet_selection_includes_adjusted_marks_and_nearest_held1(self):
-        radial = [
-            {"pid": "JC0188", "lat": "38.62415", "lon": "-90.18511"},
-            {"pid": "JC1171", "lat": "38.63355", "lon": "-90.18146"},
-        ]
         details = [
             {"pid": "JC0188", "lat": "38.62415", "lon": "-90.18511", "posSource": "HD_HELD1"},
             {"pid": "JC1171", "lat": "38.63355", "lon": "-90.18146", "posSource": "HD_HELD1"},
@@ -50,7 +46,7 @@ class NgsControlInventoryTests(unittest.TestCase):
             {"pid": "JC1590", "posSource": "ADJUSTED"},
         ]
         self.assertEqual(
-            select_datasheet_pids(radial, details, 38.6246128, -90.1849746704),
+            select_datasheet_pids(details, 38.6246128, -90.1849746704),
             ["JC0188", "JC1590", "JC1598"],
         )
 
