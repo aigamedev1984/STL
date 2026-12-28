@@ -190,3 +190,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** each tile fragment carries all declared LOD geometries derived from whole-feature simplification before clipping.
 **Rationale:** preserve exact shared seam construction while allowing future runtime LOD selection.
 **Status:** implementation and validation tests added; payload cost and visual calibration remain open.
+
+
+### T-022 — Deterministic tile spatial lookup
+**Decision:** derive neighbor relationships and AABB/point lookup from canonical integer tile coordinates and half-open grid bounds.
+**Rationale:** streaming should resolve tile adjacency and spatial queries without scanning every payload or inferring missing cells.
+**Status:** standalone tested primitive; bake artifact and runtime integration remain open.

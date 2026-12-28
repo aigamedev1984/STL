@@ -234,3 +234,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Validate each LOD fragment partition against independently regenerated whole-feature LOD geometry.
 - [ ] Measure payload growth and compression trade-offs before choosing runtime packaging.
 - [ ] Add camera-distance LOD selection only after visual calibration.
+
+
+## Tile spatial index foundation (2026-12-28)
+- [x] Deterministic tile coordinate lookup and eight-way neighbor graph.
+- [x] Half-open point-to-tile resolution and AABB tile query.
+- [x] Reject malformed tile coordinates, bounds, and duplicate cells.
+- [ ] Integrate index artifact into bake manifest and streaming package.
+- [ ] Add runtime prioritization, request scheduling, cancellation, and cache policy.

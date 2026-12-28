@@ -58,3 +58,7 @@ LOD is not yet integrated into tile payload generation. The sequence is intentio
 ## LOD-integrated fragment payloads
 
 Tile payload v1.1 fragments now carry a geometry map for the declared whole-feature LOD set (lod0–lod3). The baker simplifies each complete source feature, then clips each LOD to the same tile boundaries. The fragment validator independently regenerates the source LODs and verifies complete partition coverage/no positive-dimensional overlap for each level. LOD tolerances remain provisional; no runtime distance selection or automatic geometry budget is claimed.
+
+## Deterministic tile spatial index
+
+A runtime-neutral spatial-index primitive now derives a deterministic tile coordinate lookup and eight-way neighbor graph from the baked manifest. It also provides half-open point ownership and AABB intersection queries. It is not yet emitted as a separate bake artifact or connected to a browser streaming manager; it establishes and tests the lookup contract independently.
