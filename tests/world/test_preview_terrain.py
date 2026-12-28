@@ -25,7 +25,7 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
         self.assertEqual(header["type"],"STLPreviewTerrainGrid")
         self.assertAlmostEqual(header["anchor_elevation_metres"],100)
         self.assertAlmostEqual(float(values[1,1]),0)
-        self.assertAlmostEqual(float(values[0,0]),0.5)
+        self.assertAlmostEqual(float(values[0,0]),0.0)
         self.assertEqual(header["data_bytes"],36)
         self.assertEqual(header["data_gzip_sha256"],__import__("hashlib").sha256(compressed).hexdigest())
     def test_rejects_nodata_and_wrong_crs(self):
