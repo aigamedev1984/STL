@@ -379,3 +379,6 @@ The first live parent-relation request returned HTTP 504 from all Overpass endpo
 - `results/ngs-control-5km-summary.json`: 61 valid NGS marks and selected modern NAD83(2011) high-accuracy candidates. Network accuracy is not the same as orthophoto point-identification accuracy.
 - `results/msdis-footprint-overlay-qa-2026-12-28.json`: 2024 MSDIS Arch/courthouse overlay counts and hashes. The overlays are qualitative; a 4 m coordinate-operation estimate and lack of local control prevent positional accuracy claims. The focused Overpass relation query failed with HTTP 504.
 - `results/gateway-arch-design-reference-summary.json`: NPS/Osserman mathematical design baseline for a dedicated research-only Arch model.
+
+
+The first four-control imagery refresh did not produce images because the workflow skipped creation of its isolated projection environment for the new [refresh-ngs-control-imagery] token. The workflow now installs the same pinned projection dependency for both MSDIS and NGS-control imagery refreshes. The rerun will export 256 m samples around the four selected NGS marks.
