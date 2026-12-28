@@ -49,10 +49,10 @@
 
 - Stage 1 source-validation audit PR #2 merged by assistant using squash merge (commit 92e2f159320986b98a1870fce4227c27a615825a).
 
-- [x] Implement a standard-library USGS 3DEP work-unit preflight query and unit tests on branch stage-1/usgs-lidar-preflight; execution remains unverified until GitHub Actions runs.
+- [x] Implement and run the standard-library USGS 3DEP work-unit preflight query; GitHub Actions verified 7 unit tests and uploaded the live WESM report.
 
 ## Stage 1 research findings
-- The 2017 lidar ImageServer description states NAD83(2011)/UTM 15N and NAVD88/GEOID12B, but the REST spatial reference is WKID 26915. USGS documentation identifies original LAS/DEM headers and per-work-unit WESM fields as the correct resolution path.
+- The 2017 WESM work unit reports EPSG:6344, EPSG:5703, and GEOID12B. The ImageServer still exposes WKID 26915; original LAS/DEM headers and independent control points must confirm the delivered coordinates.
 - The WIFIRE catalog's project-named GeoJSON resource contains only one tile footprint west of downtown; it is not a complete projectwide tile index and cannot prove downtown absence or availability.
 - The City Assessor Buildings layer has useful polygon and height/roof fields, but its published schema lacks units/accuracy and the Mapping Division terms prohibit redistribution without written permission. It is not approved for public game data unless permission is secured.
 - Overture offers height/building-part data in metres where present, but the theme mixes community and ML-derived sources and is ODbL. Per-feature provenance and completeness must be inspected.
@@ -87,4 +87,4 @@
 - No real-GPU benchmark environment has been established.
 
 ## Next action
-Continue Stage 1 source validation. Retrieve the project-specific WESM entries and downtown source files, resolve CRS/vertical metadata, and complete license/coverage checks. Do not begin city-data baking or runtime implementation until these gates are satisfied.
+Continue Stage 1 source validation. Inspect the linked metadata XML and point-cloud directory inventory, identify LAZ files covering the AOI, and verify original LAS/DEM headers and project checkpoint accuracy. Do not begin city-data baking or runtime implementation until these gates are satisfied.
