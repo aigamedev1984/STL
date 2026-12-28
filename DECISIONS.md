@@ -214,3 +214,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** keep resource-cache admission as a pure engine-neutral policy. Apply a byte budget to caller-supplied resident-memory estimates; reserve capacity for in-flight work; prioritize pinned resources, explicit requested order, then resident resources by last-used sequence and stable ID.
 **Rationale:** tile count is not a useful proxy for memory in a city with highly variable downtown, residential, park, and infrastructure density. A byte-oriented contract allows a future runtime to manage memory without coupling policy to Three.js or browser APIs.
 **Status:** planner and unit tests implemented. Runtime measurement, reservation ownership, asynchronous loading, actual eviction, and GPU disposal remain future work.
+
+
+### T-026 — Deterministic resource request scheduling policy
+**Decision:** define asynchronous request scheduling as a pure state-planning contract before connecting browser fetch and renderer operations. Bound concurrency; prioritize the caller's desired-resource order; cancel obsolete work; use monotonic request identities; cap retries with deterministic exponential backoff; and accept completions only when the exact request remains active and desired.
+**Rationale:** moving focus can invalidate requests while the network is still completing them. Exact request identity prevents stale responses from overwriting newer resource state, while a pure planner makes concurrency and retry rules independently testable.
+**Status:** planner and unit tests implemented. Browser fetch/abort execution, timeout/error classification, persisted state, payload verification, decoding, and GPU lifecycle remain future work.
