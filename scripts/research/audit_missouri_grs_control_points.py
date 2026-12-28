@@ -260,7 +260,13 @@ def build_audit(
     license_info = item_metadata.get("licenseInfo") or ""
     access_information = item_metadata.get("accessInformation") or ATTRIBUTION
     service_metadata = service_metadata or {}
-    service_sr = service_metadata.get("spatialReference") or service_metadata.get("extent", {}).get("spatialReference") or {"wkid": 26915}
+    service_extent = service_metadata.get("extent")
+    if not isinstance(service_extent, dict):
+        service_extent = {}
+    service_sr = service_metadata.get("spatialReference") or service_extent.get("spatialReference") or {"wkid": 26915}
+    advanced_query = service_metadata.get("advancedQueryCapabilities")
+    if not isinstance(advanced_query, dict):
+        advanced_query = {}
     return {
         "schema_version": "1.0.0",
         "type": "MissouriGRSControlPointAudit",
@@ -291,7 +297,7 @@ def build_audit(
                 "name": service_metadata.get("name"),
                 "display_field": service_metadata.get("displayField"),
                 "max_record_count": service_metadata.get("maxRecordCount"),
-                "supports_pagination": service_metadata.get("advancedQueryCapabilities", {}).get("supportsPagination"),
+                "supports_pagination": advanced_query.get("supportsPagination"),
                 "spatial_reference": service_sr,
                 "geometry_type": service_metadata.get("geometryType"),
                 "field_names": [
@@ -339,7 +345,10 @@ def run_audit(
 ) -> dict[str, Any]:
     service_metadata = _request_json(SERVICE_URL + "?f=pjson")
     item_metadata = _request_json(ITEMINFO_URL + "?f=json")
-    service_sr = service_metadata.get("spatialReference") or service_metadata.get("extent", {}).get("spatialReference")
+    service_extent = service_metadata.get("extent")
+    if not isinstance(service_extent, dict):
+        service_extent = {}
+    service_sr = service_metadata.get("spatialReference") or service_extent.get("spatialReference")
     service_wkid = (
         service_sr.get("latestWkid", service_sr.get("wkid"))
         if isinstance(service_sr, dict) else None
