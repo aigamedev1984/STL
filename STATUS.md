@@ -199,3 +199,12 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Add partition QA for missing coverage and positive-dimensional overlap.
 - [x] Add isolated spatial-dependency CI tests for seams, Z interpolation, gaps, overlaps, and boundary-only contacts.
 - **Limit:** clipping is not integrated into owner-tile payloads; ownership, fragment references, and streaming remain unchanged.
+
+
+
+## Tile fragment payload contract (2026-12-28)
+- [x] Define schema 1.1 owner metadata and per-tile geometry fragment records.
+- [x] Add deterministic fragment identity and canonical owner references.
+- [x] Permit fragment-only tiles with no locally owned feature metadata.
+- [x] Add source-backed partition validation for missing coverage, overlap, owner metadata duplication, and invalid references.
+- **Limit:** validator-only baseline; production baker continues emitting schema 1.0 until atomic integration and bake-manifest updates are complete.

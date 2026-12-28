@@ -31,3 +31,14 @@ The output `bake-manifest.json` binds the dataset digest, resolved origin eviden
 A separate Shapely/GEOS primitive clips valid 3D GeoJSON geometry to tile rectangles and retains interpolated Z values at cut edges. It discards lower-dimensional boundary-only contacts and provides a partition QA function that checks both coverage gaps and positive-area/positive-length overlaps. Tests cover polygon and line seams, interpolated Z, boundary-only contacts, invalid inputs, gaps, and overlaps.
 
 This primitive is not yet integrated into the tile baker. It does not yet define the final fragment-reference payload schema, tile-neighbor discovery, or full production seam policy. Feature ownership remains exactly once in the existing baker until the fragment contract and integration tests are complete.
+
+## Tile fragment payload contract v1.1 (validator baseline)
+
+The next payload contract separates canonical feature metadata from per-tile geometry:
+- `features` contains the complete non-geometric feature record only in its canonical owner tile. The original geometry is not duplicated in metadata.
+- `fragments` contains geometry fragments for every tile intersected by the feature. Each record has deterministic `fragment_id = feature_id + "@" + tile_id`, `feature_id`, `owner_tile_id`, and 3D `geometry`.
+- A fragment-only tile may have an empty `owned_feature_ids`; it still has a non-empty fragment list.
+- Point and multipoint features remain only in their half-open canonical owner tile. Polygon and line fragments may share seam boundary points/edges, but may not overlap in positive area/length.
+- The validator requires exactly one owner metadata record, exactly one owner-tile fragment, valid 3D fragment geometries, exact source feature ID agreement, and a complete non-overlapping 2D coverage partition reconstructed against the original source dataset.
+
+The validator is a contract gate, not yet integrated into `bake_world_tiles.py`. Existing production bake output remains schema 1.0 and complete-geometry owner-only until the next integration change. This staged separation prevents a partially implemented fragment scheme from silently changing current tile output.

@@ -164,3 +164,10 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** isolate 3D geometry clipping from canonical feature ownership. Clip geometry to tile rectangles with interpolated Z, discard lower-dimensional boundary-only contacts, and require partition QA to prove complete source coverage with no positive-dimensional overlaps.
 **Rationale:** geometry fragments must meet exactly at tile seams without gaps, duplicate surface area, or lost vertical coordinates.
 **Status:** research primitive and tests added; tile payload integration and runtime neighbor references remain open.
+
+
+
+### T-018 — Tile fragment payload contract
+**Decision:** separate canonical feature metadata from geometry fragments. Feature metadata is emitted only in the canonical owner tile; each intersected tile stores a deterministic fragment record referencing that owner.
+**Rationale:** allow geometry to be streamed by tile without duplicating semantic feature records or losing global feature identity.
+**Status:** contract validator and tests added. Production baker integration remains a separate gated change.
