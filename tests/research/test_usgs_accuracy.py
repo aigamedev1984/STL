@@ -1,0 +1,90 @@
+import io
+import struct
+import unittest
+import zipfile
+
+from scripts.research.inspect_usgs_accuracy import (
+    column_index,
+    metadata_prefix,
+    parse_dbf,
+    parse_xlsx,
+)
+
+
+class UsgsAccuracyInspectionTests(unittest.TestCase):
+    def make_dbf(self):
+        header_length = 65
+        record_length = 9
+        values = (0.1, -0.2, 0.05)
+        data = bytearray(header_length + len(values) * record_length)
+        data[0] = 3
+        struct.pack_into("<I", data, 4, len(values))
+        struct.pack_into("<H", data, 8, header_length)
+        struct.pack_into("<H", data, 10, record_length)
+        descriptor = 32
+        data[descriptor : descriptor + 11] = b"Z_DIFF".ljust(11, b"\x00")
+        data[descriptor + 11] = ord("N")
+        data[descriptor + 16] = 8
+        data[descriptor + 17] = 3
+        data[64] = 0x0D
+        cursor = header_length
+        for value in values:
+            data[cursor : cursor + 1] = b" "
+            data[cursor + 1 : cursor + 9] = ("{:8.3f}".format(value)).encode("ascii")
+            cursor += record_length
+        return bytes(data)
+
+    def make_xlsx(self):
+        buffer = io.BytesIO()
+        main_ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+        rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        package_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(
+                "xl/workbook.xml",
+                '<workbook xmlns="{}" xmlns:r="{}"><sheets><sheet name="QC" sheetId="1" r:id="rId1"/></sheets></workbook>'.format(main_ns, rel_ns),
+            )
+            archive.writestr(
+                "xl/_rels/workbook.xml.rels",
+                '<Relationships xmlns="{}"><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="worksheet"/></Relationships>'.format(package_ns),
+            )
+            archive.writestr(
+                "xl/sharedStrings.xml",
+                '<sst xmlns="{}"><si><t>Point ID</t></si><si><t>Z residual</t></si><si><t>P1</t></si></sst>'.format(main_ns),
+            )
+            archive.writestr(
+                "xl/worksheets/sheet1.xml",
+                '<worksheet xmlns="{}"><sheetData>'
+                '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+                '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>0.12</v></c></row>'
+                '</sheetData></worksheet>'.format(main_ns),
+            )
+        return buffer.getvalue()
+
+    def test_parses_dbf_fields_and_vertical_residual_statistics(self):
+        report = parse_dbf(self.make_dbf())
+        self.assertEqual(report["recordCount"], 3)
+        self.assertEqual(report["activeRecordCount"], 3)
+        self.assertEqual([row["Z_DIFF"] for row in report["records"]], [0.1, -0.2, 0.05])
+        stats = report["candidateResidualStatistics"]["Z_DIFF"]
+        self.assertAlmostEqual(stats["mean"], -0.0166666667)
+        self.assertAlmostEqual(stats["rmse"], 0.1322875656)
+        self.assertAlmostEqual(stats["p95Absolute"], 0.2)
+
+    def test_parses_xlsx_shared_strings_and_numeric_cells(self):
+        report = parse_xlsx(self.make_xlsx())
+        self.assertEqual(report["sheetCount"], 1)
+        self.assertEqual(report["sheets"][0]["name"], "QC")
+        self.assertEqual(report["sheets"][0]["headers"], ["Point ID", "Z residual"])
+        self.assertEqual(report["sheets"][0]["records"], [{"Point ID": "P1", "Z residual": 0.12}])
+
+    def test_metadata_prefix_decodes_s3_query(self):
+        value = metadata_prefix("https://example.gov/index.html?prefix=StagedProducts%2Ffoo%2Fbar")
+        self.assertEqual(value, "StagedProducts/foo/bar/")
+
+    def test_column_index_supports_multi_letter_columns(self):
+        self.assertEqual(column_index("AA12"), 26)
+
+
+if __name__ == "__main__":
+    unittest.main()
