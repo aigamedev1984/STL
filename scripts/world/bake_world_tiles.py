@@ -10,7 +10,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from shapely.geometry import box, shape
+from shapely.geometry import MultiPoint, Point, box, mapping, shape
 from shapely.affinity import translate
 
 from scripts.world.validate_tile_manifest import (
@@ -115,27 +115,41 @@ def bake_world_dataset(
         if candidate_count > 10000:
             raise WorldBakeError(f"feature {feature_id} spans {candidate_count} candidate tiles; split or review it before baking")
         emitted = 0
-        for tx in x_indices:
-            for ty in y_indices:
-                tile_id = tile_identifier(GRID_ID, tx, ty)
-                if source_geom.geom_type in {"Point", "MultiPoint"} and tile_id != owner:
-                    continue
-                bounds_project = tile_bounds(tx, ty, tile_size)
-                local_bounds = [bounds_project[0] - origin.easting_m, bounds_project[1] - origin.northing_m,
-                                bounds_project[2] - origin.easting_m, bounds_project[3] - origin.northing_m]
-                try:
-                    fragment_geometry = clip_geometry_to_tile(feature["geometry"], local_bounds)
-                except Exception as exc:
-                    raise WorldBakeError(f"feature {feature_id} failed clipping for {tile_id}: {exc}") from exc
-                if fragment_geometry is None:
-                    continue
+        if source_geom.geom_type == "MultiPoint":
+            # Point components use the same half-open owner rule as ordinary
+            # point features; never duplicate a seam point into both neighbors.
+            points_by_tile: dict[str, list[Any]] = {}
+            for point in source_geom.geoms:
+                px, py = float(point.x), float(point.y)
+                ptx, pty = tile_index(origin.easting_m + px, origin.northing_m + py, tile_size)
+                points_by_tile.setdefault(tile_identifier(GRID_ID, ptx, pty), []).append(point)
+            for tile_id, points in sorted(points_by_tile.items()):
+                fragment = points[0] if len(points) == 1 else MultiPoint(points)
                 grouped.setdefault(tile_id, []).append({
-                    "fragment_id": f"{feature_id}@{tile_id}",
-                    "feature_id": feature_id,
-                    "owner_tile_id": owner,
-                    "geometry": fragment_geometry,
+                    "fragment_id": f"{feature_id}@{tile_id}", "feature_id": feature_id,
+                    "owner_tile_id": owner, "geometry": mapping(fragment),
                 })
                 emitted += 1
+        else:
+            for tx in x_indices:
+                for ty in y_indices:
+                    tile_id = tile_identifier(GRID_ID, tx, ty)
+                    if source_geom.geom_type == "Point" and tile_id != owner:
+                        continue
+                    bounds_project = tile_bounds(tx, ty, tile_size)
+                    local_bounds = [bounds_project[0] - origin.easting_m, bounds_project[1] - origin.northing_m,
+                                    bounds_project[2] - origin.easting_m, bounds_project[3] - origin.northing_m]
+                    try:
+                        fragment_geometry = clip_geometry_to_tile(feature["geometry"], local_bounds)
+                    except Exception as exc:
+                        raise WorldBakeError(f"feature {feature_id} failed clipping for {tile_id}: {exc}") from exc
+                    if fragment_geometry is None:
+                        continue
+                    grouped.setdefault(tile_id, []).append({
+                        "fragment_id": f"{feature_id}@{tile_id}", "feature_id": feature_id,
+                        "owner_tile_id": owner, "geometry": fragment_geometry,
+                    })
+                    emitted += 1
         if emitted == 0:
             raise WorldBakeError(f"feature {feature_id} produced no geometry fragments")
         if not any(item["feature_id"] == feature_id for item in grouped.get(owner, [])):

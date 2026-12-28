@@ -93,7 +93,7 @@ def validate_tile_fragments(manifest: dict[str, Any], *, payload_root: Path,
             if geom.is_empty or not geom.is_valid or not geom.has_z:
                 _fail(f"{expected_id} geometry must be valid, non-empty, and 3D")
             source_kind = source_features[fid]["geometry"]["type"]
-            if source_kind in {"Point", "MultiPoint"} and tile["tile_id"] != owner:
+            if source_kind == "Point" and tile["tile_id"] != owner:
                 _fail(f"point feature {fid} may only be fragmented in its owner tile")
             fragments_by_feature[fid].append(geometry)
             fragment_ids.add(expected_id)
