@@ -25,8 +25,36 @@ Reasons:
 - Current JSON coordinates and repeated properties compress exceptionally well.
 - GLB geometry is smaller than the JSON geometry component, but semantics must remain available independently for stable IDs, gameplay queries, provenance and saves.
 - The tiled candidate adds tileset/index overhead and is not smaller in this sample.
-- The current GLB prototype is not meshopt- or Draco-compressed. A meshopt-compressed candidate may materially change the result.
+- Meshopt compression was tested at both `medium` and `high` levels with glTF Transform 4.5.1. The two modes produced byte-identical outputs for all 77 candidates because this preview contains POSITION attributes only; it has no normals, tangents, or texture coordinates to distinguish the modes.
+- The compressed single-GLB package is 23.85% larger than JSON after gzip (1,297,637 bytes versus 1,047,722); the tiled package is 37.93% larger (1,445,097 bytes). Raw sizes are 3.33% smaller for the single package and 0.85% smaller for tiled. Thus Meshopt narrows the raw-size difference but does not win the transfer-size comparison.
+- A single-GLB POSITION precision sweep produced gzip package sizes of 1,283,429 bytes (10-bit), 1,291,280 (12-bit), 1,297,637 (14-bit), and 1,306,465 (16-bit). Every candidate remains larger than JSON after gzip.
+- The theoretical mesh-local POSITION rounding bound for 14-bit quantization is 1.417 mm median, 9.573 mm at p95, and 141.912 mm maximum across 3,423 meshes. At 16 bits it is 0.354 mm median, 2.393 mm at p95, and 35.475 mm maximum. These are conservative mathematical bounds from source mesh AABBs, not measured decoded-geometry errors.
 - File size alone does not measure parsing, decoding, GPU upload, peak memory, draw calls, frame time, cache behavior or network request overhead.
+
+## Meshopt compression results (2026-12-28)
+
+The pinned CI experiment used `@gltf-transform/cli@4.5.1`, retained the full unchanged semantic sidecar in each package total, and independently validated all compressed outputs. Both the single GLB and all 76 tiled GLBs preserved every stable feature ID, persistent identity ID, and entity type.
+
+| Candidate | Raw package bytes | Gzip package bytes | Gzip delta vs JSON |
+|---|---:|---:|---:|
+| JSON baseline | 6,266,795 | 1,047,722 | Baseline |
+| Meshopt single GLB, 14-bit POSITION | 6,058,027 | 1,297,637 | +23.85% |
+| Meshopt 76-tile package, 14-bit POSITION | 6,213,627 | 1,445,097 | +37.93% |
+
+The single GLB package is 3.33% smaller raw than JSON, but 23.85% larger after gzip. Tiling is 0.85% smaller raw but 37.93% larger after gzip. The complete semantic sidecar is included in every package total.
+
+The `medium` and `high` modes were byte-identical for the single GLB and all 76 tiles. The input contains POSITION attributes only. The experiment therefore does not demonstrate a meaningful quality/size difference between these modes for this data; it must not be generalized to assets containing normals, tangents, UVs, or animation.
+
+| POSITION bits | Gzip package bytes | Delta vs JSON | Median mesh-local upper bound | p95 upper bound | Maximum upper bound |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 1,283,429 | +22.50% | 22.720 mm | 153.453 mm | 2,274.755 mm |
+| 12 | 1,291,280 | +23.25% | 5.672 mm | 38.307 mm | 567.855 mm |
+| 14 | 1,297,637 | +23.85% | 1.417 mm | 9.573 mm | 141.912 mm |
+| 16 | 1,306,465 | +24.70% | 0.354 mm | 2.393 mm | 35.475 mm |
+
+The bounds use the source mesh POSITION AABB and glTF Transform's signed normalized quantization grid with a per-mesh quantization volume. They are conservative mathematical rounding bounds, not a measured nearest-vertex or decoded-world-coordinate error. The source preview has 3,423 meshes. The largest bound is driven by the largest mesh extent; it is not representative of a typical building.
+
+**Decision: JSON remains the production runtime format.** Meshopt saves raw bytes, but loses after gzip once the full semantic sidecar is counted. Even 16-bit precision does not beat JSON on transfer size. No Meshopt runtime decoder, geometry format, deployment, or canonical data change is approved by this experiment.
 
 ## Benchmark scope and limitations
 
@@ -40,4 +68,4 @@ Reasons:
 
 ## Next experiment
 
-Benchmark `EXT_meshopt_compression` using the same source snapshot and complete semantic payload, then validate the generated GLB and tileset with independent tooling. If the compressed package is competitive, measure browser decode time, transfer request count, peak CPU/GPU memory, draw calls, triangles and frame-time stability under camera travel. Keep the canonical world dataset and persistent semantic IDs independent of whichever render format eventually wins.
+Meshopt package-size and POSITION-precision experiments are complete. Keep JSON as the production format. Do not spend runtime integration effort on Meshopt until a future representative production dataset or measured CPU/GPU benefit justifies its larger gzip package. If that gate is reopened, measure actual decoded geometry error, browser decode time, request count, peak CPU/GPU memory, draw calls, triangles, and frame-time stability before changing the runtime. Keep canonical world data and persistent semantic IDs independent of render format.
