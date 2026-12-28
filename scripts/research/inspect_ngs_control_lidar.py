@@ -8,14 +8,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
-from collections import Counter
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-import numpy as np
-import laspy
 
 from scripts.research.inspect_usgs_lidar_points import download_tile
 
@@ -118,7 +115,9 @@ def _z_stats(values: np.ndarray) -> dict:
     }
 
 
-def summarize_control_samples(control: dict, samples: dict[str, list[np.ndarray]]) -> dict:
+def summarize_control_samples(control: dict, samples: dict[str, list]) -> dict:
+    import numpy as np
+
     if not samples["x"]:
         return {"pid": control["pid"], "status": "no_point_returns_in_selected_tiles"}
     x = np.concatenate(samples["x"])
@@ -189,6 +188,10 @@ def summarize_control_samples(control: dict, samples: dict[str, list[np.ndarray]
     return {
         "pid": control["pid"],
         "designation": control["designation"],
+        "eastingMeters": control["eastingMeters"],
+        "northingMeters": control["northingMeters"],
+        "sourceDatum": control.get("sourceDatum"),
+        "targetDatum": control.get("targetDatum"),
         "status": "point_returns_found",
         "horizontalPositionAccuracy": control.get("horizontalPositionAccuracy"),
         "horizontalOrder": control.get("horizontalOrder"),
@@ -216,6 +219,9 @@ def inspect_controls(
     output_path: Path,
     max_radius: float = DEFAULT_MAX_RADIUS_METERS,
 ) -> dict:
+    import laspy
+    import numpy as np
+
     vpc = json.loads(vpc_inventory_path.read_text(encoding="utf-8"))
     point_inventory = json.loads(point_inventory_path.read_text(encoding="utf-8"))
     ncat = json.loads(ncat_summary_path.read_text(encoding="utf-8"))
@@ -232,7 +238,7 @@ def inspect_controls(
         for control in controls
     }
     downloads = []
-    with __import__("tempfile").TemporaryDirectory(prefix="stl-ngs-control-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="stl-ngs-control-") as temporary:
         temp_dir = Path(temporary)
         for tile in selected_tiles:
             local_path = temp_dir / (tile["id"] + ".laz")
@@ -256,6 +262,9 @@ def inspect_controls(
                 for points in reader.chunk_iterator(CHUNK_SIZE):
                     x = np.asarray(points.x, dtype=np.float64)
                     y = np.asarray(points.y, dtype=np.float64)
+                    z = np.asarray(points.z, dtype=np.float64)
+                    classification = np.asarray(points.classification, dtype=np.uint8)
+                    return_number = np.asarray(points.return_number, dtype=np.uint8)
                     for control in controls:
                         if tile["id"] not in control_tiles[control["pid"]]:
                             continue
@@ -267,9 +276,9 @@ def inspect_controls(
                         target = samples[control["pid"]]
                         target["x"].append(x[mask])
                         target["y"].append(y[mask])
-                        target["z"].append(np.asarray(points.z, dtype=np.float64)[mask])
-                        target["classification"].append(np.asarray(points.classification, dtype=np.uint8)[mask])
-                        target["returnNumber"].append(np.asarray(points.return_number, dtype=np.uint8)[mask])
+                        target["z"].append(z[mask])
+                        target["classification"].append(classification[mask])
+                        target["returnNumber"].append(return_number[mask])
                         if tile["id"] not in target["tileIds"]:
                             target["tileIds"].append(tile["id"])
     results = []
@@ -278,6 +287,10 @@ def inspect_controls(
             results.append({
                 "pid": control["pid"],
                 "designation": control["designation"],
+                "eastingMeters": control["eastingMeters"],
+                "northingMeters": control["northingMeters"],
+                "sourceDatum": control.get("sourceDatum"),
+                "targetDatum": control.get("targetDatum"),
                 "status": "no_intersecting_tile_in_current_approved_inventory",
                 "eastingMeters": control["eastingMeters"],
                 "northingMeters": control["northingMeters"],
