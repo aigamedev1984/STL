@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+from scripts.research.audit_missouri_grs_control_points import (
+    ControlAuditError,
+    SEARCH_CENTER_X,
+    SEARCH_CENTER_Y,
+    _normalize_features,
+    _query_parameters,
+    build_audit,
+    fetch_control_points,
+)
+
+
+class MissouriGRSControlPointTests(unittest.TestCase):
+    def test_query_uses_epsg26915_envelope_and_pagination(self) -> None:
+        params = _query_parameters(SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000.0, 500, 500)
+        envelope = json.loads(params["geometry"])
+        self.assertEqual(params["inSR"], "26915")
+        self.assertEqual(params["outSR"], "26915")
+        self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
+        self.assertEqual(params["resultOffset"], "500")
+        self.assertEqual(params["resultRecordCount"], "500")
+        self.assertEqual(envelope["spatialReference"]["wkid"], 26915)
+        self.assertAlmostEqual(envelope["xmin"], SEARCH_CENTER_X - 5000.0)
+        self.assertAlmostEqual(envelope["ymax"], SEARCH_CENTER_Y + 5000.0)
+
+    def test_normalize_filters_radius_and_sorts_nearest_first(self) -> None:
+        raw = [
+            {
+                "attributes": {"OBJECTID": 2, "PID": "B", "STANAME": "Far", "HZ_ORDER": "3"},
+                "geometry": {"x": SEARCH_CENTER_X + 4000, "y": SEARCH_CENTER_Y},
+            },
+            {
+                "attributes": {"OBJECTID": 1, "PID": "A", "STANAME": "Near", "HZ_ORDER": "2"},
+                "geometry": {"x": SEARCH_CENTER_X + 10, "y": SEARCH_CENTER_Y},
+            },
+            {
+                "attributes": {"OBJECTID": 3, "PID": "C", "STANAME": "Outside"},
+                "geometry": {"x": SEARCH_CENTER_X + 6000, "y": SEARCH_CENTER_Y},
+            },
+        ]
+        features, missing = _normalize_features(raw, SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000)
+        self.assertEqual(missing, 0)
+        self.assertEqual([item["station_name"] for item in features], ["Near", "Far"])
+        self.assertEqual(features[0]["distance_from_search_center_m"], 10.0)
+
+    def test_missing_geometry_is_counted_and_not_promoted(self) -> None:
+        raw = [
+            {"attributes": {"OBJECTID": 1, "STANAME": "No Geometry"}},
+            {
+                "attributes": {"OBJECTID": 2, "STANAME": "Good"},
+                "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y},
+            },
+        ]
+        features, missing = _normalize_features(raw, SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000)
+        self.assertEqual(missing, 1)
+        self.assertEqual(len(features), 1)
+        self.assertEqual(features[0]["station_name"], "Good")
+
+    def test_pagination_collects_all_pages_and_deduplicates(self) -> None:
+        calls: list[str] = []
+        page_one = {
+            "features": [
+                {"attributes": {"OBJECTID": 1, "STANAME": "A"}, "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y}}
+            ],
+            "exceededTransferLimit": True,
+        }
+        page_two = {
+            "features": [
+                {"attributes": {"OBJECTID": 1, "STANAME": "A"}, "geometry": {"x": SEARCH_CENTER_X, "y": SEARCH_CENTER_Y}},
+                {"attributes": {"OBJECTID": 2, "STANAME": "B"}, "geometry": {"x": SEARCH_CENTER_X + 20, "y": SEARCH_CENTER_Y}},
+            ],
+            "exceededTransferLimit": False,
+        }
+
+        def fake_request(url: str) -> dict:
+            calls.append(url)
+            return page_one if len(calls) == 1 else page_two
+
+        features, missing = fetch_control_points(
+            SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000, request_json=fake_request, page_size=1
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(missing, 0)
+        self.assertEqual([item["object_id"] for item in features], [1, 2])
+
+    def test_api_error_is_rejected(self) -> None:
+        def fake_request(url: str) -> dict:
+            return {"error": {"code": 400, "message": "Bad query"}}
+
+        with self.assertRaises(ControlAuditError):
+            fetch_control_points(request_json=fake_request)
+
+    def test_audit_keeps_license_limitation_explicit(self) -> None:
+        audit = build_audit([], 0, SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000, "2026-12-28T00:00:00Z")
+        self.assertIn("blank licenseInfo", audit["source"]["license_status"])
+        self.assertIn("not the Gateway Arch midpoint", audit["query"]["search_center"]["reference"])
+        self.assertEqual(audit["summary"]["feature_count"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
