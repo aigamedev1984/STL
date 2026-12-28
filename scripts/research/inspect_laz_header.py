@@ -28,7 +28,7 @@ def epsg_codes_from_wkt(wkt: str) -> list[str]:
     return sorted(set(EPSG_PATTERN.findall(wkt or "")))
 
 
-def fetch_range(url: str, start: int, length: int) -> dict:
+def fetch_range(url: str, start: int, length: int, timeout_seconds: int = 60) -> dict:
     end = start + length - 1
     request = Request(
         url,
@@ -42,7 +42,7 @@ def fetch_range(url: str, start: int, length: int) -> dict:
 
     for attempt in range(4):
         try:
-            with urlopen(request, timeout=60) as response:
+            with urlopen(request, timeout=timeout_seconds) as response:
                 data = response.read(length)
                 content_range = response.headers.get("Content-Range")
                 if not data:

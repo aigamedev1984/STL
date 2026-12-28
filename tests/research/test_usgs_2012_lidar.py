@@ -29,6 +29,11 @@ class Usgs2012LidarInventoryTests(unittest.TestCase):
             )
 
 
+    def test_fetch_range_timeout_is_configurable(self):
+        import inspect
+        from scripts.research.inspect_laz_header import fetch_range
+        self.assertIn("timeout_seconds", inspect.signature(fetch_range).parameters)
+
     def test_projected_ring_bounds_densifies_and_preserves_envelope(self):
         ring = [[0, 0], [2, 0], [2, 1], [0, 1], [0, 0]]
         bounds = projected_ring_bounds(ring, lambda x, y: (x, y), subdivisions=2)
