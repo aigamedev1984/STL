@@ -67,3 +67,13 @@ The extracted USGS Accuracy Report states these project-wide derived DEM results
 The report's limits are NVA RMSEz <=0.10 m, NVA 95% confidence <=0.196 m, and VVA 95th percentile <=0.294 m. The reported results meet those limits. The separate unclassified swath NVA table reports 35 checkpoints, RMSEz 0.033 m and 95% confidence 0.064 m. The calibration-control table reports 20 points, RMSEz 0.020 m and 95% confidence 0.035 m.
 
 These statistics cover the 2017 St. Louis City/County project (about 626 square miles); they are not a per-tile or per-building guarantee. The report includes visual horizontal checks on selected features but no numeric horizontal accuracy statistic. The extra Z311 workbook row and the narrative/table calibration count discrepancy are documented in RESEARCH_AUDIT.md.
+
+
+## Source refresh controls
+
+Routine pull-request and main-branch CI runs unit tests and the small WESM coverage query. To avoid repeatedly downloading public source reports or rate-limited LAZ headers, the full inspections are opt-in on main:
+- Include `[refresh-lidar-headers]` in the merge commit title to rerun all four original LAZ header checks.
+- Include `[refresh-lidar-accuracy]` to redownload and reparse the accuracy/checkpoint reports.
+- Include both tokens when both inspections need refreshing.
+
+These checks are triggered and maintained by the project developer; the promoter does not need to operate GitHub or run commands.
