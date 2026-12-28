@@ -17,6 +17,7 @@ from scripts.world.validate_tile_manifest import (
 )
 from scripts.world.validate_world_dataset import validate_dataset
 from scripts.world.coordinate_transform import origin_from_dataset
+from scripts.world.validate_bake_manifest import build_id_for_inputs, validate_bake_manifest
 
 PIPELINE_VERSION = "stl-json-owner-baker-0.1.0"
 ANCHOR_VERSION = "1.0.0"
@@ -57,7 +58,8 @@ def geometry_anchor(geometry: dict[str, Any]) -> tuple[float, float, str]:
 
 
 def bake_world_dataset(
-    dataset: dict[str, Any], *, snapshot_id: str, release: str, tile_size_m: float, output_dir: Path
+    dataset: dict[str, Any], *, snapshot_id: str, release: str, tile_size_m: float, output_dir: Path,
+    source_snapshots: list[dict[str, Any]], coordinate_operations: list[dict[str, Any]]
 ) -> dict[str, Any]:
     validate_dataset(dataset)
     origin = origin_from_dataset(dataset)
@@ -65,6 +67,11 @@ def bake_world_dataset(
         raise WorldBakeError("source snapshot ID and release are required")
     if isinstance(tile_size_m, bool) or not isinstance(tile_size_m, (int, float)) or not math.isfinite(tile_size_m) or tile_size_m <= 0:
         raise WorldBakeError("tile size must be a positive finite number")
+
+    if not isinstance(source_snapshots, list) or not source_snapshots:
+        raise WorldBakeError("complete source snapshot provenance is required")
+    if not isinstance(coordinate_operations, list) or not coordinate_operations:
+        raise WorldBakeError("coordinate operation provenance is required")
 
     grouped: dict[str, list[dict[str, Any]]] = {}
     catalog: list[dict[str, Any]] = []
