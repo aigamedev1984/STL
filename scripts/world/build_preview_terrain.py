@@ -54,7 +54,7 @@ def projected_aoi_bounds(aoi_path=AOI_PATH):
 def export_dem(bounds,width=DEFAULT_WIDTH,height=DEFAULT_HEIGHT,timeout=180):
     params={"bbox":",".join(f"{bounds[k]:.3f}" for k in ("xmin","ymin","xmax","ymax")),
         "bboxSR":str(TARGET_EPSG),"imageSR":str(TARGET_EPSG),"size":f"{width},{height}",
-        "format":"tiff","pixelType":"F32","interpolation":"RSP_BilinearInterpolation","adjustAspectRatio":"false","f":"image"}
+        "format":"tiff","pixelType":"F32","interpolation":"RSP_BilinearInterpolation","adjustAspectRatio":"false","noData":"0","noDataInterpretation":"esriNoDataMatchAny","f":"image"}
     url=SERVICE_URL+"/exportImage?"+urlencode(params)
     request=Request(url,headers={"User-Agent":USER_AGENT,"Accept":"image/tiff,application/octet-stream"})
     with urlopen(request,timeout=timeout) as response:
@@ -76,6 +76,8 @@ def bilinear_sample(array,transform,x,y):
     fx=col_f-col0; fy=row_f-row0
     v00=float(array[row0,col0]); v10=float(array[row0,col1])
     v01=float(array[row1,col0]); v11=float(array[row1,col1])
+    if not all(math.isfinite(value) for value in (v00,v10,v01,v11)):
+        raise TerrainPreviewError("vertical anchor bilinear sample intersects NoData")
     return (v00*(1-fx)*(1-fy)+v10*fx*(1-fy)+v01*(1-fx)*fy+v11*fx*fy)
 
 def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
@@ -103,19 +105,29 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                     raise TerrainPreviewError("DEM TIFF extent differs materially from the requested AOI")
             array=dataset.read(1).astype(np.float64)
             nodata=dataset.nodata
-            mask=dataset.read_masks(1)
+            mask=dataset.read_masks(1)==0
+            if nodata is not None:
+                mask |= array==nodata
+            # The ImageServer can encode uncovered water/edge cells as zero. The
+            # export request explicitly tags zero as NoData; fail closed if the
+            # service omits that mask rather than treating zero as ground.
+            unmasked_zero=(array==0) & ~mask
             diagnostics={"crs":str(dataset.crs),"nodata":nodata,"maskFlags":[str(flag) for flag in dataset.mask_flag_enums[0]],
-                "maskedPixelCount":int(np.count_nonzero(mask==0)),"zeroPixelCount":int(np.count_nonzero(array==0)),
-                "minimumValue":float(np.min(array)),"maximumValue":float(np.max(array))}
+                "maskedPixelCount":int(np.count_nonzero(mask)),"unmaskedZeroPixelCount":int(np.count_nonzero(unmasked_zero)),
+                "validMinimumValue":float(np.min(array[~mask])) if np.any(~mask) else None,
+                "validMaximumValue":float(np.max(array[~mask])) if np.any(~mask) else None}
             print("DEM raster diagnostics: "+json.dumps(diagnostics,sort_keys=True))
-            if not np.isfinite(array).all() or np.any(mask==0) or (nodata is not None and np.any(array==nodata)):
-                raise TerrainPreviewError("DEM grid contains masked/NoData or non-finite elevations; refusing to invent terrain")
-            if np.any(array==0):
-                raise TerrainPreviewError("DEM grid contains zero-valued pixels with no declared NoData mask; count="+str(diagnostics["zeroPixelCount"]))
+            if np.any(unmasked_zero):
+                raise TerrainPreviewError("ImageServer returned zero pixels without a NoData mask; count="+str(diagnostics["unmaskedZeroPixelCount"]))
+            valid=~mask
+            if not valid.any() or not np.isfinite(array[valid]).all():
+                raise TerrainPreviewError("DEM grid has no valid pixels or contains non-finite valid elevations")
+            array[mask]=np.nan
             anchor_z=bilinear_sample(array,transform,anchor_e,anchor_n)
             relative=(array-anchor_z).astype("<f4")
-            if not np.isfinite(relative).all():
-                raise TerrainPreviewError("relative terrain elevations are non-finite")
+            if not np.isfinite(relative[valid]).all():
+                raise TerrainPreviewError("valid relative terrain elevations are non-finite")
+            relative[mask]=np.nan
             header={
                 "type":"STLPreviewTerrainGrid","schema_version":"0.1.0",
                 "width":int(width),"height":int(height),
@@ -124,8 +136,11 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                 "spacing_east":float(transform.a),"spacing_north":float(-transform.e),
                 "vertical_base":"relative_to_provisional_preview_anchor",
                 "anchor_elevation_metres":float(anchor_z),
-                "elevation_min_relative_metres":float(relative.min()),
-                "elevation_max_relative_metres":float(relative.max()),
+                "no_data_count":int(np.count_nonzero(mask)),
+                "valid_pixel_count":int(np.count_nonzero(valid)),
+                "no_data_policy":"zero-valued ImageServer cells are accepted only when explicitly tagged by the returned GeoTIFF NoData mask; masked cells remain NaN and are omitted from terrain triangles.",
+                "elevation_min_relative_metres":float(relative[valid].min()),
+                "elevation_max_relative_metres":float(relative[valid].max()),
                 "coordinate_reference":{"horizontal":"EPSG:6344","vertical":"EPSG:5703",
                     "horizontal_axis_order":["east","north"],"vertical_units":"metres"},
                 "source":{"provider":"U.S. Geological Survey 3D Elevation Program",
