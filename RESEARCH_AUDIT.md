@@ -289,3 +289,10 @@ The inventory contains 15,356,933 class 1 unclassified points (63.242%), 7,513,1
 This does not invalidate the point cloud for building analysis, but it changes the extraction strategy. The next experiment must use validated OSM/Overture footprints to constrain class 1 returns, compare their elevations to a class 2 ground surface, and exclude water, rail, bridge-deck, noise, and overlap points. Roof extraction must be tested on selected known buildings and checked against explicit source heights before it is trusted. The 2017 point cloud remains useful for terrain and transportation structures, but the four-tile inventory alone does not establish complete building geometry.
 
 The compact per-tile result, densities, checksums, and validation provenance are committed in `research/results/usgs-2017-lidar-point-inventory-summary.json`. The full point inventory remains a temporary GitHub Actions artifact; raw LAZ data and point records are not retained in the repository.
+
+
+### Raw OSM versus Overture comparison — tool prepared
+
+A research-only comparison tool now queries raw OSM building and building-part ways/relations for the same provisional WGS84 AOI used by the pinned Overture 2026-12-16.0 Buildings/BuildingPart query. It matches Overture `sources` entries identifying OpenStreetMap records to raw OSM object IDs and compares source versions. The result distinguishes raw OSM coverage, Overture source-ID matches, unmatched source IDs, and version differences. It deliberately does not claim that an object-ID match proves polygon geometry or height accuracy.
+
+The comparison is opt-in through the main-branch workflow token `[refresh-osm-compare]` to avoid unnecessary Overpass requests. Both datasets are ODbL; any derivative output must retain source provenance and undergo share-alike review. The live comparison has not yet run; its counts and coverage remain unverified until the workflow artifact is inspected.
