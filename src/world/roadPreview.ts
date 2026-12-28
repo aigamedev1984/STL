@@ -6,6 +6,7 @@ export interface PreviewRoadFeature {
   geometry: { type: "LineString"; coordinates: number[][] } | { type: "MultiLineString"; coordinates: number[][][] };
   name?: string | null;
   road_class: string;
+  connectors?: Array<{ connector_id: string; at: number }>;
 }
 export interface PreviewRoadLayer {
   type: "STLPreviewRoadLayer";

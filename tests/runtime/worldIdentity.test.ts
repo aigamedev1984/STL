@@ -4,14 +4,16 @@ import type { WorldIdentityRegistry } from "../../src/world/mapAssets";
 
 const buildingId = "stl:building:123e4567-e89b-52d3-a456-426614174000";
 const roadId = "stl:road:123e4567-e89b-52d3-a456-426614174001";
+const connectorId = "stl:connector:123e4567-e89b-52d3-a456-426614174002";
 function registry(): WorldIdentityRegistry {
   return {
     type: "STLWorldIdentityRegistry", schema_version: "1.1.0", registry_id: "stl:saint-louis", release_id: "test",
     entries: [
       { identity_id: buildingId, entity_type: "building", status: "active", canonical_source: {provider:"test",dataset:"buildings",source_id:"b1",license:"CC0"}, source_aliases: [{provider:"test",dataset:"buildings",source_id:"b1",license:"CC0"}] },
       { identity_id: roadId, entity_type: "road", status: "active", canonical_source: {provider:"test",dataset:"roads",source_id:"r1",license:"CC0"}, source_aliases: [{provider:"test",dataset:"roads",source_id:"r1",license:"CC0"}] },
+      { identity_id: connectorId, entity_type: "connector", status: "active", canonical_source: {provider:"test",dataset:"connectors",source_id:"c1",license:"CC0"}, source_aliases: [{provider:"test",dataset:"connectors",source_id:"c1",license:"CC0"}] },
     ],
-    feature_bindings: [{feature_id:"building:b1",identity_id:buildingId},{feature_id:"road:r1",identity_id:roadId}],
+    feature_bindings: [{feature_id:"building:b1",identity_id:buildingId},{feature_id:"road:r1",identity_id:roadId},{feature_id:"connector:c1",identity_id:connectorId}],
   };
 }
 describe("persistent world identity index", () => {
@@ -19,7 +21,8 @@ describe("persistent world identity index", () => {
     const index = createWorldIdentityIndex(registry());
     expect(index.resolveFeature("building:b1")).toBe(buildingId);
     expect(index.resolveFeature("road:r1")).toBe(roadId);
-    expect(index.size).toBe(2);
+    expect(index.resolveFeature("connector:c1")).toBe(connectorId);
+    expect(index.size).toBe(3);
   });
   it("does not resolve unknown features by geometry or guesswork", () => {
     const index = createWorldIdentityIndex(registry());

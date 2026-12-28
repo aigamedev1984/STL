@@ -69,7 +69,7 @@ class LocalMapPackageTests(unittest.TestCase):
             self.assertEqual(result["persistent_identities"], 4)
             self.assertEqual(result["semantic_edges"], 2)
             self.assertEqual(result["road_connector_edges"], 2)
-            self.assertEqual(result["identity_feature_bindings"], 2)
+            self.assertEqual(result["identity_feature_bindings"], 4)
             self.assertEqual(manifest["assets"]["identities"]["compression"], "gzip")
             self.assertTrue(manifest["assets"]["identities"]["uncompressed_sha256"])
             self.assertEqual(set(manifest["assets"]), {"buildings", "roads", "terrain_header", "terrain_data", "identities", "semantic_graph"})

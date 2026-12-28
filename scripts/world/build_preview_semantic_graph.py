@@ -4,7 +4,10 @@ from __future__ import annotations
 import argparse,json,math
 from pathlib import Path
 from typing import Any
-from scripts.world.semantic_graph import build_semantic_graph,validate_semantic_graph
+try:
+    from scripts.world.semantic_graph import build_semantic_graph,validate_semantic_graph
+except ModuleNotFoundError:
+    from semantic_graph import build_semantic_graph,validate_semantic_graph
 
 def build(roads_path:Path,registry_path:Path,output:Path,release_id:str)->dict[str,Any]:
     roads=json.loads(roads_path.read_text(encoding="utf-8"))

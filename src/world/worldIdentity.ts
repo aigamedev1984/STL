@@ -1,7 +1,7 @@
 import type { WorldIdentityRegistry } from "./mapAssets";
 
 export type PersistentIdentityId = string & { readonly __persistentIdentityId: unique symbol };
-export type WorldEntityType = "building" | "road" | "block" | "entrance" | "intersection" | "water" | "vegetation" | "landmark" | "terrain";
+export type WorldEntityType = "building" | "road" | "connector" | "block" | "entrance" | "intersection" | "water" | "vegetation" | "landmark" | "terrain";
 export type WorldIdentityStatus = "active" | "retired" | "merged" | "split";
 
 export interface WorldIdentityEntry {
@@ -20,7 +20,7 @@ export interface WorldIdentityIndex {
 }
 
 const ID_PATTERN = /^stl:([a-z]+):[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const ENTITY_TYPES = new Set<WorldEntityType>(["building","road","block","entrance","intersection","water","vegetation","landmark","terrain"]);
+const ENTITY_TYPES = new Set<WorldEntityType>(["building","road","connector","block","entrance","intersection","water","vegetation","landmark","terrain"]);
 const STATUSES = new Set<WorldIdentityStatus>(["active","retired","merged","split"]);
 
 export function createWorldIdentityIndex(registry: WorldIdentityRegistry): WorldIdentityIndex {
