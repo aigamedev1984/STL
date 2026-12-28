@@ -128,3 +128,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** use a dedicated Python/pyproj preprocessing boundary for horizontal source-CRS conversion to EPSG:6344 and local-origin subtraction. Enforce longitude/latitude ordering for geographic inputs, record the selected operation and its reported accuracy, and reject ballpark-only operations. Require a resolved evidence-backed origin and exact vertical-reference agreement; the first implementation performs no vertical datum conversion.  
 **Rationale:** axis swaps, silent unit assumptions, and mixed vertical datums can produce plausible but materially displaced city geometry. A strict fail-closed transform is safer than silently producing local coordinates.  
 **Status:** implementation and regression tests added; origin resolution and independent validation of any vertical operation remain open.
+
+
+### T-012 — Deterministic tile ownership contract
+**Decision:** define a renderer- and payload-format-neutral tile manifest on a global EPSG:6344 metre grid. Use half-open tile bounds and floor-based indices; each stable feature ID has exactly one owner derived from a versioned representative-point anchor. Preserve cross-tile fragments as non-owning references. Bind every manifest to a pinned source snapshot and canonical feature-ID-set hash.  
+**Rationale:** deterministic ownership prevents duplicate/missing features at tile seams and supports repeatable builds without selecting a renderer or payload format.  
+**Status:** manifest validator and tests added; grid tile size, hierarchy, payload format, and runtime streaming remain open.
