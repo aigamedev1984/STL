@@ -96,6 +96,23 @@ def simplify_sources(sources: list) -> list[dict]:
     return simplified
 
 
+def serialize_geometry(value):
+    """Serialize GeoParquet geometry for temporary research artifacts."""
+    if value is None:
+        return None
+    if isinstance(value, dict) and value.get("type") and "coordinates" in value:
+        return {"format": "geojson", "data": value}
+    if hasattr(value, "__geo_interface__"):
+        return {"format": "geojson", "data": value.__geo_interface__}
+    if isinstance(value, memoryview):
+        value = value.tobytes()
+    if isinstance(value, bytearray):
+        value = bytes(value)
+    if isinstance(value, bytes):
+        return {"format": "wkb_hex", "data": value.hex()}
+    raise TypeError("Unsupported Overture geometry representation: {}".format(type(value).__name__))
+
+
 def summarize_records(records: list[dict], feature_type: str, schema_fields: list[str]) -> dict:
     total = len(records)
     heights = []
@@ -198,6 +215,7 @@ def summarize_records(records: list[dict], feature_type: str, schema_fields: lis
                 "id": feature_id,
                 "buildingId": record.get("building_id"),
                 "bboxWgs84": bbox_summary,
+                "geometry": serialize_geometry(record.get("geometry")),
                 "heightMeters": height,
                 "minHeightMeters": record.get("min_height"),
                 "numFloors": num_floors,
