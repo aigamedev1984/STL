@@ -3,6 +3,8 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Made MSDIS sample export coverage-aware: require confirmed 15 cm imagery at the control-point center, allow partial corner coverage with explicit flags, and emit a no-coverage JSON report instead of aborting the batch. This preserves three successful Missouri NGS samples when an Illinois mark is outside the Missouri service.
+- Scope acquisition-date and NSSDA accuracy metadata to the Arch/downtown sample; do not generalize its date or Missouri accuracy statistics to NGS samples outside that AOI or to Illinois.
 - Fixed the NGS control imagery workflow so [refresh-ngs-control-imagery] installs the isolated projection environment required for four 256 m NCAT-transformed image exports; the first attempt skipped the environment and produced no samples.
 - Replaced the retired Kumi Overpass endpoint with the current Private.coffee global endpoint and added endpoint configuration tests.
 - Added provenance-stamped union-coverage, 5 km NGS control, Gateway Arch mathematical-reference, and MSDIS overlay QA summaries. Added opt-in exports of 256 m orthophoto samples around four high-accuracy NGS control candidates.
