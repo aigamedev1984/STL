@@ -331,7 +331,7 @@ def _selected_osm_tags(tags: dict) -> dict:
     return {key: tags[key] for key in allowed if key in tags}
 
 
-def _nearest_overture_geometry_candidates(osm_geometry, overture_records: list[dict], transformer, limit: int = 5) -> list[dict]:
+def _nearest_overture_geometry_candidates(osm_geometry, overture_records: list[dict], transformer, osm_by_key: dict[str, dict], limit: int = 5) -> list[dict]:
     projected_osm = _project(osm_geometry, transformer)
     if projected_osm is None or projected_osm.is_empty:
         return []
@@ -348,9 +348,24 @@ def _nearest_overture_geometry_candidates(osm_geometry, overture_records: list[d
             for source in record.get("sources") or []
             if source.get("dataset") == "OpenStreetMap" and source.get("record_id")
         ]
+        source_details = []
+        for source_id in sorted(source_ids):
+            parsed = parse_osm_record_id(source_id)
+            if parsed is None or parsed[0] not in ("w", "r"):
+                continue
+            source_key = "{}:{}".format("way" if parsed[0] == "w" else "relation", parsed[1])
+            current_osm = osm_by_key.get(source_key)
+            source_details.append({
+                "sourceRecordId": source_id,
+                "sourceVersion": parsed[2],
+                "currentOsmVersion": current_osm.get("version") if current_osm else None,
+                "currentOsmTimestamp": current_osm.get("timestamp") if current_osm else None,
+                "currentOsmTags": _selected_osm_tags(current_osm.get("tags") or {}) if current_osm else None,
+            })
         candidates.append({
             "featureId": record.get("id"),
             "sourceRecordIds": sorted(source_ids),
+            "sourceDetails": source_details,
             "heightMeters": record.get("heightMeters"),
             "minHeightMeters": record.get("minHeightMeters"),
             "roofHeightMeters": record.get("roofHeightMeters"),
@@ -370,7 +385,7 @@ def _nearest_overture_geometry_candidates(osm_geometry, overture_records: list[d
     return candidates[:limit]
 
 
-def _osm_object_diagnostic(element: dict, transformer, overture_candidates: list[dict]) -> dict:
+def _osm_object_diagnostic(element: dict, transformer, overture_candidates: list[dict], osm_by_key: dict[str, dict]) -> dict:
     object_type = element.get("type")
     object_id = element.get("id")
     tags = element.get("tags") or {}
@@ -393,7 +408,7 @@ def _osm_object_diagnostic(element: dict, transformer, overture_candidates: list
         projected = _project(geometry, transformer)
         if projected is not None and not projected.is_empty:
             diagnostic["nearestOvertureGeometryCandidates"] = _nearest_overture_geometry_candidates(
-                geometry, overture_candidates, transformer
+                geometry, overture_candidates, transformer, osm_by_key
             )
             diagnostic["projectedGeometryEPSG26915"] = {
                 "bbox": {
@@ -431,16 +446,33 @@ def summarize_source_provenance(
         if "building:part" in tags:
             raw_parts[key] = element
 
+    osm_by_key = {
+        "{}:{}".format(item.get("type"), item.get("id")): item
+        for item in osm_elements
+    }
     missing_parents = [
-        _osm_object_diagnostic(element, transformer, overture_buildings)
+        _osm_object_diagnostic(element, transformer, overture_buildings, osm_by_key)
         for key, element in sorted(raw_parent.items())
         if key not in parent_inventory
     ]
     missing_parts = [
-        _osm_object_diagnostic(element, transformer, overture_parts)
+        _osm_object_diagnostic(element, transformer, overture_parts, osm_by_key)
         for key, element in sorted(raw_parts.items())
         if key not in part_inventory
     ]
+
+    for diagnostic in missing_parents:
+        element = raw_parent[diagnostic["objectKey"]]
+        geometry = osm_element_geometry(element)
+        diagnostic["nearestOvertureBuildingPartCandidates"] = _nearest_overture_geometry_candidates(
+            geometry, overture_parts, transformer, osm_by_key
+        )
+    for diagnostic in missing_parts:
+        element = raw_parts[diagnostic["objectKey"]]
+        geometry = osm_element_geometry(element)
+        diagnostic["nearestOvertureParentBuildingCandidates"] = _nearest_overture_geometry_candidates(
+            geometry, overture_buildings, transformer, osm_by_key
+        )
 
     def source_only_features(records: list[dict], collection: str) -> list[dict]:
         output = []
@@ -469,10 +501,6 @@ def summarize_source_provenance(
 
     arch_part_audit = []
     arch_parent_id = "a185e8da-ec77-4bbb-bb7e-55b882691d51"
-    osm_by_key = {
-        "{}:{}".format(item.get("type"), item.get("id")): item
-        for item in osm_elements
-    }
     for record in overture_parts:
         if str(record.get("buildingId")) != arch_parent_id:
             continue
