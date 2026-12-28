@@ -1,6 +1,6 @@
 # Persistent gameplay identity contract
 
-Contract: STLWorldIdentityRegistry schema 1.0.0.
+Contract: STLWorldIdentityRegistry schema 1.2.0.
 
 ## Identity rules
 
@@ -15,14 +15,14 @@ Contract: STLWorldIdentityRegistry schema 1.0.0.
 
 ## Registry structure
 
-Each entry includes identity_id, entity_type, canonical_source, source_aliases, lifecycle status, successor_identity_ids, created_in, and last_seen_in. The registry also contains feature_bindings mapping the current normalized source feature ID to its persistent identity ID. This is a package-local join only; saves must store identity_id, never feature_id. The registry itself has a schema version and release ID. Entries remain in the registry when not present in a partial refresh.
+Each entry includes identity_id, entity_type, canonical_source, source_aliases, lifecycle status, successor_identity_ids, created_in, and last_seen_in. The registry also contains feature_bindings mapping the current normalized source feature ID to its persistent identity ID. Entity types include connector for Overture transportation connector IDs, distinct from named intersections. This is a package-local join only; saves must store identity_id, never feature_id. The registry itself has a schema version and release ID. Entries remain in the registry when not present in a partial refresh.
 
 ## Build and validate
 
     python -m scripts.world.semantic_identity normalized-features.json artifacts/world-identities.json --release-id overture-2026-12-16.0
     python -m scripts.world.semantic_identity normalized-features-next.json artifacts/world-identities-next.json --release-id refresh-2027-01 --previous artifacts/world-identities.json
 
-normalized-features.json is a JSON array using the engine-neutral feature kind and provenance fields. The tool is standard-library-only and deterministic. The previous registry should be version-controlled with the generated world package when this contract is integrated into the production bake. This implementation establishes the identity policy, tested registry builder, and packaged runtime resolver. The local map package includes the registry; `src/world/worldIdentity.ts` builds a validated in-memory index that resolves `building:<feature-id>` and `road:<feature-id>` bindings to persistent IDs. It rejects malformed IDs, duplicate bindings, dangling references, and entity-type mismatches. Gameplay state and save files do not yet consume the resolver; when introduced, they must store only persistent identity IDs and must validate them against the registry/migration contract.
+normalized-features.json is a JSON array using the engine-neutral feature kind and provenance fields. The tool is standard-library-only and deterministic. The previous registry should be version-controlled with the generated world package when this contract is integrated into the production bake. This implementation establishes the identity policy, tested registry builder, and packaged runtime resolver. The local map package includes the registry; `src/world/worldIdentity.ts` builds a validated in-memory index that resolves `building:<feature-id>`, `road:<feature-id>`, and `connector:<connector-id>` bindings to persistent IDs. It rejects malformed IDs, duplicate bindings, dangling references, and entity-type mismatches. Gameplay state and save files do not yet consume the resolver; when introduced, they must store only persistent identity IDs and must validate them against the registry/migration contract.
 
 ## Runtime integration
 

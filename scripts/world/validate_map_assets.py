@@ -39,8 +39,8 @@ def validate(root):
     if identities is not None:
         try: identity_report=validate_identity_registry(identities)
         except ValueError as e: raise ValidationError(f"Invalid persistent identity registry: {e}") from e
-        if identities.get("schema_version")!="1.1.0" or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
-        expected_bindings={("building:"+f["id"]) for f in b["features"]} | {("road:"+f["id"]) for f in r["features"]}
+        if identities.get("schema_version") not in {"1.1.0","1.2.0"} or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
+        expected_bindings={("building:"+f["id"]) for f in b["features"]} | {("road:"+f["id"]) for f in r["features"]} | ({("connector:"+c["connector_id"]) for f in r["features"] for c in f.get("connectors",[])} if identities.get("schema_version")=="1.2.0" else set())
         actual_bindings={item.get("feature_id") for item in identities.get("feature_bindings",[])}
         if actual_bindings!=expected_bindings: raise ValidationError("Identity bindings do not exactly cover current building and road features")
         if assets["identities"].get("compression")=="gzip":

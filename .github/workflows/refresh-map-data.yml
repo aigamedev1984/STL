@@ -11,7 +11,9 @@ on:
       - "scripts/world/build_preview_buildings.py"
       - "scripts/world/build_preview_roads.py"
       - "scripts/world/build_preview_identity_registry.py"
+      - "scripts/world/build_preview_semantic_graph.py"
       - "scripts/world/semantic_identity.py"
+      - "scripts/world/semantic_graph.py"
       - "scripts/world/build_preview_terrain.py"
       - "scripts/world/package_map_assets.py"
       - "scripts/world/validate_map_assets.py"
@@ -79,6 +81,8 @@ jobs:
             fi
           fi
           python scripts/world/build_preview_identity_registry.py --build-dir artifacts/map-build "${PREVIOUS_ARGS[@]}" --output artifacts/map-build/world-identities.json --release-id "$OVERTURE_RELEASE"
+      - name: Build evidence-backed road connector semantic graph
+        run: python scripts/world/build_preview_semantic_graph.py --roads artifacts/map-build/roads-preview.json --registry artifacts/map-build/world-identities.json --output artifacts/map-build/semantic-graph.json --release-id "$OVERTURE_RELEASE"
       - name: Acquire and build bounded 2017 bare-earth terrain
         run: python scripts/world/build_preview_terrain.py --aoi research/aois/arch-downtown-preflight.geojson --width 512 --height 544 --header-output artifacts/map-build/terrain-preview.json --data-output artifacts/map-build/terrain-preview.bin.gz
       - name: Package immutable local map assets
@@ -86,7 +90,7 @@ jobs:
       - name: Validate generated local map package
         run: python scripts/world/validate_map_assets.py --root public/data
       - name: Run geographic pipeline unit tests
-        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_identity_registry tests.world.test_semantic_identity tests.world.test_preview_terrain tests.world.test_map_asset_package tests.research.test_overture_roads -v
+        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_identity_registry tests.world.test_semantic_identity tests.world.test_semantic_graph tests.world.test_preview_semantic_graph tests.world.test_preview_terrain tests.world.test_map_asset_package tests.research.test_overture_roads -v
       - name: Commit generated map assets to STL
         run: |
           git config user.name "github-actions[bot]"

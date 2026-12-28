@@ -43,7 +43,7 @@ def package(build_dir, output_dir, release):
         source=layer.get("source") or {}
         if source.get("release")!=release or source.get("license")!="ODbL-1.0":
             raise PackageError(f"{label} layer has an unexpected release or license")
-    expected_bindings={("building:"+f["id"]) for f in buildings.get("features",[])} | {("road:"+f["id"]) for f in roads.get("features",[])}
+    expected_bindings={("building:"+f["id"]) for f in buildings.get("features",[])} | {("road:"+f["id"]) for f in roads.get("features",[])} | {("connector:"+c["connector_id"]) for f in roads.get("features",[]) for c in f.get("connectors",[])}
     actual_bindings={b.get("feature_id") for b in identities.get("feature_bindings",[])}
     if actual_bindings!=expected_bindings: raise PackageError("identity feature bindings do not exactly cover building and road preview features")
     try: raw=gzip.decompress(db)
