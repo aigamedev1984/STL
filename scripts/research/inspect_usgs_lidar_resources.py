@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import gzip
 import json
 import sys
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -182,6 +184,10 @@ def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
     }
     try:
         xml_bytes = request_bytes(url)
+        if key.lower().endswith('.gz'):
+            xml_bytes = gzip.decompress(xml_bytes)
+            if len(xml_bytes) > MAX_METADATA_XML_BYTES:
+                raise ValueError('Decompressed metadata XML exceeded the configured size limit.')
         bbox = extract_geographic_bbox(xml_bytes)
         result["geographicBbox"] = bbox
         result["intersectsAoi"] = bbox_intersects(bbox, aoi_bbox) if bbox else None
@@ -213,6 +219,8 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
             objects = list_s3_objects(prefix)
             result["metadataObjectCount"] = len(objects)
             result["metadataObjects"] = objects
+            if not objects:
+                result["warnings"].append("The S3 metadata prefix returned no objects.")
             xml_objects = [
                 item for item in objects
                 if str(item.get("key", "")).lower().endswith((".xml", ".xml.gz"))
@@ -246,6 +254,8 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
     if point_cloud_link:
         try:
             result["pointCloudDirectoryFiles"] = list_lpc_directory(point_cloud_link)
+            if not result["pointCloudDirectoryFiles"]:
+                result["warnings"].append("The point-cloud directory returned no browsable file links.")
         except (HTTPError, URLError, ValueError, TimeoutError) as error:
             result["pointCloudDirectoryError"] = str(error)
             result["warnings"].append("Point-cloud directory listing could not be inspected.")
@@ -260,17 +270,16 @@ def create_report(preflight_report: dict) -> dict:
     candidates = preflight_report.get("candidate2017StLouisFeatures", [])
     inspections = [inspect_candidate(item, aoi_bbox) for item in candidates]
     return {
-        "generatedAt": __import__("datetime").datetime.now(
-            __import__("datetime").timezone.utc
-        ).isoformat(),
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
         "sourcePreflightFeatureCount": preflight_report.get("featureCount"),
         "aoiBbox": aoi_bbox,
         "candidateCount": len(candidates),
         "candidateResourceInspections": inspections,
+        "warnings": [] if candidates else ["No 2017 St. Louis candidate work unit was present in the preflight report."],
         "interpretation": (
-            "A metadata XML footprint intersecting the AOI is a candidate tile only. "
-            "Verify its point-cloud file exists, inspect its LAS/LAZ header, and confirm valid returns "
-            "and project accuracy before using it in a bake."
+            "An intersecting metadata XML is a candidate source record, not automatically a tile footprint; "
+            "verify that the XML is tile-level, match it to an existing LAZ/LAS file, inspect the file header, "
+            "and confirm valid returns and project accuracy before using it in a bake."
         ),
     }
 
