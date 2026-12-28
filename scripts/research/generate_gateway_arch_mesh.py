@@ -42,7 +42,7 @@ def _centerline(x_ft: float) -> tuple[float, float]:
 
 def generate_mesh(segment_count: int = DEFAULT_SEGMENTS) -> dict[str, Any]:
     """Build a closed triangular-section sweep along the symmetric Arch curve."""
-    if isinstance(segment_count, bool) or segment_count < 2:
+    if isinstance(segment_count, bool) or not isinstance(segment_count, int) or segment_count < 2:
         raise ValueError("segment_count must be an integer >= 2")
 
     vertices: list[list[float]] = []
