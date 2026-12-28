@@ -16,7 +16,7 @@ class CityBuildingsTests(unittest.TestCase):
           ],"exceededTransferLimit":False}]
         out=city.inspect()
         self.assertEqual(out["coverage"]["returnedFeatureCount"],2)
-        self.assertEqual(out["fieldMetadata"][1]["alias"],"Building Height")
+        self.assertEqual(out["fieldMetadata"][0]["alias"],"Building Height")
         self.assertEqual(out["layerMetadata"]["objectIdField"],"OBJECTID")
         self.assertEqual(out["fields"]["BLDGHEIGHT"]["presentCount"],1)
         self.assertEqual(out["fields"]["ROOFFORM"]["categories"],{"Flat":1,"Gable":1})
