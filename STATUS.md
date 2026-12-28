@@ -306,3 +306,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - Nearby NGS mark JC0188 is a useful vertical-reference candidate only. Its horizontal position is estimated at ±3 m and the disk is approximately 0.5 m above ground; it is not a suitable horizontal origin.
 - **Next:** obtain the relevant as-built/foundation/site survey records and usage permission, derive the two ground reference points, transform them into EPSG:6344, compute their midpoint, derive ground elevation in the documented vertical reference, and retain uncertainty. Until then, do not use a map pin, bounding-box midpoint, or design-only estimate as the resolved origin.
 - Research note: research/GATEWAY_ARCH_ORIGIN_RESEARCH.md.
+
+
+## Floor-count height calibration audit (2026-12-28)
+- [x] Add a standard-library research audit for local floor-count/height paired records.
+- [x] Exclude mixed-source records, the Gateway Arch, and parent records replaced by available building parts.
+- [x] Report robust overall/subtype metres-per-floor models and leave-one-out internal consistency.
+- [x] Emit only low-confidence, unreviewed candidate estimates with empirical ranges; never mark them production-eligible.
+- **Limit:** calibration uses OSM-derived source attributes and is not independent validation. Actual pinned-snapshot results must be reviewed before considering this fallback. See research/FLOOR_COUNT_HEIGHT_CALIBRATION.md.
