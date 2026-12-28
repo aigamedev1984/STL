@@ -13,6 +13,7 @@ from scripts.research.audit_missouri_grs_control_points import (
     _normalize_features,
     _query_parameters,
     _finite_number,
+    _haversine_distance_m,
     build_audit,
     download_station_documents,
     extract_ngs_photo_urls,
@@ -23,6 +24,11 @@ from scripts.research.audit_missouri_grs_control_points import (
 
 
 class MissouriGRSControlPointTests(unittest.TestCase):
+    def test_haversine_distance_uses_geodesic_surface_distance(self) -> None:
+        distance = _haversine_distance_m(38.62415, -90.1851111111, 38.6338296, -90.1826926)
+        self.assertGreater(distance, 1000)
+        self.assertLess(distance, 1200)
+
     def test_finite_number_accepts_ngs_numeric_strings(self) -> None:
         self.assertEqual(_finite_number("38.6241500000"), 38.62415)
         self.assertEqual(_finite_number("-90.1851111111"), -90.1851111111)
