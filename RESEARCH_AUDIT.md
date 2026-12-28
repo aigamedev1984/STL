@@ -202,3 +202,17 @@ The independent RMSE is 0.0065 m higher than the report's 0.037 m NVA RMSE, but 
 ### Project-specific data-use metadata
 
 USGS 3DEP is generally public-domain, but the project-specific FGDC metadata and any companion best-use XML must still be inspected and preserved. The source inventory tool now extracts `accconst`, `useconst`, `distliab`, disclaimers, citation title/origin/date, abstract, purpose, and metadata standard fields from every discovered XML metadata object. The next explicit source refresh will publish those exact fields into the inventory artifact. No additional project-specific license claim is made until that artifact is reviewed.
+
+
+### USGS 3DEP terms review
+
+The main-branch source inventory parsed the project's FGDC XML and companion best-use XML. The raw swath LAS, classified LAS, bare-earth DEM, intensity, breakline, and project metadata records all show `accessConstraints: Unknown` and `useConstraints: Unknown`; the project XML does not itself provide a specific license statement.
+
+USGS's current 3DEP program page states that all 3DEP products are available free of charge and without use restrictions, and the USGS Science Data Catalog identifies the 3DEP lidar point-cloud collection as public domain. The USGS-distributed 3DEP point clouds and DEM are therefore cleared under the program-level terms, with citation and provenance retained. The project XML's “Unknown” fields remain recorded as a metadata limitation.
+
+The inventory also found auxiliary files that are not included in the game:
+- `STLCoGrid.shp` carries an explicit condition that the data, or portions of it, may not be shared without consent of the St. Louis County Department of Planning. Exclude it from the runtime and derived game assets.
+- `MSD.Outside_Boundary.shp` metadata contains “REQUIRED” template placeholders for access/use constraints, not an actual license. Exclude it.
+- NVA/VVA/calibration checkpoint shapefiles have no populated access/use terms; retain them for internal QA only and do not redistribute their raw point coordinates.
+
+The full structured decision and provenance are in research/results/usgs-2017-source-terms-summary.json.
