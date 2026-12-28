@@ -3,6 +3,7 @@ name: USGS lidar source preflight
 on:
   push:
     branches:
+      - main
       - stage-1/usgs-lidar-preflight
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
