@@ -73,12 +73,12 @@
 
 ## Stage 1 tooling
 - The USGS preflight workflow is automated-verified: 7 unit tests passed, the live WESM query returned 3 intersecting index records including the 2017 St. Louis project work unit, and the JSON artifact uploaded successfully.
-- The metadata-resource inventory tool successfully listed the USGS metadata prefix and parsed the VPC STAC catalog. It identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. A byte-range LAS header inspector is added in the current PR; it will read only the Arch tile header/EVLR metadata after merge.
+- The metadata-resource inventory identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. That successful result is preserved in research/results/usgs-2017-arch-aoi-vpc-inventory.json with workflow/artifact provenance. A subsequent live VPC re-query returned HTTP 429, so the header workflow now consumes the versioned snapshot and reads only the Arch tile header/EVLR metadata.
 
 ## Current blockers / risks
 - WESM and per-tile VPC WKT support EPSG:6344 + EPSG:5703/GEOID12B for the 2017 St. Louis QL2 source. Original LAS/DEM headers and independent control points still must confirm it before transforming or baking data.
 - [x] VPC polygon intersection identified four AOI LAZ tiles; all four asset links returned HTTP 200. The Arch reference coordinate is in tile 7448_4278.
-- [ ] Verify the original Arch-tile LAS header, WKT/CRS, point count, and coordinate bounds using HTTP byte ranges.
+- [ ] Verify the original Arch-tile LAS header, WKT/CRS, point count, and coordinate bounds using HTTP byte ranges; the first attempt was blocked by the live VPC re-query rate limit, and the snapshot-backed retry is pending.
 - [ ] Review project accuracy report and independent NVA/VVA checkpoint data.
 - Original LAS/DEM CRS and vertical headers plus project checkpoints must be checked before transformation or baking.
 - The 2012 legacy WESM record reports vertical Unknown/GEOID09, conflicting with the OpenTopography Geoid03 catalog; do not use this fallback until resolved.

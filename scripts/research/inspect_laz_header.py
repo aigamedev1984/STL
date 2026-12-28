@@ -12,6 +12,7 @@ import json
 import re
 import struct
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -38,16 +39,41 @@ def fetch_range(url: str, start: int, length: int) -> dict:
         },
         method="GET",
     )
-    with urlopen(request, timeout=60) as response:
-        data = response.read(length)
-        return {
-            "status": response.status,
-            "rangeHonored": response.status == 206,
-            "contentRange": response.headers.get("Content-Range"),
-            "contentLength": response.headers.get("Content-Length"),
-            "bytesRead": len(data),
-            "data": data,
-        }
+
+    for attempt in range(4):
+        try:
+            with urlopen(request, timeout=60) as response:
+                data = response.read(length)
+                content_range = response.headers.get("Content-Range")
+                if not data:
+                    raise ValueError("The range request returned no bytes.")
+                if response.status == 206 and not str(content_range or "").startswith(
+                    "bytes {}-".format(start)
+                ):
+                    raise ValueError("The server returned an unexpected Content-Range.")
+                return {
+                    "status": response.status,
+                    "rangeHonored": response.status == 206,
+                    "contentRange": content_range,
+                    "contentLength": response.headers.get("Content-Length"),
+                    "bytesRead": len(data),
+                    "data": data,
+                }
+        except HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                raise
+            retry_after = error.headers.get("Retry-After")
+            try:
+                delay = int(retry_after)
+            except (TypeError, ValueError):
+                delay = min(3 * (2 ** attempt), 20)
+            time.sleep(min(max(delay, 1), 30))
+        except (URLError, TimeoutError):
+            if attempt == 3:
+                raise
+            time.sleep(min(3 * (2 ** attempt), 20))
+
+    raise RuntimeError("The range request exhausted its retry attempts.")
 
 
 def decode_text(value: bytes) -> str:
@@ -330,7 +356,7 @@ def main() -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("artifacts/usgs-lidar-resource-inventory.json"),
+        default=Path("research/results/usgs-2017-arch-aoi-vpc-inventory.json"),
         help="JSON report produced by inspect_usgs_lidar_resources.py.",
     )
     parser.add_argument(
