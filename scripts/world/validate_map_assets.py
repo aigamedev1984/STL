@@ -40,11 +40,11 @@ def validate(root):
     identity_report={"entry_count":0}
     actual_bindings=set()
     if identities is not None:
-        try: identity_report=validate_identity_registry(identities)
-        except ValueError as e: raise ValidationError(f"Invalid persistent identity registry: {e}") from e
         if identities.get("schema_version") not in {"1.1.0","1.2.0"} or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
         legacy_identity_schema=identities.get("schema_version")=="1.1.0"
         if legacy_identity_schema: identities["schema_version"]="1.2.0"
+        try: identity_report=validate_identity_registry(identities)
+        except ValueError as e: raise ValidationError(f"Invalid persistent identity registry: {e}") from e
         connector_ids={c["connector_id"] for feature in r["features"] for c in (feature.get("connectors") or [])} if not legacy_identity_schema else set()
         expected_bindings={("building:"+f["id"]) for f in b["features"]} | {("road:"+f["id"]) for f in r["features"]} | {("connector:"+cid) for cid in connector_ids}
         actual_bindings={item.get("feature_id") for item in identities.get("feature_bindings",[])}
@@ -60,8 +60,7 @@ def validate(root):
             expected_edges={(identity_by_feature["road:"+feature["id"]],identity_by_feature["connector:"+c["connector_id"]]) for feature in r["features"] for c in (feature.get("connectors") or [])}
             actual_edges={(edge["from_identity_id"],edge["to_identity_id"]) for edge in semantic_graph["edges"] if edge["relationship"]=="road_uses_connector"}
             if actual_edges!=expected_edges: raise ValidationError("Semantic road-to-connector edges do not match source connector references")
-        if assets["identities"].get("compression")=="gzip":
-            if assets["identities"].get("compression")=="gzip" and (len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256")): raise ValidationError("Identity registry decompressed size/checksum mismatch")
+        if assets["identities"].get("compression")=="gzip" and (len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256")): raise ValidationError("Identity registry decompressed size/checksum mismatch")
         elif (root/"world-identities.json").is_file() and (root/"world-identities.json").read_bytes()!=payload["identities"]: raise ValidationError("Legacy stable identity registry does not match packaged registry")
     compressed=payload["terrain_data"]
     if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
