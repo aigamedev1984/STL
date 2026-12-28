@@ -241,7 +241,7 @@ A technical choice is not locked merely because it appears in this register. Mar
 
 
 ### T-030 — CityWorks building layer is a gated candidate, not an approved source
-**Decision:** investigate the City of St. Louis CITYWORKS/CW_PRINT BUILDINGS layer (MapServer layer 3) as a potential local source of building heights and roof-form attributes, but do not query or retain feature records, derive game assets, or redistribute its content until the City provides written permission explicitly covering the intended research, derivatives, and public browser-game distribution.
+**Decision:** the original metadata-only restriction is superseded by T-031. Do not sell or redistribute City source records. Permit only the bounded, noncommercial, aggregate-only research pilot authorized in T-031; no raw records, IDs, addresses, or source geometry may be published or bundled in runtime assets.
 **Rationale:** public metadata exposes BLDGHEIGHT, EAVEHEIGHT, ROOFFORM, BASEELEV, and roof direction fields over an apparently citywide polygon layer. However, the City Mapping and Graphics terms prohibit sale or redistribution without written permission, and the layer metadata does not document units, vertical reference, accuracy, acquisition method, or data lineage. The separate Assessor Buildings layer exposes the same height/roof fields, so apparent agreement between the two endpoints may not be independent.
 **Status:** metadata-level research documented in research/CITY_BUILDING_LAYER_VALIDATION.md. Permission, technical data dictionary, source lineage, and independent validation are unresolved. No feature records have been ingested.
 

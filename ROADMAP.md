@@ -98,3 +98,7 @@ The machine-readable floor-height audit summary is committed at research/results
 
 ### City building-height source investigation
 A CityWorks BUILDINGS polygon layer (CITYWORKS/CW_PRINT, layer 3) advertises BLDGHEIGHT, EAVEHEIGHT, ROOFFORM, BASEELEV, and roof-direction fields. It may offer a local alternative to the failed floor-count fallback, but the City Mapping and Graphics terms prohibit redistribution without written permission. Units, vertical reference, measurement method, accuracy, and source lineage are undocumented in the layer metadata. The Assessor Buildings layer exposes the same fields, so independence is not established. **Next gate:** obtain written permission for retention, derivative geometry, and public browser-game distribution, plus the data dictionary and lineage. Do not ingest features until that gate passes. See research/CITY_BUILDING_LAYER_VALIDATION.md.
+
+
+### CityWorks building-layer research pilot
+The project owner has authorized a bounded noncommercial evaluation of the CITYWORKS/CW_PRINT BUILDINGS layer. The query is restricted to the existing Arch/downtown AOI and emits aggregate field/geometry QA only. No source records, IDs, addresses, or geometries are committed or bundled. This pilot does not approve CityWorks as production height truth: units, height semantics, vertical datum, accuracy, source lineage, and independent validation remain gates. See `research/CITY_BUILDING_LAYER_VALIDATION.md`.

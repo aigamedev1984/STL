@@ -53,6 +53,6 @@ The Assessor Building Sections dataset remains separately excluded pending writt
 
 ## Decision
 
-**Proceed with the permission and metadata inquiry; do not ingest feature records yet.** If the City grants the necessary rights and supplies sufficient technical definitions, run the bounded pilot. If permission is denied or the required metadata cannot be established, reject the source for game-data redistribution and continue with licensed open sources plus validated LiDAR.
+Proceed with the owner-authorized bounded noncommercial research pilot. The query tool emits aggregate statistics only and leaves production eligibility false. A positive data profile does not establish measurement accuracy or rights to redistribute source records. Do not include City source records or source geometries in public runtime packages. Stop if City guidance or applicable terms prohibit the limited evaluation.
 
-This source investigation does not change the existing rule that unknown building heights remain unknown. The failed floor-count fallback remains rejected.
+Unknown heights remain unknown until units, semantics, provenance, and independent validation pass. The failed floor-count fallback remains rejected.
