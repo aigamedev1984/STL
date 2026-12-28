@@ -234,6 +234,7 @@ def compare_feature_type(
     osm_elements: list[dict],
     feature_type: str,
     transformer=None,
+    related_records: list[dict] | None = None,
 ) -> dict:
     from pyproj import Transformer
 
@@ -418,6 +419,36 @@ def compare_feature_type(
                     reverse=True,
                 )
                 item["bestOvertureGeometryCandidates"] = candidates[:3]
+                if related_records:
+                    related_candidates = []
+                    for related_record in related_records:
+                        try:
+                            related_geometry = overture_record_geometry(related_record)
+                        except (TypeError, ValueError):
+                            related_geometry = None
+                        if related_geometry is None:
+                            continue
+                        related_metrics = compare_polygon_geometries(
+                            raw_geometry, related_geometry, transformer
+                        )
+                        if related_metrics is None:
+                            continue
+                        related_candidates.append({
+                            "overtureFeatureId": related_record.get("id"),
+                            "intersectionOverUnion": related_metrics["intersectionOverUnion"],
+                            "rawOsmAreaCoveredPercent": related_metrics["osmAreaCoveredPercent"],
+                            "overtureAreaCoveredPercent": related_metrics["overtureAreaCoveredPercent"],
+                            "centroidOffsetMeters": related_metrics["centroidOffsetMeters"],
+                            "hausdorffDistanceMeters": related_metrics["hausdorffDistanceMeters"],
+                        })
+                    related_candidates.sort(
+                        key=lambda candidate: (
+                            candidate["rawOsmAreaCoveredPercent"],
+                            candidate["intersectionOverUnion"],
+                        ),
+                        reverse=True,
+                    )
+                    item["relatedOvertureParentCandidates"] = related_candidates[:3]
         unmatched_audit.append(item)
 
     audit.sort(key=lambda item: (item.get("osmObject", ""), item.get("featureId") or ""))
@@ -464,7 +495,9 @@ def inspect(release: str, bbox: tuple[float, float, float, float]) -> dict:
         },
         "comparison": {
             "building": compare_feature_type(building_records, osm_elements, "building"),
-            "buildingPart": compare_feature_type(part_records, osm_elements, "building_part"),
+            "buildingPart": compare_feature_type(
+                part_records, osm_elements, "building_part", related_records=building_records
+            ),
         },
         "method": {
             "geometry": "Overture WKB and OSM way/relation geometry are repaired to polygonal geometry when needed, transformed from WGS84 to EPSG:6344, then compared by intersection-over-union, relative area difference, centroid offset, and Hausdorff distance.",
