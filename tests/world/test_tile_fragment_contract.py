@@ -3,7 +3,8 @@ import hashlib, json, tempfile, unittest
 from pathlib import Path
 
 try:
-    from scripts.world.validate_tile_fragments import TileFragmentError, validate_tile_fragments\n    from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS
+    from scripts.world.validate_tile_fragments import TileFragmentError, validate_tile_fragments
+    from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS
     from scripts.world.validate_tile_manifest import feature_id_set_sha256, tile_bounds, tile_identifier
     AVAILABLE=True
 except ImportError:
@@ -94,7 +95,7 @@ class TileFragmentContractTests(unittest.TestCase):
             raw=json.dumps(payload,sort_keys=True,separators=(",",":")).encode(); p.write_bytes(raw)
             manifest["tiles"][1]["payload_sha256"]=hashlib.sha256(raw).hexdigest()
             manifest["tiles"][1]["fragment_feature_ids"]=[]
-            with self.assertRaisesRegex(TileFragmentError,"partition failed"):
+            with self.assertRaisesRegex(TileFragmentError,"references a fragment absent from its base tile"):
                 validate_tile_fragments(manifest,payload_root=root,source_dataset=dataset)
 
     def test_rejects_geometry_in_owner_metadata(self):
