@@ -190,6 +190,9 @@ def compare_polygon_geometries(osm_geometry, overture_geometry, transformer=None
         "overtureGeometryValidBeforeRepair": overture_valid,
         "osmAreaSquareMeters": round(osm_area, 3),
         "overtureAreaSquareMeters": round(overture_area, 3),
+        "intersectionAreaSquareMeters": round(intersection_area, 3),
+        "osmAreaCoveredPercent": round(100.0 * intersection_area / osm_area, 3),
+        "overtureAreaCoveredPercent": round(100.0 * intersection_area / overture_area, 3),
         "intersectionOverUnion": round(iou, 6),
         "signedAreaDifferencePercent": round(signed_area_difference, 3),
         "absoluteAreaDifferencePercent": round(abs(signed_area_difference), 3),
@@ -364,9 +367,63 @@ def compare_feature_type(
             **metrics,
         })
 
+    unmatched_audit = []
+    for object_key in sorted(raw_keys - source_keys):
+        element = raw_elements[object_key]
+        raw_geometry = osm_element_geometry(element)
+        item = {
+            "osmObject": object_key,
+            "currentOsmVersion": element.get("version"),
+            "tags": dict(sorted((element.get("tags") or {}).items())),
+            "status": "geometry_unavailable_or_unbuildable",
+        }
+        if raw_geometry is not None:
+            projected_raw, raw_valid = _project_polygon(raw_geometry, transformer)
+            if projected_raw is not None and projected_raw.area > 0:
+                item.update({
+                    "status": "geometry_audited",
+                    "geometryValidBeforeRepair": raw_valid,
+                    "areaSquareMeters": round(float(projected_raw.area), 3),
+                    "perimeterMeters": round(float(projected_raw.length), 3),
+                    "centroidEpsg6344": {
+                        "x": round(float(projected_raw.centroid.x), 3),
+                        "y": round(float(projected_raw.centroid.y), 3),
+                    },
+                    "boundsEpsg6344": [round(float(value), 3) for value in projected_raw.bounds],
+                })
+                candidates = []
+                for record in records:
+                    try:
+                        candidate_raw = overture_record_geometry(record)
+                    except (TypeError, ValueError):
+                        candidate_raw = None
+                    if candidate_raw is None:
+                        continue
+                    metrics = compare_polygon_geometries(raw_geometry, candidate_raw, transformer)
+                    if metrics is None:
+                        continue
+                    candidates.append({
+                        "overtureFeatureId": record.get("id"),
+                        "intersectionOverUnion": metrics["intersectionOverUnion"],
+                        "rawOsmAreaCoveredPercent": metrics["osmAreaCoveredPercent"],
+                        "overtureAreaCoveredPercent": metrics["overtureAreaCoveredPercent"],
+                        "centroidOffsetMeters": metrics["centroidOffsetMeters"],
+                        "hausdorffDistanceMeters": metrics["hausdorffDistanceMeters"],
+                    })
+                candidates.sort(
+                    key=lambda candidate: (
+                        candidate["intersectionOverUnion"],
+                        candidate["rawOsmAreaCoveredPercent"],
+                    ),
+                    reverse=True,
+                )
+                item["bestOvertureGeometryCandidates"] = candidates[:3]
+        unmatched_audit.append(item)
+
     audit.sort(key=lambda item: (item.get("osmObject", ""), item.get("featureId") or ""))
     return {
         "featureType": feature_type,
+        "unmatchedRawOsmObjectAudit": unmatched_audit,
         "overtureFeatureCount": len(records),
         "featuresWithOpenStreetMapSource": len(features_with_osm_source),
         "uniqueOvertureOsmSourceObjectCount": len(source_keys),
