@@ -542,3 +542,30 @@ The first live nearest-candidate refresh (workflow 52320821687 / run #204, commi
 - **OSM building-part way 481119267:** the nearest Overture building_part feature is 772f59a4-512f-3d45-958d-4217b30e561e, sourced from OSM way 307094662@3. It has no intersection with the missing part geometry and is 51.225 m away; centroid distance is 86.020 m and Hausdorff distance is 89.317 m. There is no same-collection Overture part candidate representing the Hilton West Tower part.
 
 The 4 m WGS84-to-EPSG:26915 operation estimate makes small separations unsuitable as accuracy claims. IoU and area overlap are more useful for screening, but these are still source-geometry diagnostics, not independent survey validation. The next refinement compares each unmatched OSM object against both Overture collections and includes current OSM tags/versions for candidate source records. This is necessary because an OSM building part may be represented by an Overture parent building feature even when absent from the building_part collection.
+
+
+### Cross-collection and union coverage audit — 2026-12-28
+
+The live cross-collection refresh (workflow 52321799941 / run #206; artifact 18059059362; SHA-256 035616b3f558ed7243dd0cbb2a73ad096907b367b328c4c37c0e1afd799a9220) used the same OSM snapshot timestamp 2026-12-28T15:04:31Z and pinned Overture release 2026-12-16.0. The separate union-coverage refresh (workflow 52319658811; artifact 18059574247; SHA-256 692b02d6c66cd713f06e1adc27d136726cb4058fc0612f8d063ae94cef479c5d) quantified collection-wide polygon coverage.
+
+- **way:1349287640** (building=residential, building:levels=2; OSM v3, 2025-01-18): area 2,011.803 m². Its best same-type Overture parent is a7597c4d-d632-4c88-86df-239dd7c99a22, sourced from way 313319770@12, height 87 m, 28 levels. IoU is 0.614812, intersection area 1,236.880 m², centroid offset 4.674 m, Hausdorff distance 18.889 m. The Overture same-type union covers 61.481% of the OSM polygon. The nearest Overture building-part candidates do not intersect. The 87 m candidate's geometry is only a partial overlap and its vertical/classification semantics conflict with the unmatched two-level OSM object. This remains an unresolved footprint/classification discrepancy, not an automatic merge.
+- **way:481119267** (Hilton St. Louis at the Ballpark West Tower; building:part=yes, height=69 m, 22 levels; OSM v2, 2024-11-02): area 903.264 m². No Overture building_part geometry intersects it; nearest same-type part is 51.225 m away. The Overture parent-building union covers 99.998% of the OSM part footprint: Hilton parent feature 85cd18a8-a551-4230-8edd-fdb02e78d52c intersects 704.273 m² (77.97% of the OSM part), and parking parent feature 61c1eeee-c3c4-4978-8b87-3086193e77f2 intersects 198.971 m² (22.028%). The Hilton parent feature's Overture height is only 8.235 m and must not be used as the West Tower height. This is a vertical segmentation/semantics gap rather than a missing horizontal footprint.
+- Both unmatched objects predate Overture release 2026-12-16.0. The audit also found four Overture parent features without OSM sources, all outside both 512 m imagery samples.
+
+The 4 m WGS84-to-EPSG:26915 coordinate-operation estimate still prohibits small-separation accuracy claims. IoU and union coverage are descriptive source-geometry diagnostics only; they do not establish positional accuracy or physical correctness. The compact result is committed at `research/results/osm-overture-unmatched-source-audit-2026-12-28.json`.
+
+### Extended 5 km NGS control inventory — 2026-12-28
+
+The 5 km radial query (workflow 52320375797 / run #200; artifact 18059628747; SHA-256 9a880b34a8d5e88ac43e0cc01c1a7c4057011be982372fcca2f88ef6263acd2f) found 61 valid marks: 33 SCALED, 11 ADJUSTED, 11 HD_HELD2, and 6 HD_HELD1. Six adjusted marks have NAD83(2011) 95% horizontal network accuracy estimates between 0.91 and 1.48 cm. Three Missouri survey disks have good recorded condition and 2011 recovery notes: AA8572/CSL 12 (1.44 cm, 2.846 km), AA8573/CSL 13 (1.48 cm, 3.277 km), and AA8574/CSL 14 (1.12 cm, 3.666 km). DF7917/MRC 18 (0.91 cm, 4.051 km) is across the river in Illinois and was last recovered in 2002. DE9187 is poor/damaged; DE9188 is inside a maintenance yard and was last recovered in 2007. The existing JC1598 courthouse spire is third-order; JC0188 is ±3 m horizontal. No modern high-accuracy mark lies within 2.5 km or the current four-tile LiDAR inventory. The three Missouri disks and the cross-river candidate are being tested against MSDIS imagery before any is accepted as a checkpoint. Compact inventory: `research/results/ngs-control-5km-summary.json`.
+
+### Gateway Arch mathematical design baseline — 2026-12-28
+
+NPS publishes the 630 ft overall height/width and equilateral-triangle cross-section dimensions (54 ft at the base, 17 ft at the top). The NPS mathematical-equation reference and Osserman's 2010 analysis describe the centroid curve as a flattened/weighted catenary, not a generic unweighted catenary:
+
+`y = A (cosh(B x) - 1)`, with x and y in feet, A = 68.7672 ft, B = 0.0100333 ft⁻¹, and half-span x ≈ 299.226 ft. Cross-sectional area varies linearly from approximately 1,262.6651 ft² at the base to 125.1406 ft² at the apex; for an equilateral triangle this corresponds to 54 ft and 17 ft side lengths. The cross-section's single vertex points inward. The structure comprises 142 construction sections and uses a stainless-steel exterior skin. This is a published mathematical design baseline, not an as-built survey; any research mesh must verify its outer envelope, taper, orientation, and symmetry and must not be treated as production geometry until independently reviewed.
+
+References:
+- NPS, Gateway Arch mathematical equation: https://www.nps.gov/jeff/planyourvisit/mathematical-equation.htm
+- NPS, Gateway Arch fact sheet: https://www.nps.gov/jeff/planyourvisit/gateway-arch-fact-sheet.htm
+- Robert Osserman, “How the Gateway Arch Got Its Shape,” Nexus Network Journal 12 (2010): https://architecture-history.org/library/AJ/How%20the%20Gateway%20Arch.pdf
+
