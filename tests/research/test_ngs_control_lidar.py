@@ -117,9 +117,9 @@ class NgsControlLidarSelectionTests(unittest.TestCase):
             },
         ]
         inventory_tiles = [
-            {"id": "7448_4278", "downloadBytes": 10, "sha256": "a"},
-            {"id": "7433_4278", "downloadBytes": 20, "sha256": "b"},
-            {"id": "7433_4277", "downloadBytes": 30, "sha256": "c"},
+            {"id": "7448_4278", "downloadBytes": 10, "pointCount": 100, "sha256": "a"},
+            {"id": "7433_4278", "downloadBytes": 20, "pointCount": 200, "sha256": "b"},
+            {"id": "7433_4277", "downloadBytes": 30, "pointCount": 300, "sha256": "c"},
         ]
         controls = [
             {"pid": "JC0188", "eastingMeters": 745052, "northingMeters": 4278828},
