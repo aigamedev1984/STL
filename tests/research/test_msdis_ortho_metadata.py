@@ -58,7 +58,8 @@ class MsdisOrthoMetadataTests(unittest.TestCase):
         self.assertEqual(report["metadataMembersScanned"], 2)
         self.assertEqual(report["cityMetadataRecordCount"], 1)
         self.assertEqual(report["cityMetadataRecords"][0]["member"], "metadata/StLouisCity.xml")
-        self.assertEqual(len(report["cityNamedArchiveMembers"]), 1)
+        self.assertEqual(len(report["cityNamedArchiveMembers"]), 2)
+        self.assertTrue(any(item["name"].endswith("StLouisCity_UTM.zip") for item in report["cityNamedArchiveMembers"]))
 
     def test_inspect_archive_reads_gzipped_xml_metadata(self):
         with tempfile.TemporaryDirectory() as temp_dir:
