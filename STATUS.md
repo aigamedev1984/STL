@@ -54,7 +54,8 @@
 
 ### Remaining Stage 1 gates
 - [ ] Perform independent horizontal/geometric checks. The 2017 accuracy report provides only qualitative visual checks on selected points, not a numeric horizontal accuracy statistic.
-- [ ] Review OSM and Overture schemas, per-feature provenance, coverage, and exact licenses for the same AOI.
+- [ ] Run the pinned Overture 2026-12-16.0 AOI query (script added; awaiting main-branch refresh run), then review actual local height/floor/roof coverage, source distribution, geometry counts, and ODbL provenance.
+- [ ] Compare raw OSM building coverage against Overture's conflated buildings for the same AOI.
 - [ ] Define and version the reproducible Arch/downtown AOI and source inventory before baking.
 - [ ] Download/process the four AOI LAZ tiles in the isolated research pipeline; inspect classifications, point density, returns, ground/building separation, and tile edges.
 - [ ] Benchmark OGC 3D Tiles/glTF against a custom documented tile format using the same sample content.
