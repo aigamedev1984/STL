@@ -217,3 +217,12 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Partition MultiPoint components by half-open tile ownership.
 - [x] Validate fragment partition, no positive-dimensional overlap, unique metadata ownership, and source feature ID agreement before finalizing the bake manifest.
 - [ ] Run full spatial CI and review seam/geometry edge cases before merge.
+
+
+
+## Geometry LOD foundation (2026-12-28)
+- [x] Add deterministic whole-feature topology-preserving simplification.
+- [x] Add monotonic LOD tolerance validation and 2D Hausdorff error-budget checks.
+- [x] Preserve geometry type, validity, and 3D coordinate values.
+- [x] Add isolated spatial-dependency tests for lines, polygons, points, deterministic output, invalid tolerances, and 2D rejection.
+- **Limit:** LODs are not yet integrated into the tile baker or runtime; the 0.5/2/8 m tolerances are provisional research defaults.
