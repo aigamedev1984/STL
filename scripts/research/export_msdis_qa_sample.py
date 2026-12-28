@@ -172,6 +172,8 @@ def transform_sample_bbox() -> dict:
         query_ncat_project_corner(name, easting, northing, transformer)
         for name, (easting, northing) in corners.items()
     ]
+    center_transform = query_ncat_project_corner("CENTER", CENTER_EASTING, CENTER_NORTHING, transformer)
+    all_transforms = transformed + [center_transform]
     eastings = [item["imageCoordinateEPSG26915"]["easting"] for item in transformed]
     northings = [item["imageCoordinateEPSG26915"]["northing"] for item in transformed]
     bbox = [min(eastings), min(northings), max(eastings), max(northings)]
@@ -180,7 +182,7 @@ def transform_sample_bbox() -> dict:
             _number(item["ncat"]["latitudeLocalErrorMeters"], "sigLat_m"),
             _number(item["ncat"]["longitudeLocalErrorMeters"], "sigLon_m"),
         )
-        for item in transformed
+        for item in all_transforms
     ]
     bbox_width = bbox[2] - bbox[0]
     bbox_height = bbox[3] - bbox[1]
@@ -203,6 +205,8 @@ def transform_sample_bbox() -> dict:
         },
         "projectToGeographicOperation": operation,
         "corners": transformed,
+        "centerImageCoordinate": center_transform["imageCoordinateEPSG26915"],
+        "centerNcat": center_transform["ncat"],
         "imageBbox": {
             "crs": IMAGE_CRS,
             "xmin": bbox[0],
@@ -211,13 +215,51 @@ def transform_sample_bbox() -> dict:
             "ymax": bbox[3],
         },
         "maximumReportedNcatLatitudeErrorMeters": max(
-            _number(item["ncat"]["latitudeLocalErrorMeters"], "sigLat_m") for item in transformed
+            _number(item["ncat"]["latitudeLocalErrorMeters"], "sigLat_m") for item in all_transforms
         ),
         "maximumReportedNcatLongitudeErrorMeters": max(
-            _number(item["ncat"]["longitudeLocalErrorMeters"], "sigLon_m") for item in transformed
+            _number(item["ncat"]["longitudeLocalErrorMeters"], "sigLon_m") for item in all_transforms
         ),
         "maximumReportedNcatHorizontalErrorMeters": max(local_errors),
         "transformedBboxDimensionsMeters": {"width": bbox_width, "height": bbox_height},
+    }
+
+
+def identify_mosaic_catalog_items(center_coordinate: dict) -> dict:
+    geometry = {
+        "x": center_coordinate["easting"],
+        "y": center_coordinate["northing"],
+        "spatialReference": {"wkid": 26915},
+    }
+    params = {
+        "geometry": json.dumps(geometry, separators=(",", ":")),
+        "geometryType": "esriGeometryPoint",
+        "sr": "26915",
+        "returnGeometry": "false",
+        "returnCatalogItems": "true",
+        "maxItemCount": "10",
+        "f": "json",
+    }
+    url = IMAGE_SERVICE_URL + "/identify?" + urlencode(params)
+    try:
+        response = _request_json(url)
+    except Exception as error:
+        return {"querySucceeded": False, "error": str(error), "items": []}
+    catalog = response.get("catalogItems") or {}
+    features = catalog.get("features", []) if isinstance(catalog, dict) else []
+    return {
+        "querySucceeded": True,
+        "catalogItemCount": len(features),
+        "fields": catalog.get("fields", []) if isinstance(catalog, dict) else [],
+        "items": [
+            {
+                "attributes": feature.get("attributes", {}),
+                "geometry": feature.get("geometry"),
+            }
+            for feature in features[:10]
+        ],
+        "pixelValue": response.get("value"),
+        "location": response.get("location"),
     }
 
 
@@ -244,6 +286,7 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     image_height = image_width
     if image_width < 512:
         raise ValueError("ImageServer maximum dimensions are too small for the planned QA sample.")
+    mosaic_identification = identify_mosaic_catalog_items(bbox_result["centerImageCoordinate"])
     params = {
         "bbox": "{},{},{},{}".format(bbox["xmin"], bbox["ymin"], bbox["xmax"], bbox["ymax"]),
         "bboxSR": "26915",
@@ -279,6 +322,7 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
         "imageService": IMAGE_SERVICE_URL,
         "serviceSpatialReference": service_sr,
         "servicePixelSizeMeters": {"x": pixel_size_x, "y": pixel_size_y},
+        "mosaicCatalogIdentificationAtArchLocator": mosaic_identification,
         "serviceMaximumDimensions": {"width": max_width, "height": max_height},
         "exportRequest": params,
         "returnedMetadata": {
