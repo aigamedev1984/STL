@@ -99,3 +99,11 @@ A technical choice is not locked merely because it appears in this register. Mar
 - This does not select the production geospatial processing stack. Reassess PDAL and other tools for filtering, ground models, surface generation, and reproducible baking after the initial point-cloud inspection.
 
 - Dependency compatibility was confirmed from the actual resolver: laspy 2.7.0 requires lazrs `>=0.8.0,<0.9.0`; pin lazrs 0.8.2 and validate installation/imports in PR CI.
+
+
+## Gateway Arch geometry and height handling — 2026-12-28
+- **Decision:** exclude the Gateway Arch parent and all 32 linked building_part records from generic building-footprint roof-height extraction. Treat the Arch as a bespoke hero landmark with its own geometry/height validation pipeline.
+- **Evidence:** the Arch's Overture parts are vertically segmented; several have non-zero min_height and roof:height attributes, and some 2D plan polygons overlap. Four of 32 parts produced class-1 candidate p95 heights below 1 m despite source heights of 82.5–122.5 m. The current OSM versions of all 32 part source records exactly match the Overture source versions, so the discrepancy is not explained by stale Overture records.
+- **Rationale:** generic footprint containment plus local-ground subtraction assumes a conventional building footprint. It can select ground/vegetation below an elevated structural segment and cannot reconstruct the Arch's continuous catenary form. Do not shift candidate heights or reinterpret source values to force agreement.
+- **Future path:** use authoritative published dimensions and independently validated geospatial control to build/validate the Arch's parametric or surveyed hero geometry; retain Overture/OSM part geometry as a provenance-bearing reference only.
+- **Scope:** this is a data-processing exclusion, not a decision to omit the Arch from the game. The Arch remains the central landmark and world-origin reference.
