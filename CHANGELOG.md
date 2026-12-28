@@ -75,3 +75,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Recorded the first NOAA NGS Arch-area control inventory: 26 marks within 2.5 km, but only two with ADJUSTED horizontal positions (both NAD 83(1997), position order 3). The nearest marks are mostly handheld-GPS or map-scaled positions and are not accepted as precise horizontal controls. Original datasheet review and datum transformation remain required.
+
+
+- Inspected all 26 NOAA NGS PID detail records. The only two adjusted horizontal-position candidates are courthouse/church spires (NAD 83(1997), order 3); the closest ground benchmark has HD_HELD1 position quality but NAVD 88 vertical order 1, class 1. A nearby SCALED mark is reported MARK NOT FOUND. No mark is accepted for horizontal accuracy QA yet; original datasheets are queued for inspection.
