@@ -184,3 +184,10 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Emit canonical sorted JSON payloads, ownership manifest, SHA-256 payload checksums, and bake report.
 - [x] Verify manifest and payload bytes using the existing tile validator.
 - **Limit:** full feature geometries remain in owner tiles; no clipping, seam fragments, LOD, 3D Tiles, or runtime streaming. This is a research baseline only.
+
+
+## Reproducible bake integration (2026-12-28)
+- [x] Require complete source snapshot/license/checksum and coordinate-operation metadata as explicit bake inputs.
+- [x] Emit STLBakeManifest with canonical build ID and validate listed output bytes.
+- [x] Include bake-manifest digest and build ID in bake report.
+- **Limit:** provenance records must be supplied by trusted preprocessing; the baker does not fabricate source or transform evidence.

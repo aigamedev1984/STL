@@ -152,3 +152,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** implement a renderer-neutral JSON owner-tile baker using Shapely/GEOS representative-point methods and the existing global tile ownership contract. Preserve complete feature geometries in the canonical owner tile for the first baseline; do not silently clip geometry or invent seam fragments.  
 **Rationale:** establish reproducible feature-to-tile packaging and payload checksum verification before introducing geometry clipping, LOD, or renderer-specific formats.  
 **Status:** implementation and regression tests added; output remains research-only and is not a production streaming format.
+
+
+### T-016 — Reproducible bake integration
+**Decision:** bind the deterministic owner-tile bake to explicit source snapshot/license/checksum and coordinate-operation/version records; emit a canonical build identity and verify output bytes.
+**Rationale:** the tile package must be reproducible and auditable from the source records and transformation decisions that created it.
+**Status:** implementation and regression tests added; geometry clipping, LOD, and runtime streaming remain future work.
