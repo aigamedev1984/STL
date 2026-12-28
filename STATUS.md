@@ -117,7 +117,7 @@ The 2024-02-23 MSDIS overlays were successfully exported and inspected: Arch sam
 The Gateway Arch has a separate NPS/Osserman mathematical design reference in `research/results/gateway-arch-design-reference-summary.json`: 630 ft overall height/width, equilateral triangular section tapering from 54 ft at base to 17 ft at apex, flattened/weighted-catenary centroid curve, linear area taper, and 142 construction sections. Use a dedicated research-only landmark pipeline; this is not an as-built survey and is not approved runtime geometry.
 
 Next execution sequence:
-1. Export and inspect the four NGS control-point orthophoto samples; determine whether monuments/recovery ties are identifiable and document limitations.
+1. Fix and rerun the four NGS control-point orthophoto exports. The first attempt (run 52325361708) used the wrong environment path; follow-up main run 52326321911 switched to .venv-imagery but still skipped its dependency setup because [refresh-ngs-control-imagery] was absent from that step's condition. PR #101 adds the token to the imagery dependency setup. No NGS sample images have been produced yet.
 2. Retry the focused OSM parent-relation query against available Overpass endpoints and settle topology only from explicit relation membership.
 3. Build a research-only Arch parametric mesh and test envelope, symmetry, section taper/orientation, and topology.
 4. Continue independent horizontal/geometric QA and building-height validation, then benchmark OGC 3D Tiles/glTF against a custom documented tile index and 256 m / 512 m / hierarchical tiles. Measure browser streaming, memory, rendering, failure recovery, and Cloudflare Pages preview deployment.
