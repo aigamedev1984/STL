@@ -119,3 +119,5 @@ All 503 AOI features have geometry and bbox, with no duplicate IDs; all 66 build
 The isolated research dependencies are `laspy[lazrs]==2.7.0`, `lazrs==0.8.2`, and `pyproj==3.8.0` (required by laspy to parse the compound horizontal/vertical CRS). Laspy supports LAS 1.4 and chunked reading; lazrs supplies LAZ compression/decompression. PDAL remains an option for more complex later processing, but is not needed for this initial point inventory. The experiment runs only on main when the commit title contains `[refresh-lidar-points]`.
 
 The lazrs pin is 0.8.2 because laspy 2.7.0 constrains lazrs to `>=0.8.0,<0.9.0`. Pull-request CI installs these dependencies, runs `pip check`, and verifies imports before the source-processing workflow is enabled.
+
+The dependency validation step runs in a fresh virtual environment so system-level Python package issues on the hosted runner cannot contaminate the project dependency check.
