@@ -64,6 +64,14 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 qa._load_overture_records(path, "different-release")
 
+    def test_project_uses_shapely_transform_with_xy_callback(self):
+        class FakeTransformer:
+            def transform(self, x, y):
+                return x + 1000, y + 2000
+
+        projected = qa._project(box(0, 0, 2, 3), FakeTransformer())
+        self.assertEqual(projected.bounds, (1000.0, 2000.0, 1002.0, 2003.0))
+
     def test_world_file_loads_north_up_transform(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "sample.jgw"
