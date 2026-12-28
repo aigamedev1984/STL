@@ -116,4 +116,8 @@ All 503 AOI features have geometry and bbox, with no duplicate IDs; all 66 build
 
 `scripts/research/inspect_usgs_lidar_points.py` is an opt-in Stage 1 experiment. It downloads the four AOI-intersecting 2017 LAZ files from the pinned VPC inventory, verifies exact byte counts and SHA-256, validates LAS 1.4 point format 6 / CRS / point counts / bounds, and processes one million points per chunk. It reports class counts, return distributions, class Z ranges, ground/building Z histograms, point flags, intensity, and density. Raw LAZ files are deleted after each tile and never uploaded; only the compact JSON report is retained as a 30-day CI artifact.
 
-The isolated research dependencies are `laspy[lazrs]==2.7.0`, `lazrs==0.9.0`, and `pyproj==3.8.0` (required by laspy to parse the compound horizontal/vertical CRS). Laspy supports LAS 1.4 and chunked reading; lazrs supplies LAZ compression/decompression. PDAL remains an option for more complex later processing, but is not needed for this initial point inventory. The experiment runs only on main when the commit title contains `[refresh-lidar-points]`.
+The isolated research dependencies are `laspy[lazrs]==2.7.0`, `lazrs==0.8.2`, and `pyproj==3.8.0` (required by laspy to parse the compound horizontal/vertical CRS). Laspy supports LAS 1.4 and chunked reading; lazrs supplies LAZ compression/decompression. PDAL remains an option for more complex later processing, but is not needed for this initial point inventory. The experiment runs only on main when the commit title contains `[refresh-lidar-points]`.
+
+The lazrs pin is 0.8.2 because laspy 2.7.0 constrains lazrs to `>=0.8.0,<0.9.0`. Pull-request CI installs these dependencies, runs `pip check`, and verifies imports before the source-processing workflow is enabled.
+
+The dependency validation step runs in a fresh virtual environment so system-level Python package issues on the hosted runner cannot contaminate the project dependency check.

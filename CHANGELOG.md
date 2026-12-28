@@ -40,3 +40,7 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Audited all 503 Overture AOI features by bbox and source; matched the 192 m OSM feature and 32 linked parts to the Gateway Arch, rejected an implausible Microsoft ML height, and quarantined a roof-height conflict.
 
 - Added an isolated, chunked LAS 1.4/LAZ point inventory for the four approved 2017 USGS tiles, with checksums, classification/return summaries, and no retention of raw point-cloud files.
+
+- Corrected the lazrs research dependency to 0.8.2 (laspy 2.7.0 requires lazrs below 0.9.0) and added PR-time dependency installation/import checks after the first live run caught the resolver conflict before point processing.
+
+- Isolated the research dependency validation in a dedicated virtual environment after the runner's global Python environment reported an unrelated system package inconsistency.
