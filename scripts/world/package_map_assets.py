@@ -4,9 +4,10 @@ from __future__ import annotations
 import argparse, gzip, hashlib, json, re
 from datetime import datetime, timezone
 from pathlib import Path
+from scripts.world.semantic_identity import validate_identity_registry
 
 LIMIT = 75 * 1024 * 1024
-PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview)\.[0-9a-f]{16}\.(json|bin\.gz)$")]
+PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview|world-identities)\.[0-9a-f]{16}\.(json|bin\.gz)$")]
 
 class PackageError(ValueError): pass
 
@@ -26,9 +27,14 @@ def write_asset(root, stem, suffix, payload, schema):
 
 def package(build_dir, output_dir, release):
     bp=build_dir/"buildings-preview.json"; rp=build_dir/"roads-preview.json"
-    tp=build_dir/"terrain-preview.json"; dp=build_dir/"terrain-preview.bin.gz"
-    bb=bp.read_bytes(); rb=rp.read_bytes(); db=dp.read_bytes()
-    buildings=load(bp); roads=load(rp); terrain=load(tp)
+    tp=build_dir/"terrain-preview.json"; dp=build_dir/"terrain-preview.bin.gz"; ip=build_dir/"world-identities.json"
+    bb=bp.read_bytes(); rb=rp.read_bytes(); db=dp.read_bytes(); ib=ip.read_bytes()
+    buildings=load(bp); roads=load(rp); terrain=load(tp); identities=load(ip)
+    validate_identity_registry(identities)
+    if identities.get("release_id")!=release: raise PackageError("identity registry release does not match map source release")
+    expected_bindings={("building:"+f["id"]) for f in buildings.get("features",[])} | {("road:"+f["id"]) for f in roads.get("features",[])}
+    actual_bindings={b.get("feature_id") for b in identities.get("feature_bindings",[])}
+    if actual_bindings!=expected_bindings: raise PackageError("identity feature bindings do not exactly cover building and road preview features")
     for layer,kind,label in ((buildings,"STLPreviewBuildingLayer","buildings"),(roads,"STLPreviewRoadLayer","roads"),(terrain,"STLPreviewTerrainGrid","terrain")):
         if layer.get("type")!=kind: raise PackageError(f"Unsupported {label} layer")
     for layer,label in ((buildings,"buildings"),(roads,"roads")):
@@ -57,7 +63,9 @@ def package(build_dir, output_dir, release):
       "roads":write_asset(output_dir,"roads-preview","json",rb,roads.get("schema_version","unknown")),
       "terrain_header":write_asset(output_dir,"terrain-preview","json",tb,terrain.get("schema_version","unknown")),
       "terrain_data":write_asset(output_dir,"terrain-preview","bin.gz",db,terrain.get("schema_version","unknown")),
+      "identities":write_asset(output_dir,"world-identities","json",ib,identities.get("schema_version","unknown")),
     }
+    (output_dir/"world-identities.json").write_bytes(ib)
     total=sum(x["bytes"] for x in assets.values())
     if total>100*1024*1024: raise PackageError("Combined map assets exceed the 100 MiB repository gate; tile the data before publishing")
     bs,rs=buildings["source"],roads["source"]
@@ -73,7 +81,7 @@ def package(build_dir, output_dir, release):
       "summary":{"building_features":buildings["feature_count"],"building_height_tagged":buildings.get("height_tagged_count",0),
         "building_height_unknown":buildings.get("height_unknown_count",0),"building_height_quarantined":buildings.get("height_quarantined_count",0),
         "road_features":roads["feature_count"],"terrain_width":terrain["width"],"terrain_height":terrain["height"],
-        "terrain_valid_pixels":terrain.get("valid_pixel_count"),"terrain_nodata_pixels":terrain.get("no_data_count"),"asset_bytes":total},
+        "terrain_valid_pixels":terrain.get("valid_pixel_count"),"terrain_nodata_pixels":terrain.get("no_data_count"),"persistent_identities":len(identities["entries"]),"identity_feature_bindings":len(identities.get("feature_bindings",[])),"asset_bytes":total},
       "limitations":["Downtown preview only; not a production citywide map dataset.","The HAER site locator is not a surveyed Arch leg-midpoint origin.",
         "Overture height tags are unvalidated display values; unknown heights remain unextruded.",
         "Road centerlines and cartographic widths are not a validated routable graph or surveyed pavement edges.",

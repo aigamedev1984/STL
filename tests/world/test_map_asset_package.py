@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from scripts.world.package_map_assets import package
+from scripts.world.semantic_identity import build_identity_registry
 from scripts.world.validate_map_assets import validate, ValidationError
 
 
@@ -38,6 +39,12 @@ class LocalMapPackageTests(unittest.TestCase):
             "coordinate_reference": {"horizontal": "EPSG:6344"},
             "source": {"provider": "USGS 3DEP", "acquisition_year": 2017},
         }
+        identity_features=[
+            {"id":"building:building-1","kind":"building","provenance":[{"provider":"Overture Maps Foundation","dataset":"buildings","source_id":"building-1","license":"ODbL-1.0"}]},
+            {"id":"road:road-1","kind":"road","provenance":[{"provider":"Overture Maps Foundation","dataset":"transportation","source_id":"road-1","license":"ODbL-1.0"}]},
+        ]
+        identities=build_identity_registry(identity_features,release_id="2026-12-16.0")
+        (build / "world-identities.json").write_text(json.dumps(identities),encoding="utf-8")
         for name, value in (("buildings-preview.json", buildings), ("roads-preview.json", roads),
                             ("terrain-preview.json", terrain)):
             (build / name).write_text(json.dumps(value), encoding="utf-8")
@@ -52,7 +59,9 @@ class LocalMapPackageTests(unittest.TestCase):
             self.assertEqual(result["building_features"], 1)
             self.assertEqual(result["road_features"], 1)
             self.assertEqual(result["terrain_nodata_pixels"], 1)
-            self.assertEqual(set(manifest["assets"]), {"buildings", "roads", "terrain_header", "terrain_data"})
+            self.assertEqual(result["persistent_identities"], 2)
+            self.assertEqual(result["identity_feature_bindings"], 2)
+            self.assertEqual(set(manifest["assets"]), {"buildings", "roads", "terrain_header", "terrain_data", "identities"})
             self.assertTrue(all(len(item["sha256"]) == 64 for item in manifest["assets"].values()))
 
     def test_validator_rejects_tampered_asset(self):
