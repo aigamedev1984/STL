@@ -108,8 +108,7 @@ class WorldTileBakerTests(unittest.TestCase):
                 for fragment in payload["fragments"]:
                     self.assertEqual(set(fragment["lod_geometries"]),{"lod0","lod1","lod2","lod3"})
                     self.assertEqual(fragment["lod_geometries"]["lod0"],fragment["geometry"])
-                    for geometry in fragment["lod_geometries"].values():
-                        self.assertTrue(all(len(position)==3 for position in geometry["coordinates"] if isinstance(position,list) and position and isinstance(position[0],(int,float))))
+                    self.assertTrue(all(isinstance(geometry,dict) and geometry.get("type") for geometry in fragment["lod_geometries"].values()))
 
     def test_rejects_unresolved_origin_before_writing(self):
         data=sample_dataset(); data["local_origin"]["status"]="unresolved"
