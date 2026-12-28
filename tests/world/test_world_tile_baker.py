@@ -106,6 +106,15 @@ class WorldTileBakerTests(unittest.TestCase):
             self.assertEqual(len(report["payload_metrics"]["lod_resources"]),len(manifest["tiles"])*4)
             self.assertGreater(report["payload_metrics"]["lod_resource_total_raw_bytes"],0)
             self.assertGreater(report["payload_metrics"]["lod_resource_total_gzip_bytes"],0)
+            comparison=report["payload_metrics"]["lod_packaging_comparison"]
+            self.assertEqual(comparison["legacy_tile_count"],len(manifest["tiles"]))
+            self.assertEqual(len(comparison["base_plus_selected_lod"]),4)
+            self.assertGreater(comparison["legacy_monolithic_all_lods"]["raw_bytes"],0)
+            self.assertEqual(comparison["split_all_lods"]["raw_bytes"],report["payload_metrics"]["combined_resource_total_raw_bytes"])
+            self.assertEqual(comparison["split_all_lods"]["gzip_bytes"],report["payload_metrics"]["combined_resource_total_gzip_bytes"])
+            for item in comparison["base_plus_selected_lod"]:
+                self.assertEqual(item["legacy_all_lods_raw_bytes"],comparison["legacy_monolithic_all_lods"]["raw_bytes"])
+                self.assertGreater(item["base_plus_selected_lod_raw_bytes"],0)
             for tile in manifest["tiles"]:
                 payload=json.loads((Path(directory)/tile["payload"]).read_text())
                 self.assertEqual(payload["schema_version"],"1.2.0")

@@ -188,6 +188,8 @@ def bake_world_dataset(
     payload_metrics = []
     lod_resource_records = []
     lod_resource_metrics = []
+    legacy_package_metrics = []
+    selected_lod_download_metrics = []
     output_dir.mkdir(parents=True, exist_ok=True)
     for tile_id in sorted(grouped):
         _, x_text, y_text = tile_id.split("/")
@@ -195,6 +197,7 @@ def bake_world_dataset(
         fragments = sorted(grouped[tile_id], key=lambda item: item["feature_id"])
         members = sorted(owner_metadata.get(tile_id, []), key=lambda item: item["id"])
         lod_resource_descriptors = {}
+        tile_lod_sizes = {}
         for level in DEFAULT_LOD_LEVELS:
             lod_id = level["lod_id"]
             resource_fragments = [
@@ -219,10 +222,12 @@ def bake_world_dataset(
             descriptor = {"path": resource_path, "sha256": resource_digest, "byte_count": len(resource_bytes)}
             lod_resource_descriptors[lod_id] = descriptor
             lod_resource_records.append(descriptor)
+            resource_gzip_bytes = len(gzip.compress(resource_bytes, compresslevel=9, mtime=0))
+            tile_lod_sizes[lod_id] = {"raw_bytes": len(resource_bytes), "gzip_bytes": resource_gzip_bytes}
             lod_resource_metrics.append({
                 "tile_id": tile_id, "lod_id": lod_id, "path": resource_path,
                 "raw_bytes": len(resource_bytes),
-                "gzip_bytes": len(gzip.compress(resource_bytes, compresslevel=9, mtime=0)),
+                "gzip_bytes": resource_gzip_bytes,
                 "fragment_count": len(resource_fragments),
             })
         payload_fragments = [
@@ -241,13 +246,37 @@ def bake_world_dataset(
             "lod_resources": lod_resource_descriptors,
         }
         payload_bytes = canonical_bytes(payload)
+        payload_gzip_bytes = len(gzip.compress(payload_bytes, compresslevel=9, mtime=0))
+        legacy_payload = {
+            "type": "STLTilePayload",
+            "schema_version": "1.1.0",
+            "tile_id": tile_id,
+            "coordinate_reference": payload["coordinate_reference"],
+            "geometry_policy": payload["geometry_policy"],
+            "lod_levels": payload["lod_levels"],
+            "features": members,
+            "fragments": fragments,
+        }
+        legacy_bytes = canonical_bytes(legacy_payload)
+        legacy_package_metrics.append({
+            "tile_id": tile_id,
+            "raw_bytes": len(legacy_bytes),
+            "gzip_bytes": len(gzip.compress(legacy_bytes, compresslevel=9, mtime=0)),
+        })
+        for level in DEFAULT_LOD_LEVELS:
+            lod_id = level["lod_id"]
+            selected_lod_download_metrics.append({
+                "tile_id": tile_id, "lod_id": lod_id,
+                "raw_bytes": len(payload_bytes) + tile_lod_sizes[lod_id]["raw_bytes"],
+                "gzip_bytes": payload_gzip_bytes + tile_lod_sizes[lod_id]["gzip_bytes"],
+            })
         relative_path = f"tiles/{tx}_{ty}.json"
         file_path = output_dir / relative_path
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_bytes(payload_bytes)
         digest = hashlib.sha256(payload_bytes).hexdigest()
         payload_records.append({"path": relative_path, "sha256": digest, "byte_count": len(payload_bytes)})
-        payload_metrics.append({"tile_id": tile_id, "raw_bytes": len(payload_bytes), "gzip_bytes": len(gzip.compress(payload_bytes, compresslevel=9, mtime=0))})
+        payload_metrics.append({"tile_id": tile_id, "raw_bytes": len(payload_bytes), "gzip_bytes": payload_gzip_bytes})
         tile_records.append({
             "tile_id": tile_id, "tile_x": tx, "tile_y": ty, "bounds_project_m": tile_bounds(tx, ty, tile_size),
             "payload": relative_path, "payload_sha256": digest,
@@ -318,6 +347,25 @@ def bake_world_dataset(
     validate_bake_manifest(bake_manifest, output_root=output_dir)
     bake_manifest_path = output_dir / "bake-manifest.json"
     bake_manifest_path.write_bytes(canonical_bytes(bake_manifest) + b"\n")
+    legacy_raw_total = sum(item["raw_bytes"] for item in legacy_package_metrics)
+    legacy_gzip_total = sum(item["gzip_bytes"] for item in legacy_package_metrics)
+    selected_downloads_by_lod = []
+    for level in DEFAULT_LOD_LEVELS:
+        lod_id = level["lod_id"]
+        selected = [item for item in selected_lod_download_metrics if item["lod_id"] == lod_id]
+        selected_raw = sum(item["raw_bytes"] for item in selected)
+        selected_gzip = sum(item["gzip_bytes"] for item in selected)
+        selected_downloads_by_lod.append({
+            "lod_id": lod_id,
+            "base_plus_selected_lod_raw_bytes": selected_raw,
+            "base_plus_selected_lod_gzip_bytes": selected_gzip,
+            "legacy_all_lods_raw_bytes": legacy_raw_total,
+            "legacy_all_lods_gzip_bytes": legacy_gzip_total,
+            "raw_byte_delta_vs_legacy": selected_raw - legacy_raw_total,
+            "gzip_byte_delta_vs_legacy": selected_gzip - legacy_gzip_total,
+        })
+    split_all_raw = sum(item["raw_bytes"] for item in payload_metrics) + sum(item["raw_bytes"] for item in lod_resource_metrics)
+    split_all_gzip = sum(item["gzip_bytes"] for item in payload_metrics) + sum(item["gzip_bytes"] for item in lod_resource_metrics)
     report = {
         "pipeline_version": PIPELINE_VERSION,
         "build_id": bake_manifest["build_id"],
@@ -338,7 +386,15 @@ def bake_world_dataset(
             "lod_resource_total_raw_bytes": sum(item["raw_bytes"] for item in lod_resource_metrics),
             "lod_resource_total_gzip_bytes": sum(item["gzip_bytes"] for item in lod_resource_metrics),
             "combined_resource_total_raw_bytes": sum(item["raw_bytes"] for item in payload_metrics) + sum(item["raw_bytes"] for item in lod_resource_metrics),
-            "combined_resource_total_gzip_bytes": sum(item["gzip_bytes"] for item in payload_metrics) + sum(item["gzip_bytes"] for item in lod_resource_metrics),
+            "combined_resource_total_gzip_bytes": split_all_gzip,
+            "lod_packaging_comparison": {
+                "legacy_monolithic_all_lods": {"raw_bytes": legacy_raw_total, "gzip_bytes": legacy_gzip_total},
+                "split_all_lods": {"raw_bytes": split_all_raw, "gzip_bytes": split_all_gzip},
+                "base_plus_selected_lod": selected_downloads_by_lod,
+                "legacy_tile_count": len(legacy_package_metrics),
+                "comparison_basis": "same tile IDs, owner metadata, base geometry, whole-feature LOD geometry, and source snapshot",
+                "note": "Each selected split download sums one base tile payload and exactly one LOD resource per tile. Legacy downloads include all LODs in one tile payload. Gzip totals sum independently compressed files; transport headers, HTTP caching, range requests, and browser decode costs are excluded.",
+            },
             "note": "Tile payloads and independently addressable LOD resources are measured separately. Gzip sizes are deterministic local estimates, not HTTP transfer measurements.",
         },
         "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",

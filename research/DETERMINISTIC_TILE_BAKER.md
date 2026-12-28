@@ -79,3 +79,16 @@ Tile payload schema 1.2.0 keeps canonical owner metadata and base geometry fragm
 Each LOD resource uses schema 1.0.0 and identifies its tile, LOD, source snapshot, and sorted fragment geometries. The validator verifies resource paths stay inside the bake root, checks byte counts and hashes, matches each resource fragment to a base fragment, and reconstructs every whole-feature LOD partition across all tiles. Whole-feature simplification still occurs before clipping; per-fragment simplification remains prohibited.
 
 The bake report records raw and deterministic gzip byte counts separately for tile payloads and LOD resources, including combined totals. These gzip values are local estimates, not measured HTTP transfer sizes. Independent resources enable selective LOD downloads, but a browser runtime and camera-distance LOD selector are not yet implemented.
+
+
+## Apples-to-apples LOD packaging comparison
+
+Each bake now reconstructs the former monolithic v1.1 tile payload from the same in-memory source features, base fragments, and whole-feature LOD fragments. It compares that baseline with the v1.2 split package for the same tile IDs and source snapshot.
+
+The report includes:
+- Legacy one-file tile package sizes containing all LODs.
+- Split-package sizes containing the base tile plus exactly one selected LOD resource per tile.
+- Split-package sizes when all LOD resources are downloaded.
+- Raw and deterministic gzip byte deltas for each selected LOD against the legacy all-LOD download.
+
+This is a deterministic packaging comparison, not a browser benchmark. Gzip streams are measured per file and summed; HTTP headers, CDN caching, request latency, decode cost, GPU memory, and frame time are not represented. A smaller selected-LOD byte total demonstrates potential transfer reduction only; it does not prove better end-to-end performance.
