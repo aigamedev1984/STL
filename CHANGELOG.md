@@ -3,6 +3,8 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+
+- Completed cross-collection OSM/Overture source reconciliation and union-coverage measurement. The Hilton West Tower's horizontal footprint is covered by parent polygons but its 69 m building-part segmentation is absent; the unmatched two-level residential parent remains a partial-overlap discrepancy. Added a 5 km NGS inventory and an NPS/Osserman Gateway Arch design baseline. Added opt-in 256 m imagery exports around four high-accuracy NGS control candidates.
 - Live same-collection geometry checks found a partial parent-footprint overlap (IoU 0.614812) with conflicting OSM/Overture height semantics, and no Overture building-part overlap for the Hilton West Tower part. Added a cross-collection follow-up so parent features can be checked as possible representations of missing building parts.
 - Recorded an evidence-based data-handling decision: exclude the Gateway Arch and its 32 vertically segmented Overture parts from generic building-roof height derivation; keep it on a separately validated hero-landmark geometry path. PR #87 adds nearest-geometry context for the two pre-release OSM source gaps.
 - Live source audit run 52319037105 found the two unmatched OSM objects predate the pinned Overture release and both intersect the Old Courthouse sample; all 32 Arch part source versions match current OSM. PR #87 adds nearest-geometry context to determine whether alternate Overture polygons represent the unmatched objects.
