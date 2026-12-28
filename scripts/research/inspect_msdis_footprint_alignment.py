@@ -269,7 +269,7 @@ def _build_source_layers(osm_elements: list[dict], overture_records: list[dict],
         overture_keys.update(source_keys)
         if not source_keys:
             overture_without_osm += 1
-        geometry = overture_record_geometry(record)
+        geometry = record.get("geometry")
         if geometry is None:
             continue
         projected = _project(geometry, transformer)
