@@ -61,3 +61,10 @@ These rules apply to every contributor, automated agent, pull request, and futur
 - Do not repeatedly download large or rate-limited public-source metadata when the exact source snapshot and inspection report are already versioned.
 - The expensive LAS-header and accuracy-report inspections are opt-in main-branch checks. Use merge commit title token `[refresh-lidar-headers]` for original LAZ header byte-range validation and `[refresh-lidar-accuracy]` for the accuracy/checkpoint report inspection. Include both tokens when both need refreshing.
 - Refresh only when the source release/snapshot changes, parser logic changes in a way that needs live validation, or a documented research question requires it. Preserve resulting reports with provenance.
+
+
+## Overture data access discipline
+- Pin the exact Overture data release and schema version for every bake or research query; never let a production bake silently follow `latest`.
+- Use the official Overture Python client with its STAC spatial index for AOI extraction. Convert `StacIndexWarning` to an error so an index failure cannot trigger a scan of the global dataset.
+- Query only the approved AOI, record the collection license/schema/source provenance, and preserve the release identifier with every derived output.
+- Read GeoParquet bbox members by name (`xmin`, `ymin`, `xmax`, `ymax`); do not rely on positional struct order across releases.

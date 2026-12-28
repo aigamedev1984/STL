@@ -216,3 +216,12 @@ The inventory also found auxiliary files that are not included in the game:
 - NVA/VVA/calibration checkpoint shapefiles have no populated access/use terms; retain them for internal QA only and do not redistribute their raw point coordinates.
 
 The full structured decision and provenance are in research/results/usgs-2017-source-terms-summary.json.
+
+
+### Overture Buildings research baseline (before AOI query)
+
+The current Overture release is `2026-12-16.0`, schema `v2.1.0`. The release notes report an OSM cutoff of 2026-12-04 for Buildings and document a GeoParquet 1.1 bbox struct field-order change to `xmin, ymin, xmax, ymax`; all project queries must access bbox members by name. The building collection is licensed ODbL-1.0.
+
+The Buildings theme contains `building` and `building_part` feature types. Building footprints may be footprint or roofprint geometry; `height` and `roof_height` are metres; `num_floors`, `min_height`, `roof_shape`, `has_parts`, and the `sources` array can inform 3D reconstruction. Building parts are associated with parents via `building_id` and the building_part dataset is sourced from OSM. The Buildings theme conflates OSM first, then compatible community/authoritative/ML sources; source quality is therefore not uniform, and per-feature `sources` must be retained.
+
+The official `overturemaps` Python client v2.2.0 is the preferred AOI reader: its Python API supports an explicit `release` argument and uses the STAC spatial index to read only intersecting files. The CLI defaults to latest, so the research script uses the Python API and pins `2026-12-16.0`. A STAC-index warning is treated as an error to prevent accidental global scans. The first query uses the existing 2.25 km × 2.1 km Arch/downtown AOI; only a compact summary is committed, with extracted feature data retained as a CI artifact.

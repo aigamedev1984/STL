@@ -95,3 +95,10 @@ The source inventory tool extracts FGDC access constraints, use constraints, dis
 ### Source terms outcome
 
 USGS 3DEP's program page says all 3DEP products are free of charge and without use restrictions; the USGS Science Data Catalog identifies its lidar point-cloud collection as public domain. The 2017 St. Louis project FGDC XML itself records access/use as `Unknown`, so both facts are preserved. The separate St. Louis County grid has a no-sharing restriction and the project boundary shapefile metadata has only placeholder terms; both are excluded. NVA/VVA/calibration checkpoints remain internal QA only. See `research/results/usgs-2017-source-terms-summary.json`.
+
+
+## Overture Buildings AOI inspection
+
+The current pinned release is `2026-12-16.0` / schema `v2.1.0`; the Buildings collection is ODbL-1.0. The research script uses `overturemaps==2.2.0` and the Python API's explicit release argument. It queries only the approved Arch/downtown bbox using the STAC index; a STAC-index fallback warning is fatal so the tool cannot silently scan the global dataset.
+
+The query covers both `building` and `building_part`, and summarizes height/floor/roof-property completeness, source dataset distribution, source update-time range, part relationships, and geometry/bbox presence. Height and roof height are in metres. The release's bbox field-order change is handled by the client/schema; any direct SQL must access named bbox members, not positional order. Overture's CLI follows latest release by default, so the pinned Python API is used for reproducibility. The extracted AOI summary is retained as a workflow artifact; raw feature geometry is not committed to the source repository.

@@ -31,3 +31,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Verified USGS 3DEP program-level public-domain/no-use-restrictions terms and recorded the project's FGDC “Unknown” access/use fields. Excluded the restricted St. Louis County grid and boundary metadata with unresolved placeholder terms.
+
+
+- Added a pinned Overture Buildings/BuildingPart AOI inventory using the official Python client and STAC index; the research-only dependency is isolated from the game runtime.

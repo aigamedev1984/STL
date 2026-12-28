@@ -1,0 +1,2 @@
+# Research-only dependency; not used by the game runtime.
+overturemaps==2.2.0
