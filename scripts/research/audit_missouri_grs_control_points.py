@@ -11,6 +11,7 @@ import csv
 import hashlib
 import json
 import math
+import re
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -134,6 +135,13 @@ def _query_parameters(
     }
 
 
+def _valid_pid(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    pid = value.strip().upper()
+    return pid if re.fullmatch(r"[A-Z0-9]{6}", pid) else None
+
+
 def _finite_number(value: Any) -> float | None:
     if isinstance(value, bool) or value is None:
         return None
@@ -160,9 +168,7 @@ def fetch_ngs_records(
     Query one PID at a time so a local/non-NGS identifier cannot suppress all
     otherwise valid station records.
     """
-    normalized_pids = sorted(
-        {pid.strip().upper() for pid in pids if isinstance(pid, str) and len(pid.strip()) == 6}
-    )
+    normalized_pids = sorted({pid for value in pids if (pid := _valid_pid(value))})
     records: list[dict[str, Any]] = []
     errors: dict[str, str] = {}
     for pid in normalized_pids:
@@ -242,7 +248,7 @@ def download_station_documents(
     documents: dict[str, dict[str, str]] = {}
     existing_ngs_urls: dict[str, str] = {}
     for feature in features:
-        pid = str(feature.get("pid") or "").strip().upper()
+        pid = _valid_pid(feature.get("pid")) or ""
         url = feature.get("station_details_url")
         if isinstance(url, str) and url.strip():
             host = urlparse(url).hostname
@@ -253,7 +259,7 @@ def download_station_documents(
                 documents.setdefault(url, {"pid": pid, "source": source})
     ngs_candidates = []
     for record in [*ngs_records, *radial_records]:
-        pid = str(record.get("pid") or "").strip().upper()
+        pid = _valid_pid(record.get("pid")) or ""
         has_horizontal_order = bool(str(record.get("posOrder") or "").strip())
         has_network_accuracy = bool(str(record.get("netAccHz") or "").strip())
         if pid == "JC0188" or has_horizontal_order or has_network_accuracy:
@@ -262,6 +268,10 @@ def download_station_documents(
     for pid in sorted(set(ngs_candidates)):
         url = existing_ngs_urls.get(pid) or f"https://geodesy.noaa.gov/cgi-bin/ds_mark.prl?PidBox={pid}.pdf"
         documents.setdefault(url, {"pid": pid, "source": "noaa_ngs"})
+        local_accuracy_url = f"https://www.ngs.noaa.gov/cgi-bin/lna_ret.prl?PID={pid}"
+        documents.setdefault(
+            local_accuracy_url, {"pid": pid, "source": "noaa_ngs_local_accuracy"}
+        )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     allowed_hosts = {"agriculture.mo.gov", "www.ngs.noaa.gov", "geodesy.noaa.gov"}
@@ -517,8 +527,7 @@ def build_audit(
         "ngs_cross_reference": {
             **ngs_status,
             "requested_pids": sorted({
-                str(feature.get("pid")).upper() for feature in features
-                if isinstance(feature.get("pid"), str) and len(feature["pid"].strip()) == 6
+                pid for feature in features if (pid := _valid_pid(feature.get("pid")))
             }),
             "returned_record_count": len(ngs_records),
             "position_datum_counts": _counts(
@@ -611,8 +620,7 @@ def run_audit(
         raise ControlAuditError(f"Control-point layer is not EPSG:26915: WKID {service_wkid!r}")
     features, missing_geometry = fetch_control_points(center_x, center_y, radius_m)
     requested_pids = sorted({
-        str(feature.get("pid")).upper() for feature in features
-        if isinstance(feature.get("pid"), str) and len(feature["pid"].strip()) == 6
+        pid for feature in features if (pid := _valid_pid(feature.get("pid")))
     })
     try:
         ngs_records, ngs_errors = fetch_ngs_records(requested_pids)
