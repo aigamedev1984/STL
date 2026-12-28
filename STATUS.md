@@ -22,7 +22,7 @@
 ## Local map-data pipeline
 
 - Source acquisition is isolated in the explicit Refresh local map datasets workflow.
-- Generated building, road, terrain-header, terrain-binary, persistent-identity, and semantic-graph assets are committed under public/data/ with content-addressed filenames and SHA-256 metadata.
+- Generated building, road, terrain-header, terrain-binary, persistent-identity, semantic-graph, and connector-point assets are committed under public/data/ with content-addressed filenames and SHA-256 metadata.
 - The browser fetches one local manifest and five same-site static assets (buildings, roads, terrain header, terrain data, and compressed identity registry); the 1.2 MB semantic graph and 694 KB connector point layer are loaded lazily only when a gameplay/navigation system requests them. No external geospatial providers are called.
 - Normal game deployment builds from committed files and does not reacquire geographic data.
 - The manifest and package validator preserve source release, CRS, attribution, limitations, sizes, and checksums.
