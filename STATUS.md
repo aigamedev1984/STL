@@ -40,7 +40,7 @@
 - [x] Query project-specific WESM record for the 2017 work unit: horizontal EPSG:6344, vertical EPSG:5703, GEOID12B, QL2, 1 m DEM GSD.
 - [x] Verify EPSG:6344 and EPSG:5703/GEOID12B in all four original LAS tile headers.
 - [x] Review the official 2017 project accuracy report and NVA/VVA checkpoint tables. The derived DEM reports overall RMSEz 0.040 m, NVA RMSEz 0.037 m, VVA RMSEz 0.044 m, and VVA 95th-percentile error 0.080 m; all stated project limits are met.
-- [ ] Independently sample the 1 m DEM at all 35 NVA checkpoint locations using nearest-neighbor and bilinear interpolation, then compare with the official report's RMSE.
+- [x] Independently sample the 1 m DEM at all 35 NVA checkpoint locations. Both nearest-neighbor and bilinear requests returned 35/35 valid samples with identical values; independent RMSE 0.04349 m, mean bias -0.01887 m, and 95th-percentile absolute residual 0.08446 m. Returned sample WKID 102384 matches EPSG:6344.
 - [ ] Resolve remaining horizontal-accuracy limitation: the report provides only visual checks on selected points, not a numeric horizontal accuracy statistic. Perform independent geometric checks against surveyed/authoritative features.
 - [ ] Confirm individual 2017 LAZ tile coverage and availability over the proposed Arch/downtown AOI using tile-level metadata and file inventory.
 - [x] Perform preliminary source-terms review: USGS 3DEP public-domain terms, Overture Buildings ODbL, and City Assessor redistribution restriction identified.
