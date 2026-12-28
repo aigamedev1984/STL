@@ -407,9 +407,9 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
         "serviceMaximumDimensions": {"width": max_width, "height": max_height},
         "exportRequest": params,
         "returnedMetadata": {
-            "width": export_metadata.get("width"),
-            "height": export_metadata.get("height"),
-            "extent": export_metadata.get("extent"),
+            "width": returned_width,
+            "height": returned_height,
+            "extent": returned_extent,
             "pixelSize": georeferencing["pixelSizeMeters"],
             "spatialReference": returned_sr,
             "bandCount": 3,
