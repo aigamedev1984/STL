@@ -32,13 +32,13 @@ const STYLES: Record<string, { width: number; color: number }> = {
 };
 
 function finite(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(\`Road preview \${label} must be finite.\`);
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`Road preview ${label} must be finite.`);
   return value;
 }
 function pathsOf(feature: PreviewRoadFeature): number[][][] {
   if (feature.geometry.type === "LineString") return [feature.geometry.coordinates];
   if (feature.geometry.type === "MultiLineString") return feature.geometry.coordinates;
-  throw new Error(\`Road \${feature.id} has unsupported geometry.\`);
+  throw new Error(`Road ${feature.id} has unsupported geometry.`);
 }
 
 export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5): RoadPreviewResult {
@@ -64,7 +64,7 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5): RoadPr
     roadCount += 1;
 
     for (const path of pathsOf(feature)) {
-      if (!Array.isArray(path) || path.length < 2) throw new Error(\`Road \${feature.id} centerline must contain at least two points.\`);
+      if (!Array.isArray(path) || path.length < 2) throw new Error(`Road ${feature.id} centerline must contain at least two points.`);
       pathCount += 1;
       for (let index = 0; index < path.length - 1; index += 1) {
         const start = path[index], end = path[index + 1];
@@ -76,7 +76,7 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5): RoadPr
         const ox = (-dz / length) * half, oz = (dx / length) * half;
         const base = batch.positions.length / 3, y = baseY + 0.24;
         batch.positions.push(x1 + ox,y,z1 + oz, x1 - ox,y,z1 - oz, x2 + ox,y,z2 + oz, x2 - ox,y,z2 - oz);
-        batch.indices.push(base,base+1,base+2, base+2,base+1,base+3);
+        batch.indices.push(base,base+2,base+1, base+2,base+3,base+1);
       }
     }
   }
@@ -90,7 +90,7 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5): RoadPr
     const style = STYLES[roadClass] ?? STYLES.unknown;
     const material = new MeshStandardMaterial({ color: style.color, roughness: 0.94, metalness: 0 });
     const mesh = new Mesh(geometry, material);
-    mesh.name = \`overture-road-class-\${roadClass}\`;
+    mesh.name = `overture-road-class-${roadClass}`;
     group.add(mesh);
   }
   return { group, roadCount, pathCount, classCounts };

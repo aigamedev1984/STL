@@ -16,6 +16,7 @@ describe("downtown road preview geometry", () => {
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox?.max.y).toBeCloseTo(-8.26);
     expect(mesh.geometry.getIndex()?.count).toBe(12);
+    expect(mesh.geometry.getAttribute("normal").getY(0)).toBeGreaterThan(0.99);
     result.group.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();(object.material as import("three").Material).dispose();}});
   });
   it("supports MultiLineString and skips zero-length edges", () => {

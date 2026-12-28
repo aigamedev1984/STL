@@ -82,26 +82,26 @@ world.add(arch);
 
 const previewStatus = { buildings: "loading", roads: "loading" };
 const refreshPreviewStatus = (): void => {
-  dataStatus.textContent = \`Buildings: \${previewStatus.buildings} · Roads: \${previewStatus.roads}\`;
+  dataStatus.textContent = `Buildings: ${previewStatus.buildings} · Roads: ${previewStatus.roads}`;
 };
 
 const loadBuildingPreview = async (): Promise<void> => {
   const response = await fetch("./data/buildings-preview.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error(\`Building preview request failed: HTTP \${response.status}\`);
+  if (!response.ok) throw new Error(`Building preview request failed: HTTP ${response.status}`);
   const layer = await response.json() as PreviewBuildingLayer;
   const result = createBuildingPreview(layer, -8.5);
   world.add(result.group);
-  previewStatus.buildings = \`\${result.footprintCount} footprints / \${result.extrudedBuildingCount} tagged heights\`;
+  previewStatus.buildings = `${result.footprintCount} footprints / ${result.extrudedBuildingCount} tagged heights`;
   refreshPreviewStatus();
 };
 
 const loadRoadPreview = async (): Promise<void> => {
   const response = await fetch("./data/roads-preview.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error(\`Road preview request failed: HTTP \${response.status}\`);
+  if (!response.ok) throw new Error(`Road preview request failed: HTTP ${response.status}`);
   const layer = await response.json() as PreviewRoadLayer;
   const result = createRoadPreview(layer, -8.5);
   world.add(result.group);
-  previewStatus.roads = \`\${result.roadCount} centerlines\`;
+  previewStatus.roads = `${result.roadCount} centerlines`;
   refreshPreviewStatus();
 };
 
