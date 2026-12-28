@@ -189,7 +189,7 @@ def build_ground_grid(
     ground_count = np.zeros(cell_count, dtype=np.uint32)
     ground_points_used = 0
 
-    for tile_path, tile_bound in zip(tile_paths, tile_bounds):
+    for tile_path in tile_paths:
         with laspy.open(tile_path) as reader:
             for points in reader.chunk_iterator(chunk_size):
                 classes = np.asarray(points.classification, dtype=np.uint8)
