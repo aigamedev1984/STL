@@ -512,7 +512,7 @@ def query_osm_api_parent_relations(
     ]
     payload = {"elements": focus_ways + list(relations_by_id.values())}
     result = summarize_osm_parent_relations(
-        payload, "{}/way/{id}/relations".format(OSM_API_BASE_URL), way_ids
+        payload, OSM_API_BASE_URL + "/way/{id}/relations", way_ids
     )
     result.update({
         "queryMethod": "osm_api",
