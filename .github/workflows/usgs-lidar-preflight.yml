@@ -44,6 +44,9 @@ on:
       - "research/results/missouri-2023-2024-imagery-qa-source.json"
       - "scripts/research/inspect_msdis_ortho_metadata.py"
       - "tests/research/test_msdis_ortho_metadata.py"
+      - "scripts/research/export_msdis_qa_sample.py"
+      - "tests/research/test_msdis_qa_export.py"
+      - "requirements-research-projection.txt"
       - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
       - "STATUS.md"
   pull_request:
@@ -84,6 +87,9 @@ on:
       - "research/results/missouri-2023-2024-imagery-qa-source.json"
       - "scripts/research/inspect_msdis_ortho_metadata.py"
       - "tests/research/test_msdis_ortho_metadata.py"
+      - "scripts/research/export_msdis_qa_sample.py"
+      - "tests/research/test_msdis_qa_export.py"
+      - "requirements-research-projection.txt"
       - "STATUS.md"
       - "ROADMAP.md"
       - "RESEARCH_AUDIT.md"
@@ -116,6 +122,17 @@ jobs:
 
       - name: Inspect MSDIS metadata parser unit tests
         run: python3 -m unittest tests.research.test_msdis_ortho_metadata -v
+
+      - name: Inspect MSDIS QA export unit tests
+        run: python3 -m unittest tests.research.test_msdis_qa_export -v
+
+      - name: Validate isolated projection research dependencies
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]'))
+        run: |
+          python3 -m venv .venv-projection
+          .venv-projection/bin/pip install -r requirements-research-projection.txt
+          .venv-projection/bin/pip check
+          .venv-projection/bin/python -c "from pyproj.transformer import TransformerGroup; from pyproj import CRS; g=TransformerGroup(CRS.from_epsg(6344), CRS.from_epsg(6318), always_xy=True); assert g.best_available and g.transformers; print(g.transformers[0].description, g.transformers[0].accuracy)"
 
       - name: Validate committed roof candidate summary JSON
         run: python3 -m json.tool research/results/usgs-2017-footprint-roof-candidate-summary.json > /dev/null
@@ -260,6 +277,10 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]')
         run: python3 scripts/research/inspect_msdis_ortho_metadata.py --output artifacts/msdis-ortho-metadata.json
 
+      - name: Export georeferenced MSDIS Arch QA sample
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]')
+        run: .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/msdis-arch-qa
+
       - name: Inspect USGS accuracy report and independent checkpoints
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]')
         run: |
@@ -267,10 +288,10 @@ jobs:
             --snapshot research/results/usgs-2017-arch-aoi-vpc-inventory.json \
             --output artifacts/usgs-lidar-accuracy-inspection.json
 
-      - name: Upload machine-readable source reports
+      - name: Upload research reports and temporary QA imagery
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: usgs-lidar-source-reports-${{ github.sha }}
-          path: artifacts/*.json
+          name: stl-stage1-research-artifacts-${{ github.sha }}
+          path: artifacts/**
           if-no-files-found: error
           retention-days: 30

@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Transform and export a small georeferenced MSDIS Arch-area QA image.
+
+Project EPSG:6344 coordinates are first converted to NAD83(2011) geographic
+coordinates with a verified inverse UTM operation, then transformed to
+NAD83(1986)/UTM15N through NOAA NGS NCAT (NADCON 5.0). The source image is
+downloaded only as a temporary CI artifact; it is never committed.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urljoin
+from urllib.request import Request, urlopen
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scripts.research.query_ngs_control import ncat_transform_url
+
+IMAGE_SERVICE_URL = (
+    "https://stateimagery.msdis.missouri.edu/arcgis/rest/services/"
+    "Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer"
+)
+USER_AGENT = "STL-3D-Explorer-Research/1.0 (open geospatial QA)"
+PROJECT_CRS = "EPSG:6344"
+PROJECT_GEOGRAPHIC_CRS = "EPSG:6318"
+IMAGE_CRS = "EPSG:26915"
+CENTER_EASTING = 745052.345
+CENTER_NORTHING = 4278828.094
+SAMPLE_SIZE_METERS = 512.0
+EXPECTED_GSD_METERS = 0.15
+MAX_IMAGE_BYTES = 100_000_000
+
+
+def _request_json(url: str, timeout: int = 60) -> dict:
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    for attempt in range(4):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                if response.status != 200:
+                    raise RuntimeError("HTTP {} for {}".format(response.status, url))
+                payload = json.loads(response.read().decode("utf-8"))
+            if isinstance(payload, dict) and "error" in payload:
+                raise RuntimeError("ArcGIS/NCAT error: {}".format(payload["error"]))
+            if not isinstance(payload, dict):
+                raise ValueError("Expected a JSON object response.")
+            return payload
+        except HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                raise
+            delay = min(3 * (2 ** attempt), 20)
+            time.sleep(delay)
+        except (URLError, TimeoutError):
+            if attempt == 3:
+                raise
+            time.sleep(min(3 * (2 ** attempt), 20))
+    raise RuntimeError("Request retries exhausted.")
+
+
+def _download_bytes(url: str, limit: int = MAX_IMAGE_BYTES, timeout: int = 120) -> tuple[bytes, str | None]:
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError("Image download returned HTTP {}".format(response.status))
+        content_type = response.headers.get("Content-Type")
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Image export exceeds the configured 100 MB cap.")
+    if not data:
+        raise ValueError("Image export returned an empty body.")
+    return data, content_type
+
+
+def project_sample_corners(half_size_meters: float = SAMPLE_SIZE_METERS / 2) -> dict:
+    if half_size_meters <= 0 or half_size_meters > 1000:
+        raise ValueError("Sample half-size must be in (0, 1000] metres.")
+    x0, y0 = CENTER_EASTING, CENTER_NORTHING
+    return {
+        "SW": (x0 - half_size_meters, y0 - half_size_meters),
+        "SE": (x0 + half_size_meters, y0 - half_size_meters),
+        "NE": (x0 + half_size_meters, y0 + half_size_meters),
+        "NW": (x0 - half_size_meters, y0 + half_size_meters),
+    }
+
+
+def _verified_project_to_geographic_transform():
+    try:
+        from pyproj import CRS
+        from pyproj.transformer import TransformerGroup
+    except ImportError as error:
+        raise RuntimeError('Install requirements-research-projection.txt before running this export.') from error
+    group = TransformerGroup(
+        CRS.from_user_input(PROJECT_CRS),
+        CRS.from_user_input(PROJECT_GEOGRAPHIC_CRS),
+        always_xy=True,
+    )
+    if not group.best_available or not group.transformers:
+        raise RuntimeError("No best-available operation from EPSG:6344 to EPSG:6318.")
+    transformer = group.transformers[0]
+    return transformer, {
+        "sourceCrs": PROJECT_CRS,
+        "targetCrs": PROJECT_GEOGRAPHIC_CRS,
+        "bestAvailable": group.best_available,
+        "description": transformer.description,
+        "accuracyMeters": transformer.accuracy,
+        "definition": transformer.definition,
+    }
+
+
+def _number(value, field: str) -> float:
+    if value in (None, "", "N/A"):
+        raise ValueError("NCAT response missing numeric {}.".format(field))
+    try:
+        return float(str(value).replace(",", "").strip())
+    except ValueError as error:
+        raise ValueError("Invalid NCAT numeric {}: {!r}".format(field, value)) from error
+
+
+def query_ncat_project_corner(name: str, easting: float, northing: float, transformer) -> dict:
+    longitude, latitude = transformer.transform(easting, northing)
+    url = ncat_transform_url(
+        latitude=latitude,
+        longitude=longitude,
+        input_datum="nad83(2011)",
+        output_datum="nad83(1986)",
+        utm_zone=15,
+    )
+    response = _request_json(url)
+    source_datum = str(response.get("srcDatum", "")).upper()
+    destination_datum = str(response.get("destDatum", "")).upper()
+    if "2011" not in source_datum:
+        raise ValueError("NCAT did not use NAD83(2011) input: {!r}".format(source_datum))
+    if "1986" not in destination_datum:
+        raise ValueError("NCAT did not return NAD83(1986): {!r}".format(destination_datum))
+    if "15" not in str(response.get("utmZone", "")):
+        raise ValueError("NCAT did not return UTM zone 15.")
+    if str(response.get("nadconVersion", "")) != "5.0":
+        raise ValueError("NCAT did not report NADCON 5.0: {!r}".format(response.get("nadconVersion")))
+    return {
+        "name": name,
+        "projectCoordinateEPSG6344": {"easting": easting, "northing": northing},
+        "geographicCoordinateNAD832011": {"longitude": longitude, "latitude": latitude},
+        "imageCoordinateEPSG26915": {
+            "easting": _number(response.get("utmEasting"), "utmEasting"),
+            "northing": _number(response.get("utmNorthing"), "utmNorthing"),
+        },
+        "ncat": {
+            "sourceDatum": response.get("srcDatum"),
+            "destinationDatum": response.get("destDatum"),
+            "nadconVersion": response.get("nadconVersion"),
+            "utmZone": response.get("utmZone"),
+            "latitudeLocalErrorMeters": response.get("sigLat_m"),
+            "longitudeLocalErrorMeters": response.get("sigLon_m"),
+            "deltaLatitudeArcSeconds": response.get("deltaLat"),
+            "deltaLongitudeArcSeconds": response.get("deltaLon"),
+        },
+    }
+
+
+def transform_sample_bbox() -> dict:
+    transformer, operation = _verified_project_to_geographic_transform()
+    corners = project_sample_corners()
+    transformed = [
+        query_ncat_project_corner(name, easting, northing, transformer)
+        for name, (easting, northing) in corners.items()
+    ]
+    center_transform = query_ncat_project_corner("CENTER", CENTER_EASTING, CENTER_NORTHING, transformer)
+    all_transforms = transformed + [center_transform]
+    eastings = [item["imageCoordinateEPSG26915"]["easting"] for item in transformed]
+    northings = [item["imageCoordinateEPSG26915"]["northing"] for item in transformed]
+    bbox = [min(eastings), min(northings), max(eastings), max(northings)]
+    local_errors = [
+        math.hypot(
+            _number(item["ncat"]["latitudeLocalErrorMeters"], "sigLat_m"),
+            _number(item["ncat"]["longitudeLocalErrorMeters"], "sigLon_m"),
+        )
+        for item in all_transforms
+    ]
+    bbox_width = bbox[2] - bbox[0]
+    bbox_height = bbox[3] - bbox[1]
+    if abs(bbox_width - SAMPLE_SIZE_METERS) > 1.0 or abs(bbox_height - SAMPLE_SIZE_METERS) > 1.0:
+        raise ValueError("NCAT-transformed sample bbox dimensions are unexpectedly distorted.")
+    return {
+        "projectCenter": {
+            "easting": CENTER_EASTING,
+            "northing": CENTER_NORTHING,
+            "crs": PROJECT_CRS,
+            "reference": "NGS JC0188 Arch subway headwall mark; used only as a QA sample center, not the approved world origin.",
+        },
+        "sampleSizeMeters": SAMPLE_SIZE_METERS,
+        "projectBbox": {
+            "crs": PROJECT_CRS,
+            "xmin": corners["SW"][0],
+            "ymin": corners["SW"][1],
+            "xmax": corners["NE"][0],
+            "ymax": corners["NE"][1],
+        },
+        "projectToGeographicOperation": operation,
+        "corners": transformed,
+        "centerImageCoordinate": center_transform["imageCoordinateEPSG26915"],
+        "centerNcat": center_transform["ncat"],
+        "imageBbox": {
+            "crs": IMAGE_CRS,
+            "xmin": bbox[0],
+            "ymin": bbox[1],
+            "xmax": bbox[2],
+            "ymax": bbox[3],
+        },
+        "maximumReportedNcatLatitudeErrorMeters": max(
+            _number(item["ncat"]["latitudeLocalErrorMeters"], "sigLat_m") for item in all_transforms
+        ),
+        "maximumReportedNcatLongitudeErrorMeters": max(
+            _number(item["ncat"]["longitudeLocalErrorMeters"], "sigLon_m") for item in all_transforms
+        ),
+        "maximumReportedNcatHorizontalErrorMeters": max(local_errors),
+        "transformedBboxDimensionsMeters": {"width": bbox_width, "height": bbox_height},
+    }
+
+
+def identify_mosaic_catalog_items(center_coordinate: dict) -> dict:
+    geometry = {
+        "x": center_coordinate["easting"],
+        "y": center_coordinate["northing"],
+        "spatialReference": {"wkid": 26915},
+    }
+    params = {
+        "geometry": json.dumps(geometry, separators=(",", ":")),
+        "geometryType": "esriGeometryPoint",
+        "sr": "26915",
+        "returnGeometry": "false",
+        "returnCatalogItems": "true",
+        "maxItemCount": "10",
+        "f": "json",
+    }
+    url = IMAGE_SERVICE_URL + "/identify?" + urlencode(params)
+    try:
+        response = _request_json(url)
+    except Exception as error:
+        return {"querySucceeded": False, "error": str(error), "items": []}
+    catalog = response.get("catalogItems") or {}
+    features = catalog.get("features", []) if isinstance(catalog, dict) else []
+    return {
+        "querySucceeded": True,
+        "catalogItemCount": len(features),
+        "fields": catalog.get("fields", []) if isinstance(catalog, dict) else [],
+        "items": [
+            {
+                "attributes": feature.get("attributes", {}),
+                "geometry": feature.get("geometry"),
+            }
+            for feature in features[:10]
+        ],
+        "pixelValue": response.get("value"),
+        "location": response.get("location"),
+    }
+
+
+def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
+    metadata_url = IMAGE_SERVICE_URL + "?f=pjson"
+    service_metadata = _request_json(metadata_url)
+    service_sr = service_metadata.get("spatialReference", {})
+    service_wkid = service_sr.get("latestWkid", service_sr.get("wkid"))
+    if str(service_wkid) not in ("26915", "102384"):
+        raise ValueError("Unexpected MSDIS ImageServer spatial reference: {}".format(service_sr))
+    max_width = int(service_metadata.get("maxImageWidth") or 4096)
+    max_height = int(service_metadata.get("maxImageHeight") or 4096)
+    pixel_size_x = abs(float(service_metadata.get("pixelSizeX") or EXPECTED_GSD_METERS))
+    pixel_size_y = abs(float(service_metadata.get("pixelSizeY") or EXPECTED_GSD_METERS))
+    if not (0 < pixel_size_x <= 1 and 0 < pixel_size_y <= 1):
+        raise ValueError("Unexpected ImageServer pixel size.")
+    if abs(pixel_size_x - EXPECTED_GSD_METERS) > 0.02 or abs(pixel_size_y - EXPECTED_GSD_METERS) > 0.02:
+        raise ValueError("ImageServer source GSD differs materially from the documented 0.15 m pixel size.")
+    bbox = bbox_result["imageBbox"]
+    width_m = bbox["xmax"] - bbox["xmin"]
+    height_m = bbox["ymax"] - bbox["ymin"]
+    desired_pixels = int(math.ceil(max(width_m / EXPECTED_GSD_METERS, height_m / EXPECTED_GSD_METERS)))
+    image_width = min(desired_pixels, max_width, max_height)
+    image_height = image_width
+    if image_width < 512:
+        raise ValueError("ImageServer maximum dimensions are too small for the planned QA sample.")
+    mosaic_identification = identify_mosaic_catalog_items(bbox_result["centerImageCoordinate"])
+    params = {
+        "bbox": "{},{},{},{}".format(bbox["xmin"], bbox["ymin"], bbox["xmax"], bbox["ymax"]),
+        "bboxSR": "26915",
+        "imageSR": "26915",
+        "size": "{},{}".format(image_width, image_height),
+        "format": "tiff",
+        "pixelType": "U8",
+        "interpolation": "RSP_BilinearInterpolation",
+        "compressionQuality": "90",
+        "f": "json",
+    }
+    export_url = IMAGE_SERVICE_URL + "/exportImage?" + urlencode(params)
+    export_metadata = _request_json(export_url)
+    returned_pixel_size = export_metadata.get("pixelSize") or {}
+    if returned_pixel_size:
+        if float(returned_pixel_size.get("x", 0)) > 0.20 or float(returned_pixel_size.get("y", 0)) > 0.20:
+            raise ValueError("Returned image pixel size is coarser than the 0.20 m QA limit.")
+    href = export_metadata.get("href") or export_metadata.get("url") or export_metadata.get("imageUrl")
+    if href:
+        image_url = urljoin(IMAGE_SERVICE_URL + "/", href)
+        image_bytes, content_type = _download_bytes(image_url)
+    else:
+        direct_params = dict(params)
+        direct_params["f"] = "image"
+        image_url = IMAGE_SERVICE_URL + "/exportImage?" + urlencode(direct_params)
+        image_bytes, content_type = _download_bytes(image_url)
+    if not image_bytes.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")):
+        raise ValueError("MSDIS export did not return a TIFF image (Content-Type={!r}).".format(content_type))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    image_path = output_dir / "msdis-arch-qa-sample.tif"
+    image_path.write_bytes(image_bytes)
+    summary = {
+        "imageService": IMAGE_SERVICE_URL,
+        "serviceSpatialReference": service_sr,
+        "servicePixelSizeMeters": {"x": pixel_size_x, "y": pixel_size_y},
+        "mosaicCatalogIdentificationAtArchLocator": mosaic_identification,
+        "serviceMaximumDimensions": {"width": max_width, "height": max_height},
+        "exportRequest": params,
+        "returnedMetadata": {
+            "width": export_metadata.get("width"),
+            "height": export_metadata.get("height"),
+            "extent": export_metadata.get("extent"),
+            "pixelSize": export_metadata.get("pixelSize"),
+            "spatialReference": export_metadata.get("spatialReference"),
+            "bandCount": export_metadata.get("bandCount"),
+        },
+        "image": {
+            "fileName": image_path.name,
+            "bytes": len(image_bytes),
+            "sha256": hashlib.sha256(image_bytes).hexdigest(),
+            "contentType": content_type,
+        },
+        "license": "CC BY 4.0; attribute Missouri Spatial Data Information Service (MSDIS).",
+    }
+    return summary
+
+
+def run_export(output_dir: Path) -> dict:
+    bbox_result = transform_sample_bbox()
+    image_result = export_image_sample(bbox_result, output_dir)
+    report = {
+        "schemaVersion": 1,
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "provider": "MSDIS Missouri Statewide Aerial Imagery Collection",
+        "acquisitionDateForArchDowntownAOI": "2024-02-23",
+        "sourceAccuracyContext": {
+            "statewideNssdaAccuracy95Meters": 0.5390397769722253,
+            "checkpointCount": 60,
+            "note": "Statewide accuracy only; no downtown-local checkpoint. See research/results/missouri-2023-2024-imagery-qa-source.json.",
+        },
+        "coordinateTransformation": bbox_result,
+        "export": image_result,
+        "interpretation": [
+            "The 512 m square is centered on NGS mark JC0188 for a reproducible image-export test; this is not the approved game world origin.",
+            "The image is a QA visual reference, not a survey control dataset or a source of 3D heights.",
+            "The TIFF and this report are temporary CI artifacts and must not be committed as source assets.",
+        ],
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    report_path = output_dir / "msdis-arch-qa-sample.json"
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "report": str(report_path),
+        "image": image_result["image"],
+        "bboxEPSG26915": bbox_result["imageBbox"],
+        "ncatErrorMeters": {
+            "latitude": bbox_result["maximumReportedNcatLatitudeErrorMeters"],
+            "longitude": bbox_result["maximumReportedNcatLongitudeErrorMeters"],
+        },
+    }, indent=2))
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/msdis-arch-qa"))
+    args = parser.parse_args()
+    run_export(args.output_dir)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

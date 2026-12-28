@@ -307,3 +307,12 @@ The 2023/2024 statewide metadata archive is listed at https://msdis-archive.miss
 Use scripts/research/inspect_msdis_ortho_metadata.py to download the metadata ZIP to a temporary directory, verify the expected byte count, calculate SHA-256, inventory archive members, parse FGDC XML and the accuracy-assessment XLSX, inspect tile-index/seamline DBF and projection files, recompute statewide NSSDA horizontal accuracy, and spatially match seamline polygons against the Arch/downtown AOI. The WGS84 seamline shapefile is streamed from the ZIP; no imagery pixels or county imagery archive are downloaded. The raw ZIP is deleted after inspection.
 
 The live refresh runs only on main when the merge commit title contains [refresh-msdis-imagery]. Routine CI runs synthetic ZIP/XML/XLSX/DBF/shapefile regression tests. The 2024-02-23 Arch/downtown seamline date and statewide accuracy summary are recorded in research/results/missouri-2023-2024-imagery-qa-source.json. The raw metadata archive is not committed; the workflow artifact is temporary and checksum-recorded.
+
+
+## Controlled MSDIS Arch image export
+
+After the AOI-specific acquisition date and statewide accuracy evidence were established, a reproducible 512 m × 512 m image sample was added. It is centered on NGS mark JC0188 (the Arch pedestrian-subway headwall) only as a convenient QA locator; this is not the game's approved world origin.
+
+The script scripts/research/export_msdis_qa_sample.py transforms the four EPSG:6344 sample corners to NAD83(2011) geographic coordinates using a verified inverse UTM operation, then calls NOAA NGS NCAT with NAD83(2011) input and NAD83(1986)/UTM zone 15 output. It records the returned local transformation error estimates and builds an EPSG:26915 bounding box. It also queries the ImageServer identify endpoint at the Arch locator to record the selected mosaic catalog item, then requests a georeferenced TIFF from the MSDIS dynamic ImageServer, preserving the returned extent, dimensions, pixel size, spatial reference, image byte count, and SHA-256.
+
+The opt-in main-branch [refresh-msdis-imagery] workflow installs the isolated pyproj==3.8.0 research dependency, verifies the EPSG:6344-to-EPSG:6318 inverse UTM operation, performs the NCAT transformations, and exports the TIFF. Both the TIFF and report are CI artifacts only; neither is committed to source history. The workflow caps the downloaded image at 100 MB. The sample is a visual QA reference, not a local survey control or source of 3D heights.
