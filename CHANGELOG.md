@@ -84,3 +84,7 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Tested NGS NCAT transformations. The Arch headwall benchmark (NAD83(1986)) transformed to NAD83(2011) with ~2 cm local transformation error, but its source coordinate remains ±3 m. The two spire landmarks' direct NAD83(1997) requests returned N/A. NGS Technical Report NOS NGS 63 identifies Missouri's NAD83(1997:MO) as its HARN realization; the NCAT request now uses the documented NAD83(HARN) label for the corrected run.
+
+
+- Completed the corrected overlap-resolved LiDAR roof-candidate experiment across all four 2017 tiles. Unique candidates: 1,222,983; ground-referenced: 889,439 (72.727%); 108/167 eligible footprints within 5 m of mixed-source Overture heights. Four Arch parts still produced near-ground candidates; all results remain research-only. Committed compact results and checksums.
+- Completed NGS NCAT transformations for JC0188, JC1598, and JC1590 into NAD83(2011)/UTM15N using the Missouri HARN mapping. Transformation errors are recorded separately from source coordinate accuracy.
