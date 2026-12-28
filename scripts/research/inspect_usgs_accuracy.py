@@ -506,6 +506,9 @@ def create_report(snapshot: dict) -> dict:
     accuracy_metrics = extract_accuracy_metrics(
         files["accuracyReportPdf"]["textExtraction"].get("fullText", "")
     )
+    accuracy_metrics["controlCountNarrativeDiscrepancy"]["calibrationCheckpointDbfCount"] = (
+        files["calibrationControlPointsDbf"]["parsed"]["activeRecordCount"]
+    )
 
     cross_checks = {}
     for label, dbf_name, shp_name, prj_name in (
