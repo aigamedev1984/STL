@@ -330,7 +330,7 @@ def main() -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("artifacts/usgs-lidar-resource-inventory.json"),
+        default=Path("research/results/usgs-2017-arch-aoi-vpc-inventory.json"),
         help="JSON report produced by inspect_usgs_lidar_resources.py.",
     )
     parser.add_argument(
