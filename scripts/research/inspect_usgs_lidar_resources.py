@@ -199,18 +199,6 @@ def extract_metadata_details(xml_bytes: bytes) -> dict:
     }
 
 
-def parse_download_links(text: str) -> list[dict]:
-    links = {}
-    for line in text.splitlines():
-        for match in re.findall(r"https?://\S+", line):
-            url = match.rstrip(".,;)]}")
-            path = urlparse(url).path
-            if path.lower().endswith((".laz", ".las")):
-                name = unquote(path.rsplit("/", 1)[-1])
-                links[url] = {"name": name, "url": url}
-    return sorted(links.values(), key=lambda item: item["name"].lower())
-
-
 def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
     key = item.get("key") or ""
     url = S3_BUCKET_URL + quote(key, safe="/")
@@ -237,14 +225,96 @@ def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
 
 
 
-def text_preview(url: str, max_lines: int = 60, max_chars: int = 12000) -> dict:
-    text = request_bytes(url, limit=20_000_000).decode("utf-8", errors="replace")
-    lines = text.splitlines()
+
+def geometry_bbox(geometry: dict) -> dict | None:
+    points = []
+
+    def collect(value):
+        if (
+            isinstance(value, list)
+            and len(value) >= 2
+            and isinstance(value[0], (int, float))
+            and isinstance(value[1], (int, float))
+        ):
+            points.append((float(value[0]), float(value[1])))
+            return
+        if isinstance(value, list):
+            for child in value:
+                collect(child)
+
+    if not geometry or not geometry.get("coordinates"):
+        return None
+    collect(geometry["coordinates"])
+    if not points:
+        return None
     return {
-        "lineCount": len(lines),
-        "characterCount": len(text),
-        "preview": lines[:max_lines],
-        "truncated": len(lines) > max_lines or len(text) > max_chars,
+        "west": min(point[0] for point in points),
+        "south": min(point[1] for point in points),
+        "east": max(point[0] for point in points),
+        "north": max(point[1] for point in points),
+    }
+
+
+def epsg_codes_from_wkt(wkt: str) -> list[str]:
+    return sorted(set(re.findall(r'AUTHORITY\\["EPSG","(\\d+)"\\]', wkt or "")))
+
+
+def head_file(url: str) -> dict:
+    request = Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
+    try:
+        with urlopen(request, timeout=30) as response:
+            return {
+                "status": response.status,
+                "contentLength": response.headers.get("Content-Length"),
+                "contentType": response.headers.get("Content-Type"),
+                "lastModified": response.headers.get("Last-Modified"),
+            }
+    except HTTPError as error:
+        return {"status": error.code, "error": str(error)}
+    except (URLError, OSError, TimeoutError) as error:
+        return {"error": str(error)}
+
+
+def inspect_vpc(vpc_url: str, aoi_bbox: dict) -> dict:
+    payload = json.loads(request_bytes(vpc_url, limit=100_000_000).decode("utf-8"))
+    features = payload.get("features", [])
+    intersecting_tiles = []
+    epsg_values = set()
+
+    for feature in features:
+        bbox = geometry_bbox(feature.get("geometry") or {})
+        if not bbox or not bbox_intersects(bbox, aoi_bbox):
+            continue
+        properties = feature.get("properties") or {}
+        assets = feature.get("assets") or {}
+        data_asset = assets.get("data") or {}
+        relative_href = data_asset.get("href")
+        file_url = urljoin(vpc_url, relative_href) if relative_href else None
+        wkt = properties.get("proj:wkt2", "")
+        epsg_values.update(epsg_codes_from_wkt(wkt))
+        tile = {
+            "id": feature.get("id"),
+            "datetime": properties.get("datetime"),
+            "pointCount": properties.get("pc:count"),
+            "geographicBbox": bbox,
+            "projectedBbox": properties.get("proj:bbox"),
+            "epsgCodesInWkt": epsg_codes_from_wkt(wkt),
+            "dataAsset": relative_href,
+            "dataUrl": file_url,
+        }
+        if file_url:
+            tile["availability"] = head_file(file_url)
+        intersecting_tiles.append(tile)
+
+    return {
+        "collectionType": payload.get("type"),
+        "featureCount": len(features),
+        "intersectingTileCount": len(intersecting_tiles),
+        "epsgCodesInIntersectingTiles": sorted(epsg_values),
+        "intersectingTiles": sorted(
+            intersecting_tiles,
+            key=lambda item: str(item.get("id") or ""),
+        ),
     }
 
 
@@ -307,32 +377,20 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
             result["pointCloudDirectoryFiles"] = list_lpc_directory(point_cloud_link)
             if not result["pointCloudDirectoryFiles"]:
                 result["warnings"].append("The point-cloud directory returned no browsable file links.")
-            download_link_file = next(
-                (item for item in result["pointCloudDirectoryFiles"] if item["name"] == "0_file_download_links.txt"),
-                None,
-            )
-            if download_link_file:
-                try:
-                    link_text = request_bytes(download_link_file["url"], limit=20_000_000).decode("utf-8", errors="replace")
-                    result["pointCloudTileFiles"] = parse_download_links(link_text)
-                    result["pointCloudTileFileCount"] = len(result["pointCloudTileFiles"])
-                    result["downloadLinksTextPreview"] = text_preview(download_link_file["url"])
-                    if not result["pointCloudTileFiles"]:
-                        result["warnings"].append("The download-links file contained no LAS/LAZ URLs; inspect its text preview and the VPC manifest.")
-                except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
-                    result["downloadLinksFileError"] = str(error)
-                    result["warnings"].append("The point-cloud download-links file could not be inspected.")
-            else:
-                result["warnings"].append("The point-cloud directory did not expose 0_file_download_links.txt.")
             vpc_file = next(
                 (item for item in result["pointCloudDirectoryFiles"] if item["name"].lower().endswith(".vpc")),
                 None,
             )
             if vpc_file:
                 try:
-                    result["vpcTextPreview"] = text_preview(vpc_file["url"], max_lines=80)
+                    result["vpcInventory"] = inspect_vpc(vpc_file["url"], aoi_bbox)
+                    if result["vpcInventory"]["intersectingTileCount"] == 0:
+                        result["warnings"].append("The VPC catalog contains no tile footprint intersecting the provisional AOI.")
                 except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
                     result["vpcFileError"] = str(error)
+                    result["warnings"].append("The VPC catalog could not be inspected.")
+            else:
+                result["warnings"].append("The point-cloud directory did not expose a VPC catalog.")
             metadata_objects = result.get("metadataObjects", [])
             result["tileGridObjects"] = [
                 item for item in metadata_objects
