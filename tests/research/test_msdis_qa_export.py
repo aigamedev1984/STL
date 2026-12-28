@@ -55,6 +55,7 @@ class MsdisQaExportTests(unittest.TestCase):
                  {"imageCoordinateEPSG26915": {"easting": 612.0, "northing": 200.0}, "ncat": {"latitudeLocalErrorMeters": "0.01", "longitudeLocalErrorMeters": "0.02"}},
                  {"imageCoordinateEPSG26915": {"easting": 612.0, "northing": 712.0}, "ncat": {"latitudeLocalErrorMeters": "0.01", "longitudeLocalErrorMeters": "0.02"}},
                  {"imageCoordinateEPSG26915": {"easting": 100.0, "northing": 712.0}, "ncat": {"latitudeLocalErrorMeters": "0.01", "longitudeLocalErrorMeters": "0.02"}},
+                 {"imageCoordinateEPSG26915": {"easting": 356.0, "northing": 456.0}, "ncat": {"latitudeLocalErrorMeters": "0.01", "longitudeLocalErrorMeters": "0.02"}},
              ]) as query:
             result = export.transform_sample_bbox()
         self.assertEqual(query.call_count, 4)
@@ -69,6 +70,7 @@ class MsdisQaExportTests(unittest.TestCase):
             "pixelSizeX": 0.15,
             "pixelSizeY": 0.15,
         }
+        identify_metadata = {"catalogItems": {"fields": [{"name": "Name"}], "features": [{"attributes": {"Name": "stlouis_city_2024.tif", "ProductName": "2024 Missouri"}}]}}
         export_metadata = {
             "href": "https://example.test/qa.tif",
             "width": 3414,
@@ -80,7 +82,7 @@ class MsdisQaExportTests(unittest.TestCase):
         }
         image_bytes = b"II*\x00synthetic-geotiff"
         with tempfile.TemporaryDirectory() as temp_dir, \
-             patch.object(export, "_request_json", side_effect=[service, export_metadata]) as request, \
+             patch.object(export, "_request_json", side_effect=[service, identify_metadata, export_metadata]) as request, \
              patch.object(export, "_download_bytes", return_value=(image_bytes, "image/tiff")):
             result = export.export_image_sample({
                 "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0}
@@ -92,7 +94,8 @@ class MsdisQaExportTests(unittest.TestCase):
         self.assertEqual(result["exportRequest"]["bboxSR"], "26915")
         self.assertEqual(result["exportRequest"]["imageSR"], "26915")
         self.assertEqual(result["exportRequest"]["format"], "tiff")
-        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual(result["mosaicCatalogIdentificationAtArchLocator"]["items"][0]["attributes"]["Name"], "stlouis_city_2024.tif")
 
     def test_export_rejects_unexpected_service_spatial_reference(self):
         with patch.object(export, "_request_json", return_value={"spatialReference": {"wkid": 4326}}):
