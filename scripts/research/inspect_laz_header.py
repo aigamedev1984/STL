@@ -72,7 +72,7 @@ def fetch_range(url: str, start: int, length: int, timeout_seconds: int = 60, ma
                 delay = min(3 * (2 ** attempt), 20)
             time.sleep(min(max(delay, 1), 30))
         except (URLError, TimeoutError):
-            if attempt == 3:
+            if attempt == max_attempts - 1:
                 raise
             time.sleep(min(3 * (2 ** attempt), 20))
 
