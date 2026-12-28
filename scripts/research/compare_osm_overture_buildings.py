@@ -42,7 +42,7 @@ def build_overpass_query(bbox: tuple[float, float, float, float], include_geomet
         '  way["building:part"](' + bounds + ");\n"
         '  relation["building:part"](' + bounds + ");\n"
         ");\n"
-        "out meta geom;" if include_geometry else "out meta;"
+        + ("out meta geom;" if include_geometry else "out meta;")
     )
 
 
