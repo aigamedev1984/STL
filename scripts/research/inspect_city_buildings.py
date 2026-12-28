@@ -80,7 +80,7 @@ def inspect(max_features=5000,page_size=500):
     extent=meta.get("extent",{})
     layer_metadata={"description":meta.get("description"),"copyrightText":meta.get("copyrightText"),
       "displayField":meta.get("displayField"),"geometryType":meta.get("geometryType"),
-      "objectIdField":oid,"spatialReference":extent.get("spatialReference")}
+      "spatialReference":extent.get("spatialReference")}
     return {"reportSchemaVersion":"1.0.0","layerMetadata":layer_metadata,"fieldMetadata":field_metadata,"source":{"service":"CITYWORKS/CW_PRINT","layerId":3,
       "layerName":meta.get("name"),"retrievedAtUtc":datetime.now(timezone.utc).isoformat(),
       "sourceSpatialReference":meta.get("extent",{}).get("spatialReference",{}).get("latestWkid") or meta.get("extent",{}).get("spatialReference",{}).get("wkid"),
