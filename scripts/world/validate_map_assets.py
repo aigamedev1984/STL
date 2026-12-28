@@ -3,6 +3,10 @@
 from __future__ import annotations
 import argparse,gzip,hashlib,json,math,struct
 from pathlib import Path
+try:
+    from scripts.world.semantic_identity import validate_identity_registry
+except ModuleNotFoundError:
+    from semantic_identity import validate_identity_registry
 class ValidationError(ValueError): pass
 def sha(data): return hashlib.sha256(data).hexdigest()
 def validate(root):
@@ -12,7 +16,7 @@ def validate(root):
     if m.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Wrong project CRS")
     if m.get("preview_frame",{}).get("production_origin_resolved") is not False: raise ValidationError("Preview cannot claim production origin resolution")
     assets=m.get("assets",{}); required={"buildings","roads","terrain_header","terrain_data"}
-    if set(assets)!=required: raise ValidationError("Manifest must contain exactly four map assets")
+    if set(assets) not in (required,required|{"identities"}): raise ValidationError("Manifest must contain the four required map assets and optional identities asset")
     payload={}
     for key,item in assets.items():
         name=item.get("file")
@@ -21,7 +25,7 @@ def validate(root):
         except OSError as e: raise ValidationError(f"Missing {key} asset: {e}") from e
         if len(data)!=item.get("bytes") or sha(data)!=item.get("sha256"): raise ValidationError(f"{key} checksum/size mismatch")
         payload[key]=data
-    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"])
+    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"]); identities=json.loads(payload["identities"]) if "identities" in payload else None
     except json.JSONDecodeError as e: raise ValidationError(f"Invalid layer JSON: {e}") from e
     for layer,kind in ((b,"STLPreviewBuildingLayer"),(r,"STLPreviewRoadLayer")):
         if layer.get("type")!=kind or not layer.get("features") or layer.get("feature_count")!=len(layer["features"]):
@@ -30,6 +34,17 @@ def validate(root):
     if not release or m.get("source_snapshots",{}).get("roads",{}).get("release")!=release: raise ValidationError("Building/road source releases differ")
     if b.get("source",{}).get("license")!="ODbL-1.0" or r.get("source",{}).get("license")!="ODbL-1.0": raise ValidationError("Overture license metadata missing")
     if t.get("type")!="STLPreviewTerrainGrid" or t.get("data_file")!=assets["terrain_data"]["file"]: raise ValidationError("Terrain header/data asset mismatch")
+    identity_report={"entry_count":0}
+    actual_bindings=set()
+    if identities is not None:
+        try: identity_report=validate_identity_registry(identities)
+        except ValueError as e: raise ValidationError(f"Invalid persistent identity registry: {e}") from e
+        if identities.get("schema_version")!="1.1.0" or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
+        expected_bindings={("building:"+f["id"]) for f in b["features"]} | {("road:"+f["id"]) for f in r["features"]}
+        actual_bindings={item.get("feature_id") for item in identities.get("feature_bindings",[])}
+        if actual_bindings!=expected_bindings: raise ValidationError("Identity bindings do not exactly cover current building and road features")
+        stable_registry=root/"world-identities.json"
+        if not stable_registry.is_file() or stable_registry.read_bytes()!=payload["identities"]: raise ValidationError("Stable previous identity registry does not match packaged registry")
     compressed=payload["terrain_data"]
     if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
     try: raw=gzip.decompress(compressed)
@@ -45,7 +60,7 @@ def validate(root):
     if nodata!=t.get("no_data_count") or valid!=t.get("valid_pixel_count") or valid==0: raise ValidationError("Terrain valid/NoData counts mismatch")
     if t.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Terrain CRS mismatch")
     return {"building_features":len(b["features"]),"road_features":len(r["features"]),"terrain_width":w,"terrain_height":h,
-      "terrain_valid_pixels":valid,"terrain_nodata_pixels":nodata,"asset_bytes":sum(x["bytes"] for x in assets.values()),"source_release":release}
+      "terrain_valid_pixels":valid,"terrain_nodata_pixels":nodata,"asset_bytes":sum(x["bytes"] for x in assets.values()),"persistent_identities":identity_report["entry_count"],"identity_feature_bindings":len(actual_bindings),"source_release":release}
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("--root",default="public/data"); a=p.parse_args()
     print(json.dumps(validate(Path(a.root)),indent=2)); return 0

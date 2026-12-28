@@ -5,7 +5,10 @@ import argparse,json
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
-from scripts.world.semantic_identity import build_identity_registry
+try:
+    from scripts.world.semantic_identity import build_identity_registry
+except ModuleNotFoundError:
+    from semantic_identity import build_identity_registry
 
 LICENSE="ODbL-1.0"
 def _upstream_alias(source:dict[str,Any],kind:str)->dict[str,str]|None:
