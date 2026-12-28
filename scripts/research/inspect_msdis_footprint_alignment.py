@@ -326,7 +326,7 @@ def _selected_osm_tags(tags: dict) -> dict:
     allowed = (
         "name", "building", "building:part", "height", "min_height",
         "roof:height", "roof:shape", "building:levels", "building:material",
-        "amenity", "man_made", "bridge", "location", "layer", "start_date",
+        "type", "amenity", "man_made", "bridge", "location", "layer", "start_date", "site",
     )
     return {key: tags[key] for key in allowed if key in tags}
 
@@ -422,6 +422,93 @@ def _osm_object_diagnostic(element: dict, transformer, overture_candidates: list
                 },
             }
     return diagnostic
+
+
+FOCUS_OSM_WAY_IDS = (
+    1349287640, 313319770, 481119267, 108704211, 307094662, 481119266,
+)
+
+
+def build_osm_parent_relation_query(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> str:
+    if not way_ids or any(not isinstance(value, int) or value <= 0 for value in way_ids):
+        raise ValueError("OSM relation audit requires positive integer way IDs.")
+    if len(set(way_ids)) != len(way_ids):
+        raise ValueError("OSM relation audit way IDs must be unique.")
+    ids = ",".join(str(value) for value in way_ids)
+    return (
+        "[out:json][timeout:60];"
+        "way(id:{})->.focusWays;"
+        "rel(bw.focusWays)->.parentRelations;"
+        "(.focusWays;.parentRelations;);"
+        "out meta geom;"
+    ).format(ids)
+
+
+def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> dict:
+    elements = payload.get("elements") or []
+    ways = {}
+    relations = []
+    memberships = {str(way_id): [] for way_id in way_ids}
+    for element in elements:
+        if element.get("type") == "way" and element.get("id") in way_ids:
+            ways[str(element["id"])] = {
+                "version": element.get("version"),
+                "timestamp": element.get("timestamp"),
+                "tags": _selected_osm_tags(element.get("tags") or {}),
+            }
+        elif element.get("type") == "relation":
+            members = []
+            for member in element.get("members") or []:
+                record = {
+                    "type": member.get("type"),
+                    "ref": member.get("ref"),
+                    "role": member.get("role"),
+                }
+                members.append(record)
+                if member.get("type") == "way" and member.get("ref") in way_ids:
+                    memberships[str(member["ref"])].append({
+                        "relationId": element.get("id"),
+                        "relationVersion": element.get("version"),
+                        "relationTags": _selected_osm_tags(element.get("tags") or {}),
+                        "memberRole": member.get("role"),
+                    })
+            relations.append({
+                "relationId": element.get("id"),
+                "version": element.get("version"),
+                "timestamp": element.get("timestamp"),
+                "tags": _selected_osm_tags(element.get("tags") or {}),
+                "members": members,
+            })
+    relations.sort(key=lambda item: int(item["relationId"] or 0))
+    return {
+        "querySucceeded": True,
+        "endpoint": endpoint,
+        "osmTimestamp": (payload.get("osm3s") or {}).get("timestamp_osm_base"),
+        "focusWayIds": list(way_ids),
+        "focusWaysReturned": ways,
+        "relationCount": len(relations),
+        "parentRelations": relations,
+        "focusWayParentRelations": memberships,
+        "interpretation": [
+            "Only explicit parent relation memberships returned by this Overpass query are reported; geometric containment is not treated as an OSM parent/child relation.",
+            "Absence from a relation does not mean a building part is not spatially associated with a parent polygon.",
+        ],
+    }
+
+
+def query_osm_parent_relations(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> dict:
+    query = build_osm_parent_relation_query(way_ids)
+    try:
+        payload, endpoint = fetch_overpass(query)
+    except Exception as error:
+        return {
+            "querySucceeded": False,
+            "focusWayIds": list(way_ids),
+            "error": "{}: {}".format(type(error).__name__, error),
+            "parentRelations": [],
+            "focusWayParentRelations": {str(way_id): [] for way_id in way_ids},
+        }
+    return summarize_osm_parent_relations(payload, endpoint, way_ids)
 
 
 def summarize_source_provenance(
@@ -633,6 +720,7 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
     source_provenance_audit = summarize_source_provenance(
         osm_elements, overture_records, overture_part_records, transformer
     )
+    source_provenance_audit["focusedOsmParentRelationAudit"] = query_osm_parent_relations()
     reports = []
     for sample_name, report_path, image_path, world_path in sample_args:
         sample = _load_sample(report_path, image_path, world_path)
