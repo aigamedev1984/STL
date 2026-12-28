@@ -1,6 +1,8 @@
+import importlib.util
 import unittest
 from scripts.research.export_overture_geojson import build_snapshot
 
+@unittest.skipUnless(importlib.util.find_spec("shapely"), "Shapely is installed in the isolated Overture research test job")
 class OvertureGeoJsonExportTests(unittest.TestCase):
     def report(self):
         polygon = {"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}

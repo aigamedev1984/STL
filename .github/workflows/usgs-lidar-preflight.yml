@@ -259,6 +259,7 @@ jobs:
           /tmp/stl-overture-venv/bin/python -m pip check
           /tmp/stl-overture-venv/bin/python -c "import overturemaps, shapely, pyproj; print('Overture spatial stack', shapely.__version__, pyproj.__version__)"
           /tmp/stl-overture-venv/bin/python -m unittest discover -s tests/research -p "test_overture_osm_geometry.py" -v
+          /tmp/stl-overture-venv/bin/python -m unittest tests.research.test_overture_geojson_export -v
 
       - name: Compare OSM and Overture building polygon geometry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-osm-geometry]')

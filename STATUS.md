@@ -125,8 +125,3 @@ Next execution sequence:
 5. Execute the reproducible benchmark defined in `research/TILE_BENCHMARK_PROTOCOL.md`; use identical pinned content across formats and spatial strategies. Measure browser streaming, memory, rendering, failure recovery, and deployment behavior.
 
 Do not begin production city-data baking or runtime integration until source, accuracy, format, performance, and deployment gates are documented.
-
-
-### Pinned building-geometry packaging input
-- [x] Confirmed the Overture inspector retains full parent-building geometry in its feature audit; a deterministic exporter now creates GeoJSON plus a provenance/checksum manifest from that pinned report.
-- [ ] Run the pinned Overture export and inspect feature count, geometry validity, file size, and manifest checksum before using it as benchmark input. Keep output in workflow artifacts, not normal Git history.
