@@ -21,9 +21,8 @@ if __package__ in (None, ""):
 from PIL import Image, ImageDraw, ImageFont
 from pyproj import CRS
 from pyproj.transformer import TransformerGroup
-from shapely import make_valid, wkb
+from shapely import make_valid, transform as transform_geometry, wkb
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box, shape
-from shapely.ops import transform as transform_geometry
 
 from scripts.research.compare_osm_overture_buildings import (
     fetch_overpass,
@@ -240,7 +239,7 @@ def _project(geometry, transformer):
     polygon = _polygonal(geometry)
     if polygon is None:
         return None
-    return _polygonal(transform_geometry(polygon, transformer.transform))
+    return _polygonal(transform_geometry(polygon, transformer.transform, interleaved=False))
 
 
 def _build_source_layers(osm_elements: list[dict], overture_records: list[dict], transformer, sample_bounds) -> tuple[list, list, dict]:
