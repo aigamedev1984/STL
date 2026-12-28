@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "partial_header_inventory",
+  "source": {
+    "provider": "U.S. Geological Survey 3D Elevation Program",
+    "project": "MO_STLOUIS_2012",
+    "acquisitionStart": "2012-01-29",
+    "acquisitionEnd": "2012-02-01",
+    "surveyAreaKm2": 1572,
+    "surveyPointCount": 3299085312,
+    "reportedAverageDensityPointsPerSquareMetre": 2.1,
+    "sourceIndexHorizontalCrs": "EPSG:26915",
+    "sourceIndexVerticalCrs": "Unknown",
+    "secondaryVerticalReferenceClaim": "OpenTopography reports NAVD88 / GEOID03 metres; not confirmed by original USGS tile metadata.",
+    "lazDirectory": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/MO_STLOUIS_2012/LAZ",
+    "metadataDirectory": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/MO_STLOUIS_2012/metadata"
+  },
+  "inventory": {
+    "expectedTiles": 99,
+    "successfulHeaderInspections": 71,
+    "rateLimitedRequests": 28,
+    "confirmedAoiIntersectingTileNumbers": [
+      54
+    ],
+    "completeInventory": false,
+    "targetedRecheck": {
+      "tileNumbers": [
+        54,
+        55
+      ],
+      "successfulInspections": 0,
+      "rateLimitedRequests": 2
+    }
+  },
+  "aoi": {
+    "inputCrs": "EPSG:4326",
+    "headerComparisonCrs": "EPSG:26915",
+    "projectedBoundsMetres": {
+      "minX": 744070.8694924696,
+      "minY": 4277783.998141029,
+      "maxX": 746094.7004386366,
+      "maxY": 4279953.015815679
+    }
+  },
+  "candidateTile": {
+    "tileNumber": 54,
+    "fileBytes": 97509996,
+    "pointCount": 30938612,
+    "lasVersion": "1.2",
+    "pointFormat": 1,
+    "compressed": true,
+    "wktPresent": false,
+    "wktEpsgCodes": [],
+    "bounds": {
+      "minX": 741500.01,
+      "minY": 4277300,
+      "maxX": 745662.4500000001,
+      "maxY": 4281799.99,
+      "minZ": -73.32000000000001,
+      "maxZ": 479.40000000000003
+    },
+    "aoiExtendsEastBeyondTileBounds": true
+  },
+  "workflowEvidence": {
+    "firstPartialInventoryRunId": 52367665243,
+    "firstPartialInventoryArtifactId": 18080956093,
+    "rateLimitedInventoryRunId": 52368291293,
+    "secondRateLimitedInventoryRunId": 52368566270,
+    "targetedRecheckRunId": 52370007654
+  },
+  "interpretation": {
+    "independentAcquisitionFrom2017": true,
+    "verticalDatumVerified": false,
+    "fullAoiTileCoverageVerified": false,
+    "pointRecordsDecoded": false,
+    "buildingClassesVerified": false,
+    "heightDerivationPerformed": false,
+    "productionEligible": false,
+    "note": "Tile 54 is a confirmed bounding-box candidate, not proof of complete AOI coverage. Rate limiting prevented reliable inspection of all neighboring tiles. The missing WKT and unresolved vertical datum block any height comparison until the original per-tile metadata is examined."
+  }
+}
