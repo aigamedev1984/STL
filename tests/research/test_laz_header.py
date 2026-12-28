@@ -1,9 +1,12 @@
+import json
 import struct
 import unittest
+from pathlib import Path
 
 from scripts.research.inspect_laz_header import (
     epsg_codes_from_wkt,
     parse_las_header,
+    select_arch_tile,
 )
 
 
@@ -53,6 +56,19 @@ class LazHeaderInspectionTests(unittest.TestCase):
         self.assertEqual(epsg_codes_from_wkt(header["wkt"]), ["5703", "6344"])
         wkt2 = 'PROJCRS["NAD83(2011)",ID["EPSG",6344]] VERTCRS["NAVD88",ID["EPSG",5703]]'
         self.assertEqual(epsg_codes_from_wkt(wkt2), ["5703", "6344"])
+
+    def test_selects_arch_tile_from_versioned_vpc_snapshot(self):
+        root = Path(__file__).resolve().parents[2]
+        snapshot = json.loads(
+            (root / "research/results/usgs-2017-arch-aoi-vpc-inventory.json").read_text(encoding="utf-8")
+        )
+        tile, reference = select_arch_tile(
+            snapshot,
+            root / "research/aois/arch-downtown-preflight.geojson",
+        )
+        self.assertTrue(tile["id"].endswith("_7448_4278"))
+        self.assertAlmostEqual(reference["longitude"], -90.184914)
+        self.assertAlmostEqual(reference["latitude"], 38.624523)
 
     def test_rejects_non_las_signature(self):
         with self.assertRaises(ValueError):
