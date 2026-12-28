@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-28  
 **Current stage:** Stage 1 — Downtown Feasibility Laboratory  
 **Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source CRS, vertical accuracy, independent NVA sampling, 3DEP program terms, pinned Overture AOI, four-tile LAZ inventory, OSM source reconciliation, and OSM/Overture geometry preservation. The corrected footprint-constrained roof-candidate experiment is complete but remains research-only because class-1 returns are unclassified and height outliers persist. The targeted NGS control-point LiDAR inspection also completed successfully: it found nearby returns around the Arch headwall and Old Courthouse dome, but neither mark qualifies as a direct independent accuracy checkpoint. Independent horizontal/geometric validation, robust building-height validation, tile-format/performance experiments, and deployment validation remain.  
-**Implementation state:** The first engine-neutral world dataset contract and standard-library validator are now implemented in research/framework code. No game runtime, city geometry, or production baking pipeline has been implemented.
+**Implementation state:** Stage 1 research/framework code now includes the engine-neutral world schema and coordinate-transform contract, deterministic fragment-based tile baker, spatial index, independent LOD resources, byte-budget cache policy, request scheduler, screen-space LOD selector, and same-input packaging comparison. These components are automated-tested. No browser game runtime, production Saint Louis geometry, or production city bake has been implemented.
 
 ## Approved product baseline
 - Browser-based, accurately scaled 3D Saint Louis explorer.
@@ -297,3 +297,12 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Compare legacy all-LOD bytes with v1.2 base-plus-one-selected-LOD bytes for each declared LOD.
 - [x] Report raw and deterministic gzip totals and deltas for selected-LOD and all-LOD downloads.
 - **Limit:** packaging-only comparison. It excludes HTTP/CDN behavior, browser decoding, GPU memory, and frame time; no end-to-end performance conclusion is claimed.
+
+
+## Gateway Arch origin resolution — open data gate
+- The approved anchor remains the ground-level midpoint between the north and south Arch legs; projected EPSG:6344 coordinates and EPSG:5703/GEOID12B elevation remain unresolved.
+- NPS design dimensions are not a georeferenced as-built survey and must not be used alone to assign the origin.
+- The NPS Gateway Arch Drawings finding aid identifies construction, as-built, master-plan, general-survey, grading, and topographic records in the park archive. The full finding aid is available through the NPS archive contact channel; NPS states that written permission is required before unpublished materials are published or exhibited.
+- Nearby NGS mark JC0188 is a useful vertical-reference candidate only. Its horizontal position is estimated at ±3 m and the disk is approximately 0.5 m above ground; it is not a suitable horizontal origin.
+- **Next:** obtain the relevant as-built/foundation/site survey records and usage permission, derive the two ground reference points, transform them into EPSG:6344, compute their midpoint, derive ground elevation in the documented vertical reference, and retain uncertainty. Until then, do not use a map pin, bounding-box midpoint, or design-only estimate as the resolved origin.
+- Research note: research/GATEWAY_ARCH_ORIGIN_RESEARCH.md.

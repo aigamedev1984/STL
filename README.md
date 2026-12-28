@@ -4,9 +4,14 @@ A browser-based, accurately scaled 3D exploration of Saint Louis, Missouri.
 
 ## Project status
 
-The project plan has been approved. Stage 0 (engineering foundation) is being established. No city geometry, game runtime, or data pipeline has been implemented yet.
+**Stage 0 — Engineering Foundation: complete.**  
+**Stage 1 — Downtown Feasibility Laboratory: in progress.**
 
-See [STATUS.md](STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [ROADMAP.md](ROADMAP.md), and [RESEARCH_AUDIT.md](RESEARCH_AUDIT.md) for the current project baseline and research findings.
+The research/framework layer now includes an engine-neutral world schema and coordinate-transform contract, deterministic fragment-based tile baking, a spatial index, independently addressable LOD resources, byte-budgeted cache planning, bounded request scheduling, screen-space LOD selection, and reproducible package-size comparisons.
+
+**No browser game runtime or production Saint Louis geometry has been built yet.** The current Python baker and policies are research/framework tooling, not a deployed explorer. The exact Gateway Arch ground-level midpoint origin, citywide building-height recovery, independent horizontal/geometric validation, real-source format/layout benchmarks, and real-device runtime measurements remain open Stage 1 gates.
+
+See [STATUS.md](STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [ROADMAP.md](ROADMAP.md), [PERFORMANCE.md](PERFORMANCE.md), and [RESEARCH_AUDIT.md](RESEARCH_AUDIT.md) for the current project baseline and evidence.
 
 ## Governance
 
