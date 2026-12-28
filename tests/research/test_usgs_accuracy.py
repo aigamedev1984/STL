@@ -7,6 +7,7 @@ from scripts.research.inspect_usgs_accuracy import (
     column_index,
     metadata_prefix,
     parse_dbf,
+    parse_shp_points,
     parse_xlsx,
 )
 
@@ -77,6 +78,27 @@ class UsgsAccuracyInspectionTests(unittest.TestCase):
         self.assertEqual(report["sheets"][0]["name"], "QC")
         self.assertEqual(report["sheets"][0]["headers"], ["Point ID", "Z residual"])
         self.assertEqual(report["sheets"][0]["records"], [{"Point ID": "P1", "Z residual": 0.12}])
+
+    def test_parses_pointz_shapefile_geometry(self):
+        content_length = 36
+        total_length = 100 + 8 + content_length
+        data = bytearray(total_length)
+        struct.pack_into(">i", data, 0, 9994)
+        struct.pack_into(">i", data, 24, total_length // 2)
+        struct.pack_into("<i", data, 28, 1000)
+        struct.pack_into("<i", data, 32, 11)
+        struct.pack_into("<4d", data, 36, 744000.0, 4277000.0, 746000.0, 4281000.0)
+        struct.pack_into("<2d", data, 68, 100.0, 300.0)
+        struct.pack_into("<2d", data, 84, 0.0, 0.0)
+        struct.pack_into(">ii", data, 100, 1, content_length // 2)
+        struct.pack_into("<i", data, 108, 11)
+        struct.pack_into("<4d", data, 112, 745000.0, 4279000.0, 145.5, 0.0)
+        report = parse_shp_points(bytes(data))
+        self.assertEqual(report["fileCode"], 9994)
+        self.assertEqual(report["shapeType"], 11)
+        self.assertEqual(report["recordCount"], 1)
+        self.assertEqual(report["points"][0]["x"], 745000.0)
+        self.assertEqual(report["points"][0]["z"], 145.5)
 
     def test_metadata_prefix_decodes_s3_query(self):
         value = metadata_prefix("https://example.gov/index.html?prefix=StagedProducts%2Ffoo%2Fbar")
