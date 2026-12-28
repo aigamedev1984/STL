@@ -83,6 +83,45 @@ class OvertureOSMGeometryTests(unittest.TestCase):
         decoded = overture_record_geometry({"geometry": polygon.wkb})
         self.assertTrue(decoded.equals(polygon))
 
+    def test_unmatched_raw_osm_object_audit_includes_geometry_and_tags(self):
+        from pyproj import Transformer
+        from shapely.geometry import Polygon
+        from scripts.research.compare_overture_osm_geometry import compare_feature_type
+
+        coordinates = [
+            (-90.185, 38.624),
+            (-90.184, 38.624),
+            (-90.184, 38.625),
+            (-90.185, 38.625),
+            (-90.185, 38.624),
+        ]
+        element = {
+            "type": "way",
+            "id": 99,
+            "version": 4,
+            "tags": {"building": "yes", "name": "Unmatched test building"},
+            "geometry": [{"lon": lon, "lat": lat} for lon, lat in coordinates],
+        }
+        record = {
+            "id": "overture-feature",
+            "sources": [{"dataset": "OpenStreetMap", "record_id": "w100@2"}],
+            "geometry": Polygon(coordinates).wkb,
+        }
+        result = compare_feature_type(
+            [record],
+            [element],
+            "building",
+            Transformer.from_crs("EPSG:4326", "EPSG:6344", always_xy=True),
+        )
+        unmatched = result["unmatchedRawOsmObjectAudit"]
+        self.assertEqual(len(unmatched), 1)
+        self.assertEqual(unmatched[0]["osmObject"], "way:99")
+        self.assertEqual(unmatched[0]["currentOsmVersion"], 4)
+        self.assertEqual(unmatched[0]["tags"]["name"], "Unmatched test building")
+        self.assertEqual(unmatched[0]["status"], "geometry_audited")
+        self.assertEqual(unmatched[0]["bestOvertureGeometryCandidates"][0]["overtureFeatureId"], "overture-feature")
+        self.assertGreater(unmatched[0]["areaSquareMeters"], 0)
+
     def test_identical_source_polygons_have_perfect_iou(self):
         from shapely.geometry import Polygon
 
