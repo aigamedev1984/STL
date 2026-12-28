@@ -77,6 +77,34 @@ class OvertureBuildingSummaryTests(unittest.TestCase):
         summary = summarize_records(records, "building_part", ["id"])
         self.assertEqual(summary["duplicateIdCount"], 1)
 
+
+    def test_feature_audit_preserves_bbox_and_flags_suspicious_attributes(self):
+        records = [
+            {
+                "id": "tiny",
+                "height": 0.2,
+                "num_floors": 1,
+                "bbox": {"xmin": -90.2, "ymin": 38.6, "xmax": -90.19, "ymax": 38.61},
+                "sources": [{"dataset": "OpenStreetMap"}],
+            },
+            {
+                "id": "tall",
+                "height": 192.0,
+                "num_floors": 63,
+                "roof_height": 200.0,
+                "bbox": {"xmin": -90.19, "ymin": 38.62, "xmax": -90.18, "ymax": 38.63},
+                "sources": [{"dataset": "OpenStreetMap", "record_id": "w1"}],
+            },
+        ]
+        summary = summarize_records(records, "building_part", ["id", "bbox", "height"])
+        self.assertEqual(summary["qualityFlags"]["heightBelowOneMeterCount"], 1)
+        self.assertEqual(summary["qualityFlags"]["heightAbove150MetersCount"], 1)
+        self.assertEqual(summary["qualityFlags"]["numFloorsAbove50Count"], 1)
+        self.assertEqual(summary["qualityFlags"]["roofHeightExceedsHeightCount"], 1)
+        self.assertEqual(summary["featureAudit"][0]["bboxWgs84"]["xmin"], -90.2)
+        self.assertEqual(summary["featureAudit"][1]["id"], "tall")
+        self.assertEqual(summary["featureAudit"][1]["sources"][0]["record_id"], "w1")
+
     def test_empty_aoi_result_has_zero_coverage(self):
         summary = summarize_records([], "building", [])
         self.assertEqual(summary["featureCount"], 0)

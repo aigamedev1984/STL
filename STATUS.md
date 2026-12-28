@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current stage:** Stage 1 — Downtown Feasibility Laboratory  
-**Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source's CRS, vertical accuracy, independent NVA sampling, and 3DEP program terms. Horizontal/geometric QA and the format/performance experiment remain.  
+**Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source's CRS, vertical accuracy, independent NVA sampling, and 3DEP program terms. The pinned Overture Buildings AOI query is complete; local height quality and horizontal/geometric QA, source comparison, and format/performance experiments remain.  
 **Implementation state:** No game runtime, city geometry, or production baking pipeline has been implemented. Only research tooling and project documentation exist.
 
 ## Approved product baseline
@@ -54,7 +54,8 @@
 
 ### Remaining Stage 1 gates
 - [ ] Perform independent horizontal/geometric checks. The 2017 accuracy report provides only qualitative visual checks on selected points, not a numeric horizontal accuracy statistic.
-- [ ] Run the pinned Overture 2026-12-16.0 AOI query (script added; awaiting main-branch refresh run), then review actual local height/floor/roof coverage, source distribution, geometry counts, and ODbL provenance.
+- [x] Run the pinned Overture 2026-12-16.0 AOI query and review local height/floor/roof coverage, source distribution, geometry counts, part relationships, and ODbL provenance.
+- [ ] Inspect all Overture features with implausible height/floor values and compare their footprints to lidar and known landmark dimensions; preserve bbox/source metadata in the audit artifact.
 - [ ] Compare raw OSM building coverage against Overture's conflated buildings for the same AOI.
 - [ ] Define and version the reproducible Arch/downtown AOI and source inventory before baking.
 - [ ] Download/process the four AOI LAZ tiles in the isolated research pipeline; inspect classifications, point density, returns, ground/building separation, and tile edges.
@@ -70,19 +71,21 @@
 - `research/results/usgs-2017-aoi-laz-header-inspections.json`
 - `research/results/usgs-2017-accuracy-report-summary.json`
 - `research/results/usgs-2017-source-terms-summary.json`
+- Overture 2026-12-16.0 AOI feature inventory is preserved in the main-branch workflow artifact; the compact metrics and provenance are summarized in RESEARCH_AUDIT.md.
 - Main-branch GitHub Actions artifacts preserve the full source inventory and parsed report output for 30 days; compact evidence summaries are committed in the repository.
 
 ## Stage 1 tooling
 - Routine CI runs the standard-library unit suite and the live WESM preflight query.
 - Full LAS-header and accuracy/checkpoint inspections are opt-in through merge-title refresh tokens to avoid redundant public-source downloads and rate limits.
-- Latest verified research suite: 35 unit tests passed in the source-terms PR; the main source inventory and four-header refresh completed successfully.
+- Latest verified research suite: 39 unit tests passed in the Overture AOI PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts.
 
 ## Current blockers / risks
 - Horizontal accuracy is not numerically quantified by the 2017 report; independent geometric QA remains.
 - The 2017 data are project-wide and do not guarantee every individual building's height or shape.
 - The 2012 fallback has unresolved vertical datum metadata and is not approved.
 - City Assessor redistribution requires written permission.
-- OSM and Overture source schemas, provenance, and licenses need AOI-specific validation.
+- Overture AOI coverage is verified, but only 32.0% of building features have explicit heights; the remaining buildings require lidar-derived or clearly labeled estimates. Overture height outliers need individual QA.
+- OSM raw coverage has not yet been compared against Overture's conflated Buildings layer.
 - Tile format and dimensions remain experimental.
 - Cloudflare Pages preview and real-GPU performance are not yet validated.
 

@@ -17,7 +17,7 @@ These rules apply to every contributor, automated agent, pull request, and futur
 - Use stable IDs for geographic features, assets, tiles, and tour stops.
 - Keep source acquisition, data processing, validation, baking, and browser runtime separate.
 - Keep tile-format and tile-size decisions open until comparative experiments are complete.
-- Use metres for world units. The approved origin is the ground-level midpoint between the Gateway Arch legs. EPSG:6344 is the leading horizontal CRS candidate based on the 2017 survey report, but the ImageServer advertises WKID 26915; neither is approved until original source metadata and control points resolve the discrepancy. Preserve vertical datum and geoid transformations per source.
+- Use metres for world units. The approved origin is the ground-level midpoint between the Gateway Arch legs. The 2017 USGS lidar horizontal CRS is verified as EPSG:6344 (NAD83(2011)/UTM 15N) and vertical CRS EPSG:5703 with GEOID12B from the original LAS headers, VPC snapshot, checkpoint PRJ, and returned ImageServer sample WKID 102384. The ImageServer REST metadata's WKID 26915 discrepancy remains documented; do not use that metadata field to relabel source coordinates. Preserve vertical datum and geoid transformations per source.
 
 ## Quality and change control
 - No dependency without checking maintenance activity, license, security posture, browser support, performance, and credible alternatives.

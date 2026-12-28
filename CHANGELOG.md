@@ -34,3 +34,5 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Added a pinned Overture Buildings/BuildingPart AOI inventory using the official Python client and STAC index; the research-only dependency is isolated from the game runtime.
+
+- Queried the pinned Overture 2026-12-16.0 Buildings and BuildingPart collections for the Arch/downtown AOI; recorded feature counts, height/floor coverage, source mix, and the need for per-feature outlier QA.
