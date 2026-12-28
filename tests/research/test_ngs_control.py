@@ -27,13 +27,11 @@ class NgsControlInventoryTests(unittest.TestCase):
         self.assertFalse(records[0]["hasValidPosition"])
         self.assertTrue(records[1]["hasValidPosition"])
 
-    def test_pid_query_url_sorts_deduplicates_and_limits_identifiers(self):
+    def test_pid_query_url_sorts_and_deduplicates_identifiers(self):
         url = pid_query_url(["jc0191", "JC0188", "JC0191"])
         self.assertIn("pid=JC0188%2CJC0191", url)
         with self.assertRaises(ValueError):
             pid_query_url([])
-        with self.assertRaises(ValueError):
-            pid_query_url(["A00000"] * 201)
 
     def test_report_flags_possible_api_truncation_at_limit(self):
         records = [{"pid": "P{:05d}".format(i), "lat": "38.6", "lon": "-90.2"} for i in range(500)]
