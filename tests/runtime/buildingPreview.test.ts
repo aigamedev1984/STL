@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { createBuildingPreview, type PreviewBuildingLayer } from "../../src/world/buildingPreview";
+
+const polygon = {
+  type: "Polygon" as const,
+  coordinates: [[[-10, -10], [10, -10], [10, 10], [-10, 10], [-10, -10]]],
+};
+
+describe("downtown building preview geometry", () => {
+  it("extrudes only explicitly tagged display heights and retains unknown footprints", () => {
+    const layer: PreviewBuildingLayer = {
+      type: "STLPreviewBuildingLayer",
+      schema_version: "0.1.0",
+      feature_count: 2,
+      features: [
+        { id: "known", geometry: polygon, height_m: 12.5, height_status: "source_tagged_unvalidated" },
+        { id: "unknown", geometry: polygon, height_m: null, height_status: "unknown" },
+      ],
+    };
+    const result = createBuildingPreview(layer, -8.5);
+    expect(result.footprintCount).toBe(2);
+    expect(result.extrudedBuildingCount).toBe(1);
+    expect(result.group.children).toHaveLength(2);
+    const buildingMesh = result.group.children[0] as import("three").Mesh;
+    buildingMesh.geometry.computeBoundingBox();
+    expect(buildingMesh.geometry.boundingBox?.min.y).toBeCloseTo(-8.5);
+    expect(buildingMesh.geometry.boundingBox?.max.y).toBeCloseTo(4);
+    result.group.traverse((object) => {
+      if (object instanceof import("three").Mesh) {
+        object.geometry.dispose();
+        if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+        else object.material.dispose();
+      }
+      if (object instanceof import("three").LineSegments) {
+        object.geometry.dispose();
+        object.material.dispose();
+      }
+    });
+  });
+
+  it("rejects duplicate feature IDs and open polygon rings", () => {
+    const duplicate: PreviewBuildingLayer = {
+      type: "STLPreviewBuildingLayer", schema_version: "0.1.0", feature_count: 2,
+      features: [
+        { id: "same", geometry: polygon, height_m: null, height_status: "unknown" },
+        { id: "same", geometry: polygon, height_m: null, height_status: "unknown" },
+      ],
+    };
+    expect(() => createBuildingPreview(duplicate)).toThrow(/unique/);
+    const open = structuredClone(duplicate);
+    open.features = [{ id: "open", geometry: { type: "Polygon", coordinates: [[[-1, -1], [1, -1], [1, 1], [-1, 1]]] }, height_m: null, height_status: "unknown" }];
+    expect(() => createBuildingPreview(open)).toThrow(/closed/);
+  });
+
+  it("quarantines invalid source height states instead of extruding them", () => {
+    const layer: PreviewBuildingLayer = {
+      type: "STLPreviewBuildingLayer", schema_version: "0.1.0", feature_count: 1,
+      features: [{ id: "bad", geometry: polygon, height_m: 192, height_status: "quarantined_outlier" }],
+    };
+    const result = createBuildingPreview(layer);
+    expect(result.extrudedBuildingCount).toBe(0);
+    expect(result.quarantinedHeightCount).toBe(1);
+    expect(result.group.children).toHaveLength(1);
+  });
+});
