@@ -9,6 +9,13 @@ class Usgs2012MetadataTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tile_metadata_url(value)
 
+    def test_inventory_status_distinguishes_rate_limit_from_unexpected_failure(self):
+        from scripts.research.inspect_usgs_2012_metadata import inventory_status
+        self.assertEqual(inventory_status([], [{"error": "HTTP Error 429: Too Many Requests"}]), "rate_limited")
+        self.assertEqual(inventory_status([{"tileNumber": 54}], [{"error": "HTTP Error 429: Too Many Requests"}]), "partial")
+        self.assertEqual(inventory_status([{"tileNumber": 54}], []), "complete")
+        self.assertEqual(inventory_status([], [{"error": "certificate failure"}]), "failed")
+
     def test_summarize_metadata_extracts_vertical_and_reference_fields(self):
         xml = b'''<root xmlns:gmd="urn:test"><gmd:verticalDatum>GEOID03</gmd:verticalDatum><gmd:referenceSystem>EPSG:26915</gmd:referenceSystem></root>'''
         result = summarize_metadata(xml)
