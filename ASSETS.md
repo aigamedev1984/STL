@@ -42,8 +42,9 @@ Store method, source, confidence, units, and whether the value is measured or es
 - Maintain in-game credits and a public data/asset credits page before public release.
 
 ## Current asset inventory
-- No downloaded data.
+- USGS 2017 QL2 lidar source tiles identified for the Stage 1 AOI; research-only until the isolated processing and QA experiment is complete.
+- Overture Buildings/BuildingPart AOI inventory queried at release 2026-12-16.0 (ODbL-1.0); no raw geometry or runtime tile outputs committed.
 - No City Assessor-derived data approved for public deployment; written permission is required before redistribution.
 - No third-party 3D models or textures.
 - No generated city tiles.
-- Preliminary source/coverage desk audit recorded in RESEARCH_AUDIT.md; exact AOI intersections, source-file metadata, and licensing checks remain unverified.
+- USGS LAS header/accuracy/terms checks and Overture AOI collection/schema/license/coverage checks are recorded in RESEARCH_AUDIT.md; per-feature outlier QA and raw OSM comparison remain.
