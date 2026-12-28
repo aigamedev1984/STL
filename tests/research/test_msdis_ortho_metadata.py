@@ -55,11 +55,25 @@ class MsdisOrthoMetadataTests(unittest.TestCase):
                 archive.writestr("metadata/GreeneCounty.xml", other_xml)
                 archive.writestr("imagery/StLouisCity_UTM.zip", b"not downloaded imagery")
             report = inspect_archive(archive_path)
-        self.assertEqual(report["metadataMembersScanned"], 2)
+        self.assertEqual(report["xmlMembersScanned"], 2)
+        self.assertEqual(report["textMembersScanned"], 2)
         self.assertEqual(report["cityMetadataRecordCount"], 1)
         self.assertEqual(report["cityMetadataRecords"][0]["member"], "metadata/StLouisCity.xml")
         self.assertEqual(len(report["cityNamedArchiveMembers"]), 2)
+        self.assertEqual(report["archiveMemberCount"], 3)
         self.assertTrue(any(item["name"].endswith("StLouisCity_UTM.zip") for item in report["cityNamedArchiveMembers"]))
+
+
+    def test_inspect_archive_finds_city_reference_in_text_metadata(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / "metadata.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("readme.txt", "County metadata covers St. Louis City imagery.")
+                archive.writestr("GreeneCounty.xml", b"<metadata><title>Greene County</title></metadata>")
+            report = inspect_archive(archive_path)
+        self.assertEqual(len(report["cityTextMatches"]), 1)
+        self.assertEqual(report["cityTextMatches"][0]["member"], "readme.txt")
+        self.assertIn("St. Louis City", report["cityTextMatches"][0]["snippet"])
 
     def test_inspect_archive_reads_gzipped_xml_metadata(self):
         with tempfile.TemporaryDirectory() as temp_dir:
