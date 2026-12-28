@@ -31,6 +31,18 @@ The audit workflow queries a 5,000 m radius around the transformed NGS JC0188 Ar
 - The script fails closed if the Missouri GRS service or query response does not declare EPSG:26915. NGS records are not blindly transformed or numerically compared because their published datum realization and epoch must first be evaluated.
 - Raw source attributes are retained. The audit does not translate order labels into numeric accuracy or assume that a nearby station is stable, accessible, or suitable for checkpointing.
 
+## Preliminary live-audit findings (2026-12-28)
+
+The Missouri GRS query returned 29 marks within 5 km. Six carry the source label `HZ_ORDER=1` and two carry `HZ_ORDER=NET`. The nearest mark, JC0188, is about 60 m away but is horizontal-order N/A; it must not be treated as a horizontal checkpoint because of proximity alone.
+
+The NOAA PID cross-reference returned 24 records from 26 distinct PIDs. PID 510028 (the state-only CSL-28 record) is not a valid NGS PID, and AA8575 has no published NGS record. For the three Missouri GRS first-order labels that do match NGS (AA8572, AA8573, AA8574), NGS has no published horizontal-order code and reports 2-sigma horizontal network accuracies of 1.44 m, 1.48 m, and 1.12 m respectively, all in NAD 83(2011) at epoch 2010.00. These are not suitable as sub-metre horizontal checkpoints.
+
+The separate NGS 5 km radial search returned 61 marks. Five have published third-order horizontal position labels; none in this search has a first- or second-order horizontal label. Six have a published `netAccHz` value, ranging from 0.91 m to 1.48 m at 2-sigma in two dimensions. The nearest third-order mark is JC1598 (ST LOUIS COURTHOUSE), about 402 m away, on NAD 83(1997), last recovered in 2016 and reported in good condition. This may support a coarse independent comparison after its full datasheet is reviewed, but it is not a high-precision origin tie.
+
+JC0188 is a separate vertical-control candidate: its NGS record gives an orthometric height of 136.310 m on NAVD 88, vertical order 1/class 1, condition GOOD, and last recovery 2026-07-29. It has no published horizontal order or horizontal network accuracy. Treat it as a possible vertical checkpoint only, subject to reviewing its datasheet and the exact monument location.
+
+The current result is therefore negative for sub-metre horizontal control from the nearby published NGS marks. CSL-28 remains a state-only candidate requiring its Missouri detail sheet and underlying survey documentation. The automated audit now downloads the relevant MDA/NGS station sheets to a short-lived artifact for review; no PDF or station dataset is committed to production.
+
 ## Acceptance criteria before any point is used
 
 1. Verify the individual station detail record/PDF, station identity, monument description, recovery status, condition, survey date, and published coordinate reference frame/epoch.
