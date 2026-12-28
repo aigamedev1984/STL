@@ -16,6 +16,11 @@ on:
       - "requirements-research-overture.txt"
       - "scripts/research/inspect_overture_buildings.py"
       - "scripts/research/export_overture_geojson.py"
+      - "scripts/research/inspect_overture_roads.py"
+      - "scripts/research/export_overture_roads_geojson.py"
+      - "scripts/world/build_preview_roads.py"
+      - "tests/research/test_overture_roads.py"
+      - "tests/world/test_preview_roads.py"
       - "public/data/**"
   pull_request:
     paths:
@@ -70,7 +75,7 @@ jobs:
       - name: Test preview-coordinate and provenance rules
         run: |
           python -m pip install pyproj==3.8.0
-          python -m unittest tests.world.test_preview_buildings -v
+          python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.research.test_overture_roads -v
 
       - name: Install pinned Overture source tooling
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -91,6 +96,19 @@ jobs:
       - name: Build local-metre runtime preview layer
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: python scripts/world/build_preview_buildings.py --input artifacts/overture-buildings.geojson --manifest artifacts/overture-buildings-manifest.json --output public/data/buildings-preview.json
+
+
+      - name: Acquire pinned downtown transportation segments
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: python scripts/research/inspect_overture_roads.py --release 2026-12-16.0 --output artifacts/overture-roads-aoi.json
+
+      - name: Export source-preserving road GeoJSON
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: python scripts/research/export_overture_roads_geojson.py --input artifacts/overture-roads-aoi.json --output artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json
+
+      - name: Build local-metre runtime road layer
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: python scripts/world/build_preview_roads.py --input artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json --output public/data/roads-preview.json
 
       - name: Build static explorer
         run: npm run build

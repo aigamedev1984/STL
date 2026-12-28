@@ -58,3 +58,12 @@ Store method, source, confidence, units, and whether the value is measured or es
 - **Heights:** 138 explicit 1–150 m source tags are extruded as unvalidated display values; 297 unknown-height buildings remain footprint-only; 2 anomalous values are quarantined.
 - **Temporary frame:** Library of Congress HAER MO-40 site-level locator. This is not the approved Gateway Arch leg-midpoint origin and does not establish as-built model alignment.
 - **Limitations:** mixed OSM/Microsoft ML provenance; no independent horizontal validation; no LiDAR-derived accepted heights; no roads, terrain, or production streaming in this preview.
+
+
+## Active downtown road preview
+- **Source:** Overture Maps Foundation Transportation / Segment, pinned release 2026-12-16.0; collection metadata is checked during every build and must declare ODbL-1.0.
+- **Selection:** AOI-intersecting segment records filtered to subtype=road; bbox selection, not exact polygon clipping.
+- **Geometry:** source LineString/MultiLineString centerlines transformed to EPSG:6344 local metres. No line simplification or topology edits are performed.
+- **Properties retained:** stable segment ID, name, class, subclass, width rules, road flags, source records, and connector references.
+- **Display:** class-based ribbon widths are cartographic styling only, not measured pavement widths. Road centerlines are not road-edge or curb geometry.
+- **Limitations:** connector references are not yet assembled into a validated routable graph; mixed source provenance remains; provisional HAER site-level frame is not the production Arch midpoint.
