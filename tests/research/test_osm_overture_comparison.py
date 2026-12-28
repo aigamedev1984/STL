@@ -29,6 +29,8 @@ class OSMOvertureComparisonTests(unittest.TestCase):
         self.assertIn('way["building:part"]', query)
         self.assertIn('relation["building:part"]', query)
         self.assertIn("38.615,-90.196,38.634,-90.1735", query)
+        geometry_query = build_overpass_query((-90.196, 38.615, -90.1735, 38.634), include_geometry=True)
+        self.assertIn("out meta geom;", geometry_query)
 
     def test_parses_osm_way_and_relation_source_ids(self):
         self.assertEqual(parse_osm_record_id("w12345@7"), ("w", 12345, 7))
