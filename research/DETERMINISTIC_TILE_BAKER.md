@@ -25,3 +25,9 @@ The dataset must pass `validate_world_dataset.py` and have a resolved evidence-b
 No renderer/runtime integration, tile streaming, 3D Tiles serialization, geometry clipping, LOD generation, height recovery, vertical datum conversion, or positional accuracy claim is included.
 
 The output `bake-manifest.json` binds the dataset digest, resolved origin evidence, source snapshots, coordinate operations, tile manifest, settings, and output checksums to one deterministic build ID. `bake-report.json` records that build ID and the bake-manifest digest. The bake manifest is excluded from its own output list to avoid a recursive checksum; the report records its digest separately.
+
+## Geometry clipping primitive (research stage)
+
+A separate Shapely/GEOS primitive clips valid 3D GeoJSON geometry to tile rectangles and retains interpolated Z values at cut edges. It discards lower-dimensional boundary-only contacts and provides a partition QA function that checks both coverage gaps and positive-area/positive-length overlaps. Tests cover polygon and line seams, interpolated Z, boundary-only contacts, invalid inputs, gaps, and overlaps.
+
+This primitive is not yet integrated into the tile baker. It does not yet define the final fragment-reference payload schema, tile-neighbor discovery, or full production seam policy. Feature ownership remains exactly once in the existing baker until the fragment contract and integration tests are complete.

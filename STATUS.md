@@ -191,3 +191,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Emit STLBakeManifest with canonical build ID and validate listed output bytes.
 - [x] Include bake-manifest digest and build ID in bake report.
 - **Limit:** provenance records must be supplied by trusted preprocessing; the baker does not fabricate source or transform evidence.
+
+
+## Geometry clipping primitive (2026-12-28)
+- [x] Add 3D GeoJSON polygon/line/point clipping against tile rectangles using Shapely/GEOS.
+- [x] Preserve interpolated Z values at cut edges and reject output fragments that lose Z.
+- [x] Add partition QA for missing coverage and positive-dimensional overlap.
+- [x] Add isolated spatial-dependency CI tests for seams, Z interpolation, gaps, overlaps, and boundary-only contacts.
+- **Limit:** clipping is not integrated into owner-tile payloads; ownership, fragment references, and streaming remain unchanged.
