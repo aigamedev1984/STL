@@ -67,7 +67,8 @@ def select_tile_lod(
         raise TileLODSelectionError("viewport_height_px must be an integer")
     pixels_per_metre = viewport / (2.0 * distance * math.tan(math.radians(fov) / 2.0))
     errors = [item["tolerance_m"] * pixels_per_metre for item in levels]
-    acceptable = [index for index, error in enumerate(errors) if error <= max_error]
+    comparison_epsilon = max(1e-12, max_error * 1e-12)
+    acceptable = [index for index, error in enumerate(errors) if error <= max_error + comparison_epsilon]
     target_index = max(acceptable)
     selected_index = target_index
     reason = "screen_error_budget"
@@ -76,7 +77,7 @@ def select_tile_lod(
         previous_index = next(index for index, item in enumerate(levels) if item["lod_id"] == previous_lod_id)
         if target_index > previous_index:
             coarsen_limit = max_error * (1.0 - float(hysteresis_ratio))
-            eligible = [index for index in range(previous_index + 1, len(levels)) if errors[index] <= coarsen_limit]
+            eligible = [index for index in range(previous_index + 1, len(levels)) if errors[index] <= coarsen_limit + comparison_epsilon]
             if eligible:
                 selected_index = max(eligible)
                 reason = "coarsened_with_hysteresis_margin"
@@ -85,7 +86,7 @@ def select_tile_lod(
                 reason = "held_previous_lod_with_hysteresis"
         elif target_index < previous_index:
             refine_limit = max_error * (1.0 + float(hysteresis_ratio))
-            if errors[previous_index] > refine_limit:
+            if errors[previous_index] > refine_limit + comparison_epsilon:
                 selected_index = target_index
                 reason = "refined_after_error_threshold"
             else:
