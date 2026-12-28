@@ -1,0 +1,97 @@
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial } from "three";
+
+export interface PreviewRoadFeature {
+  id: string;
+  geometry: { type: "LineString"; coordinates: number[][] } | { type: "MultiLineString"; coordinates: number[][][] };
+  name?: string | null;
+  road_class: string;
+}
+export interface PreviewRoadLayer {
+  type: "STLPreviewRoadLayer";
+  schema_version: string;
+  feature_count: number;
+  features: PreviewRoadFeature[];
+}
+export interface RoadPreviewResult {
+  group: Group;
+  roadCount: number;
+  pathCount: number;
+  classCounts: Record<string, number>;
+}
+
+const STYLES: Record<string, { width: number; color: number }> = {
+  motorway: { width: 10, color: 0xb7a18b }, trunk: { width: 8, color: 0xb7a18b },
+  primary: { width: 7, color: 0xb4a18e }, secondary: { width: 6, color: 0xaaa39a },
+  tertiary: { width: 5, color: 0x9caaa6 }, residential: { width: 4, color: 0x899a98 },
+  living_street: { width: 3.5, color: 0x899a98 }, unclassified: { width: 3.5, color: 0x899a98 },
+  service: { width: 2.8, color: 0x758986 }, pedestrian: { width: 3, color: 0x9caa9c },
+  footway: { width: 1.8, color: 0x7e9b89 }, cycleway: { width: 2, color: 0x7e9b89 },
+  path: { width: 1.6, color: 0x7e9b89 }, track: { width: 2.2, color: 0x7e9b89 },
+  steps: { width: 1.8, color: 0x7e9b89 }, driveway: { width: 2.5, color: 0x758986 },
+  parking_aisle: { width: 2.5, color: 0x758986 }, unknown: { width: 3, color: 0x899a98 },
+};
+
+function finite(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(\`Road preview \${label} must be finite.\`);
+  return value;
+}
+function pathsOf(feature: PreviewRoadFeature): number[][][] {
+  if (feature.geometry.type === "LineString") return [feature.geometry.coordinates];
+  if (feature.geometry.type === "MultiLineString") return feature.geometry.coordinates;
+  throw new Error(\`Road \${feature.id} has unsupported geometry.\`);
+}
+
+export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5): RoadPreviewResult {
+  if (layer.type !== "STLPreviewRoadLayer" || !Array.isArray(layer.features)) throw new Error("Unsupported downtown road preview layer.");
+  if (!Number.isFinite(baseY)) throw new Error("Road preview base elevation must be finite.");
+  const group = new Group();
+  group.name = "overture-downtown-road-preview";
+  const seen = new Set<string>();
+  const batches = new Map<string, { positions: number[]; indices: number[] }>();
+  const classCounts: Record<string, number> = {};
+  let roadCount = 0, pathCount = 0;
+
+  for (const feature of layer.features) {
+    if (!feature || typeof feature.id !== "string" || !feature.id || seen.has(feature.id)) {
+      throw new Error("Road preview feature IDs must be non-empty and unique.");
+    }
+    seen.add(feature.id);
+    const roadClass = typeof feature.road_class === "string" && feature.road_class ? feature.road_class : "unknown";
+    const style = STYLES[roadClass] ?? STYLES.unknown;
+    const batch = batches.get(roadClass) ?? { positions: [], indices: [] };
+    batches.set(roadClass, batch);
+    classCounts[roadClass] = (classCounts[roadClass] ?? 0) + 1;
+    roadCount += 1;
+
+    for (const path of pathsOf(feature)) {
+      if (!Array.isArray(path) || path.length < 2) throw new Error(\`Road \${feature.id} centerline must contain at least two points.\`);
+      pathCount += 1;
+      for (let index = 0; index < path.length - 1; index += 1) {
+        const start = path[index], end = path[index + 1];
+        const x1 = finite(start[0], "easting"), z1 = -finite(start[1], "northing");
+        const x2 = finite(end[0], "easting"), z2 = -finite(end[1], "northing");
+        const dx = x2 - x1, dz = z2 - z1, length = Math.hypot(dx, dz);
+        if (length < 0.001) continue;
+        const half = style.width * 0.5;
+        const ox = (-dz / length) * half, oz = (dx / length) * half;
+        const base = batch.positions.length / 3, y = baseY + 0.24;
+        batch.positions.push(x1 + ox,y,z1 + oz, x1 - ox,y,z1 - oz, x2 + ox,y,z2 + oz, x2 - ox,y,z2 - oz);
+        batch.indices.push(base,base+1,base+2, base+2,base+1,base+3);
+      }
+    }
+  }
+
+  for (const [roadClass, batch] of batches) {
+    if (batch.indices.length === 0) continue;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(batch.positions, 3));
+    geometry.setIndex(batch.indices);
+    geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+    const style = STYLES[roadClass] ?? STYLES.unknown;
+    const material = new MeshStandardMaterial({ color: style.color, roughness: 0.94, metalness: 0 });
+    const mesh = new Mesh(geometry, material);
+    mesh.name = \`overture-road-class-\${roadClass}\`;
+    group.add(mesh);
+  }
+  return { group, roadCount, pathCount, classCounts };
+}
