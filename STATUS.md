@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-12-27  
+**Last updated:** 2026-12-28  
 **Current stage:** Stage 0 — Engineering Foundation  
-**Overall state:** Approved plan; foundation documentation under review  
+**Overall state:** Approved plan; foundation documentation under assistant review  
 **Implementation state:** No application, city data, runtime, or baking pipeline has been implemented.
 
 ## Approved product baseline
@@ -12,7 +12,7 @@
 - Stack direction: TypeScript + Vite + Three.js + WebGL 2; Python geospatial data pipeline; glTF/GLB for suitable 3D assets.
 - World scale: 1 unit = 1 metre.
 - Origin: ground-level midpoint between the Gateway Arch legs.
-- Horizontal CRS leading candidate: EPSG:6344 (NAD83(2011) / UTM zone 15N), pending resolution of a conflict with the 2017 lidar ImageServer's exposed WKID 26915. Vertical candidate: NAVD88/GEOID12B for the 2017 lidar source; preserve geoid model per dataset.
+- Horizontal CRS leading candidate: EPSG:6344 (NAD83(2011) / UTM zone 15N), pending resolution of a conflict with the 2017 lidar ImageServer's exposed WKID 26915. Neither CRS is approved until original source headers and control points resolve the discrepancy. Vertical candidate: NAVD88/GEOID12B for the 2017 lidar source; preserve geoid model per dataset.
 - Art direction: clean stylized realism.
 - Production hosting: GitHub Pages. Pull-request preview hosting: Cloudflare Pages, subject to confirming free-tier limits and deployment behavior.
 - Data priorities: OpenStreetMap primary for suitable vectors; Overture Maps secondary; USGS 3DEP terrain/elevation/lidar; Saint Louis City and County open data as supplements.
@@ -30,8 +30,9 @@
 - [x] Establish engineering rules and project governance documentation.
 - [x] Record approved baseline and unresolved technical decisions.
 - [x] Define stage roadmap and verification labels.
-- [ ] Review Stage 0 pull request and merge it (project owner action).
+- [x] Assistant review of Stage 0 PR, including corrections to operating responsibilities and CRS wording.
 - [x] Perform preliminary Stage 0 research/architecture audit and record source/CRS findings in RESEARCH_AUDIT.md.
+- [ ] Merge Stage 0 pull request after final automated/technical review.
 - [ ] Resolve 2017 lidar CRS metadata conflict from original source files and control points.
 - [ ] Complete source-license and exact AOI coverage checks before Stage 1 data baking.
 
@@ -54,4 +55,4 @@
 - No real-GPU benchmark environment has been established.
 
 ## Next action
-Complete the Stage 0 review and merge. Resolve the 2017 lidar source CRS discrepancy and confirm exact downtown AOI coverage, source terms, and reproducible extraction before Stage 1 baking.
+Assistant completes the final Stage 0 review and merge. Before Stage 1 baking, resolve the 2017 lidar source CRS discrepancy and confirm exact downtown AOI coverage, source terms, and reproducible extraction.
