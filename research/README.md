@@ -419,3 +419,12 @@ Compare two reports:
 The harness records tile count, raw and deterministic gzip payload sizes, largest tile, and estimated request counts/bytes for each scenario. It rejects missing/extra/duplicate feature ownership, unsafe/missing payload paths, invalid bounds, mismatched source snapshots, and mismatched scenario sets.
 
 **Scope limits:** this is package inventory and an axis-aligned request estimate only. It does not create GLB files, validate glTF or 3D Tiles conformance, measure browser frusta, network latency, parsing, GPU memory, frame times, or runtime streaming. These remain separate acceptance gates; no format or tile dimension is selected by this harness.
+
+
+## Pinned Overture geometry snapshot (research only)
+
+The Overture inspector retains full parent-building geometries in its feature audit. Convert that pinned report into deterministic GeoJSON and a provenance sidecar:
+
+    python3 scripts/research/export_overture_geojson.py --input artifacts/overture-buildings-aoi.json --output artifacts/overture-arch-downtown-buildings.geojson --manifest artifacts/overture-arch-downtown-buildings.manifest.json
+
+The exporter sorts by stable Overture ID, preserves source records and available attributes, accepts only valid Polygon/MultiPolygon geometries, and refuses to omit or repair invalid geometry. The sidecar records release/schema, ODbL attribution, CRS84 axis order, AOI, feature-ID fingerprint, and exact GeoJSON SHA-256. AOI selection is bbox intersection, not clipping. This is benchmark input only, not accuracy-approved runtime geometry; Overture's mixed provenance and OSM overlap are not independent validation.
