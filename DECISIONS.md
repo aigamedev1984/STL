@@ -220,3 +220,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** define asynchronous request scheduling as a pure state-planning contract before connecting browser fetch and renderer operations. Bound concurrency; prioritize the caller's desired-resource order; cancel obsolete work; use monotonic request identities; cap retries with deterministic exponential backoff; and accept completions only when the exact request remains active and desired.
 **Rationale:** moving focus can invalidate requests while the network is still completing them. Exact request identity prevents stale responses from overwriting newer resource state, while a pure planner makes concurrency and retry rules independently testable.
 **Status:** planner and unit tests implemented. Browser fetch/abort execution, timeout/error classification, persisted state, payload verification, decoding, and GPU lifecycle remain future work.
+
+
+### T-027 — Independently addressable tile LOD resources
+**Decision:** keep base geometry and canonical feature metadata in the tile payload, and package each tile/LOD geometry set as a separate deterministic resource. Bind every LOD resource to its tile, LOD ID, source snapshot, fragment identities, byte count, and SHA-256 checksum.
+**Rationale:** the runtime must be able to request coarse or detailed geometry independently rather than downloading every LOD whenever it loads a tile. Whole-feature simplification remains upstream of clipping, and validators reconstruct every LOD partition across tile seams.
+**Status:** tile payload schema 1.2.0 and LOD resource schema 1.0.0 implemented in the research baker. Runtime selection, request integration, and visual/performance calibration remain open.

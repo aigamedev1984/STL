@@ -57,7 +57,7 @@ class WorldTileBakerTests(unittest.TestCase):
             self.assertEqual(validate_manifest(manifest,payload_root=Path(first))["feature_count"],3)
             bake=json.loads((Path(first)/"bake-manifest.json").read_text())
             result=validate_bake_manifest(bake,output_root=Path(first))
-            self.assertEqual(result["output_count"],len(manifest["tiles"])+2)
+            self.assertEqual(result["output_count"],len(manifest["tiles"])*5+2)
             self.assertEqual(a["build_id"],b["build_id"])
 
     def test_all_features_have_one_owner_even_when_geometry_crosses_tile_edge(self):
@@ -81,7 +81,7 @@ class WorldTileBakerTests(unittest.TestCase):
             self.assertEqual(road["owner_tile_id"],next(tile["tile_id"] for tile in road_tiles if "road:1" in tile["owned_feature_ids"]))
             for tile in road_tiles:
                 payload=json.loads((Path(directory)/tile["payload"]).read_text())
-                self.assertEqual(payload["schema_version"],"1.1.0")
+                self.assertEqual(payload["schema_version"],"1.2.0")
                 self.assertEqual(len([f for f in payload["fragments"] if f["feature_id"]=="road:1"]),1)
             self.assertEqual(sum(1 for tile in road_tiles if "road:1" not in tile["owned_feature_ids"]),1)
 
@@ -98,18 +98,27 @@ class WorldTileBakerTests(unittest.TestCase):
             self.assertEqual(len(point_tiles),2)
             self.assertEqual(sum("poi:multi" in tile["owned_feature_ids"] for tile in manifest["tiles"]),1)
 
-    def test_bake_emits_complete_lod_geometry_for_every_fragment(self):
+    def test_bake_emits_independent_checksummed_lod_resources(self):
         with tempfile.TemporaryDirectory() as directory:
-            bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,
+            report=bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,
                 output_dir=Path(directory),source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
             manifest=json.loads((Path(directory)/"tile-manifest.json").read_text())
+            self.assertEqual(len(report["payload_metrics"]["lod_resources"]),len(manifest["tiles"])*4)
+            self.assertGreater(report["payload_metrics"]["lod_resource_total_raw_bytes"],0)
+            self.assertGreater(report["payload_metrics"]["lod_resource_total_gzip_bytes"],0)
             for tile in manifest["tiles"]:
                 payload=json.loads((Path(directory)/tile["payload"]).read_text())
+                self.assertEqual(payload["schema_version"],"1.2.0")
+                self.assertEqual(set(payload["lod_resources"]),{"lod0","lod1","lod2","lod3"})
                 for fragment in payload["fragments"]:
-                    self.assertEqual(set(fragment["lod_geometries"]),{"lod0","lod1","lod2","lod3"})
-                    self.assertEqual(fragment["lod_geometries"]["lod0"],fragment["geometry"])
-                    self.assertTrue(all(isinstance(geometry,dict) and geometry.get("type") for geometry in fragment["lod_geometries"].values()))
-
+                    self.assertNotIn("lod_geometries",fragment)
+                for lod_id,descriptor in payload["lod_resources"].items():
+                    resource=json.loads((Path(directory)/descriptor["path"]).read_text())
+                    self.assertEqual(resource["type"],"STLTileLODResource")
+                    self.assertEqual(resource["lod_id"],lod_id)
+                    self.assertEqual(resource["tile_id"],tile["tile_id"])
+                    self.assertEqual(len(resource["fragments"]),len(payload["fragments"]))
+                    self.assertEqual(hashlib.sha256((Path(directory)/descriptor["path"]).read_bytes()).hexdigest(),descriptor["sha256"])
     def test_rejects_unresolved_origin_before_writing(self):
         data=sample_dataset(); data["local_origin"]["status"]="unresolved"
         with tempfile.TemporaryDirectory() as directory:

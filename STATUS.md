@@ -274,3 +274,12 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Define deterministic request IDs, retry limits, retry deadlines, and capped exponential backoff.
 - [x] Reject late completions unless the exact request identity remains active and its resource is still desired.
 - **Limit:** policy only. The browser runtime must execute fetch/abort, persist state, classify errors, validate payloads, and own decode/GPU lifecycle. See research/TILE_RESOURCE_REQUEST_SCHEDULER.md.
+
+
+## Independent tile LOD resources (2026-12-28)
+- [x] Upgrade tile payloads to schema 1.2.0: retain owner metadata and base geometry only.
+- [x] Emit one independently addressable, source-snapshot-bound LOD resource per tile and declared LOD.
+- [x] Include resource paths, byte counts, and SHA-256 checksums in tile payload references and the reproducible bake output inventory.
+- [x] Validate resource identity, integrity, fragment references, and complete source-derived geometry partitions at every LOD.
+- [x] Report raw and deterministic gzip sizes for tile payloads, individual LOD resources, and combined package totals.
+- **Limit:** selective resource fetching and runtime LOD selection are not implemented. Gzip sizes are local estimates, not HTTP measurements. See research/DETERMINISTIC_TILE_BAKER.md.
