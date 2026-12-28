@@ -23,7 +23,7 @@ def numeric_summary(values):
     def q(p):
         x=(len(v)-1)*p; lo=math.floor(x); hi=math.ceil(x)
         return v[lo] if lo==hi else v[lo]+(v[hi]-v[lo])*(x-lo)
-    return {"count":len(v),"min":v[0],"p10":q(.1),"median":statistics.median(v),"p90":q(.9),"max":v[-1]}
+    return {"count":len(v),"zeroCount":sum(x==0 for x in v),"positiveCount":sum(x>0 for x in v),"negativeCount":sum(x<0 for x in v),"min":v[0],"p10":q(.1),"median":statistics.median(v),"p90":q(.9),"max":v[-1]}
 
 def inspect(max_features=5000,page_size=500):
     if max_features<1 or page_size<1: raise ValueError("limits must be positive")
@@ -47,7 +47,14 @@ def inspect(max_features=5000,page_size=500):
         if not batch: break
         records.extend(batch); offset+=len(batch)
         if len(batch)<count or not page.get("exceededTransferLimit",False): break
-    report_fields={}
+    report_fields={}; status_counts=Counter(); presence_by_status={}
+    for feature in records:
+        status=str(feature.get("attributes",{}).get("Boundary_T") or "Unspecified")
+        status_counts[status]+=1
+        presence_by_status.setdefault(status,{name:0 for name in fields})
+        for name in fields:
+            value=feature.get("attributes",{}).get(name)
+            if value not in (None,""): presence_by_status[status][name]+=1
     for name in fields:
         vals=[x.get("attributes",{}).get(name) for x in records]
         present=[x for x in vals if x not in (None,"")]
@@ -70,7 +77,7 @@ def inspect(max_features=5000,page_size=500):
       "queryLimit":max_features,"truncatedAtLimit":len(records)>=max_features},
       "coverage":{"returnedFeatureCount":len(records),"geometry":{"types":dict(sorted(types.items())),
       "missingGeometryCount":missing,"ringCount":rings,"vertexCount":vertices}},
-      "fields":report_fields,"interpretation":{"unitsAndHeightSemanticsVerified":False,
+      "statusCounts":dict(sorted(status_counts.items())),"fieldPresenceByBoundaryType":{k:dict(sorted(v.items())) for k,v in sorted(presence_by_status.items())},"fields":report_fields,"interpretation":{"unitsAndHeightSemanticsVerified":False,
       "verticalDatumVerified":False,"accuracyVerified":False,"sourceLineageVerified":False,
       "independentValidationPerformed":False,"productionEligible":False,
       "note":"Aggregate-only profile. No feature IDs, addresses, raw feature records, or geometries are emitted."}}
@@ -80,5 +87,5 @@ def main():
     p.add_argument("--max-features",type=int,default=5000); p.add_argument("--page-size",type=int,default=500)
     a=p.parse_args(); result=inspect(a.max_features,a.page_size); a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
-    print(json.dumps({"featureCount":result["coverage"]["returnedFeatureCount"],"productionEligible":False}))
+    print(json.dumps({"featureCount":result["coverage"]["returnedFeatureCount"],"statusCounts":result["statusCounts"],"fields":result["fields"],"productionEligible":False},sort_keys=True))
 if __name__=="__main__": main()

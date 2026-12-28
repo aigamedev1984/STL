@@ -345,3 +345,7 @@ Do not begin production city-data baking or runtime integration until source, ac
 
 ### CityWorks bounded building-layer pilot
 A capped query tool inspects the CITYWORKS/CW_PRINT BUILDINGS layer over the Arch/downtown AOI. It emits aggregate field completeness/distributions and geometry counts only; feature IDs, addresses, raw attributes, and geometries are excluded from output. Units, height semantics, vertical datum, accuracy, and lineage remain unverified. No source records are committed or attached as public artifacts. Production eligibility remains false.
+
+
+### CityWorks first live aggregate result (2026-12-28)
+The capped query returned 177 polygon features (167 Existing, 10 Demolition) in the downtown AOI. BLDGHEIGHT is populated on 165 records; ROOFFORM and BASEELEV are likewise populated on 165. The layer's count is substantially below the 437 Overture parent-building features in the broad AOI, so its 165 height values cannot be described as citywide coverage. BLDGHEIGHT median is 70.017 and p90 is 225.113 in unverified source units. EAVEHEIGHT has a zero median and p90 and remains suspect. Units, height reference, vertical datum, accuracy, lineage, and independent validation are unresolved; no City values are production eligible. See research/CITY_BUILDING_LAYER_VALIDATION.md.
