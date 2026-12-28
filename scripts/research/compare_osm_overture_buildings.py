@@ -31,7 +31,7 @@ USER_AGENT = "STL-3D-Explorer-Research/1.0 (OSM and Overture source reconciliati
 RECORD_ID_PATTERN = re.compile(r"^([nwr])(\d+)(?:@(\d+))?$")
 
 
-def build_overpass_query(bbox: tuple[float, float, float, float]) -> str:
+def build_overpass_query(bbox: tuple[float, float, float, float], include_geometry: bool = False) -> str:
     west, south, east, north = bbox
     bounds = "{},{},{},{}".format(south, west, north, east)
     return (
@@ -42,7 +42,7 @@ def build_overpass_query(bbox: tuple[float, float, float, float]) -> str:
         '  way["building:part"](' + bounds + ");\n"
         '  relation["building:part"](' + bounds + ");\n"
         ");\n"
-        "out meta;"
+        + ("out meta geom;" if include_geometry else "out meta;")
     )
 
 

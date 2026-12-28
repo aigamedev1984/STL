@@ -165,3 +165,14 @@ All 433 Overture parent-building OSM source IDs were found in current OSM (100% 
 Three parent OSM source versions differ from the pinned Overture release: Gateway Arch relation 12813920 (Overture v11, current OSM v12), way 108706999 (v31 vs v33), and way 625474290 (v3 vs v4). All 66 building-part source versions match. The exact IDs and provenance are in `research/results/osm-overture-2026-12-16-source-id-comparison-summary.json`.
 
 **Decision:** source-ID coverage is high enough to proceed to polygon geometry comparison, but it does not prove geometry agreement. Next measure polygon validity, intersection-over-union, area difference, and centroid offset for matched parent/part geometries, and inspect the two raw OSM objects absent from Overture source records. Preserve the ODbL provenance and pinned Overture release.
+
+
+### OSM/Overture polygon geometry comparison
+
+The research-only script `scripts/research/compare_overture_osm_geometry.py` compares Overture feature WKB against the current OSM geometry identified by each feature's OpenStreetMap source record. It uses Overpass `out meta geom`, reconstructs OSM way polygons and multipolygon relation outer/inner rings, repairs invalid polygonal geometry for measurement while preserving pre-repair validity flags, and projects both sources to EPSG:6344.
+
+For each matched source pair it records intersection-over-union (IoU), signed and absolute area difference, centroid offset, Hausdorff distance, geometry type/validity, source version, and any geometry extraction failures. Summary distributions and per-feature diagnostics are written to `artifacts/osm-overture-geometry-comparison.json`. The comparison is opt-in through the main-branch token `[refresh-osm-geometry]`; PR CI installs the pinned research spatial dependencies in an isolated virtual environment and runs the geometry unit tests.
+
+Pinned research spatial requirements now include `overturemaps==2.2.0`, `shapely==2.2.0`, and `pyproj==3.8.0`. None are browser-runtime dependencies.
+
+**Interpretation:** IoU/area/centroid/Hausdorff metrics measure agreement between the two source representations, not absolute geodetic accuracy. OSM is current while Overture is pinned to release `2026-12-16.0`; version differences must be retained in the report. Geometry repair is disclosed and original validity is counted. No survey control is used.
