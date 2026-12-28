@@ -251,3 +251,10 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Rationale:** the layer may provide local height and roof-form attributes that could improve the known 32% explicit-height coverage. Aggregate-only research tests technical value without turning the repository or game into a mirror of the City's dataset.
 **Caveat:** this project decision is not a legal opinion or grant of rights. If City guidance prohibits the limited evaluation, stop. Public runtime use must not reproduce source records; commercialization or source-exposing downloads require renewed review.
 **Status:** aggregate-only query tool and tests added; units, semantics, vertical datum, accuracy, lineage, and production eligibility remain unresolved.
+
+
+### T-032 — CityWorks aggregate-only height enrichment result
+**Decision:** retain CityWorks/CW_PRINT as a candidate height-enrichment source for spatially matched buildings only. In the downtown pilot, 124 one-to-one matches produced 40 CityWorks-only height attributes, 78 with both CityWorks and Overture values, 2 Overture-only, and 4 with neither. Preserve CityWorks as optional enrichment; do not replace Overture footprints or promote City heights to production truth.
+**Rationale:** within the matched subset, the union has a non-null height attribute for 120/124 buildings (96.8%), compared with 80/124 (64.5%) for Overture alone. The layer still leaves 43 existing CityWorks polygons and 313 Overture parents unmatched.
+**Caveat:** City height units, measurement reference, vertical datum, acquisition method, accuracy, and lineage remain unresolved. Height-scale ratios are widely dispersed and cannot support a universal conversion. EAVEHEIGHT is mostly zero. The result is aggregate-only research, not independent accuracy validation.
+**Status:** aggregate reports committed; production eligibility remains false.

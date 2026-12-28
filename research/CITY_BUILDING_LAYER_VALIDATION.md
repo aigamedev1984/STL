@@ -95,3 +95,30 @@ The exact number of matched CityWorks buildings with a non-null BLDGHEIGHT is no
 ### Matched-height coverage (first cross-tab pending)
 
 The latest run found 118 of the 124 one-to-one CityWorks matches with BLDGHEIGHT, compared with 80 matched Overture parents with positive `height_m`. The 46 high-IoU pairs used for the raw-unit ratio are a stricter subset (IoU >= 0.80). A cross-tab is being added to distinguish City-only, Overture-only, both-source, and neither-source height coverage; do not infer a net coverage gain by subtracting 80 from 118 until that overlap is measured.
+
+## Final matched-height cross-tab — 2026-12-28
+
+The aggregate-only cross-tab across the 124 accepted one-to-one CityWorks/Overture footprint matches found:
+
+| Height attribute presence | Matched buildings |
+|---|---:|
+| Both CityWorks BLDGHEIGHT and Overture height_m | 78 |
+| CityWorks only | 40 |
+| Overture only | 2 |
+| Neither source | 4 |
+| **Total one-to-one matches** | **124** |
+
+Within this matched subset, Overture has positive height values for 80/124 buildings (64.5%). The union of the two sources has a non-null height attribute for 120/124 (96.8%). CityWorks contributes 40 additional candidate height attributes absent from Overture for these matched buildings. This is a meaningful enrichment opportunity, not a verified-height result: every CityWorks value remains unapproved because units, reference point, measurement method, vertical datum, accuracy, and lineage are unresolved.
+
+Across the full CityWorks sample, 158/167 Existing records (94.6%) have BLDGHEIGHT. Only 124 of those 167 Existing polygons matched Overture at IoU >= 0.50; 43 remain unmatched. Conversely, 313/437 Overture parent polygons had no CityWorks candidate. CityWorks therefore cannot replace Overture as the footprint base.
+
+Additional field-quality observations:
+- EAVEHEIGHT is zero on 149/165 non-null records; only 16 values are positive.
+- ROOFDIR is zero on 160/165 non-null records; only 5 are positive.
+- RoofDirAdj is zero on all 165 non-null records.
+- ROOFFORM is present on 165 records: 149 Flat, 11 Gable, 5 Hip.
+- BASEELEV has 165 values, but units and vertical reference remain unknown.
+
+For the 46 high-IoU (>=0.80) matched pairs with positive height values in both sources, City raw-height / Overture metre ratio: p10 3.179, median 5.585, p90 10.992, range 0.381–32.528. The wide spread rules out a safe universal unit conversion. This ratio is only a diagnostic; Overture's mixed source lineage means it is not independent truth.
+
+Two aggregate-only JSON reports are committed under `research/results/`. They contain no City feature IDs, addresses, raw feature records, or source geometries. Source run, artifact, and checksums are recorded in `research/results/cityworks-pilot-provenance.json`.

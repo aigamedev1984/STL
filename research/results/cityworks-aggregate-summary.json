@@ -1,0 +1,201 @@
+{
+  "reportSchemaVersion": "1.0.0",
+  "source": {
+    "service": "CITYWORKS/CW_PRINT",
+    "layerId": 3,
+    "layerName": "BUILDINGS",
+    "retrievedAtUtc": "2026-12-28T18:56:15.698388+00:00",
+    "sourceSpatialReference": 3857,
+    "outputSpatialReference": 6344,
+    "hasZ": null,
+    "boundedAoiWgs84": {
+      "xmin": -90.196,
+      "ymin": 38.615,
+      "xmax": -90.1735,
+      "ymax": 38.634
+    },
+    "queryLimit": 5000,
+    "truncatedAtLimit": false
+  },
+  "coverage": {
+    "returnedFeatureCount": 177,
+    "geometry": {
+      "missingGeometryCount": 0,
+      "ringCount": 193,
+      "types": {
+        "polygon": 177
+      },
+      "vertexCount": 3047
+    }
+  },
+  "statusCounts": {
+    "Demolition": 10,
+    "Existing": 167
+  },
+  "fieldPresenceByBoundaryType": {
+    "Demolition": {
+      "BASEELEV": 7,
+      "BLDGHEIGHT": 7,
+      "Boundary_T": 10,
+      "Const_Date": 0,
+      "Demo_Date": 6,
+      "EAVEHEIGHT": 7,
+      "ROOFDIR": 7,
+      "ROOFFORM": 7,
+      "RoofDirAdj": 7
+    },
+    "Existing": {
+      "BASEELEV": 158,
+      "BLDGHEIGHT": 158,
+      "Boundary_T": 167,
+      "Const_Date": 2,
+      "Demo_Date": 0,
+      "EAVEHEIGHT": 158,
+      "ROOFDIR": 158,
+      "ROOFFORM": 158,
+      "RoofDirAdj": 158
+    }
+  },
+  "fields": {
+    "BASEELEV": {
+      "presentCount": 165,
+      "nullOrEmptyCount": 12,
+      "categories": null,
+      "numeric": {
+        "count": 165,
+        "zeroCount": 0,
+        "positiveCount": 165,
+        "negativeCount": 0,
+        "min": 397.99301147,
+        "p10": 418.906201174,
+        "median": 456.44299316,
+        "p90": 469.997595216,
+        "max": 473.21899414
+      }
+    },
+    "BLDGHEIGHT": {
+      "presentCount": 165,
+      "nullOrEmptyCount": 12,
+      "categories": null,
+      "numeric": {
+        "count": 165,
+        "zeroCount": 0,
+        "positiveCount": 165,
+        "negativeCount": 0,
+        "min": 10.35579967,
+        "p10": 17.700799556,
+        "median": 70.01679993,
+        "p90": 225.11300659,
+        "max": 398.51901245
+      }
+    },
+    "Boundary_T": {
+      "presentCount": 177,
+      "nullOrEmptyCount": 0,
+      "numeric": null,
+      "categories": {
+        "Demolition": 10,
+        "Existing": 167
+      }
+    },
+    "Const_Date": {
+      "presentCount": 2,
+      "nullOrEmptyCount": 175,
+      "categories": null,
+      "numeric": {
+        "count": 2,
+        "zeroCount": 0,
+        "positiveCount": 2,
+        "negativeCount": 0,
+        "min": 1380067200000,
+        "p10": 1405296000000,
+        "median": 1506211200000,
+        "p90": 1607126400000,
+        "max": 1632355200000
+      }
+    },
+    "Demo_Date": {
+      "presentCount": 6,
+      "nullOrEmptyCount": 171,
+      "categories": null,
+      "numeric": {
+        "count": 6,
+        "zeroCount": 0,
+        "positiveCount": 6,
+        "negativeCount": 0,
+        "min": 1426550400000,
+        "p10": 1499774400000,
+        "median": 1622592000000,
+        "p90": 1634083200000,
+        "max": 1634083200000
+      }
+    },
+    "EAVEHEIGHT": {
+      "presentCount": 165,
+      "nullOrEmptyCount": 12,
+      "categories": null,
+      "numeric": {
+        "count": 165,
+        "zeroCount": 149,
+        "positiveCount": 16,
+        "negativeCount": 0,
+        "min": 0,
+        "p10": 0,
+        "median": 0,
+        "p90": 0,
+        "max": 245.51899719
+      }
+    },
+    "ROOFDIR": {
+      "presentCount": 165,
+      "nullOrEmptyCount": 12,
+      "categories": null,
+      "numeric": {
+        "count": 165,
+        "zeroCount": 160,
+        "positiveCount": 5,
+        "negativeCount": 0,
+        "min": 0,
+        "p10": 0,
+        "median": 0,
+        "p90": 0,
+        "max": 270
+      }
+    },
+    "ROOFFORM": {
+      "presentCount": 165,
+      "nullOrEmptyCount": 12,
+      "numeric": null,
+      "categories": {
+        "Flat": 149,
+        "Gable": 11,
+        "Hip": 5
+      }
+    },
+    "RoofDirAdj": {
+      "presentCount": 165,
+      "nullOrEmptyCount": 12,
+      "categories": null,
+      "numeric": {
+        "count": 165,
+        "zeroCount": 165,
+        "positiveCount": 0,
+        "negativeCount": 0,
+        "min": 0,
+        "p10": 0,
+        "median": 0,
+        "p90": 0,
+        "max": 0
+      }
+    }
+  },
+  "interpretation": {
+    "unitsAndHeightSemanticsVerified": false,
+    "verticalDatumVerified": false,
+    "accuracyVerified": false,
+    "sourceLineageVerified": false,
+    "independentValidationPerformed": false,
+    "productionEligible": false,
+    "note": "Aggregate-only profile. No feature IDs, addresses, raw feature records, or geometries are emitted."
+  }
+}
