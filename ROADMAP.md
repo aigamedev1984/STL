@@ -106,3 +106,7 @@ The project owner has authorized a bounded noncommercial evaluation of the CITYW
 
 ### CityWorks source enrichment — bounded pilot complete
 The downtown pilot found 40 CityWorks-only height attributes among 124 one-to-one CityWorks/Overture matches. Continue technical metadata and independent validation research, but keep CityWorks out of production geometry until units, height reference, vertical datum, accuracy, lineage, and applicable use boundaries are verified. The layer is a subset and must not replace the broader Overture footprint base.
+
+
+### CityWorks schema semantics remain unresolved
+The live ArcGIS schema confirms numeric types but supplies no height units or measurement definitions. Do not infer feet/metres from values. Continue independent validation research; keep CityWorks-derived heights out of production geometry until a defensible reference is established.

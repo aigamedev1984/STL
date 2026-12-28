@@ -7,5 +7,10 @@
   "sourceAggregateReportSha256": "2907e3a200372e331374081b2b1cf4511e9e5a03ab4d730c95249182b9d229a9",
   "sourceMatchReportSha256": "edb91306cb0e316821bfadeb1d677ba442c89c1732fcf2ba533214be416944f7",
   "overtureRelease": "2026-12-16.0",
-  "boundary": "Aggregate-only; no City feature IDs, addresses, raw records, or source geometries committed."
+  "boundary": "Aggregate-only; no City feature IDs, addresses, raw records, or source geometries committed.",
+  "schemaAuditRunId": 52364487846,
+  "schemaArtifactId": 18079401915,
+  "schemaArtifactZipSha256": "f00299d389099cecebf6f25df05bafec63b8ce3c1166502b0af9ca6844dff29f",
+  "schemaReportSha256": "024927cb0f8b4df9acb0d86f090fe836087b022a19879dc07822d3b2062caa04",
+  "schemaConclusion": "Layer and field metadata provide no units, measurement reference, vertical datum, method, or accuracy."
 }
