@@ -24,4 +24,4 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Optimized research CI: routine checks remain fast; full LAZ header and accuracy inspections run only on explicit source-refresh commits, avoiding repeated downloads and public-service rate limits.
 
 
-- Added an independent 1 m DEM sample cross-check for the 35 NVA checkpoints, comparing nearest-neighbor and bilinear interpolation against surveyed Z values.
+- Added an independent 1 m DEM sample cross-check for the 35 NVA checkpoints. All 35 samples succeeded; nearest-neighbor and bilinear returned identical values, with RMSE 0.04349 m and p95 absolute residual 0.08446 m.
