@@ -10,4 +10,4 @@ See [STATUS.md](STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](D
 
 ## Governance
 
-All implementation work is proposed through stage-specific pull requests. The project owner reviews and merges each stage. See [AGENTS.md](AGENTS.md) for mandatory engineering rules.
+All implementation work is proposed through stage-specific pull requests. The assistant performs technical review, corrections, merging, and deployment. The promoter is not expected to operate GitHub or write code; their role is browser/real-world verification that cannot be performed reliably by the assistant. See [AGENTS.md](AGENTS.md) for mandatory engineering rules.
