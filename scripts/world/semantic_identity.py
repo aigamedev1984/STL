@@ -80,8 +80,13 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
             if old is not None and old!=e["identity_id"]: raise IdentityError(f"previous registry has conflicting source alias: {'|'.join(key)}")
             alias_to_id[key]=e["identity_id"]
     seen={}
+    seen_feature_ids=set()
+    feature_bindings=[]
     for i,f in enumerate(features):
         if not isinstance(f,dict): raise IdentityError(f"features[{i}] must be an object")
+        feature_id=_text(f.get("id"),f"features[{i}].id")
+        if feature_id in seen_feature_ids: raise IdentityError(f"duplicate current feature id: {feature_id}")
+        seen_feature_ids.add(feature_id)
         kind=f.get("kind")
         if kind not in ENTITY_TYPES: raise IdentityError(f"features[{i}].kind is unsupported for persistent identity")
         provenance=f.get("provenance")
@@ -104,6 +109,7 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
             e={"identity_id":iid,"entity_type":kind,"canonical_source":canonical,"source_aliases":[dict(zip(("provider","dataset","source_id"),k)) for k in aliases],"status":"active","successor_identity_ids":[],"created_in":release,"last_seen_in":release}
             entries[iid]=e
         for key in aliases: alias_to_id[key]=iid
+        feature_bindings.append({"feature_id":feature_id,"identity_id":iid})
     result={"type":"STLWorldIdentityRegistry","schema_version":SCHEMA_VERSION,"registry_id":REGISTRY_ID,"release_id":release,"identity_policy":{"identity_namespace":str(IDENTITY_NAMESPACE),"stable_key":"entity_type + canonical_source(provider,dataset,source_id)","geometry_independent":True,"source_id_changes":"preserve only through an explicitly recorded source alias or reviewed migration","missing_from_partial_refresh":"retain existing identity; never auto-retire","merge_split":"requires explicit reviewed successor mapping"},"entries":sorted(entries.values(),key=lambda e:e["identity_id"]),"feature_bindings":sorted(feature_bindings,key=lambda b:b["feature_id"])}
     validate_identity_registry(result); return result
 def main()->int:
