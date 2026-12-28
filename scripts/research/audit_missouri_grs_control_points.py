@@ -13,6 +13,7 @@ import json
 import math
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -211,7 +212,7 @@ def fetch_ngs_radial_records(
     return records
 
 
-def _download_bytes(url: str, timeout: float = 30.0, max_bytes: int = 10_000_000) -> tuple[bytes, str]:
+def _download_bytes(url: str, timeout: float = 15.0, max_bytes: int = 10_000_000) -> tuple[bytes, str]:
     request = Request(
         url,
         headers={
@@ -263,15 +264,15 @@ def download_station_documents(
         documents.setdefault(url, {"pid": pid, "source": "noaa_ngs"})
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    results: list[dict[str, Any]] = []
     allowed_hosts = {"agriculture.mo.gov", "www.ngs.noaa.gov", "geodesy.noaa.gov"}
-    for url, metadata in sorted(documents.items()):
+
+    def download_one(item: tuple[str, dict[str, str]]) -> dict[str, Any]:
+        url, metadata = item
         parsed = urlparse(url)
         result = {"url": url, **metadata, "status": "not_downloaded"}
         if parsed.scheme not in ("http", "https") or parsed.hostname not in allowed_hosts:
             result.update({"status": "rejected_url", "error": "Unapproved station document host"})
-            results.append(result)
-            continue
+            return result
         try:
             content, content_type = fetch_bytes(url)
             if content.startswith(b"%PDF-"):
@@ -298,7 +299,13 @@ def download_station_documents(
             )
         except ControlAuditError as exc:
             result.update({"status": "download_failed", "error": str(exc)})
-        results.append(result)
+        return result
+
+    ordered_documents = sorted(documents.items())
+    if not ordered_documents:
+        return []
+    with ThreadPoolExecutor(max_workers=min(6, len(ordered_documents))) as executor:
+        results = list(executor.map(download_one, ordered_documents))
     return results
 
 
