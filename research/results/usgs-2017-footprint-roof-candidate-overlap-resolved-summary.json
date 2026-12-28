@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T12:20:09.761362+00:00",
+  "workflowRunId": 52291011691,
+  "sourceCommit": "bc45937672d7ac32e70740b6b43d2e86bac4a64a",
+  "artifactSha256": "290249c1251e241588b9e375b6476c1e41932f95c2004494f460fb0905489527",
+  "resultFile": "usgs-2017-footprint-roof-candidates.json",
+  "provider": "USGS 3DEP 2017 LiDAR and Overture Maps Foundation",
+  "overtureRelease": "2026-12-16.0",
+  "horizontalCRS": "EPSG:6344",
+  "verticalCRS": "EPSG:5703 / NAVD88 height using GEOID12B",
+  "source": {
+    "tileCount": 4,
+    "downloadedBytes": 113815815,
+    "downloadedMiB": 108.543,
+    "tiles": [
+      {"tile":"7433_4277","bytes":43187994,"sha256":"e20f01474993be53753c978798af7af2e120fc7c1f4130f3ed3f07750aeddb3a"},
+      {"tile":"7433_4278","bytes":41096947,"sha256":"5dd182b1845e3ea638bfe829c3f61e2a35c04c24b7d56275e35c2f8a4b0302ed"},
+      {"tile":"7448_4277","bytes":19285469,"sha256":"a8a90ba761b8fa6313385b508ee9b43b898b71d4076aef7d7b7f338c93d5245f"},
+      {"tile":"7448_4278","bytes":10245405,"sha256":"19e56d8c6d68f3090e6981008b438823c897ee10045349fb598cafa6e6e77b88"}
+    ]
+  },
+  "footprints": {
+    "parentFeatureCount":437,
+    "buildingPartFeatureCount":66,
+    "parentFeaturesWithParts":21,
+    "parentFootprintsUsed":385,
+    "buildingPartFootprintsUsed":66,
+    "analysisFootprintCount":451,
+    "invalidGeometryCountBeforeRepair":0,
+    "skippedFootprintCount":31
+  },
+  "groundModel": {
+    "cellSizeMeters":2.0,
+    "gridCellCount":1005156,
+    "validGroundCellCount":506451,
+    "validGroundCellPercent":50.385,
+    "groundPointCountUsed":2286269,
+    "verticalCRS":"EPSG:5703 / NAVD88 height using GEOID12B"
+  },
+  "extraction": {
+    "class1FirstReturnPointCountInAnalysisBounds":4710628,
+    "pointToFootprintMatchCount":1265272,
+    "duplicatePointToFootprintMatches":42289,
+    "pointsMatchingMultipleFootprints":26078,
+    "uniqueCandidatePointsInsideFootprints":1222983,
+    "groundReferencedCandidatePoints":889439,
+    "candidatePointsWithoutGroundReferenceWithinLimit":333544,
+    "groundReferenceCoveragePercent":72.727,
+    "maxGroundDistanceMeters":15.0,
+    "overlapAssignment":"Each point is assigned once to the smallest containing footprint; equal-area ties use stable footprint order."
+  },
+  "heightComparison": {
+    "minimumReferencedPointsPerFootprint":20,
+    "eligibleFootprintCount":167,
+    "p95MinusOvertureHeightMeters":{"count":167,"minimum":-121.716,"median":1.906,"p90":11.815,"p95":15.458,"maximum":95.428},
+    "p95Within5mCount":108,
+    "p95Within5mPercent":64.67,
+    "p95Within10mCount":137,
+    "p95Within10mPercent":82.04,
+    "medianAbsoluteP95DifferenceMeters":3.056,
+    "p90MinusOvertureHeightMeters":{"count":167,"minimum":-121.786,"median":1.357,"p90":10.514,"p95":13.624,"maximum":45.183}
+  },
+  "gatewayArch": {
+    "buildingPartCount":32,
+    "partsWithAtLeast20GroundReferencedReturns":31,
+    "eligiblePartCount":31,
+    "p95Within5mCount":21,
+    "p95Within10mCount":26,
+    "medianP95DifferenceMeters":-1.51,
+    "medianAbsoluteP95DifferenceMeters":2.429,
+    "largeMismatchParts":[
+      {"featureId":"fb9fc1db-df95-3f9d-8a9e-d3a74b282ec9","sourceHeightMeters":122.5,"candidateFirstReturnClass1PointCount":38,"groundReferencedPointCount":38,"heightAboveGroundP95Meters":0.243,"p95MinusSourceHeightMeters":-122.257},
+      {"featureId":"a2e53bc7-64b2-3632-8d3b-dc68842d8293","sourceHeightMeters":122.5,"candidateFirstReturnClass1PointCount":52,"groundReferencedPointCount":52,"heightAboveGroundP95Meters":0.784,"p95MinusSourceHeightMeters":-121.716},
+      {"featureId":"b37e6fa0-bc62-3f3f-8983-01a6a58e4700","sourceHeightMeters":82.5,"candidateFirstReturnClass1PointCount":40,"groundReferencedPointCount":40,"heightAboveGroundP95Meters":0.045,"p95MinusSourceHeightMeters":-82.455},
+      {"featureId":"3dfffb16-d7f9-3774-b44d-e0561ba75bfa","sourceHeightMeters":82.5,"candidateFirstReturnClass1PointCount":32,"groundReferencedPointCount":32,"heightAboveGroundP95Meters":0.077,"p95MinusSourceHeightMeters":-82.423}
+    ],
+    "partsWithoutSufficientSupport":[
+      {"featureId":"0ec9605d-a9d3-3a36-a4f5-03febe470741","sourceHeightMeters":82.5,"candidateFirstReturnClass1PointCount":0,"groundReferencedPointCount":0}
+    ]
+  },
+  "comparisonToInitialUnresolvedRun": {
+    "initialEligibleFootprintCount":168,
+    "initialP95Within5mCount":106,
+    "initialP95MedianDifferenceMeters":2.024,
+    "overlapResolvedEligibleFootprintCount":167,
+    "overlapResolvedP95Within5mCount":108,
+    "overlapResolvedP95MedianDifferenceMeters":1.906,
+    "interpretation":"The overlap correction removed duplicate assignments and slightly improved the comparison distribution, but did not make the class-1 candidate heights production-ready."
+  },
+  "interpretation":[
+    "The overlap-resolved run completed on all four checksum-verified 2017 LAZ tiles. Each LiDAR point is assigned to at most one selected footprint, choosing the smallest containing footprint with deterministic tie-breaking.",
+    "The correction removed 42,289 duplicate point-to-footprint matches; 1,222,983 unique candidate points remained. Of those, 889,439 (72.727%) had a ground reference within 15 m; 333,544 did not.",
+    "Only 167 of 451 analysis footprints had at least 20 ground-referenced candidate returns. Among those, 108/167 (64.67%) had p95 candidate height within 5 m of an explicit Overture height; 137/167 (82.04%) were within 10 m. Overture heights are mixed-source references, not ground truth.",
+    "The median p95 difference is +1.906 m, but the distribution is wide (-121.716 m to +95.428 m), so these candidates are not production-ready building heights.",
+    "For Gateway Arch, 31/32 parts had at least 20 ground-referenced returns; 21/31 were within 5 m and 26/31 within 10 m of Overture part heights. Four parts produced near-ground candidate heights despite 82.5 m or 122.5 m source heights, and one part had no support. This demonstrates that class-1 footprint containment does not reliably identify roof/spire surfaces.",
+    "LAS class 1 is unclassified and can include vegetation or other non-roof points. The ground surface is interpolated from the same LiDAR acquisition and is not independent survey control. No candidate height is approved for production."
+  ]
+}
