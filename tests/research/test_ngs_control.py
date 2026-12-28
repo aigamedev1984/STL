@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.research.query_ngs_control import build_report, datasheet_url, normalize_records, pid_query_url, records_from_payload, select_datasheet_pids
+from scripts.research.query_ngs_control import build_report, datasheet_url, ncat_transform_url, normalize_records, pid_query_url, records_from_payload, select_datasheet_pids
 
 
 class NgsControlInventoryTests(unittest.TestCase):
@@ -32,6 +32,14 @@ class NgsControlInventoryTests(unittest.TestCase):
         self.assertIn("pid=JC0188%2CJC0191", url)
         with self.assertRaises(ValueError):
             pid_query_url([])
+
+    def test_ncat_transform_url_uses_explicit_frames_and_utm_zone(self):
+        url = ncat_transform_url(38.6, -90.2, "NAD 83(1997)")
+        self.assertIn("inDatum=nad83%281997%29", url)
+        self.assertIn("outDatum=nad83%282011%29", url)
+        self.assertIn("utmZone=15", url)
+        with self.assertRaises(ValueError):
+            ncat_transform_url(91.0, -90.2, "NAD 83(1997)")
 
     def test_datasheet_url_uses_encoded_pid_parameter(self):
         self.assertIn("PidBox=JC1598", datasheet_url("jc1598"))
