@@ -131,8 +131,8 @@ export function createBuildingPreview(
         const start = outer[index];
         const end = outer[index + 1];
         outlinePositions.push(
-          finiteCoordinate(start[0], "easting"), baseY + (terrainHeightAt ? terrainHeightAt((start[0] + end[0]) * 0.5, (start[1] + end[1]) * 0.5) : 0) + 0.16, -finiteCoordinate(start[1], "northing"),
-          finiteCoordinate(end[0], "easting"), baseY + (terrainHeightAt ? terrainHeightAt((start[0] + end[0]) * 0.5, (start[1] + end[1]) * 0.5) : 0) + 0.16, -finiteCoordinate(end[1], "northing"),
+          finiteCoordinate(start[0], "easting"), baseY + (terrainHeightAt ? terrainHeightAt(start[0], start[1]) : 0) + 0.16, -finiteCoordinate(start[1], "northing"),
+          finiteCoordinate(end[0], "easting"), baseY + (terrainHeightAt ? terrainHeightAt(end[0], end[1]) : 0) + 0.16, -finiteCoordinate(end[1], "northing"),
         );
       }
       if (validHeight) {
