@@ -96,6 +96,7 @@ def select_tiles_for_controls(vpc_tiles: list[dict], inventory_tiles: list[dict]
                 "expectedBytes": int(inventory["downloadBytes"]),
                 "expectedPointCount": int(inventory["pointCount"]),
                 "expectedSha256": inventory["sha256"],
+                "projectedBbox": list(map(float, vpc_tile["projectedBbox"])),
                 "controlPids": sorted(intersects),
             }
     return list(selected.values()), control_tiles
@@ -272,6 +273,12 @@ def inspect_controls(
                     raise ValueError("Tile {} is not LAS 1.4 point format 6".format(tile["id"]))
                 if int(reader.header.point_count) != tile["expectedPointCount"]:
                     raise ValueError("Tile {} point count differs from the validated inventory".format(tile["id"]))
+                header_bounds = [
+                    float(reader.header.mins[0]), float(reader.header.mins[1]), float(reader.header.mins[2]),
+                    float(reader.header.maxs[0]), float(reader.header.maxs[1]), float(reader.header.maxs[2]),
+                ]
+                if max(abs(actual - expected) for actual, expected in zip(header_bounds, tile["projectedBbox"])) > 0.02:
+                    raise ValueError("Tile {} header bounds differ from VPC by more than 2 cm".format(tile["id"]))
                 header_crs = reader.header.parse_crs()
                 if header_crs is None:
                     raise ValueError("Tile {} has no parseable CRS".format(tile["id"]))
