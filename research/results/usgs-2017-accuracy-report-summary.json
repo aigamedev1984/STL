@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T01:02:45Z",
+  "source": {
+    "provider": "U.S. Geological Survey 3DEP",
+    "project": "MO_Saint_Louis_Lidar_2017_B17",
+    "workunit": "MO_StLouis_2017",
+    "coverage": "St. Louis City and St. Louis County, approximately 626 square miles",
+    "accuracyReport": {
+      "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/metadata/MO__Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/Reports/StLouis-MSD%20LiDAR%20Accuracy%20Report.pdf",
+      "sizeBytes": 1972800,
+      "sha256": "6be23804acba2a3c56404f1011aebc02b2649b20e80f905faf3307465e878352",
+      "pages": 12
+    },
+    "acquisitionProcessingReport": {
+      "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/metadata/MO__Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/Reports/StLouis-MSD%20LiDAR%20Acquisition%20Processing%20Report.pdf",
+      "sizeBytes": 612146,
+      "sha256": "2a0aaff139149ccb2f7d6bd4096213072e34a406f56d03bedbb7e556d2342ea3",
+      "pages": 6
+    }
+  },
+  "acquisition": {
+    "dates": "2017-02-17 through 2017-02-27",
+    "conditions": "Leaf-off, snow-free, water levels below to normal",
+    "averagePointSpacingMeters": 0.699,
+    "returnsPerPulse": "4 + intensity",
+    "averageSwathOverlapPercent": 20,
+    "fieldOfViewDegrees": 45,
+    "scanFrequencyHz": 51.5,
+    "processing": "GPS/IMU differential processing, calibration, cross-strip/block adjustment, then point classification and bare-earth DEM production."
+  },
+  "requirements": {
+    "nvaRmsezMaximumMeters": 0.1,
+    "nvaConfidence95MaximumMeters": 0.196,
+    "vvaPercentile95MaximumMeters": 0.294
+  },
+  "measuredResults": {
+    "swathCalibrationControl": {
+      "count": 20,
+      "rmsezMeters": 0.02,
+      "confidence95Meters": 0.035
+    },
+    "unclassifiedSwathNVA": {
+      "count": 35,
+      "rmsezMeters": 0.033,
+      "confidence95Meters": 0.064
+    },
+    "derivedDEM": {
+      "overall": {
+        "count": 60,
+        "rmsezMeters": 0.04,
+        "confidence95Meters": 0.078,
+        "percentile95Meters": 0.079
+      },
+      "nva": {
+        "count": 35,
+        "rmsezMeters": 0.037,
+        "confidence95Meters": 0.072,
+        "percentile95Meters": 0.079
+      },
+      "vva": {
+        "count": 25,
+        "rmsezMeters": 0.044,
+        "confidence95Meters": 0.086,
+        "percentile95Meters": 0.08
+      }
+    }
+  },
+  "compliance": {
+    "unclassifiedSwathNVA_RMSEz": true,
+    "unclassifiedSwathNVA_Confidence95": true,
+    "derivedDEM_NVA_RMSEz": true,
+    "derivedDEM_NVA_Confidence95": true,
+    "derivedDEM_VVA_Percentile95": true
+  },
+  "checkpointInventory": {
+    "nvaDbfShpRecords": 35,
+    "vvaDbfShpRecords": 25,
+    "calibrationDbfShpRecords": 20,
+    "qcWorkbookRows": 61,
+    "extraQcWorkbookRecord": "Z311",
+    "dbfShpRecordCountsMatch": true,
+    "coordinateReference": "NAD83(2011) / UTM Zone 15N, metres (consistent with EPSG:6344)",
+    "discrepancies": [
+      "Accuracy report narrative mentions 35 NVA control points, while the control accuracy table and calibration DBF/SHP contain 20. The analysed table sample and supplied calibration point files both contain 20.",
+      "QC workbook contains 61 rows: the 35 NVA and 25 VVA checkpoint records plus one additional Z311 row not present in the NVA/VVA DBF/SHP sets."
+    ]
+  },
+  "horizontalAccuracy": {
+    "numericStatisticReported": false,
+    "reportMethod": "Qualitative visual comparison of intensity returns against photo-identifiable surveyed features (examples T101, T111 and T113).",
+    "remainingWork": "Perform independent horizontal/geometric checks; do not infer a numeric horizontal accuracy from this report."
+  },
+  "interpretation": {
+    "scope": "Project-wide 2017 results across St. Louis City and County, not a per-tile or per-building guarantee.",
+    "verticalAccuracy": "All stated NVA/VVA vertical accuracy limits are met by the report's derived DEM QC results.",
+    "noPointCloudDownloaded": true
+  },
+  "provenance": {
+    "workflowRunId": 52199189615,
+    "workflowCommit": "7fd65152fa82cd3f0a86bea5f1a7c7368b8bb5e2",
+    "artifactId": 18011921646,
+    "artifactSha256": "ca493d57b8b96f968bbb2f88833b28a81be6437aec908ff3991979cb4ad2f7bb",
+    "note": "Summary derived from USGS accuracy and acquisition-processing PDFs, plus small QC/checkpoint metadata files. Raw LAZ/LAS point records were not downloaded."
+  }
+}

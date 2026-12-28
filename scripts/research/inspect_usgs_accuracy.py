@@ -353,7 +353,7 @@ def extract_pdf_text(pdf_bytes: bytes) -> dict:
         "available": True,
         "exitCode": process.returncode,
         "characterCount": len(text),
-        "pageCount": len(text.split(chr(12))),
+        "pageCount": sum(1 for page in text.split(chr(12)) if page.strip()),
         "relevantLines": relevant[:200],
         "metricContextSnippets": metric_context_snippets(text),
         "textPreview": text[:6000],
@@ -381,6 +381,110 @@ def inspect_file(prefix: str, name: str, relative_path: str, parser=None, limit:
     return result
 
 
+def section_between(text: str, start_marker: str, end_marker: str) -> str:
+    lower = text.lower()
+    start = lower.find(start_marker.lower())
+    if start < 0:
+        raise ValueError("Accuracy report section not found: {}".format(start_marker))
+    end = lower.find(end_marker.lower(), start + len(start_marker))
+    return text[start : end if end >= 0 else len(text)]
+
+
+def row_values(section: str, label: str) -> list[float]:
+    lines = section.splitlines()
+    for index, line in enumerate(lines):
+        position = line.lower().find(label.lower())
+        if position < 0:
+            continue
+        suffix = line[position + len(label) :]
+        if ")" in suffix:
+            suffix = suffix.rsplit(")", 1)[-1]
+        values = re.findall(r"(?<![A-Za-z])\d+(?:\.\d+)?", suffix)
+        if not values:
+            for following in lines[index + 1 : index + 5]:
+                values = re.findall(r"(?<![A-Za-z])\d+(?:\.\d+)?", following)
+                if values:
+                    break
+        if values:
+            return [float(value) for value in values]
+    raise ValueError("Accuracy table row not found: {}".format(label))
+
+
+def extract_accuracy_metrics(text: str) -> dict:
+    control = section_between(
+        text,
+        "Swath Lidar Control Accuracy Results",
+        "Lidar QC Check",
+    )
+    swath = section_between(
+        text,
+        "Unclassified Swath LAS QC Accuracy Results",
+        "DEM QC Accuracy Results",
+    )
+    dem = section_between(
+        text,
+        "DEM QC Accuracy Results",
+        "Horizontal Check for Ground Point matching Lidar points",
+    )
+
+    control_count = row_values(control, "Count")[0]
+    control_rmse = row_values(control, "RMSEz")[0]
+    control_confidence = row_values(control, "Confidence Level")[0]
+    swath_count = row_values(swath, "Count")[0]
+    swath_rmse = row_values(swath, "RMSEz")[0]
+    swath_confidence = row_values(swath, "Confidence Level")[0]
+    dem_counts = row_values(dem, "Count")
+    dem_rmse = row_values(dem, "RMSEz")
+    dem_confidence = row_values(dem, "Confidence Level")
+    dem_p95 = row_values(dem, "95th Percentile")
+
+    if not all(len(values) == 3 for values in (dem_counts, dem_rmse, dem_confidence, dem_p95)):
+        raise ValueError("The DEM accuracy table did not contain three result columns.")
+
+    dem_labels = ("overall", "nva", "vva")
+    derived_dem = {
+        label: {
+            "count": int(dem_counts[index]),
+            "rmsezMeters": dem_rmse[index],
+            "confidence95Meters": dem_confidence[index],
+            "percentile95Meters": dem_p95[index],
+        }
+        for index, label in enumerate(dem_labels)
+    }
+    specifications = {
+        "nvaRmsezMaximumMeters": 0.10,
+        "nvaConfidence95MaximumMeters": 0.196,
+        "vvaPercentile95MaximumMeters": 0.294,
+    }
+    return {
+        "swathControl": {
+            "count": int(control_count),
+            "rmsezMeters": control_rmse,
+            "confidence95Meters": control_confidence,
+        },
+        "unclassifiedSwathNVA": {
+            "count": int(swath_count),
+            "rmsezMeters": swath_rmse,
+            "confidence95Meters": swath_confidence,
+        },
+        "derivedDEM": derived_dem,
+        "specifications": specifications,
+        "compliance": {
+            "unclassifiedSwathNVA_RMSEz": swath_rmse <= specifications["nvaRmsezMaximumMeters"],
+            "unclassifiedSwathNVA_Confidence95": swath_confidence <= specifications["nvaConfidence95MaximumMeters"],
+            "derivedDEM_NVA_RMSEz": derived_dem["nva"]["rmsezMeters"] <= specifications["nvaRmsezMaximumMeters"],
+            "derivedDEM_NVA_Confidence95": derived_dem["nva"]["confidence95Meters"] <= specifications["nvaConfidence95MaximumMeters"],
+            "derivedDEM_VVA_Percentile95": derived_dem["vva"]["percentile95Meters"] <= specifications["vvaPercentile95MaximumMeters"],
+        },
+        "controlCountNarrativeDiscrepancy": {
+            "narrativeCount": 35 if "35 NVA control points" in text else None,
+            "accuracyTableCount": int(control_count),
+            "calibrationCheckpointDbfCount": 20,
+            "note": "The report narrative mentions 35 NVA control points, while its control-accuracy table and calibration shapefile contain 20. Treat the table/shapefile count as the analysed calibration sample and retain the discrepancy for source review.",
+        },
+    }
+
+
 def create_report(snapshot: dict) -> dict:
     metadata_link = snapshot["source"]["metadataLink"]
     prefix = metadata_prefix(metadata_link)
@@ -398,6 +502,13 @@ def create_report(snapshot: dict) -> dict:
             parser = lambda data: data.decode("utf-8", errors="replace")
         limit = 5_000_000 if name.endswith("Pdf") else 1_000_000
         files[name] = inspect_file(prefix, name, relative_path, parser=parser, limit=limit)
+
+    accuracy_metrics = extract_accuracy_metrics(
+        files["accuracyReportPdf"]["textExtraction"].get("fullText", "")
+    )
+    accuracy_metrics["controlCountNarrativeDiscrepancy"]["calibrationCheckpointDbfCount"] = (
+        files["calibrationControlPointsDbf"]["parsed"]["activeRecordCount"]
+    )
 
     cross_checks = {}
     for label, dbf_name, shp_name, prj_name in (
@@ -424,6 +535,7 @@ def create_report(snapshot: dict) -> dict:
         },
         "method": "Downloaded only project accuracy PDFs, small QC/calibration XLSX files, and DBF/SHP/PRJ checkpoint metadata. No LAS/LAZ point-cloud files were downloaded.",
         "crossChecks": cross_checks,
+        "accuracyMetrics": accuracy_metrics,
         "files": files,
     }
 

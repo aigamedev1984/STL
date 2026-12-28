@@ -12,7 +12,7 @@
 - Stack direction: TypeScript + Vite + Three.js + WebGL 2; Python geospatial data pipeline; glTF/GLB for suitable 3D assets.
 - World scale: 1 unit = 1 metre.
 - Origin: ground-level midpoint between the Gateway Arch legs.
-- USGS WESM, VPC per-tile WKT, and all four original LAS headers confirm EPSG:6344 (NAD83(2011) / UTM zone 15N) and EPSG:5703 (NAVD88 height, GEOID12B). The ImageServer still exposes WKID 26915; treat that as a service-metadata discrepancy, not the source LAS CRS. Remaining checks: project accuracy report, independent control-point accuracy, and valid point returns.
+- USGS WESM, VPC per-tile WKT, and all four original LAS headers confirm EPSG:6344 (NAD83(2011) / UTM zone 15N) and EPSG:5703 (NAVD88 height, GEOID12B). The ImageServer still exposes WKID 26915; treat that as a service-metadata discrepancy, not the source LAS CRS. Remaining checks: numeric horizontal/geometric validation and valid point returns. Vertical accuracy is supported by the official project-wide QC report; its results are not a per-building/per-tile guarantee.
 - Art direction: clean stylized realism.
 - Production hosting: GitHub Pages. Pull-request preview hosting: Cloudflare Pages, subject to confirming free-tier limits and deployment behavior.
 - Data priorities: OpenStreetMap primary for suitable vectors; Overture Maps secondary; USGS 3DEP terrain/elevation/lidar; Saint Louis City and County open data as supplements.
@@ -39,7 +39,8 @@
 ## Stage 1 — Downtown Feasibility Laboratory
 - [x] Query project-specific WESM record for the 2017 work unit: horizontal EPSG:6344, vertical EPSG:5703, GEOID12B, QL2, 1 m DEM GSD.
 - [x] Verify EPSG:6344 and EPSG:5703/GEOID12B in all four original LAS tile headers.
-- [ ] Review the 2017 project accuracy report and independent NVA/VVA check-point data. An automated inspector is added in the current PR; it downloads only the small report, XLSX, DBF, SHP and PRJ metadata files.
+- [x] Review the official 2017 project accuracy report and NVA/VVA checkpoint tables. The derived DEM reports overall RMSEz 0.040 m, NVA RMSEz 0.037 m, VVA RMSEz 0.044 m, and VVA 95th-percentile error 0.080 m; all stated project limits are met.
+- [ ] Resolve remaining horizontal-accuracy limitation: the report provides only visual checks on selected points, not a numeric horizontal accuracy statistic. Perform independent geometric checks against surveyed/authoritative features.
 - [ ] Confirm individual 2017 LAZ tile coverage and availability over the proposed Arch/downtown AOI using tile-level metadata and file inventory.
 - [x] Perform preliminary source-terms review: USGS 3DEP public-domain terms, Overture Buildings ODbL, and City Assessor redistribution restriction identified.
 - [ ] Obtain written permission or exclude City Assessor data and derivatives from public runtime outputs.
@@ -74,7 +75,7 @@
 
 ## Stage 1 tooling
 - The USGS preflight workflow is automated-verified: 7 unit tests passed, the live WESM query returned 3 intersecting index records including the 2017 St. Louis project work unit, and the JSON artifact uploaded successfully.
-- The metadata-resource inventory identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. All four original LAS 1.4 headers then passed: point counts, file sizes, projected bounds, compression, and EPSG:6344 + EPSG:5703 WKT agree with VPC. The complete report is preserved in research/results/usgs-2017-aoi-laz-header-inspections.json. The 2017 Accuracy Report PDF, QC/calibration workbooks, and NVA/VVA checkpoint shapefiles are now being inspected by a separate metadata-only tool. The first run parsed the workbooks and checkpoint tables, but Poppler was not installed so PDF text extraction was unavailable; the current PR installs Poppler in CI and reruns the report.
+- The metadata-resource inventory identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. All four original LAS 1.4 headers then passed: point counts, file sizes, projected bounds, compression, and EPSG:6344 + EPSG:5703 WKT agree with VPC. The complete report is preserved in research/results/usgs-2017-aoi-laz-header-inspections.json. The official 2017 Accuracy Report and Acquisition Processing Report are now text-extracted in CI. The measured DEM results meet the stated vertical-accuracy limits. Checkpoint counts match their DBF/SHP pairs (35 NVA, 25 VVA, 20 calibration); the QC workbook has one extra Z311 row, and the report narrative/table differ on the calibration-control count (35 narrative vs 20 analysed table/DBF). These discrepancies are recorded. Horizontal accuracy is only visually checked in the report, with no numeric statistic.
 
 ## Current blockers / risks
 - WESM and per-tile VPC WKT support EPSG:6344 + EPSG:5703/GEOID12B for the 2017 St. Louis QL2 source. Original LAS/DEM headers and independent control points still must confirm it before transforming or baking data.
