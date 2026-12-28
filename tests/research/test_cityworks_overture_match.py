@@ -34,7 +34,8 @@ class CityWorksOvertureMatchTests(unittest.TestCase):
         overture=[{"geometry":mapping(geo),"properties":{"height_m":30.0}}]
         out=compare_features(city,overture)
         self.assertEqual(out["matching"]["oneToOneMatches"],1)
-        self.assertEqual(out["matching"]["oneToOneCityFeaturesWithHeightCount"],1)\n        self.assertEqual(out["matching"]["oneToOneOvertureFeaturesWithHeightCount"],1)
+        self.assertEqual(out["matching"]["oneToOneCityFeaturesWithHeightCount"],1)
+        self.assertEqual(out["matching"]["oneToOneOvertureFeaturesWithHeightCount"],1)
         self.assertAlmostEqual(out["matching"]["heightScaleRatioCityRawUnitsPerOvertureMetre"]["median"],100/30,places=4)
         self.assertFalse(out["interpretation"]["productionEligible"])
 
