@@ -23,8 +23,8 @@ class RoofExtractionSelectionTests(unittest.TestCase):
             )
         )
         self.assertEqual(assigned_points, [0, 1, 2])
-        # Point 0 has an equal-area tie between indices 0 and 1; index 0 wins.
-        self.assertEqual(assigned_footprints, [0, 2, 1])
+        # Points 0 and 2 have equal-area ties; stable index 0 wins both.
+        self.assertEqual(assigned_footprints, [0, 2, 0])
         self.assertEqual(duplicate_matches, 3)
         self.assertEqual(overlapping_points, 2)
 
