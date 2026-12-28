@@ -41,6 +41,7 @@ on:
       - "research/results/ngs-control-pid-details-summary.json"
       - "research/results/ngs-control-datasheet-summary.json"
       - "research/results/ngs-control-lidar-inspection-summary.json"
+      - "research/results/missouri-2023-2024-imagery-qa-source.json"
       - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
       - "STATUS.md"
   pull_request:
@@ -78,6 +79,7 @@ on:
       - "research/results/ngs-control-pid-details-summary.json"
       - "research/results/ngs-control-datasheet-summary.json"
       - "research/results/ngs-control-lidar-inspection-summary.json"
+      - "research/results/missouri-2023-2024-imagery-qa-source.json"
       - "STATUS.md"
       - "ROADMAP.md"
       - "RESEARCH_AUDIT.md"
@@ -128,6 +130,9 @@ jobs:
 
       - name: Validate committed targeted NGS LiDAR inspection summary JSON
         run: python3 -m json.tool research/results/ngs-control-lidar-inspection-summary.json > /dev/null
+
+      - name: Validate committed MSDIS imagery QA source summary JSON
+        run: python3 -m json.tool research/results/missouri-2023-2024-imagery-qa-source.json > /dev/null
 
       - name: Query lidar work-unit coverage and metadata
         run: |

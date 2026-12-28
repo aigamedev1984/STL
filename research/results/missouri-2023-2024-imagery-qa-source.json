@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "provider": "Missouri Spatial Data Information Service (MSDIS)",
+    "collection": "Missouri Statewide Aerial Imagery Collection",
+    "product": "Missouri 6-inch Statewide 2023/2024 leaf-off aerial imagery",
+    "northernAreaAcquisitionYear": 2023,
+    "groundSampleDistanceMeters": 0.15,
+    "pixelSizeMeters": {
+      "x": 0.15,
+      "y": 0.15
+    },
+    "dynamicImageService": "https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer",
+    "cachedImageService": "https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer",
+    "spatialReference": "EPSG:26915 (NAD83 / UTM zone 15N)",
+    "publishedLicense": "CC BY 4.0",
+    "licenseEvidence": "AWS Registry of Open Data entry for the MSDIS Missouri Statewide Aerial Imagery Collection states CC BY 4.0.",
+    "sourceCitation": "Missouri Statewide Aerial Imagery Collection, accessed 2026-12-28, https://registry.opendata.aws/mo-gis-imagery/"
+  },
+  "coverage": {
+    "projectArea": "Gateway Arch / downtown St. Louis AOI",
+    "flightYear": null,
+    "basis": "MSDIS describes the northern half of Missouri as a 2023 acquisition and southern half as 2024, but the archive's 2024 directory includes StLouisCity products. The service-level description is not sufficient to resolve the AOI-specific acquisition year; county-specific metadata must be checked.",
+    "cityOrtho2024Service": "https://maps7.stlouis-mo.gov/arcgis/rest/services/ORTHOS/STL_ORTHO2024/MapServer",
+    "cityOrtho2024Disposition": "Not selected as a source because its ArcGIS item metadata has blank accessInformation and licenseInfo fields; require explicit terms before reuse.",
+    "flightYearStatus": "Unconfirmed at AOI/county level. The service describes northern Missouri as a 2023 acquisition, but the archive's 2024 collection directory also lists StLouisCity imagery and a statewide metadata archive; inspect county-specific flight/metadata before assigning an acquisition year to the downtown AOI.",
+    "metadataArchive": "https://msdis-archive.missouri.edu/archive/Missouri_Imagery/Statewide2024/2024_MO_Orthoimagery_Metadata.zip",
+    "metadataArchiveBytes": 130758820,
+    "stLouisCityUtmArchiveBytes": 2655092519,
+    "archiveEvidence": "The MSDIS Statewide2024 archive directory lists StLouisCity_UTM.zip and a 2024_MO_Orthoimagery_Metadata.zip. This creates an acquisition-year ambiguity for the exact downtown AOI that must be resolved from county-specific metadata."
+  },
+  "technicalAssessment": {
+    "usefulFor": [
+      "Independent visual cross-check of OSM/Overture building footprint placement against visible roof and ground-level edges where distinguishable.",
+      "Detecting gross horizontal offsets, omissions, duplicated footprints, and major shape mismatches.",
+      "Identifying candidate stable visual features for subsequent survey-control research."
+    ],
+    "notSuitableFor": [
+      "Treating imagery pixel size as positional accuracy.",
+      "Claiming survey-grade horizontal accuracy without the flight's actual positional accuracy report and independent checkpoints.",
+      "Directly validating roof heights or 3D building shape from a 2D orthophoto.",
+      "Assuming EPSG:26915 coordinates are interchangeable with project EPSG:6344."
+    ],
+    "requiredCoordinateOperation": "Transform imagery/map request coordinates from project EPSG:6344 to source EPSG:26915 using a documented authoritative operation; preserve the operation and any grid dependencies.",
+    "preferredService": "Dynamic ImageServer for full-resolution AOI export; cached service is optimized for map browsing and its highest advertised level is approximately 0.298 m/pixel, coarser than the source 0.15 m pixel size.",
+    "redistribution": "CC BY 4.0 permits reuse with attribution. Retain the MSDIS collection citation and license attribution if imagery-derived QA outputs or imagery itself are redistributed; avoid publishing source imagery crops until their exact terms and technical service conditions are reconfirmed.",
+    "localTransformProbe": {
+      "environment": "Python pyproj 3.7.2",
+      "sourceCRS": "EPSG:6344",
+      "targetCRS": "EPSG:26915",
+      "bestAvailable": false,
+      "unavailableGrid": "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+      "gridUrl": "https://cdn.proj.org/us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+      "remainingAvailableOperationAccuracyMeters": 1,
+      "decision": "Do not use the locally available 1 m or ballpark fallback for this QA comparison. Obtain the authoritative NADCON5 grid or use the official NOAA NGS NCAT transformation service, record its local error estimate, and verify the resulting EPSG:26915 coordinates before export."
+    }
+  },
+  "limitations": [
+    "The 0.15 m value is ground sample distance/pixel size, not a horizontal accuracy statistic.",
+    "The inspected ImageServer metadata does not expose a project-specific horizontal RMSE or independent checkpoint report.",
+    "Orthophoto roof edges can be displaced by building height and camera geometry; compare ground-level edges or suitable low-relief features where possible.",
+    "The source is temporally later than the 2017 LiDAR and OSM/Overture release; construction/change between acquisition dates can explain differences.",
+    "No imagery has yet been downloaded, measured, or compared to the AOI footprints in this discovery step.",
+    "The exact flight/acquisition year for St. Louis City has not been verified from county-specific metadata; do not assume 2023 solely from the statewide northern/southern summary.",
+    "The local PROJ environment reports no best available operation for EPSG:6344 to EPSG:26915 because a NADCON5 grid is missing; its remaining available operation is 1 m accuracy and is not accepted for this comparison."
+  ],
+  "decision": "Approve as a candidate for controlled internal visual/geometric QA after an AOI export, verified NADCON5/NCAT coordinate transformation, and county-specific acquisition/accuracy metadata review. Do not treat it as an independent numeric horizontal control or as a source of 3D heights."
+}
