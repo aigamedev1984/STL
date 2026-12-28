@@ -3,6 +3,7 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Added a research-only floor-count calibration audit to test whether OSM-only paired height/floor records can support cautious low-confidence estimates for floor-only features; the Gateway Arch, mixed-source records, and parents replaced by parts are excluded. Results are not production height truth.
 - Merged PR #131: added deterministic byte-budgeted resource-cache planning with pinned resources, request priority, LRU retention, and in-flight reservations.
 - Merged PR #132: added bounded resource-request scheduling, obsolete-request cancellation planning, capped exponential retry backoff, and exact-identity stale-response rejection.
 - Merged PR #133: upgraded tile payloads to v1.2 and emitted independently checksummed per-tile/per-LOD geometry resources; validation reconstructs source-derived partitions at every LOD.

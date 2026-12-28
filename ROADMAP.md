@@ -83,3 +83,7 @@ Ring boundaries must be explicit, documented polygons. Do not begin a new ring u
 - **Promoter-verified:** the project owner tested the deployed result and confirmed it.
 - **Unverified:** not tested or evidence insufficient.
 Never report an unverified item as complete.
+
+
+### Floor-count calibration feasibility audit
+The pinned AOI has 63.6% explicit parent floor-count coverage versus 32.0% explicit parent height coverage. A standard-library audit now evaluates paired OSM-only height/floor records after parent/part replacement and Gateway Arch exclusion. It reports robust overall/subtype ratios and leave-one-out internal consistency, and can emit low-confidence candidates for floor-only records. This is not an accepted height source: OSM/Overture lineage is not independent, height semantics are not fully resolved, and the p10–p90 ratio range is not a full prediction interval. The audit runs only with the explicit pinned Overture refresh workflow.
