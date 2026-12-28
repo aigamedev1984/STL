@@ -134,3 +134,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** define a renderer- and payload-format-neutral tile manifest on a global EPSG:6344 metre grid. Use half-open tile bounds and floor-based indices; each stable feature ID has exactly one owner derived from a versioned representative-point anchor. Preserve cross-tile fragments as non-owning references. Bind every manifest to a pinned source snapshot and canonical feature-ID-set hash.  
 **Rationale:** deterministic ownership prevents duplicate/missing features at tile seams and supports repeatable builds without selecting a renderer or payload format.  
 **Status:** manifest validator and tests added; grid tile size, hierarchy, payload format, and runtime streaming remain open.
+
+
+### T-013 — Geometry transformation and origin metadata
+**Decision:** extend the pyproj preprocessing boundary to vector-transform supported 3D geometry collections while preserving nesting and metadata. A resolved dataset origin must explicitly declare EPSG:6344 horizontal CRS, vertical CRS identifier, finite coordinates, and evidence; validate these requirements in both schema and transformation code.  
+**Rationale:** coordinate conversion must operate consistently over complete features, not only isolated points, and the origin's vertical reference must be explicit before any height offset.  
+**Status:** implementation and regression tests added; vertical datum conversion and geometry topology repair remain separate gated work.

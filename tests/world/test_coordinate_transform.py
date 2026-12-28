@@ -13,6 +13,7 @@ from scripts.world.coordinate_transform import (
     build_transform,
     origin_from_dataset,
     transform_to_local,
+    transform_geometry,
 )
 
 
@@ -84,6 +85,35 @@ class CoordinateTransformTests(unittest.TestCase):
         with self.assertRaisesRegex(CoordinateTransformError, "must match"):
             transform_to_local(743100, 4276100, 132.5, source_crs="EPSG:6344",
                                source_vertical_crs="EPSG:4979", origin=self.origin)
+
+    def test_programmatic_origin_requires_evidence_and_finite_values(self):
+        invalid = LocalOrigin(743000.0, 4276000.0, 130.0, "EPSG:6344", "EPSG:5703", ())
+        with self.assertRaisesRegex(CoordinateTransformError, "evidence"):
+            transform_to_local(743100, 4276100, 132.5, source_crs="EPSG:6344", source_vertical_crs="EPSG:5703", origin=invalid)
+        invalid = LocalOrigin(float("nan"), 4276000.0, 130.0, "EPSG:6344", "EPSG:5703", ("survey:record",))
+        with self.assertRaisesRegex(CoordinateTransformError, "finite"):
+            transform_to_local(743100, 4276100, 132.5, source_crs="EPSG:6344", source_vertical_crs="EPSG:5703", origin=invalid)
+
+    def test_transforms_nested_polygon_coordinates_and_preserves_shape(self):
+        geometry = {"type": "Polygon", "coordinates": [[[743100, 4276100, 132.5], [743110, 4276100, 132.5], [743110, 4276110, 133.0], [743100, 4276100, 132.5]]], "stl:meta": "preserved"}
+        result, report = transform_geometry(geometry, source_crs="EPSG:6344", source_vertical_crs="EPSG:5703", origin=self.origin)
+        self.assertEqual(result["stl:meta"], "preserved")
+        self.assertEqual(result["type"], "Polygon")
+        self.assertEqual(result["coordinates"][0][0], [100.0, 100.0, 2.5])
+        self.assertEqual(result["coordinates"][0][-1], result["coordinates"][0][0])
+        self.assertEqual(report.target_crs, "EPSG:6344")
+
+    def test_transforms_multipolygon_and_line_nesting(self):
+        geometry = {"type": "MultiPolygon", "coordinates": [[[[743100, 4276100, 130], [743101, 4276100, 130], [743101, 4276101, 130], [743100, 4276100, 130]]]]}
+        result, _ = transform_geometry(geometry, source_crs="EPSG:6344", source_vertical_crs="EPSG:5703", origin=self.origin)
+        self.assertEqual(result["coordinates"][0][0][0], [100.0, 100.0, 0.0])
+        line = {"type": "MultiLineString", "coordinates": [[[743100, 4276100, 130], [743101, 4276101, 131]]]}
+        line_result, _ = transform_geometry(line, source_crs="EPSG:6344", source_vertical_crs="EPSG:5703", origin=self.origin)
+        self.assertEqual(line_result["coordinates"][0][1], [101.0, 101.0, 1.0])
+
+    def test_rejects_malformed_geometry_position(self):
+        with self.assertRaisesRegex(CoordinateTransformError, "3D"):
+            transform_geometry({"type": "Point", "coordinates": [743100, 4276100]}, source_crs="EPSG:6344", source_vertical_crs="EPSG:5703", origin=self.origin)
 
     def test_non_finite_input_is_rejected(self):
         with self.assertRaisesRegex(CoordinateTransformError, "finite"):

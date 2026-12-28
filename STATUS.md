@@ -161,3 +161,10 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Require one owner per stable feature ID, a versioned representative-point anchor, exact tile membership, and source-snapshot feature-ID-set hash.
 - [x] Validate tile IDs/bounds, payload path safety, SHA-256 metadata, duplicate/missing ownership, and optional on-disk payload checksums.
 - **Limit:** tile size, hierarchy, payload format, geometry clipping, and runtime streaming are not selected or implemented. This contract does not create city geometry.
+
+
+## Geometry transformation contract extension (2026-12-28)
+- [x] Add vectorized transformation for 3D Point, MultiPoint, LineString, MultiLineString, Polygon, and MultiPolygon coordinates, preserving nesting and feature metadata.
+- [x] Validate programmatically supplied origin objects, including evidence and finite coordinates.
+- [x] Require resolved world-dataset origins to declare EPSG:6344 horizontal CRS and explicit vertical CRS; add schema tests.
+- **Limit:** no vertical datum conversion, topology repair, source-accuracy assertion, or production origin selection.

@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Evidence-gated source CRS to STL local-coordinate transformation.
-
-This module is preprocessing-only. It deliberately does not implement vertical
-datum conversion: source and origin vertical CRS identifiers must match.
-"""
+"""Evidence-gated source CRS to STL local-coordinate transformation."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +12,7 @@ import pyproj
 from pyproj import CRS, Transformer
 
 PROJECT_CRS = "EPSG:6344"
-AXIS_ORDER = ("east", "north", "up")
+GEOMETRY_DEPTHS = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
 
 
 class CoordinateTransformError(ValueError):
@@ -51,6 +47,20 @@ def _finite(value: Any, label: str) -> float:
     return float(value)
 
 
+def _validate_origin(origin: LocalOrigin) -> None:
+    if not isinstance(origin, LocalOrigin):
+        raise CoordinateTransformError("an evidence-backed LocalOrigin is required")
+    if origin.horizontal_crs != PROJECT_CRS:
+        raise CoordinateTransformError("origin horizontal CRS must be EPSG:6344")
+    _finite(origin.easting_m, "origin easting")
+    _finite(origin.northing_m, "origin northing")
+    _finite(origin.elevation_m, "origin elevation")
+    if not isinstance(origin.vertical_crs, str) or not origin.vertical_crs.strip():
+        raise CoordinateTransformError("origin vertical_crs is required")
+    if not isinstance(origin.evidence, tuple) or not origin.evidence or not all(isinstance(v, str) and v.strip() for v in origin.evidence):
+        raise CoordinateTransformError("origin requires non-empty evidence references")
+
+
 def origin_from_dataset(dataset: dict[str, Any]) -> LocalOrigin:
     origin = dataset.get("local_origin")
     if not isinstance(origin, dict) or origin.get("status") != "resolved":
@@ -68,14 +78,11 @@ def origin_from_dataset(dataset: dict[str, Any]) -> LocalOrigin:
     vertical_crs = origin.get("vertical_crs")
     if not isinstance(vertical_crs, str) or not vertical_crs.strip():
         raise CoordinateTransformError("resolved origin requires an explicit vertical_crs identifier")
-    return LocalOrigin(
-        _finite(xy[0], "origin easting"),
-        _finite(xy[1], "origin northing"),
-        _finite(origin.get("elevation_m"), "origin elevation"),
-        PROJECT_CRS,
-        vertical_crs,
-        tuple(evidence),
-    )
+    result = LocalOrigin(_finite(xy[0], "origin easting"), _finite(xy[1], "origin northing"),
+                         _finite(origin.get("elevation_m"), "origin elevation"), PROJECT_CRS,
+                         vertical_crs, tuple(evidence))
+    _validate_origin(result)
+    return result
 
 
 def build_transform(source_crs: str) -> tuple[Transformer, CRS]:
@@ -86,9 +93,7 @@ def build_transform(source_crs: str) -> tuple[Transformer, CRS]:
         target = CRS.from_user_input(PROJECT_CRS)
         if not target.is_projected or not target.axis_info or any(axis.unit_name.lower() != "metre" for axis in target.axis_info[:2]):
             raise CoordinateTransformError("project CRS must be projected with metre axes")
-        transformer = Transformer.from_crs(
-            source, target, always_xy=True, allow_ballpark=False, only_best=True
-        )
+        transformer = Transformer.from_crs(source, target, always_xy=True, allow_ballpark=False, only_best=True)
     except CoordinateTransformError:
         raise
     except Exception as exc:
@@ -98,49 +103,96 @@ def build_transform(source_crs: str) -> tuple[Transformer, CRS]:
     return transformer, source
 
 
-def transform_to_local(
-    x: float,
-    y: float,
-    z: float,
-    *,
-    source_crs: str,
-    source_vertical_crs: str,
-    origin: LocalOrigin,
-) -> tuple[tuple[float, float, float], TransformReport]:
-    """Transform x/y to EPSG:6344, then subtract an evidence-backed local origin.
-
-    Geographic source coordinates are always supplied as longitude, latitude.
-    z and origin elevation are not converted; their vertical CRS identifiers
-    must match exactly.
-    """
-    if not isinstance(origin, LocalOrigin):
-        raise CoordinateTransformError("an evidence-backed LocalOrigin is required")
-    if origin.horizontal_crs != PROJECT_CRS:
-        raise CoordinateTransformError("origin horizontal CRS must be EPSG:6344")
+def _check_vertical(source_vertical_crs: str, origin: LocalOrigin) -> None:
     if not isinstance(source_vertical_crs, str) or source_vertical_crs != origin.vertical_crs:
         raise CoordinateTransformError("source and origin vertical CRS must match; vertical conversion is not implemented")
-    x_value, y_value, z_value = (_finite(x, "x"), _finite(y, "y"), _finite(z, "z"))
+
+
+def _report(transformer: Transformer, source: CRS) -> TransformReport:
+    accuracy = transformer.accuracy
+    return TransformReport(
+        source_crs=source.to_string(), target_crs=PROJECT_CRS,
+        axis_policy="always_xy: geographic inputs are longitude, latitude; projected inputs follow easting, northing",
+        operation=transformer.description,
+        operation_accuracy_m=None if accuracy is None or accuracy < 0 else float(accuracy),
+        pyproj_version=pyproj.__version__, proj_version=pyproj.proj_version_str,
+        vertical_operation="none; exact source/origin vertical CRS match required",
+    )
+
+
+def transform_to_local(
+    x: float, y: float, z: float, *, source_crs: str, source_vertical_crs: str, origin: LocalOrigin
+) -> tuple[tuple[float, float, float], TransformReport]:
+    """Transform one x/y/z position; z is only offset, never vertically transformed."""
+    _validate_origin(origin)
+    _check_vertical(source_vertical_crs, origin)
+    x_value, y_value, z_value = _finite(x, "x"), _finite(y, "y"), _finite(z, "z")
     transformer, source = build_transform(source_crs)
     try:
         east, north = transformer.transform(x_value, y_value, errcheck=True)
     except Exception as exc:
         raise CoordinateTransformError(f"horizontal coordinate transformation failed: {exc}") from exc
     east, north = _finite(east, "transformed easting"), _finite(north, "transformed northing")
-    local = (east - origin.easting_m, north - origin.northing_m, z_value - origin.elevation_m)
+    local = (east-origin.easting_m, north-origin.northing_m, z_value-origin.elevation_m)
     if not all(math.isfinite(value) for value in local):
         raise CoordinateTransformError("local coordinate result is non-finite")
-    accuracy = transformer.accuracy
-    report = TransformReport(
-        source_crs=source.to_string(),
-        target_crs=PROJECT_CRS,
-        axis_policy="always_xy: geographic inputs are longitude, latitude; projected inputs follow easting, northing",
-        operation=transformer.description,
-        operation_accuracy_m=None if accuracy is None or accuracy < 0 else float(accuracy),
-        pyproj_version=pyproj.__version__,
-        proj_version=pyproj.proj_version_str,
-        vertical_operation="none; exact source/origin vertical CRS match required",
-    )
-    return local, report
+    return local, _report(transformer, source)
+
+
+def _flatten_positions(coords: Any, depth: int, output: list[tuple[float, float, float]], label: str) -> None:
+    if depth == 0:
+        if not isinstance(coords, (list, tuple)) or len(coords) != 3:
+            raise CoordinateTransformError(f"{label} must be a 3D [x, y, z] position")
+        output.append((_finite(coords[0], f"{label}.x"), _finite(coords[1], f"{label}.y"), _finite(coords[2], f"{label}.z")))
+        return
+    if not isinstance(coords, list) or not coords:
+        raise CoordinateTransformError(f"{label} must be a non-empty coordinate array")
+    for index, child in enumerate(coords):
+        _flatten_positions(child, depth-1, output, f"{label}[{index}]")
+
+
+def _rebuild_positions(coords: Any, depth: int, values: Any, cursor: list[int]) -> Any:
+    if depth == 0:
+        value = values[cursor[0]]
+        cursor[0] += 1
+        return [float(value[0]), float(value[1]), float(value[2])]
+    return [_rebuild_positions(child, depth-1, values, cursor) for child in coords]
+
+
+def transform_geometry(
+    geometry: dict[str, Any], *, source_crs: str, source_vertical_crs: str, origin: LocalOrigin
+) -> tuple[dict[str, Any], TransformReport]:
+    """Vector-transform a GeoJSON-shaped 3D geometry into local [east,north,up] metres.
+
+    The original geometry nesting and non-coordinate metadata are preserved. Vertical
+    values are offset only after exact vertical CRS equality; no geoid operation occurs.
+    """
+    _validate_origin(origin)
+    _check_vertical(source_vertical_crs, origin)
+    if not isinstance(geometry, dict) or geometry.get("type") not in GEOMETRY_DEPTHS:
+        raise CoordinateTransformError("geometry type is unsupported")
+    depth = GEOMETRY_DEPTHS[geometry["type"]]
+    positions: list[tuple[float, float, float]] = []
+    _flatten_positions(geometry.get("coordinates"), depth, positions, "geometry.coordinates")
+    transformer, source = build_transform(source_crs)
+    try:
+        east_values, north_values = transformer.transform(
+            [position[0] for position in positions],
+            [position[1] for position in positions],
+            errcheck=True,
+        )
+    except Exception as exc:
+        raise CoordinateTransformError(f"geometry horizontal transformation failed: {exc}") from exc
+    converted = []
+    for index, position in enumerate(positions):
+        east = _finite(east_values[index], f"transformed[{index}].easting")
+        north = _finite(north_values[index], f"transformed[{index}].northing")
+        converted.append((east-origin.easting_m, north-origin.northing_m, position[2]-origin.elevation_m))
+    if not all(math.isfinite(axis) for position in converted for axis in position):
+        raise CoordinateTransformError("transformed geometry contains non-finite local coordinates")
+    result = dict(geometry)
+    result["coordinates"] = _rebuild_positions(geometry["coordinates"], depth, converted, [0])
+    return result, _report(transformer, source)
 
 
 def main() -> int:

@@ -53,6 +53,8 @@ class WorldDatasetValidationTests(unittest.TestCase):
             "status": "resolved",
             "projected_easting_northing_m": [743000.0, 4276000.0],
             "elevation_m": 125.0,
+            "horizontal_crs": "EPSG:6344",
+            "vertical_crs": "EPSG:5703",
             "evidence": ["survey-report:arch-origin"],
         })
         self.assertEqual(validate_dataset(data)["feature_count"], 1)
