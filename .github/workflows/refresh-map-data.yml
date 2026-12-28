@@ -69,7 +69,16 @@ jobs:
       - name: Build local-metre road layer
         run: python scripts/world/build_preview_roads.py --input artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json --output artifacts/map-build/roads-preview.json
       - name: Generate persistent gameplay identities for local features
-        run: python scripts/world/build_preview_identity_registry.py --build-dir artifacts/map-build --previous public/data/world-identities.json --output artifacts/map-build/world-identities.json --release-id "$OVERTURE_RELEASE"
+        shell: bash
+        run: |
+          PREVIOUS_IDENTITY=""
+          if [ -f public/data/map-manifest.json ]; then
+            PREVIOUS_FILE="$(python -c 'import json; m=json.load(open("public/data/map-manifest.json")); print(m.get("assets",{}).get("identities",{}).get("file",""))')"
+            if [ -n "$PREVIOUS_FILE" ] && [ -f "public/data/$PREVIOUS_FILE" ]; then
+              PREVIOUS_IDENTITY="--previous public/data/$PREVIOUS_FILE"
+            fi
+          fi
+          python scripts/world/build_preview_identity_registry.py --build-dir artifacts/map-build $PREVIOUS_IDENTITY --output artifacts/map-build/world-identities.json --release-id "$OVERTURE_RELEASE"
       - name: Acquire and build bounded 2017 bare-earth terrain
         run: python scripts/world/build_preview_terrain.py --aoi research/aois/arch-downtown-preflight.geojson --width 512 --height 544 --header-output artifacts/map-build/terrain-preview.json --data-output artifacts/map-build/terrain-preview.bin.gz
       - name: Package immutable local map assets

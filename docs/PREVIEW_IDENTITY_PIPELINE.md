@@ -8,4 +8,4 @@ Run during map refresh:
 
     python scripts/world/build_preview_identity_registry.py --build-dir artifacts/map-build --previous public/data/world-identities.json --output artifacts/map-build/world-identities.json --release-id 2026-12-16.0
 
-The generated registry is then packaged and checksum-validated alongside the local building, road, and terrain assets. Registry schema 1.1.0 retains license metadata on every source alias.
+The generated registry is then gzip-compressed deterministically, packaged as a content-addressed local asset, and checksum-validated alongside the building, road, and terrain assets. On subsequent refreshes, the previous registry is read from the identity asset named by the currently committed map manifest; no duplicate uncompressed registry copy is kept. Registry schema 1.1.0 retains license metadata on every source alias.

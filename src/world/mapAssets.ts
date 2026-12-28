@@ -1,7 +1,7 @@
 import type { PreviewBuildingLayer } from "./buildingPreview";
 import type { PreviewRoadLayer } from "./roadPreview";
 import type { PreviewTerrainHeader } from "./terrainPreview";
-export interface MapAssetDescriptor { file:string; sha256:string; bytes:number; schema_version:string; media_type:string; }
+export interface MapAssetDescriptor { file:string; sha256:string; bytes:number; schema_version:string; media_type:string; compression?:"gzip"; uncompressed_bytes?:number; uncompressed_sha256?:string; }
 export interface WorldIdentityRegistry { type:"STLWorldIdentityRegistry"; schema_version:"1.1.0"; registry_id:string; release_id:string; entries:Array<{identity_id:string;entity_type:string;status:string;canonical_source:Record<string,string>;source_aliases:Array<Record<string,string>>}>; feature_bindings:Array<{feature_id:string;identity_id:string}>; }
 export interface MapAssetManifest { type:"STLMapAssetManifest"; schema_version:"1.0.0"; dataset:string; source_snapshots:Record<string,unknown>; assets:{buildings:MapAssetDescriptor;roads:MapAssetDescriptor;terrain_header:MapAssetDescriptor;terrain_data:MapAssetDescriptor;identities?:MapAssetDescriptor}; summary:Record<string,number>; }
 export interface LocalMapAssets { manifest:MapAssetManifest; buildings:PreviewBuildingLayer; roads:PreviewRoadLayer; terrainHeader:PreviewTerrainHeader; terrainElevations:Float32Array; identityRegistry?:WorldIdentityRegistry; }
@@ -26,7 +26,14 @@ export async function loadLocalMapAssets():Promise<LocalMapAssets> {
  if(manifest.type!=="STLMapAssetManifest"||manifest.schema_version!=="1.0.0"||!manifest.assets) throw new Error("Unsupported local STL map manifest.");
  const [bb,rb,hb,compressed]=await Promise.all([fetchVerified(manifest.assets.buildings,"buildings"),fetchVerified(manifest.assets.roads,"roads"),fetchVerified(manifest.assets.terrain_header,"terrain header"),fetchVerified(manifest.assets.terrain_data,"terrain data")]);
  const ib=manifest.assets.identities?await fetchVerified(manifest.assets.identities,"persistent identities"):undefined;
- const identityRegistry=ib?parseJson<WorldIdentityRegistry>(ib,"persistent identity registry"):undefined;
+ let identityRaw=ib;
+ if(ib&&manifest.assets.identities.compression==="gzip"){
+  const buffer=ib.buffer.slice(ib.byteOffset,ib.byteOffset+ib.byteLength) as ArrayBuffer;
+  const raw=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  identityRaw=new Uint8Array(raw);
+  if(identityRaw.byteLength!==manifest.assets.identities.uncompressed_bytes||await sha256(identityRaw)!==manifest.assets.identities.uncompressed_sha256) throw new Error("Persistent identity registry decompression integrity check failed.");
+ }
+ const identityRegistry=identityRaw?parseJson<WorldIdentityRegistry>(identityRaw,"persistent identity registry"):undefined;
  if(identityRegistry&&(identityRegistry.type!=="STLWorldIdentityRegistry"||identityRegistry.schema_version!=="1.1.0"||identityRegistry.release_id!==String((manifest.source_snapshots.buildings as {release?:string}).release||""))) throw new Error("Unsupported or mismatched local identity registry.");
  const buildings=parseJson<PreviewBuildingLayer>(bb,"building layer");
  const roads=parseJson<PreviewRoadLayer>(rb,"road layer");
