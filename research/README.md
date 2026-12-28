@@ -24,15 +24,15 @@ The script at scripts/research/inspect_usgs_lidar_resources.py reads the preflig
 
     python3 scripts/research/inspect_usgs_lidar_resources.py
 
-It writes artifacts/usgs-lidar-resource-inventory.json. The live VPC inventory identified four AOI-intersecting tiles, including the Arch tile 7448_4278; all four LAZ links returned HTTP 200. Both source reports are uploaded together as a 30-day GitHub Actions artifact.
+It writes artifacts/usgs-lidar-resource-inventory.json when explicitly refreshed. The committed snapshot records four AOI-intersecting tiles, including the Arch tile 7448_4278; all four LAZ links returned HTTP 200. The normal CI workflow does not re-query the VPC catalog on every push.
 
 ## Original LAZ header inspection
 
-The script at scripts/research/inspect_laz_header.py selects the LAZ tile containing the provisional Arch reference coordinate and reads the LAS public header plus any required EVLR metadata using HTTP byte ranges. It checks LAS signature/version, compression, point count, WKT EPSG codes, and coordinate bounds against the VPC metadata. It does not download or decompress point records. Run it after the resource inventory:
+The script at scripts/research/inspect_laz_header.py selects the LAZ tile containing the provisional Arch reference coordinate from the committed VPC snapshot and reads the LAS public header plus any required EVLR metadata using HTTP byte ranges. It checks LAS signature/version, compression, point count, WKT EPSG codes, and coordinate bounds against the VPC metadata. It does not download or decompress point records. Run it against the versioned snapshot:
 
-    python3 scripts/research/inspect_laz_header.py
+    python3 scripts/research/inspect_laz_header.py --input research/results/usgs-2017-arch-aoi-vpc-inventory.json
 
-It writes artifacts/usgs-lidar-header-inspection.json.
+It writes artifacts/usgs-lidar-header-inspection.json. The main-branch GitHub Actions workflow runs this check against the versioned snapshot and uploads the report with the WESM query output.
 
 ## Important interpretation limits
 
