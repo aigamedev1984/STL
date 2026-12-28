@@ -4,12 +4,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image, ImageDraw
-from shapely.geometry import box
+try:
+    from PIL import Image, ImageDraw
+    from shapely.geometry import box
+    from scripts.research import inspect_msdis_footprint_alignment as qa
+    QA_DEPENDENCIES_AVAILABLE = True
+except ImportError:
+    QA_DEPENDENCIES_AVAILABLE = False
 
-from scripts.research import inspect_msdis_footprint_alignment as qa
 
-
+@unittest.skipUnless(QA_DEPENDENCIES_AVAILABLE, "Install requirements-research-imagery.txt for geospatial overlay tests.")
 class MsdisFootprintAlignmentTests(unittest.TestCase):
     def test_world_file_loads_north_up_transform(self):
         with tempfile.TemporaryDirectory() as temp_dir:
