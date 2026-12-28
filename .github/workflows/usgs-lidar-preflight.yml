@@ -186,18 +186,26 @@ jobs:
             --output artifacts/usgs-lidar-preflight.json
 
       - name: Inventory NGS control marks near the Gateway Arch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-ngs-control]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-ngs-control]') || contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]'))
         run: |
           python3 scripts/research/query_ngs_control.py \
             --radius-meters 2500 \
             --output artifacts/ngs-control-arch-area.json
 
       - name: Inventory extended NGS control marks within 5 km
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-ngs-control]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-ngs-control]') || contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]'))
         run: |
           python3 scripts/research/query_ngs_control.py \
             --radius-meters 5000 \
             --output artifacts/ngs-control-5km.json
+
+      - name: Export MSDIS samples around high-accuracy NGS controls
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]')
+        run: |
+          .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/ngs-control-5km-qa/aa8572 --sample-name aa8572 --center-east 743432.012 --center-north 4276546.413 --center-label "NGS AA8572 CSL 12; 95% horizontal network accuracy 1.44 cm; last recovered 2011" --sample-size 256
+          .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/ngs-control-5km-qa/aa8573 --sample-name aa8573 --center-east 741812.875 --center-north 4279306.116 --center-label "NGS AA8573 CSL 13; 95% horizontal network accuracy 1.48 cm; last recovered 2011" --sample-size 256
+          .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/ngs-control-5km-qa/aa8574 --sample-name aa8574 --center-east 743475.428 --center-north 4282185.916 --center-label "NGS AA8574 CSL 14; 95% horizontal network accuracy 1.12 cm; last recovered 2011" --sample-size 256
+          .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/ngs-control-5km-qa/df7917 --sample-name df7917 --center-east 749101.220 --center-north 4279211.585 --center-label "NGS DF7917 MRC 18; 95% horizontal network accuracy 0.91 cm; Illinois cross-river candidate; last recovered 2002" --sample-size 256
 
       - name: Inspect pinned Overture building data in the Arch/downtown AOI
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-msdis-imagery]'))
