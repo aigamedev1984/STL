@@ -28,9 +28,18 @@ def validate(root):
         except OSError as e: raise ValidationError(f"Missing {key} asset: {e}") from e
         if len(data)!=item.get("bytes") or sha(data)!=item.get("sha256"): raise ValidationError(f"{key} checksum/size mismatch")
         payload[key]=data
-    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"]); identities_bytes=gzip.decompress(payload["identities"]) if assets["identities"].get("compression")=="gzip" else payload["identities"]; identities=json.loads(identities_bytes); semantic_bytes=gzip.decompress(payload["semantic_graph"]) if has_semantic_graph and assets["semantic_graph"].get("compression")=="gzip" else payload.get("semantic_graph"); semantic_graph=json.loads(semantic_bytes) if semantic_bytes is not None else None
-        connector_bytes=gzip.decompress(payload["connectors"]) if has_connectors and assets["connectors"].get("compression")=="gzip" else payload.get("connectors"); connectors=json.loads(connector_bytes) if connector_bytes is not None else None
-    except json.JSONDecodeError as e: raise ValidationError(f"Invalid layer JSON: {e}") from e
+    try:
+        b=json.loads(payload["buildings"])
+        r=json.loads(payload["roads"])
+        t=json.loads(payload["terrain_header"])
+        identities_bytes=gzip.decompress(payload["identities"]) if assets["identities"].get("compression")=="gzip" else payload["identities"]
+        identities=json.loads(identities_bytes)
+        semantic_bytes=gzip.decompress(payload["semantic_graph"]) if has_semantic_graph and assets["semantic_graph"].get("compression")=="gzip" else payload.get("semantic_graph")
+        semantic_graph=json.loads(semantic_bytes) if semantic_bytes is not None else None
+        connector_bytes=gzip.decompress(payload["connectors"]) if has_connectors and assets["connectors"].get("compression")=="gzip" else payload.get("connectors")
+        connectors=json.loads(connector_bytes) if connector_bytes is not None else None
+    except (json.JSONDecodeError,gzip.BadGzipFile) as e:
+        raise ValidationError(f"Invalid layer JSON or compressed asset: {e}") from e
     for layer,kind in ((b,"STLPreviewBuildingLayer"),(r,"STLPreviewRoadLayer")):
         if layer.get("type")!=kind or not layer.get("features") or layer.get("feature_count")!=len(layer["features"]):
             raise ValidationError(f"Invalid or empty {kind}")
