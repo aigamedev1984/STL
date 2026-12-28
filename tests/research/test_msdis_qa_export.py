@@ -48,7 +48,7 @@ class MsdisQaExportTests(unittest.TestCase):
         self.assertAlmostEqual(result["imageCoordinateEPSG26915"]["easting"], 745052.345)
         self.assertEqual(result["ncat"]["nadconVersion"], "5.0")
 
-    def test_project_bbox_uses_all_four_nc_at_transformed_corners(self):
+    def test_project_bbox_uses_four_corners_and_center_ncat_transform(self):
         with patch.object(export, "_verified_project_to_geographic_transform", return_value=(FakeTransformer(), {"accuracyMeters": 0.0})), \
              patch.object(export, "query_ncat_project_corner", side_effect=[
                  {"imageCoordinateEPSG26915": {"easting": 100.0, "northing": 200.0}, "ncat": {"latitudeLocalErrorMeters": "0.01", "longitudeLocalErrorMeters": "0.02"}},
@@ -58,7 +58,7 @@ class MsdisQaExportTests(unittest.TestCase):
                  {"imageCoordinateEPSG26915": {"easting": 356.0, "northing": 456.0}, "ncat": {"latitudeLocalErrorMeters": "0.01", "longitudeLocalErrorMeters": "0.02"}},
              ]) as query:
             result = export.transform_sample_bbox()
-        self.assertEqual(query.call_count, 4)
+        self.assertEqual(query.call_count, 5)
         self.assertEqual(result["imageBbox"], {"crs": "EPSG:26915", "xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0})
         self.assertAlmostEqual(result["maximumReportedNcatLatitudeErrorMeters"], 0.01)
 
