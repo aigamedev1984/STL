@@ -1,12 +1,11 @@
 import unittest
-import xml.etree.ElementTree as ET
 
 from scripts.research.inspect_usgs_lidar_resources import (
+    DirectoryLinkParser,
     aoi_bbox_from_report,
     bbox_intersects,
     extract_geographic_bbox,
     extract_s3_prefix,
-    list_lpc_directory,
 )
 
 
@@ -58,6 +57,11 @@ class UsgsResourceInventoryTests(unittest.TestCase):
             aoi_bbox_from_report(report),
             {"west": -90.2, "south": 38.6, "east": -90.1, "north": 38.7},
         )
+
+    def test_directory_link_parser_collects_file_links(self):
+        parser = DirectoryLinkParser()
+        parser.feed('<html><a href="tile-a.laz">tile-a</a><a href="../">parent</a></html>')
+        self.assertEqual(parser.links, ["tile-a.laz", "../"])
 
 
 if __name__ == "__main__":
