@@ -110,3 +110,10 @@ The 2026-12-16.0 query returned 437 building features and 66 building parts. All
 
 ### Per-feature review
 All 503 AOI features have geometry and bbox, with no duplicate IDs; all 66 building parts have a parent in the same AOI. The 192 m OSM parent feature and 32 linked parts spatially match the Gateway Arch (approx. 74.4 m × 187.6 m bbox). Its 63-floor tag is not used. A Microsoft ML 0.027 m height is rejected and a 13 m roof height on an 8.5 m parent is quarantined. See `research/results/overture-2026-12-16-arch-downtown-summary.json`.
+
+
+## USGS LAZ point-cloud inventory
+
+`scripts/research/inspect_usgs_lidar_points.py` is an opt-in Stage 1 experiment. It downloads the four AOI-intersecting 2017 LAZ files from the pinned VPC inventory, verifies exact byte counts and SHA-256, validates LAS 1.4 point format 6 / CRS / point counts / bounds, and processes one million points per chunk. It reports class counts, return distributions, class Z ranges, ground/building Z histograms, point flags, intensity, and density. Raw LAZ files are deleted after each tile and never uploaded; only the compact JSON report is retained as a 30-day CI artifact.
+
+The isolated research dependency is `laspy[lazrs]==2.7.0` with `lazrs==0.9.0`. Laspy supports LAS 1.4 and chunked reading; lazrs supplies LAZ compression/decompression. PDAL remains an option for more complex later processing, but is not needed for this initial point inventory. The experiment runs only on main when the commit title contains `[refresh-lidar-points]`.
