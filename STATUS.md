@@ -39,7 +39,7 @@
 ## Stage 1 — Downtown Feasibility Laboratory
 - [x] Query project-specific WESM record for the 2017 work unit: horizontal EPSG:6344, vertical EPSG:5703, GEOID12B, QL2, 1 m DEM GSD.
 - [x] Verify EPSG:6344 and EPSG:5703/GEOID12B in all four original LAS tile headers.
-- [ ] Review the 2017 project accuracy report and independent NVA/VVA check-point data.
+- [ ] Review the 2017 project accuracy report and independent NVA/VVA check-point data. An automated inspector is added in the current PR; it downloads only the small report, XLSX, DBF, SHP and PRJ metadata files.
 - [ ] Confirm individual 2017 LAZ tile coverage and availability over the proposed Arch/downtown AOI using tile-level metadata and file inventory.
 - [x] Perform preliminary source-terms review: USGS 3DEP public-domain terms, Overture Buildings ODbL, and City Assessor redistribution restriction identified.
 - [ ] Obtain written permission or exclude City Assessor data and derivatives from public runtime outputs.
@@ -74,7 +74,7 @@
 
 ## Stage 1 tooling
 - The USGS preflight workflow is automated-verified: 7 unit tests passed, the live WESM query returned 3 intersecting index records including the 2017 St. Louis project work unit, and the JSON artifact uploaded successfully.
-- The metadata-resource inventory identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. All four original LAS 1.4 headers then passed: point counts, file sizes, projected bounds, compression, and EPSG:6344 + EPSG:5703 WKT agree with VPC. The complete report is preserved in research/results/usgs-2017-aoi-laz-header-inspections.json.
+- The metadata-resource inventory identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. All four original LAS 1.4 headers then passed: point counts, file sizes, projected bounds, compression, and EPSG:6344 + EPSG:5703 WKT agree with VPC. The complete report is preserved in research/results/usgs-2017-aoi-laz-header-inspections.json. The 2017 Accuracy Report PDF, QC/calibration workbooks, and NVA/VVA checkpoint shapefiles are now being inspected by a separate metadata-only tool.
 
 ## Current blockers / risks
 - WESM and per-tile VPC WKT support EPSG:6344 + EPSG:5703/GEOID12B for the 2017 St. Louis QL2 source. Original LAS/DEM headers and independent control points still must confirm it before transforming or baking data.

@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Inspect USGS 2017 St. Louis lidar accuracy report and checkpoint tables.
+
+Downloads only small public metadata/report files. It never downloads LAZ/LAS
+point-cloud files or any game/runtime assets.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import math
+import posixpath
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import parse_qs, quote, urlparse
+from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ET
+
+USER_AGENT = "STL-3D-Explorer-Research/1.0"
+S3_BUCKET_URL = "https://prd-tnm.s3.amazonaws.com/"
+FILES = {
+    "accuracyReportPdf": "Reports/StLouis-MSD LiDAR Accuracy Report.pdf",
+    "acquisitionProcessingReportPdf": "Reports/StLouis-MSD LiDAR Acquisition Processing Report.pdf",
+    "qcPointsWorkbook": "Reports/Survey/2017 MSD LiDAR Survey QC Points UTM15 Meters.xlsx",
+    "calibrationPointsWorkbook": "Reports/Survey/2017 MSD LiDAR Calibration Survey Points UTM15 Meters.xlsx",
+    "nvaCheckPointsDbf": "Shapefiles/MSD_NVA_Survey_Check_Points_UTM15.dbf",
+    "vvaCheckPointsDbf": "Shapefiles/MSD_VVA_Survey_Check_Points_UTM15.dbf",
+    "calibrationControlPointsDbf": "Shapefiles/MSD_Calibration_Control_Points_UTM15.dbf",
+    "nvaCheckPointsShp": "Shapefiles/MSD_NVA_Survey_Check_Points_UTM15.shp",
+    "vvaCheckPointsShp": "Shapefiles/MSD_VVA_Survey_Check_Points_UTM15.shp",
+    "calibrationControlPointsShp": "Shapefiles/MSD_Calibration_Control_Points_UTM15.shp",
+    "nvaProjection": "Shapefiles/MSD_NVA_Survey_Check_Points_UTM15.prj",
+    "vvaProjection": "Shapefiles/MSD_VVA_Survey_Check_Points_UTM15.prj",
+    "calibrationProjection": "Shapefiles/MSD_Calibration_Control_Points_UTM15.prj",
+}
+
+
+def download_bytes(url: str, limit: int = 10_000_000) -> bytes:
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(request, timeout=60) as response:
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Source file exceeded the configured download limit.")
+    return data
+
+
+def metadata_prefix(metadata_link: str) -> str:
+    query = parse_qs(urlparse(metadata_link).query)
+    prefix = query.get("prefix", [None])[0]
+    if not prefix:
+        raise ValueError("The WESM metadata link does not contain an S3 prefix.")
+    return prefix.rstrip("/") + "/"
+
+
+def dbf_value(raw: bytes, field_type: str, decimals: int):
+    if field_type in ("N", "F"):
+        text = raw.decode("ascii", errors="replace").strip()
+        if not text:
+            return None
+        try:
+            value = float(text)
+        except ValueError:
+            return text
+        if decimals == 0 and value.is_integer():
+            return int(value)
+        return value
+    if field_type == "I" and len(raw) == 4:
+        return struct.unpack("<i", raw)[0]
+    if field_type == "B" and len(raw) == 8:
+        return struct.unpack("<d", raw)[0]
+    if field_type == "L":
+        value = raw[:1].upper()
+        return True if value in (b"T", b"Y") else False if value in (b"F", b"N") else None
+    if field_type == "C":
+        return raw.decode("cp1252", errors="replace").strip() or None
+    if field_type == "D":
+        return raw.decode("ascii", errors="replace").strip() or None
+    return raw.hex()
+
+
+def residual_statistics(records: list[dict]) -> dict:
+    keywords = ("DIFF", "DZ", "ERR", "RESID", "DEVIAT", "RMSE", "ACCUR")
+    if not records:
+        return {}
+    result = {}
+    for field in records[0]:
+        if not any(word in field.upper() for word in keywords):
+            continue
+        values = [
+            float(record[field])
+            for record in records
+            if isinstance(record.get(field), (int, float))
+        ]
+        if not values:
+            continue
+        absolute = sorted(abs(value) for value in values)
+        p95_index = max(0, math.ceil(0.95 * len(absolute)) - 1)
+        result[field] = {
+            "count": len(values),
+            "min": min(values),
+            "max": max(values),
+            "mean": sum(values) / len(values),
+            "rmse": math.sqrt(sum(value * value for value in values) / len(values)),
+            "meanAbsolute": sum(abs(value) for value in values) / len(values),
+            "p95Absolute": absolute[p95_index],
+        }
+    return result
+
+
+def parse_dbf(data: bytes) -> dict:
+    if len(data) < 33:
+        raise ValueError("DBF file is too short.")
+    record_count = struct.unpack_from("<I", data, 4)[0]
+    header_length = struct.unpack_from("<H", data, 8)[0]
+    record_length = struct.unpack_from("<H", data, 10)[0]
+    fields = []
+    offset = 32
+    while offset < header_length and data[offset] != 0x0D:
+        descriptor = data[offset : offset + 32]
+        if len(descriptor) < 32:
+            raise ValueError("DBF field descriptor is truncated.")
+        name = descriptor[0:11].split(b"\x00", 1)[0].decode("ascii", errors="replace").strip()
+        fields.append(
+            {
+                "name": name,
+                "type": chr(descriptor[11]),
+                "length": descriptor[16],
+                "decimals": descriptor[17],
+            }
+        )
+        offset += 32
+
+    records = []
+    cursor = header_length
+    for _ in range(record_count):
+        row = data[cursor : cursor + record_length]
+        if len(row) < record_length:
+            raise ValueError("DBF record data is truncated.")
+        if row[:1] != b"*":
+            position = 1
+            record = {}
+            for field in fields:
+                width = field["length"]
+                record[field["name"]] = dbf_value(
+                    row[position : position + width],
+                    field["type"],
+                    field["decimals"],
+                )
+                position += width
+            records.append(record)
+        cursor += record_length
+
+    return {
+        "recordCount": record_count,
+        "activeRecordCount": len(records),
+        "fields": fields,
+        "records": records,
+        "candidateResidualStatistics": residual_statistics(records),
+    }
+
+
+
+def parse_shp_points(data: bytes) -> dict:
+    if len(data) < 100:
+        raise ValueError("Shapefile is shorter than its 100-byte header.")
+    file_code = struct.unpack_from(">i", data, 0)[0]
+    file_length_words = struct.unpack_from(">i", data, 24)[0]
+    version = struct.unpack_from("<i", data, 28)[0]
+    shape_type = struct.unpack_from("<i", data, 32)[0]
+    bbox = struct.unpack_from("<4d", data, 36)
+    z_range = struct.unpack_from("<2d", data, 68)
+    points = []
+    offset = 100
+
+    while offset + 8 <= len(data):
+        record_number, content_length_words = struct.unpack_from(">ii", data, offset)
+        content_start = offset + 8
+        content_length = content_length_words * 2
+        content_end = content_start + content_length
+        if content_end > len(data) or content_length < 4:
+            raise ValueError("Shapefile record {} is truncated.".format(record_number))
+        record_shape_type = struct.unpack_from("<i", data, content_start)[0]
+        point = {"recordNumber": record_number, "shapeType": record_shape_type}
+        if record_shape_type in (1, 11, 21):
+            if content_length < 20:
+                raise ValueError("Point record {} is too short.".format(record_number))
+            point["x"], point["y"] = struct.unpack_from("<2d", data, content_start + 4)
+            if record_shape_type == 11 and content_length >= 28:
+                point["z"] = struct.unpack_from("<d", data, content_start + 20)[0]
+            elif record_shape_type == 21 and content_length >= 28:
+                point["m"] = struct.unpack_from("<d", data, content_start + 20)[0]
+        points.append(point)
+        offset = content_end
+
+    return {
+        "fileCode": file_code,
+        "fileLengthBytesFromHeader": file_length_words * 2,
+        "version": version,
+        "shapeType": shape_type,
+        "bbox": {"xmin": bbox[0], "ymin": bbox[1], "xmax": bbox[2], "ymax": bbox[3]},
+        "zRange": {"min": z_range[0], "max": z_range[1]},
+        "recordCount": len(points),
+        "points": points,
+    }
+
+
+
+def column_index(cell_reference: str) -> int:
+    letters = re.match(r"[A-Z]+", cell_reference or "")
+    if not letters:
+        return 0
+    value = 0
+    for char in letters.group(0):
+        value = value * 26 + ord(char) - ord("A") + 1
+    return value - 1
+
+
+def parse_xlsx(data: bytes) -> dict:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = set(archive.namelist())
+        workbook = ET.fromstring(archive.read("xl/workbook.xml"))
+        relationships = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+        rel_ns = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+        sheet_ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        office_rel_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+        relation_targets = {
+            item.attrib["Id"]: item.attrib["Target"]
+            for item in relationships.findall(rel_ns + "Relationship")
+        }
+
+        shared_strings = []
+        if "xl/sharedStrings.xml" in names:
+            shared_root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+            for item in shared_root.findall(sheet_ns + "si"):
+                shared_strings.append(
+                    "".join(node.text or "" for node in item.iter(sheet_ns + "t"))
+                )
+
+        sheets = []
+        for sheet in workbook.find(sheet_ns + "sheets"):
+            name = sheet.attrib.get("name", "Sheet")
+            relationship_id = sheet.attrib.get(office_rel_ns + "id")
+            target = relation_targets.get(relationship_id)
+            if not target:
+                continue
+            sheet_path = posixpath.normpath(
+                target.lstrip("/") if target.startswith("/") else posixpath.join("xl", target)
+            )
+            if sheet_path not in names:
+                continue
+            root = ET.fromstring(archive.read(sheet_path))
+            sheet_data = root.find(sheet_ns + "sheetData")
+            raw_rows = []
+            for row in sheet_data.findall(sheet_ns + "row") if sheet_data is not None else []:
+                cells = {}
+                for cell in row.findall(sheet_ns + "c"):
+                    reference = cell.attrib.get("r", "")
+                    column = column_index(reference)
+                    cell_type = cell.attrib.get("t")
+                    value_node = cell.find(sheet_ns + "v")
+                    value = value_node.text if value_node is not None else None
+                    if cell_type == "s" and value is not None:
+                        value = shared_strings[int(value)]
+                    elif cell_type == "inlineStr":
+                        inline = cell.find(sheet_ns + "is")
+                        value = "".join(node.text or "" for node in inline.iter(sheet_ns + "t")) if inline is not None else ""
+                    elif value is not None and cell_type not in ("str", "b"):
+                        try:
+                            number = float(value)
+                            value = int(number) if number.is_integer() else number
+                        except ValueError:
+                            pass
+                    cells[column] = value
+                if cells:
+                    raw_rows.append(cells)
+
+            if raw_rows:
+                max_column = max(max(row) for row in raw_rows)
+                header_values = [raw_rows[0].get(index) for index in range(max_column + 1)]
+                headers = [
+                    str(value).strip() if value not in (None, "") else "Column{}".format(index + 1)
+                    for index, value in enumerate(header_values)
+                ]
+                records = []
+                for row in raw_rows[1:]:
+                    records.append(
+                        {
+                            headers[index]: row.get(index)
+                            for index in range(max_column + 1)
+                            if row.get(index) is not None
+                        }
+                    )
+            else:
+                headers, records = [], []
+            sheets.append(
+                {
+                    "name": name,
+                    "headers": headers,
+                    "rowCount": len(records),
+                    "records": records,
+                }
+            )
+        return {"sheetCount": len(sheets), "sheets": sheets}
+
+
+def extract_pdf_text(pdf_bytes: bytes) -> dict:
+    executable = shutil.which("pdftotext")
+    if not executable:
+        return {
+            "available": False,
+            "reason": "pdftotext is not installed on this runner; the PDF was downloaded and hashed but not text-extracted.",
+        }
+    with tempfile.TemporaryDirectory() as directory:
+        pdf_path = Path(directory) / "accuracy-report.pdf"
+        pdf_path.write_bytes(pdf_bytes)
+        process = subprocess.run(
+            [executable, "-layout", str(pdf_path), "-"],
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+    text = process.stdout or ""
+    keywords = ("rmse", "nva", "vva", "95th", "95%", "vertical accuracy", "checkpoint", "accuracy")
+    relevant = [
+        line.strip()
+        for line in text.splitlines()
+        if any(keyword in line.lower() for keyword in keywords)
+    ]
+    return {
+        "available": True,
+        "exitCode": process.returncode,
+        "characterCount": len(text),
+        "relevantLines": relevant[:200],
+        "textPreview": text[:6000],
+        "stderr": process.stderr[:2000],
+    }
+
+
+def inspect_file(prefix: str, name: str, relative_path: str, parser=None, limit: int = 10_000_000) -> dict:
+    key = prefix + relative_path
+    url = S3_BUCKET_URL + quote(key, safe="/")
+    data = download_bytes(url, limit=limit)
+    result = {
+        "name": name,
+        "key": key,
+        "url": url,
+        "sizeBytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+    if parser:
+        result["parsed"] = parser(data)
+    if name.endswith("Pdf"):
+        result["textExtraction"] = extract_pdf_text(data)
+    return result
+
+
+def create_report(snapshot: dict) -> dict:
+    metadata_link = snapshot["source"]["metadataLink"]
+    prefix = metadata_prefix(metadata_link)
+    files = {}
+
+    for name, relative_path in FILES.items():
+        parser = None
+        if name.endswith("Dbf"):
+            parser = parse_dbf
+        elif name.endswith("Workbook"):
+            parser = parse_xlsx
+        elif name.endswith("Shp"):
+            parser = parse_shp_points
+        elif name.endswith("Projection"):
+            parser = lambda data: data.decode("utf-8", errors="replace")
+        limit = 5_000_000 if name.endswith("Pdf") else 1_000_000
+        files[name] = inspect_file(prefix, name, relative_path, parser=parser, limit=limit)
+
+    cross_checks = {}
+    for label, dbf_name, shp_name, prj_name in (
+        ("nva", "nvaCheckPointsDbf", "nvaCheckPointsShp", "nvaProjection"),
+        ("vva", "vvaCheckPointsDbf", "vvaCheckPointsShp", "vvaProjection"),
+        ("calibration", "calibrationControlPointsDbf", "calibrationControlPointsShp", "calibrationProjection"),
+    ):
+        dbf_report = files[dbf_name].get("parsed") or {}
+        shp_report = files[shp_name].get("parsed") or {}
+        cross_checks[label] = {
+            "dbfActiveRecordCount": dbf_report.get("activeRecordCount"),
+            "shapefileRecordCount": shp_report.get("recordCount"),
+            "dbfShpRecordCountsMatch": dbf_report.get("activeRecordCount") == shp_report.get("recordCount"),
+            "projectionWkt": files[prj_name].get("parsed"),
+        }
+
+    return {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "source": {
+            "provider": "USGS 3DEP",
+            "project": snapshot["source"]["project"],
+            "workunit": snapshot["source"]["workunit"],
+            "metadataLink": metadata_link,
+        },
+        "method": "Downloaded only project accuracy PDFs, small QC/calibration XLSX files, and DBF/SHP/PRJ checkpoint metadata. No LAS/LAZ point-cloud files were downloaded.",
+        "crossChecks": cross_checks,
+        "files": files,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--snapshot",
+        type=Path,
+        default=Path("research/results/usgs-2017-arch-aoi-vpc-inventory.json"),
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("artifacts/usgs-lidar-accuracy-inspection.json"),
+    )
+    arguments = parser.parse_args()
+
+    try:
+        snapshot = json.loads(arguments.snapshot.read_text(encoding="utf-8"))
+        report = create_report(snapshot)
+        arguments.output.parent.mkdir(parents=True, exist_ok=True)
+        arguments.output.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    except Exception as error:
+        print("USGS accuracy inspection failed: {}".format(error), file=sys.stderr)
+        return 1
+
+    print(json.dumps(report, indent=2, sort_keys=True))
+    print("Accuracy inspection written to {}".format(arguments.output), file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
