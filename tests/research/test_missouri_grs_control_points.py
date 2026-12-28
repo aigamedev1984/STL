@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import unittest
 from urllib.parse import parse_qs, urlparse
 
@@ -12,6 +13,7 @@ from scripts.research.audit_missouri_grs_control_points import (
     _query_parameters,
     _finite_number,
     build_audit,
+    download_station_documents,
     fetch_control_points,
     fetch_ngs_radial_records,
     fetch_ngs_records,
@@ -162,6 +164,37 @@ class MissouriGRSControlPointTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ControlAuditError, "radial API"):
             fetch_ngs_radial_records(38.62415, -90.1851111111, 5000, request_json=fake_request)
+
+    def test_candidate_station_documents_are_downloaded_to_research_artifact(self) -> None:
+        features = [
+            {
+                "pid": "AA8572", "horizontal_order": "1",
+                "station_details_url": "https://agriculture.mo.gov/weights/landsurvey/AA8572.pdf",
+            },
+            {
+                "pid": "JC0188", "horizontal_order": "N/A",
+                "station_details_url": "https://www.ngs.noaa.gov/cgi-bin/ds_mark.prl?PidBox=JC0188.pdf",
+            },
+        ]
+        ngs_records = [
+            {"pid": "AA8572", "posOrder": " ", "netAccHz": "1.44"},
+            {"pid": "JC0188", "posOrder": " ", "netAccHz": " "},
+        ]
+        radial_records = [{"pid": "JC1598", "posOrder": "3", "netAccHz": " "}]
+        requested: list[str] = []
+
+        def fake_download(url: str) -> tuple[bytes, str]:
+            requested.append(url)
+            return b"%PDF-1.7 test document", "application/pdf"
+
+        with tempfile.TemporaryDirectory() as directory:
+            results = download_station_documents(
+                features, ngs_records, radial_records, Path(directory), fetch_bytes=fake_download
+            )
+            self.assertEqual(len(results), 4)
+            self.assertTrue(all(item["status"] == "downloaded" for item in results))
+            self.assertEqual(len(requested), 4)
+            self.assertEqual(len(list(Path(directory).iterdir())), 4)
 
     def test_wrong_output_crs_is_rejected(self) -> None:
         def fake_request(url: str) -> dict:
