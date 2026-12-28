@@ -30,7 +30,8 @@ class TileSpatialIndexTests(unittest.TestCase):
         index=build_tile_spatial_index(manifest())
         self.assertEqual(tile_at_point(index,10,5),"epsg6344-global-v1/1/0")
         self.assertEqual(tile_at_point(index,9.999,5),"epsg6344-global-v1/0/0")
-        self.assertIsNone(tile_at_point(index,20,5))
+        self.assertEqual(tile_at_point(index,20,5),"epsg6344-global-v1/2/0")
+        self.assertIsNone(tile_at_point(index,30,5))
 
     def test_rejects_duplicate_grid_coordinate(self):
         data=manifest(); data["tiles"].append(dict(data["tiles"][0]))
