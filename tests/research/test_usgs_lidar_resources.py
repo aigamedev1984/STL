@@ -9,6 +9,7 @@ from scripts.research.inspect_usgs_lidar_resources import (
     extract_metadata_details,
     extract_s3_prefix,
     geometry_bbox,
+    resolve_vpc_url,
 )
 
 
@@ -91,6 +92,27 @@ class UsgsResourceInventoryTests(unittest.TestCase):
         parser = DirectoryLinkParser()
         parser.feed('<html><a href="tile-a.laz">tile-a</a><a href="../">parent</a></html>')
         self.assertEqual(parser.links, ["tile-a.laz", "../"])
+
+    def test_resolves_vpc_from_directory_listing(self):
+        url, source = resolve_vpc_url(
+            "https://example.gov/project",
+            "workunit",
+            [{"name": "workunit.vpc", "url": "https://example.gov/project/workunit.vpc"}],
+        )
+        self.assertEqual(url, "https://example.gov/project/workunit.vpc")
+        self.assertEqual(source, "directory listing")
+
+    def test_falls_back_to_observed_workunit_vpc_filename(self):
+        url, source = resolve_vpc_url(
+            "https://example.gov/project",
+            "workunit",
+            [],
+        )
+        self.assertEqual(url, "https://example.gov/project/workunit.vpc")
+        self.assertEqual(source, "observed work-unit filename fallback")
+
+    def test_requires_workunit_for_vpc_fallback(self):
+        self.assertEqual(resolve_vpc_url("https://example.gov/project", None, []), (None, None))
 
 
 if __name__ == "__main__":
