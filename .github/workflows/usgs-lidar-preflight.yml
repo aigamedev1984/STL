@@ -37,6 +37,7 @@ on:
       - "research/results/ngs-control-arch-area-summary.json"
       - "research/results/ngs-control-pid-details-summary.json"
       - "research/results/ngs-control-datasheet-summary.json"
+      - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
       - "STATUS.md"
   pull_request:
     paths:
@@ -75,6 +76,7 @@ on:
       - "CHANGELOG.md"
       - "research/README.md"
       - "research/results/usgs-2017-footprint-roof-candidate-summary.json"
+      - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
 
 permissions:
   contents: read
@@ -100,6 +102,9 @@ jobs:
 
       - name: Validate committed roof candidate summary JSON
         run: python3 -m json.tool research/results/usgs-2017-footprint-roof-candidate-summary.json > /dev/null
+
+      - name: Validate overlap-resolved roof candidate summary JSON
+        run: python3 -m json.tool research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json > /dev/null
 
       - name: Validate committed NGS control inventory summary JSON
         run: python3 -m json.tool research/results/ngs-control-arch-area-summary.json > /dev/null
