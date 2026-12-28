@@ -3,7 +3,7 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
-- Added a provisional Arch/downtown AOI and a standard-library USGS 3DEP work-unit preflight tool with unit tests and pinned GitHub Actions workflow; live query and 7 unit tests passed. A follow-on tool now inventories metadata XML and point-cloud directory listings; no raw LAZ/LAS is downloaded.
+- Added a provisional Arch/downtown AOI and a standard-library USGS 3DEP work-unit preflight tool with unit tests and pinned GitHub Actions workflow; live query and 7 unit tests passed. A follow-on tool now inventories metadata XML and parses the VPC STAC tile catalog to identify AOI-intersecting LAZ assets; no raw LAZ/LAS is downloaded.
 - Merged Stage 1 source-validation research PR #2 (squash commit 92e2f159320986b98a1870fce4227c27a615825a).
 - Completed assistant review and merged Stage 0 PR #1 using squash merge.
 - Corrected the operating model: the assistant owns all coding, repository operations, pull request review/merging, and deployment; the promoter's role is limited to browser/real-world verification.
