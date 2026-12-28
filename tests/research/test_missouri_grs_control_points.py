@@ -10,6 +10,7 @@ from scripts.research.audit_missouri_grs_control_points import (
     SEARCH_CENTER_Y,
     _normalize_features,
     _query_parameters,
+    _finite_number,
     build_audit,
     fetch_control_points,
     fetch_ngs_radial_records,
@@ -18,6 +19,12 @@ from scripts.research.audit_missouri_grs_control_points import (
 
 
 class MissouriGRSControlPointTests(unittest.TestCase):
+    def test_finite_number_accepts_ngs_numeric_strings(self) -> None:
+        self.assertEqual(_finite_number("38.6241500000"), 38.62415)
+        self.assertEqual(_finite_number("-90.1851111111"), -90.1851111111)
+        self.assertIsNone(_finite_number(" "))
+        self.assertIsNone(_finite_number("not-a-number"))
+
     def test_query_uses_epsg26915_envelope_and_pagination(self) -> None:
         params = _query_parameters(SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000.0, 500, 500)
         envelope = json.loads(params["geometry"])
