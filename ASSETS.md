@@ -1,6 +1,6 @@
 # Geographic Data and Asset Register
 
-**Status:** source priorities approved; no source datasets, third-party visual assets, or generated city tiles are committed. Large source downloads and imagery QA samples are temporary CI artifacts only.
+**Status:** source priorities approved; no raw source datasets, third-party visual assets, or production city tiles are committed. The Overture preview layer is generated during the Pages build from the pinned release; raw downloads and intermediate source files remain temporary CI artifacts.
 
 ## Source priorities to evaluate
 | Source | Intended use | Required checks |
@@ -49,3 +49,12 @@ Store method, source, confidence, units, and whether the value is measured or es
 - No third-party 3D models or textures.
 - No generated city tiles.
 - USGS LAS header/accuracy/terms checks and Overture AOI collection/schema/license/coverage checks are recorded in RESEARCH_AUDIT.md; per-feature outlier QA is recorded; raw OSM source-ID coverage is 99.77% for parent buildings and 98.507% for parts. Polygon geometry comparison against source-linked OSM objects found IoU >=0.98 for all 499 matched parent/part pairs; this is not independent positional QA. Independent LiDAR/ground validation remains.
+
+
+## Active downtown browser preview
+- **Source:** Overture Maps Foundation Buildings, release 2026-12-16.0, schema v2.1.0; source license ODbL-1.0.
+- **Coverage:** 437 parent-building features intersecting the pinned Arch/downtown WGS84 bounding box. This is bbox selection, not exact polygon clipping.
+- **Preview output:** generated during GitHub Pages CI, transformed to EPSG:6344 local metres, and published with Overture Maps Foundation / OpenStreetMap attribution. The raw report and source GeoJSON remain temporary CI intermediates.
+- **Heights:** 138 explicit 1–150 m source tags are extruded as unvalidated display values; 297 unknown-height buildings remain footprint-only; 2 anomalous values are quarantined.
+- **Temporary frame:** Library of Congress HAER MO-40 site-level locator. This is not the approved Gateway Arch leg-midpoint origin and does not establish as-built model alignment.
+- **Limitations:** mixed OSM/Microsoft ML provenance; no independent horizontal validation; no LiDAR-derived accepted heights; no roads, terrain, or production streaming in this preview.

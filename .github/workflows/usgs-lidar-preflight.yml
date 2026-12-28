@@ -9,8 +9,6 @@ on:
       - stage-1/usgs-lidar-preflight
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
-      - "scripts/world/**"
-      - "tests/world/**"
       - "research/TILE_OWNERSHIP_CONTRACT.md"
       - "research/COORDINATE_TRANSFORMS.md"
       - "research/WORLD_DATASET_SCHEMA.md"
@@ -87,14 +85,10 @@ on:
       - "tests/research/test_msdis_footprint_alignment.py"
       - "requirements-research-imagery.txt"
       - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
-      - "DATA_GOVERNANCE.md"
-      - "ASSETS.md"
       - "AGENTS.md"
   pull_request:
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
-      - "scripts/world/**"
-      - "tests/world/**"
       - "research/TILE_OWNERSHIP_CONTRACT.md"
       - "research/COORDINATE_TRANSFORMS.md"
       - "research/WORLD_DATASET_SCHEMA.md"
@@ -160,8 +154,6 @@ on:
       - "tests/research/test_osm_parent_relations_cli.py"
       - "tests/research/test_msdis_footprint_alignment.py"
       - "requirements-research-imagery.txt"
-      - "DATA_GOVERNANCE.md"
-      - "ASSETS.md"
       - "AGENTS.md"
       - "RESEARCH_AUDIT.md"
       - "CHANGELOG.md"
