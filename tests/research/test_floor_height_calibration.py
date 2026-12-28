@@ -86,6 +86,21 @@ class FloorHeightCalibrationTests(unittest.TestCase):
         self.assertEqual(report["calibration"]["candidateEstimates"], [])
         self.assertEqual(report["coverage"]["floorOnlyRejectedByQualityGateCount"], 1)
 
+    def test_falls_back_to_passing_overall_model_when_subtype_fails(self):
+        data = fixture(100)
+        records = data["aoiResults"]["building"]["featureAudit"]
+        for index in range(10):
+            records.append({"id": f"office-pair-{index}", "heightMeters": 18,
+                "numFloors": 3, "subtype": "office", "sources": sources()})
+        records.append({"id": "office-floor-only", "heightMeters": None,
+            "numFloors": 5, "subtype": "office", "sources": sources()})
+        report = build_floor_height_report(data)
+        self.assertFalse(report["calibration"]["qualityGate"]["subtypeModelPass"]["office"])
+        self.assertTrue(report["calibration"]["qualityGate"]["overallModelPass"])
+        candidate = next(x for x in report["calibration"]["candidateEstimates"] if x["featureId"] == "office-floor-only")
+        self.assertEqual(candidate["calibrationModel"], "local_overall")
+        self.assertAlmostEqual(candidate["estimatedHeightMeters"], 15.0)
+
     def test_requires_pinned_release(self):
         with self.assertRaises(ValueError):
             build_floor_height_report({"aoiResults": {}})

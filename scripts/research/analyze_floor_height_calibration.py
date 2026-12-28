@@ -149,7 +149,7 @@ def build_floor_height_report(document: dict[str, Any], *,
         model = subtype_models.get(item["subtype"]) if overall is not None else None
         validation = subtype_validation.get(item["subtype"])
         level = "subtype"
-        if model is None:
+        if model is None or not passes_quality(validation):
             model, validation, level = overall, overall_validation, "local_overall"
         if model is None:
             unmodelled += 1
