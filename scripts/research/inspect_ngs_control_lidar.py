@@ -96,13 +96,17 @@ def select_tiles_for_controls(vpc_tiles: list[dict], inventory_tiles: list[dict]
     return list(selected.values()), control_tiles
 
 
-def _percentile(values: np.ndarray, percentile: float):
+def _percentile(values, percentile: float):
+    import numpy as np
+
     if len(values) == 0:
         return None
     return round(float(np.percentile(values, percentile)), 3)
 
 
-def _z_stats(values: np.ndarray) -> dict:
+def _z_stats(values) -> dict:
+    import numpy as np
+
     if len(values) == 0:
         return {"count": 0}
     return {
