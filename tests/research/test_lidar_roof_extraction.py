@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from scripts.research.derive_lidar_roof_candidates import select_analysis_records
+from scripts.research.derive_lidar_roof_candidates import resolve_overlapping_footprint_matches, select_analysis_records
 
 SPATIAL_DEPENDENCIES_AVAILABLE = (
     importlib.util.find_spec("shapely") is not None
@@ -14,6 +14,30 @@ SPATIAL_DEPENDENCIES_AVAILABLE = (
 
 
 class RoofExtractionSelectionTests(unittest.TestCase):
+    def test_overlapping_points_are_assigned_to_smallest_footprint_once(self):
+        assigned_points, assigned_footprints, duplicate_matches, overlapping_points = (
+            resolve_overlapping_footprint_matches(
+                [0, 0, 0, 1, 2, 2],
+                [2, 1, 0, 2, 0, 1],
+                [5.0, 5.0, 10.0],
+            )
+        )
+        self.assertEqual(assigned_points, [0, 1, 2])
+        # Point 0 has an equal-area tie between indices 0 and 1; index 0 wins.
+        self.assertEqual(assigned_footprints, [0, 2, 1])
+        self.assertEqual(duplicate_matches, 3)
+        self.assertEqual(overlapping_points, 2)
+
+    def test_overlap_assignment_handles_empty_matches(self):
+        self.assertEqual(
+            resolve_overlapping_footprint_matches([], [], [1.0]),
+            ([], [], 0, 0),
+        )
+
+    def test_overlap_assignment_rejects_mismatched_match_arrays(self):
+        with self.assertRaises(ValueError):
+            resolve_overlapping_footprint_matches([0], [], [1.0])
+
     def test_parts_replace_parent_footprints(self):
         buildings = [
             {"id": "parent-a", "geometry": b"parent-a"},
