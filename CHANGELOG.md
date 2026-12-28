@@ -54,3 +54,5 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Added a pinned-release, opt-in raw OSM versus Overture Buildings/BuildingPart source-ID comparison for the same Arch/downtown AOI, with Overpass fallback endpoints, version-match reporting, and standard-library unit tests. Live source counts remain unverified until its refresh workflow runs.
 
 - Completed the first live OSM/Overture source-ID reconciliation for the pinned 2026-12-16.0 release. All 433 Overture parent-building OSM source IDs and all 66 building-part IDs matched current OSM; raw OSM coverage was 99.77% for parent buildings and 98.507% for parts. One raw OSM object in each category is absent from Overture source records; three parent source versions differ. Committed the compact result and advanced the next gate to polygon geometry comparison.
+
+- Added a research-only OSM/Overture polygon geometry QA tool with OSM multipolygon reconstruction, pinned Overture WKB decoding, EPSG:6344 projection, IoU/area/centroid/Hausdorff metrics, isolated pinned spatial dependencies, and geometry unit tests. Live results are pending.
