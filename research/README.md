@@ -385,3 +385,6 @@ The first four-control imagery refresh did not produce images because the workfl
 
 
 For the Hilton West Tower, the named hotel parent polygon alone covers 77.97% of the part's plan; the 99.998% union adds a separate parking parent polygon. The union therefore establishes planimetric coverage, not a correct tower part or height. The hotel parent's 8.2349 m height cannot replace the West Tower's 69 m building_part semantics.
+
+
+The 2026-12-28 NGS imagery refresh exported the three Missouri candidates AA8572, AA8573, and AA8574 successfully at approximately 0.15 m/pixel. The Illinois candidate DF7917 was not exported: the Missouri ImageServer returned no high-resolution primary imagery catalog item at any of its four corners or center. This is a geographic source-coverage limitation, not an exporter defect. DF7917 remains an NGS research candidate only; do not treat it as an imagery checkpoint or repeatedly retry it against the Missouri-only service. The three Missouri images are temporary CI artifacts and still require visual inspection before any monument is accepted.
