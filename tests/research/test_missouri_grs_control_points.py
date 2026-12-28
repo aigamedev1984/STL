@@ -176,6 +176,10 @@ class MissouriGRSControlPointTests(unittest.TestCase):
                 "pid": "JC0188", "horizontal_order": "N/A",
                 "station_details_url": "https://www.ngs.noaa.gov/cgi-bin/ds_mark.prl?PidBox=JC0188.pdf",
             },
+            {
+                "pid": "AA8575", "horizontal_order": "1",
+                "station_details_url": "https://agriculture.mo.gov/weights/landsurvey/AA8575.pdf",
+            },
         ]
         ngs_records = [
             {"pid": "AA8572", "posOrder": " ", "netAccHz": "1.44"},
@@ -192,12 +196,12 @@ class MissouriGRSControlPointTests(unittest.TestCase):
             results = download_station_documents(
                 features, ngs_records, radial_records, Path(directory), fetch_bytes=fake_download
             )
-            self.assertEqual(len(results), 10)
+            self.assertEqual(len(results), 12)
             self.assertTrue(all(item["status"] == "downloaded" for item in results))
-            self.assertEqual(len(requested), 10)
-            self.assertEqual(len(list(Path(directory).iterdir())), 10)
+            self.assertEqual(len(requested), 12)
+            self.assertEqual(len(list(Path(directory).iterdir())), 12)
             self.assertEqual(
-                sum(item["source"] == "noaa_ngs_local_accuracy" for item in results), 3
+                sum(item["source"] == "noaa_ngs_local_accuracy" for item in results), 4
             )
             self.assertEqual(
                 sum(item["source"] == "noaa_ngs_photo_list" for item in results), 3
