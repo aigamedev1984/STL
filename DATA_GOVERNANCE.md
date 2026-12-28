@@ -43,3 +43,7 @@ Each acquired dataset must have a manifest entry containing:
 
 ## Release record
 Every public release should record source dataset versions, pipeline version, application commit, dependency lockfile, generated artifact checksums, automated test results, and known limitations.
+
+
+### Overture Buildings
+The AOI inventory uses Overture release `2026-12-16.0` / schema `v2.1.0`; its Buildings and BuildingPart collections declare `ODbL-1.0`. Preserve every feature's `sources` array and release identifier. Overture's conflated Buildings layer contains mixed OpenStreetMap and Microsoft ML Buildings provenance; do not describe all features as OSM observations or assume a uniform accuracy level. The current AOI query found only 32.0% explicit height coverage for parent buildings; height gaps must be filled from separately validated lidar derivation or labeled estimates. Do not treat absent or anomalous values as authoritative.
