@@ -279,7 +279,9 @@ jobs:
 
       - name: Export georeferenced MSDIS Arch QA sample
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]')
-        run: .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/msdis-arch-qa
+        run: |
+          .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/msdis-arch-qa --sample-name arch --center-east 745052.345 --center-north 4278828.094 --center-label "NGS JC0188 Gateway Arch headwall mark" --sample-size 512
+          .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/msdis-courthouse-qa --sample-name courthouse --center-east 744682.340 --center-north 4278988.444 --center-label "NGS JC1598 Old Courthouse dome mark, locator only" --sample-size 512
 
       - name: Inspect USGS accuracy report and independent checkpoints
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]')
