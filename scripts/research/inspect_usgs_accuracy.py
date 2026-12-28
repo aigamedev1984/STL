@@ -36,6 +36,9 @@ FILES = {
     "nvaCheckPointsDbf": "Shapefiles/MSD_NVA_Survey_Check_Points_UTM15.dbf",
     "vvaCheckPointsDbf": "Shapefiles/MSD_VVA_Survey_Check_Points_UTM15.dbf",
     "calibrationControlPointsDbf": "Shapefiles/MSD_Calibration_Control_Points_UTM15.dbf",
+    "nvaCheckPointsShp": "Shapefiles/MSD_NVA_Survey_Check_Points_UTM15.shp",
+    "vvaCheckPointsShp": "Shapefiles/MSD_VVA_Survey_Check_Points_UTM15.shp",
+    "calibrationControlPointsShp": "Shapefiles/MSD_Calibration_Control_Points_UTM15.shp",
     "nvaProjection": "Shapefiles/MSD_NVA_Survey_Check_Points_UTM15.prj",
     "vvaProjection": "Shapefiles/MSD_VVA_Survey_Check_Points_UTM15.prj",
 }
@@ -160,6 +163,52 @@ def parse_dbf(data: bytes) -> dict:
         "records": records,
         "candidateResidualStatistics": residual_statistics(records),
     }
+
+
+
+def parse_shp_points(data: bytes) -> dict:
+    if len(data) < 100:
+        raise ValueError("Shapefile is shorter than its 100-byte header.")
+    file_code = struct.unpack_from(">i", data, 0)[0]
+    file_length_words = struct.unpack_from(">i", data, 24)[0]
+    version = struct.unpack_from("<i", data, 28)[0]
+    shape_type = struct.unpack_from("<i", data, 32)[0]
+    bbox = struct.unpack_from("<4d", data, 36)
+    z_range = struct.unpack_from("<2d", data, 68)
+    points = []
+    offset = 100
+
+    while offset + 8 <= len(data):
+        record_number, content_length_words = struct.unpack_from(">ii", data, offset)
+        content_start = offset + 8
+        content_length = content_length_words * 2
+        content_end = content_start + content_length
+        if content_end > len(data) or content_length < 4:
+            raise ValueError("Shapefile record {} is truncated.".format(record_number))
+        record_shape_type = struct.unpack_from("<i", data, content_start)[0]
+        point = {"recordNumber": record_number, "shapeType": record_shape_type}
+        if record_shape_type in (1, 11, 21):
+            if content_length < 20:
+                raise ValueError("Point record {} is too short.".format(record_number))
+            point["x"], point["y"] = struct.unpack_from("<2d", data, content_start + 4)
+            if record_shape_type == 11 and content_length >= 28:
+                point["z"] = struct.unpack_from("<d", data, content_start + 20)[0]
+            elif record_shape_type == 21 and content_length >= 28:
+                point["m"] = struct.unpack_from("<d", data, content_start + 20)[0]
+        points.append(point)
+        offset = content_end
+
+    return {
+        "fileCode": file_code,
+        "fileLengthBytesFromHeader": file_length_words * 2,
+        "version": version,
+        "shapeType": shape_type,
+        "bbox": {"xmin": bbox[0], "ymin": bbox[1], "xmax": bbox[2], "ymax": bbox[3]},
+        "zRange": {"min": z_range[0], "max": z_range[1]},
+        "recordCount": len(points),
+        "points": points,
+    }
+
 
 
 def column_index(cell_reference: str) -> int:
@@ -323,6 +372,8 @@ def create_report(snapshot: dict) -> dict:
             parser = parse_dbf
         elif name.endswith("Workbook"):
             parser = parse_xlsx
+        elif name.endswith("Shp"):
+            parser = parse_shp_points
         elif name.endswith("Projection"):
             parser = lambda data: data.decode("utf-8", errors="replace")
         limit = 5_000_000 if name.endswith("Pdf") else 1_000_000
