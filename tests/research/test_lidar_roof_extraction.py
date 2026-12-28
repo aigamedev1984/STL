@@ -51,6 +51,36 @@ class RoofExtractionSelectionTests(unittest.TestCase):
 
 @unittest.skipUnless(SPATIAL_DEPENDENCIES_AVAILABLE, "Install pinned LiDAR roof extraction research dependencies")
 class RoofExtractionSpatialTests(unittest.TestCase):
+    def test_ground_grid_reads_class_two_points_from_las_tile(self):
+        import laspy
+        import numpy as np
+        import tempfile
+        from pathlib import Path
+
+        from scripts.research.derive_lidar_roof_candidates import build_ground_grid
+
+        header = laspy.LasHeader(point_format=6, version="1.4")
+        header.scales = np.asarray([0.001, 0.001, 0.001])
+        header.offsets = np.asarray([0.0, 0.0, 0.0])
+        las = laspy.LasData(header)
+        las.x = np.asarray([0.5, 2.5, 0.5, 2.5, 1.5])
+        las.y = np.asarray([0.5, 0.5, 2.5, 2.5, 1.5])
+        las.z = np.asarray([10.0, 10.1, 10.2, 10.3, 99.0])
+        las.classification = np.asarray([2, 2, 2, 2, 1], dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "ground-test.las"
+            las.write(path)
+            tree, ground_z, summary = build_ground_grid(
+                [path],
+                (0.0, 0.0, 4.0, 4.0),
+                2.0,
+                10000,
+            )
+        self.assertEqual(summary["groundPointCountUsed"], 4)
+        self.assertEqual(summary["validGroundCellCount"], 4)
+        self.assertEqual(len(ground_z), 4)
+        self.assertIsNotNone(tree)
+
     def test_nearest_ground_idw_uses_valid_cells_and_respects_distance_limit(self):
         import numpy as np
         from scipy.spatial import cKDTree
