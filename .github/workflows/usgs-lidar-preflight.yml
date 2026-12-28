@@ -60,6 +60,8 @@ on:
       - "scripts/research/inspect_ngs_control_lidar.py"
       - "scripts/research/inspect_city_buildings.py"
       - "scripts/research/match_cityworks_overture.py"
+      - "scripts/research/compare_cityworks_lidar_heights.py"
+      - "tests/research/test_cityworks_lidar_heights.py"
       - "tests/research/test_cityworks_overture_match.py"
       - "scripts/research/match_cityworks_overture.py"
       - "tests/research/test_cityworks_overture_match.py"
@@ -135,6 +137,8 @@ on:
       - "scripts/research/inspect_ngs_control_lidar.py"
       - "scripts/research/inspect_city_buildings.py"
       - "scripts/research/match_cityworks_overture.py"
+      - "scripts/research/compare_cityworks_lidar_heights.py"
+      - "tests/research/test_cityworks_lidar_heights.py"
       - "tests/research/test_cityworks_overture_match.py"
       - "tests/research/test_city_buildings.py"
       - "research/CITY_BUILDING_LAYER_VALIDATION.md"
@@ -378,9 +382,10 @@ jobs:
           /tmp/stl-roof-venv/bin/python -m pip check
           /tmp/stl-roof-venv/bin/python -c "import laspy, lazrs, overturemaps, numpy, scipy, shapely, pyproj; print('Roof extraction stack', laspy.__version__, numpy.__version__, scipy.__version__, shapely.__version__, pyproj.__version__)"
           /tmp/stl-roof-venv/bin/python -m unittest discover -s tests/research -p "test_lidar_roof_extraction.py" -v
+          /tmp/stl-roof-venv/bin/python -m unittest tests.research.test_cityworks_lidar_heights -v
 
       - name: Derive footprint-constrained LiDAR roof candidates
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-roofs]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-lidar-roofs]') || contains(github.event.head_commit.message, '[refresh-city-buildings]'))
         run: |
           python3 -m venv /tmp/stl-roof-venv
           /tmp/stl-roof-venv/bin/python -m pip install --disable-pip-version-check -r requirements-research-roof-extraction.txt
@@ -472,6 +477,10 @@ jobs:
           .venv-imagery/bin/python scripts/research/match_cityworks_overture.py \
             --overture-geojson artifacts/overture-arch-downtown-buildings.geojson \
             --output artifacts/cityworks-overture-match-summary.json
+          /tmp/stl-roof-venv/bin/python scripts/research/compare_cityworks_lidar_heights.py \
+            --overture-geojson artifacts/overture-arch-downtown-buildings.geojson \
+            --lidar-candidates artifacts/usgs-2017-footprint-roof-candidates.json \
+            --output artifacts/cityworks-lidar-height-comparison.json
 
       - name: Run CityWorks aggregate inspection tests
         run: |
