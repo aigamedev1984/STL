@@ -14,9 +14,6 @@ import math
 from pathlib import Path
 from typing import Any
 
-import pyproj
-from pyproj import CRS, Transformer
-
 PREVIEW_ANCHOR = {
     "longitude": -90.184914,
     "latitude": 38.624523,
@@ -39,7 +36,7 @@ def _finite(value: Any, label: str) -> float:
     return float(value)
 
 
-def _transform_position(position: Any, transformer: Transformer, anchor_e: float, anchor_n: float) -> list[float]:
+def _transform_position(position: Any, transformer: Any, anchor_e: float, anchor_n: float) -> list[float]:
     if not isinstance(position, (list, tuple)) or len(position) < 2:
         raise PreviewBuildError("source geometry positions must contain longitude and latitude")
     lon = _finite(position[0], "longitude")
@@ -78,6 +75,11 @@ def _geometry(geometry: Any, transformer: Transformer, anchor_e: float, anchor_n
 
 
 def build_preview_layer(collection: dict, source_manifest: dict) -> dict:
+    try:
+        import pyproj
+        from pyproj import CRS, Transformer
+    except ImportError as exc:
+        raise PreviewBuildError("install pyproj==3.8.0 to build the geographic preview layer") from exc
     if collection.get("type") != "FeatureCollection" or not isinstance(collection.get("features"), list):
         raise PreviewBuildError("input must be a GeoJSON FeatureCollection")
     if source_manifest.get("license") != "ODbL-1.0":

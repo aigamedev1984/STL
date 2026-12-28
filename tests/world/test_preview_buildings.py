@@ -1,6 +1,8 @@
+import importlib.util
 import unittest
 from scripts.world.build_preview_buildings import build_preview_layer, PreviewBuildError
 
+@unittest.skipUnless(importlib.util.find_spec("pyproj"), "pyproj is installed in the world pipeline test job")
 class PreviewBuildingLayerTests(unittest.TestCase):
     def fixture(self):
         return (
