@@ -1,6 +1,6 @@
 # Geographic Data and Asset Register
 
-**Status:** source priorities approved; no source datasets, third-party visual assets, or generated city tiles are committed. Large source downloads and imagery QA samples are temporary CI artifacts only.
+**Status:** source priorities approved; no raw source datasets, third-party visual assets, or production city tiles are committed. The Overture preview layer is generated during the Pages build from the pinned release; raw downloads and intermediate source files remain temporary CI artifacts.
 
 ## Source priorities to evaluate
 | Source | Intended use | Required checks |
