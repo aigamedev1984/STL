@@ -154,6 +154,8 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
         query = qa.build_osm_parent_relation_query((123, 456))
         self.assertIn("way(id:123,456)->.focusWays;", query)
         self.assertIn("rel(bw.focusWays)->.parentRelations;", query)
+        self.assertIn("[timeout:30]", query)
+        self.assertNotIn("geom", query)
         with self.assertRaises(ValueError):
             qa.build_osm_parent_relation_query(())
         with self.assertRaises(ValueError):
@@ -190,7 +192,7 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
                 },
             ],
         }
-        result = qa.summarize_osm_parent_relations(payload, "https://overpass.test/api", (1349287640, 313319770, 481119267))
+        result = qa.summarize_osm_parent_relations(payload, "https://overpass.test/api", (1349287640, 313319770, 481119267), payload["elements"])
         self.assertTrue(result["querySucceeded"])
         self.assertEqual(result["relationCount"], 2)
         self.assertEqual(result["osmTimestamp"], "2026-12-28T15:00:00Z")
@@ -203,11 +205,12 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
 
     def test_query_osm_parent_relations_fails_closed_with_diagnostic(self):
         with patch.object(qa, "fetch_overpass", side_effect=RuntimeError("Overpass unavailable")):
-            result = qa.query_osm_parent_relations((123,))
+            result = qa.query_osm_parent_relations((123,), [{"type": "way", "id": 123, "version": 4, "timestamp": "2026-01-01T00:00:00Z", "tags": {"building": "yes"}}])
         self.assertFalse(result["querySucceeded"])
         self.assertEqual(result["focusWayIds"], [123])
         self.assertIn("Overpass unavailable", result["error"])
         self.assertEqual(result["focusWayParentRelations"]["123"], [])
+        self.assertEqual(result["focusWaysReturned"]["123"]["version"], 4)
 
     def test_project_uses_shapely_transform_with_xy_callback(self):
         class FakeTransformer:
