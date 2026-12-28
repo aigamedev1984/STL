@@ -60,3 +60,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Completed the first live OSM/Overture polygon comparison: all 433 matched parent-building and 66 building-part pairs had IoU >=0.98; no matched geometries were missing or invalid. Recorded the largest parent discrepancy (1.38 m Hausdorff) and two raw OSM objects absent from Overture. Explicitly classified the result as source-geometry preservation, not independent positional accuracy, and advanced the next gate to LiDAR/ground validation.
 
 - Added an opt-in footprint-constrained LiDAR roof candidate experiment. It uses class 1 first returns within Overture parent/part footprints, a 2 m class-2 ground grid, nearest-ground interpolation, source-height comparison, checksum validation, and temporary-only LAZ handling. Pinned SciPy and spatial dependencies remain research-only; live extraction results are pending.
+
+
+- Completed the first footprint-constrained 2017 LiDAR roof-candidate experiment. Recorded per-footprint candidate/ground-support metrics and Gateway Arch part comparisons; results show a useful feasibility signal but expose overlapping-footprint duplicates, incomplete ground support, and significant outliers. Added a compact provenance-linked summary and kept all derived heights explicitly research-only.
