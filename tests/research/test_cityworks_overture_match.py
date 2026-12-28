@@ -1,12 +1,19 @@
 import unittest
-from shapely.geometry import Polygon, mapping
-from scripts.research.match_cityworks_overture import compare_features, esri_polygon
+
+try:
+    from shapely.geometry import Polygon, mapping
+    from scripts.research.match_cityworks_overture import compare_features, esri_polygon
+    SPATIAL_DEPS_AVAILABLE = True
+except ImportError:
+    SPATIAL_DEPS_AVAILABLE = False
+
 
 
 def esri_ring(points):
     return [list(p) for p in points]
 
 
+@unittest.skipUnless(SPATIAL_DEPS_AVAILABLE, "install requirements-research-imagery.txt for spatial matching tests")
 class CityWorksOvertureMatchTests(unittest.TestCase):
     def test_esri_polygon_converts_exterior_and_hole(self):
         shell=[(0,0),(0,10),(10,10),(10,0),(0,0)]  # clockwise
