@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LineSegments, Mesh } from "three";
 import { createBuildingPreview, type PreviewBuildingLayer } from "../../src/world/buildingPreview";
 
 const polygon = {
@@ -26,12 +27,12 @@ describe("downtown building preview geometry", () => {
     expect(buildingMesh.geometry.boundingBox?.min.y).toBeCloseTo(-8.5);
     expect(buildingMesh.geometry.boundingBox?.max.y).toBeCloseTo(4);
     result.group.traverse((object) => {
-      if (object instanceof import("three").Mesh) {
+      if (object instanceof Mesh) {
         object.geometry.dispose();
         if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
         else object.material.dispose();
       }
-      if (object instanceof import("three").LineSegments) {
+      if (object instanceof LineSegments) {
         object.geometry.dispose();
         object.material.dispose();
       }

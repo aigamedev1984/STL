@@ -16,24 +16,26 @@ import {
 } from "three";
 import { createGatewayArchGeometry } from "./world/gatewayArchGeometry";
 import { worldLightingAt } from "./world/WorldClock";
+import { createBuildingPreview, type PreviewBuildingLayer } from "./world/buildingPreview";
 
 const root = document.querySelector<HTMLElement>("#scene-root");
 const positionReadout = document.querySelector<HTMLElement>("#position-readout");
 const fpsReadout = document.querySelector<HTMLElement>("#fps-readout");
+const dataStatus = document.querySelector<HTMLElement>("#data-status");
 const timeInput = document.querySelector<HTMLInputElement>("#time-of-day");
 const timeLabel = document.querySelector<HTMLOutputElement>("#time-label");
-if (!root || !positionReadout || !fpsReadout || !timeInput || !timeLabel) {
+if (!root || !positionReadout || !fpsReadout || !dataStatus || !timeInput || !timeLabel) {
   throw new Error("Required explorer UI elements are missing.");
 }
 
 const scene = new Scene();
 scene.background = new Color(0x101a2d);
-scene.fog = new Fog(0x101a2d, 550, 1800);
+scene.fog = new Fog(0x101a2d, 900, 5200);
 
-const camera = new PerspectiveCamera(65, 1, 0.1, 5000);
-camera.position.set(0, 72, 340);
+const camera = new PerspectiveCamera(65, 1, 0.1, 8000);
+camera.position.set(0, 250, 1450);
 let yaw = 0;
-let pitch = -0.08;
+let pitch = -0.13;
 
 const renderer = new WebGLRenderer({
   antialias: true,
@@ -57,14 +59,14 @@ const world = new Group();
 scene.add(world);
 
 const ground = new Mesh(
-  new PlaneGeometry(1600, 1600),
+  new PlaneGeometry(2800, 2800),
   new MeshStandardMaterial({ color: 0x56635f, roughness: 0.96 }),
 );
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -8.5;
 world.add(ground);
 
-const grid = new GridHelper(1000, 50, 0x81918c, 0x687a75);
+const grid = new GridHelper(2400, 120, 0x81918c, 0x687a75);
 grid.position.y = -8.42;
 world.add(grid);
 
@@ -77,13 +79,21 @@ const arch = new Mesh(createGatewayArchGeometry(), archMaterial);
 arch.name = "gateway-arch-design-reference";
 world.add(arch);
 
-const archFootprint = new Mesh(
-  new PlaneGeometry(190, 100),
-  new MeshStandardMaterial({ color: 0x68736e, roughness: 1 }),
-);
-archFootprint.rotation.x = -Math.PI / 2;
-archFootprint.position.set(0, -8.35, 0);
-world.add(archFootprint);
+const loadBuildingPreview = async (): Promise<void> => {
+  dataStatus.textContent = "Loading pinned downtown building data…";
+  const response = await fetch(`${import.meta.env.BASE_URL}data/buildings-preview.json`, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`Building preview request failed: HTTP ${response.status}`);
+  const layer = await response.json() as PreviewBuildingLayer;
+  const result = createBuildingPreview(layer, -8.5);
+  world.add(result.group);
+  dataStatus.textContent = layer.feature_count > 0
+    ? `${result.footprintCount} footprints · ${result.extrudedBuildingCount} tagged heights`
+    : "Building source preview is not yet available";
+};
+void loadBuildingPreview().catch((error: unknown) => {
+  dataStatus.textContent = "Downtown building data unavailable";
+  console.error("Unable to load downtown building preview.", error);
+});
 
 const keyState = new Set<string>();
 let dragging = false;
@@ -108,7 +118,7 @@ const updateLighting = (minuteOfDay: number): void => {
   const state = worldLightingAt(minuteOfDay);
   const sky = new Color(state.skyColor);
   scene.background = sky;
-  scene.fog = new Fog(sky, 550, 1800);
+  scene.fog = new Fog(sky, 900, 5200);
   ambient.intensity = state.ambientIntensity;
   sun.intensity = state.directionalIntensity;
   const angle = state.normalizedDay * Math.PI * 2 - Math.PI / 2;
@@ -217,6 +227,4 @@ window.addEventListener("beforeunload", () => {
   } else {
     grid.material.dispose();
   }
-  archFootprint.geometry.dispose();
-  (archFootprint.material as MeshStandardMaterial).dispose();
 });
