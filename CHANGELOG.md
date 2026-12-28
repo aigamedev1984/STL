@@ -25,3 +25,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Added an independent 1 m DEM sample cross-check for the 35 NVA checkpoints. All 35 samples succeeded; nearest-neighbor and bilinear returned identical values, with RMSE 0.04349 m and p95 absolute residual 0.08446 m.
+
+
+- Extended the USGS metadata inventory to extract project-specific access/use constraints, distribution liability, citation and metadata-standard fields from FGDC XML.
