@@ -13,7 +13,7 @@ except ImportError:
 
 
 def fixture(root: Path):
-    polygon={"type":"Polygon","coordinates":[[[0,0,10],[10,0,20],[10,10,30],[0,10,40],[0,0,10]]]}
+    polygon={"type":"Polygon","coordinates":[[[0,0,10],[10,0,20],[10,5,30],[0,5,40],[0,0,10]]]}
     dataset={"features":[{"id":"building:1","kind":"building","geometry":polygon,"height":{"metres":20}}]}
     tiles=[]
     catalog=[{"id":"building:1","kind":"building","ownership_anchor_project_m":[2,2],"anchor_method":"point_on_surface","anchor_method_version":"1.0.0","owner_tile_id":"epsg6344-global-v1/0/0"}]
@@ -21,7 +21,7 @@ def fixture(root: Path):
     for tx in (0,1):
         tid=tile_identifier("epsg6344-global-v1",tx,0)
         fragment={"fragment_id":f"building:1@{tid}","feature_id":"building:1","owner_tile_id":"epsg6344-global-v1/0/0",
-                  "geometry":{"type":"Polygon","coordinates":[([[0,0,10],[5,0,15],[5,10,35],[0,10,40],[0,0,10]] if tx==0 else [[5,0,15],[10,0,20],[10,10,30],[5,10,35],[5,0,15]])]}}
+                  "geometry":{"type":"Polygon","coordinates":[([[0,0,10],[5,0,15],[5,5,35],[0,5,40],[0,0,10]] if tx==0 else [[5,0,15],[10,0,20],[10,5,30],[5,5,35],[5,0,15]])]}}
         lod_descriptors={}
         for level in DEFAULT_LOD_LEVELS:
             lod_id=level["lod_id"]
