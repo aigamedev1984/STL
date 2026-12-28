@@ -359,8 +359,23 @@ def export_image_sample(bbox_result: dict, output_dir: Path, sample_name: str = 
         check["point"] for check in mosaic_coverage_checks
         if not check["querySucceeded"] or not check["primaryHighResolutionCandidates"]
     ]
-    if uncovered_points:
-        raise RuntimeError("No 15 cm primary imagery catalog item identified at sample points: {}".format(uncovered_points))
+    center_check = next(check for check in mosaic_coverage_checks if check["point"] == "CENTER")
+    center_has_primary = center_check["querySucceeded"] and bool(center_check["primaryHighResolutionCandidates"])
+    if not center_has_primary:
+        return {
+            "imageService": IMAGE_SERVICE_URL,
+            "serviceSpatialReference": service_sr,
+            "servicePixelSizeMeters": {"x": pixel_size_x, "y": pixel_size_y},
+            "mosaicCatalogCoverageChecks": mosaic_coverage_checks,
+            "coverageStatus": "unavailable",
+            "uncoveredPoints": uncovered_points,
+            "imageExportSucceeded": False,
+            "failureReason": "No 15 cm primary imagery catalog item identified at the sample center; image export was not attempted.",
+            "exportRequest": None,
+            "image": None,
+            "license": "CC BY 4.0; attribute Missouri Spatial Data Information Service (MSDIS).",
+        }
+    coverage_status = "partial" if uncovered_points else "full"
     params = {
         "bbox": "{},{},{},{}".format(bbox["xmin"], bbox["ymin"], bbox["xmax"], bbox["ymax"]),
         "bboxSR": "26915",
