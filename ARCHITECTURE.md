@@ -176,3 +176,7 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Optional importance weights break otherwise equivalent priority choices; pinned tiles are mandatory and count against the configured tile-count budget.
 - Planner output is deterministic and separates desired, load, and eviction IDs.
 - The planner does not perform I/O or claim byte-accurate memory management. Runtime scheduling, cancellation, visibility, cache recency, and GPU lifecycle remain separate systems.
+
+
+### Byte-budgeted resource cache planning
+A pure cache policy now complements tile residency selection. It plans by estimated resident resource bytes rather than tile count alone, accounts for caller-reported in-flight reservations, protects pinned resources, and retains existing resources by deterministic last-used sequence. The policy does not own browser memory, network requests, decoded objects, or GPU allocations; a future runtime adapter must supply measured costs and execute its plan.

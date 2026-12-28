@@ -258,3 +258,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Explicit load/eviction candidates and bounded tile-count budget.
 - [ ] Add frustum/visibility filtering in the renderer adapter.
 - [ ] Add asynchronous request scheduler, cancellation, retries, byte-budget cache and GPU lifecycle.
+
+
+## Byte-budgeted resource cache policy (2026-12-28)
+- [x] Add deterministic cache selection using caller-supplied resident-memory byte estimates.
+- [x] Prioritize mandatory pinned resources, then requested resources in explicit priority order, then resident resources by last-used sequence.
+- [x] Account for memory reserved by in-flight loads before admitting additional resources.
+- [x] Emit explicit load, eviction, and deferred resource lists; reject unknown IDs, invalid byte values, and pinned over-budget states.
+- **Limit:** policy only. It does not measure heap/GPU memory, perform I/O, cancel requests, mutate a cache, or dispose renderer resources. Resource byte estimates and in-flight reservations must come from a future runtime adapter. See research/TILE_RESOURCE_CACHE_POLICY.md.
