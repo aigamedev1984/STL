@@ -330,3 +330,14 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Add source-input SHA-256 to generated audit reports.
 - [x] Verify the next pinned Overture refresh against the committed summary; fail closed if the input hash, calibration sample, error metrics, or zero-candidate decision changes.
 - **Decision remains:** no floor-count height fallback for the current downtown AOI.
+
+
+## CityWorks building-layer research (2026-12-28)
+- [x] Identify the CityWorks BUILDINGS polygon layer and verify advertised height, eave, roof-form, base-elevation, and roof-direction fields from public service metadata.
+- [x] Record its advertised CRS, extent, and lack of Z-enabled geometry.
+- [x] Identify the City's no-redistribution-without-written-permission terms.
+- [x] Identify an Assessor Buildings layer with the same height/roof field family; independent lineage is not established.
+- [ ] Obtain written City permission explicitly covering research retention, derivative building geometry, and public browser-game distribution.
+- [ ] Obtain units, vertical datum, height reference definition, measurement method, accuracy, acquisition date, update cadence, and source lineage.
+- [ ] Only after the preceding gates pass, run a bounded downtown pilot and independent LiDAR validation.
+- **Hard gate:** no CityWorks feature records have been downloaded or ingested into STL. Public endpoint access is not redistribution permission. See research/CITY_BUILDING_LAYER_VALIDATION.md.

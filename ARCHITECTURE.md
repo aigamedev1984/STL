@@ -196,3 +196,7 @@ A pure LOD selector estimates projected geometric error from horizontal Hausdorf
 
 ### LOD package byte comparison
 The baker reconstructs the former monolithic tile payload from the same in-memory geometry and compares it with the v1.2 base-plus-selected-LOD package and the complete split package. It reports raw and deterministic gzip deltas per LOD. This establishes a reproducible packaging baseline, not a browser/network performance benchmark.
+
+
+## CityWorks building source gate
+The CityWorks CITYWORKS/CW_PRINT BUILDINGS polygon layer is a research candidate only. It advertises building height, eave height, roof form, base elevation, and roof direction fields, but does not document their units, vertical reference, measurement method, or accuracy. The City Mapping and Graphics terms prohibit redistribution without written City permission. Do not retrieve feature records for project retention, derive game assets, or publish them until written permission explicitly covers research retention, derivatives, and public browser-game distribution. Check whether the similarly attributed Assessor Buildings layer shares the same underlying source before treating either as independent evidence. See research/CITY_BUILDING_LAYER_VALIDATION.md.
