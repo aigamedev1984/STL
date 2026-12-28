@@ -193,6 +193,8 @@ def build_overlay(overture_path: Path, sample_path: Path, output_path: Path) -> 
         "input": {
             "overtureRelease": overture.get("release"),
             "overtureSchemaVersion": overture.get("schemaVersion"),
+            "overtureBuildingFeatureCount": overture.get("aoiResults", {}).get("building", {}).get("featureCount"),
+            "overtureBuildingPartFeatureCount": overture.get("aoiResults", {}).get("building_part", {}).get("featureCount"),
             "overtureFile": str(overture_path),
             "sampleName": sample.get("sampleName"),
             "sampleFile": str(sample_path),
