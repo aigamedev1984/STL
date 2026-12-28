@@ -49,24 +49,58 @@ def bounds_intersect(a: dict, b: dict) -> bool:
     required = ("minX", "minY", "maxX", "maxY")
     if any(key not in a or key not in b for key in required):
         raise ValueError("Both bounds must contain minX, minY, maxX, and maxY")
-    values = [float(item[key]) for item in (a, b) for key in required]
+    left = {key: float(a[key]) for key in required}
+    right = {key: float(b[key]) for key in required}
+    values = list(left.values()) + list(right.values())
     if not all(value == value and abs(value) != float("inf") for value in values):
         raise ValueError("Bounds must contain finite coordinates")
-    if a["minX"] > a["maxX"] or a["minY"] > a["maxY"]:
+    if left["minX"] > left["maxX"] or left["minY"] > left["maxY"]:
         raise ValueError("First bounds are inverted")
-    if b["minX"] > b["maxX"] or b["minY"] > b["maxY"]:
+    if right["minX"] > right["maxX"] or right["minY"] > right["maxY"]:
         raise ValueError("Second bounds are inverted")
     return not (
-        a["maxX"] < b["minX"] or b["maxX"] < a["minX"]
-        or a["maxY"] < b["minY"] or b["maxY"] < a["minY"]
+        left["maxX"] < right["minX"] or right["maxX"] < left["minX"]
+        or left["maxY"] < right["minY"] or right["maxY"] < left["minY"]
     )
+
+
+def projected_ring_bounds(ring: list, transform, subdivisions: int = 16) -> dict:
+    """Project and densify a closed ring, returning a conservative XY envelope."""
+    if subdivisions < 1:
+        raise ValueError("subdivisions must be positive")
+    if len(ring) < 4 or ring[0] != ring[-1]:
+        raise ValueError("Ring must be closed and contain at least four coordinates")
+    samples = []
+    for first, second in zip(ring, ring[1:]):
+        if len(first) < 2 or len(second) < 2:
+            raise ValueError("Ring coordinates must contain X and Y")
+        x1, y1 = float(first[0]), float(first[1])
+        x2, y2 = float(second[0]), float(second[1])
+        for index in range(subdivisions):
+            fraction = index / subdivisions
+            samples.append((x1 + (x2 - x1) * fraction, y1 + (y2 - y1) * fraction))
+    samples.append((float(ring[-1][0]), float(ring[-1][1])))
+    east, north = transform(
+        [point[0] for point in samples],
+        [point[1] for point in samples],
+    )
+    coordinates = [(float(x), float(y)) for x, y in zip(east, north)]
+    if not coordinates or not all(
+        x == x and y == y and abs(x) != float("inf") and abs(y) != float("inf")
+        for x, y in coordinates
+    ):
+        raise ValueError("Projected AOI coordinates must be finite")
+    return {
+        "minX": min(point[0] for point in coordinates),
+        "minY": min(point[1] for point in coordinates),
+        "maxX": max(point[0] for point in coordinates),
+        "maxY": max(point[1] for point in coordinates),
+    }
 
 
 def project_aoi_bounds(aoi_path: Path, source_epsg: int = 4326, target_epsg: int = 26915) -> dict:
     try:
         from pyproj import Transformer
-        from shapely.geometry import Polygon, box
-        from shapely.ops import transform as transform_geometry
     except ImportError as error:
         raise RuntimeError(
             "Install requirements-research-lidar.txt for AOI projection."
@@ -79,21 +113,10 @@ def project_aoi_bounds(aoi_path: Path, source_epsg: int = 4326, target_epsg: int
     if geometry.get("type") != "Polygon":
         raise ValueError("AOI must be a Polygon")
     rings = geometry.get("coordinates") or []
-    if len(rings) != 1 or len(rings[0]) < 4 or rings[0][0] != rings[0][-1]:
-        raise ValueError("AOI must have one closed exterior ring")
-    polygon = Polygon(rings[0])
-    if polygon.is_empty or not polygon.is_valid:
-        raise ValueError("AOI polygon must be valid and nonempty")
+    if len(rings) != 1:
+        raise ValueError("AOI must have exactly one exterior ring")
     transformer = Transformer.from_crs(source_epsg, target_epsg, always_xy=True)
-    projected = transform_geometry(transformer.transform, polygon)
-    if projected.is_empty or not projected.is_valid:
-        raise ValueError("Projected AOI is invalid")
-    return {
-        "minX": float(projected.bounds[0]),
-        "minY": float(projected.bounds[1]),
-        "maxX": float(projected.bounds[2]),
-        "maxY": float(projected.bounds[3]),
-    }
+    return projected_ring_bounds(rings[0], transformer.transform)
 
 
 def inspect_tile_header(tile_number: int) -> dict:
