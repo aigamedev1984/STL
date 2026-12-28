@@ -307,6 +307,8 @@ def inspect_file(prefix: str, name: str, relative_path: str, parser=None, limit:
     }
     if parser:
         result["parsed"] = parser(data)
+    if name.endswith("Pdf"):
+        result["textExtraction"] = extract_pdf_text(data)
     return result
 
 
@@ -321,15 +323,10 @@ def create_report(snapshot: dict) -> dict:
             parser = parse_dbf
         elif name.endswith("Workbook"):
             parser = parse_xlsx
+        elif name.endswith("Projection"):
+            parser = lambda data: data.decode("utf-8", errors="replace")
         limit = 5_000_000 if name.endswith("Pdf") else 1_000_000
         files[name] = inspect_file(prefix, name, relative_path, parser=parser, limit=limit)
-
-    files["accuracyReportPdf"]["textExtraction"] = extract_pdf_text(
-        download_bytes(files["accuracyReportPdf"]["url"], limit=5_000_000)
-    )
-    files["acquisitionProcessingReportPdf"]["textExtraction"] = extract_pdf_text(
-        download_bytes(files["acquisitionProcessingReportPdf"]["url"], limit=5_000_000)
-    )
 
     return {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
