@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import unittest
-from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from scripts.research.audit_missouri_grs_control_points import (
     ControlAuditError,
@@ -12,6 +12,7 @@ from scripts.research.audit_missouri_grs_control_points import (
     _query_parameters,
     build_audit,
     fetch_control_points,
+    fetch_ngs_records,
 )
 
 
@@ -94,6 +95,31 @@ class MissouriGRSControlPointTests(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(missing, 0)
         self.assertEqual([item["object_id"] for item in features], [1, 2, 3])
+
+    def test_ngs_pid_cross_reference_uses_unique_pids(self) -> None:
+        requested_urls: list[str] = []
+
+        def fake_request(url: str) -> list[dict]:
+            requested_urls.append(url)
+            return [
+                {"pid": "AA8572", "posDatum": "NAD 83(2011)", "posOrder": "1"},
+                {"pid": "AA8573", "posDatum": "NAD 83(2011)", "posOrder": "1"},
+            ]
+
+        records = fetch_ngs_records(["AA8573", "AA8572", "AA8572"], request_json=fake_request)
+        self.assertEqual(len(requested_urls), 1)
+        self.assertEqual(
+            parse_qs(urlparse(requested_urls[0]).query)["pid"],
+            ["AA8572,AA8573"],
+        )
+        self.assertEqual([record["pid"] for record in records], ["AA8572", "AA8573"])
+
+    def test_ngs_pid_cross_reference_rejects_unexpected_shape(self) -> None:
+        def fake_request(url: str) -> dict:
+            return {"unexpected": "object"}
+
+        with self.assertRaisesRegex(ControlAuditError, "JSON array"):
+            fetch_ngs_records(["AA8572"], request_json=fake_request)
 
     def test_wrong_output_crs_is_rejected(self) -> None:
         def fake_request(url: str) -> dict:
