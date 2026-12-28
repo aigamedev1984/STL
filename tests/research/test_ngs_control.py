@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.research.query_ngs_control import build_report, normalize_records, pid_query_url, records_from_payload
+from scripts.research.query_ngs_control import build_report, datasheet_url, normalize_records, pid_query_url, records_from_payload, select_datasheet_pids
 
 
 class NgsControlInventoryTests(unittest.TestCase):
@@ -32,6 +32,27 @@ class NgsControlInventoryTests(unittest.TestCase):
         self.assertIn("pid=JC0188%2CJC0191", url)
         with self.assertRaises(ValueError):
             pid_query_url([])
+
+    def test_datasheet_url_uses_encoded_pid_parameter(self):
+        self.assertIn("PidBox=JC1598", datasheet_url("jc1598"))
+        with self.assertRaises(ValueError):
+            datasheet_url(" ")
+
+    def test_datasheet_selection_includes_adjusted_marks_and_nearest_held1(self):
+        radial = [
+            {"pid": "JC0188", "lat": "38.62415", "lon": "-90.18511"},
+            {"pid": "JC1171", "lat": "38.63355", "lon": "-90.18146"},
+        ]
+        details = [
+            {"pid": "JC0188", "lat": "38.62415", "lon": "-90.18511", "posSource": "HD_HELD1"},
+            {"pid": "JC1171", "lat": "38.63355", "lon": "-90.18146", "posSource": "HD_HELD1"},
+            {"pid": "JC1598", "posSource": "ADJUSTED"},
+            {"pid": "JC1590", "posSource": "ADJUSTED"},
+        ]
+        self.assertEqual(
+            select_datasheet_pids(radial, details, 38.6246128, -90.1849746704),
+            ["JC0188", "JC1590", "JC1598"],
+        )
 
     def test_report_flags_possible_api_truncation_at_limit(self):
         records = [{"pid": "P{:05d}".format(i), "lat": "38.6", "lon": "-90.2"} for i in range(500)]
