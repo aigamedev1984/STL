@@ -38,3 +38,5 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Queried the pinned Overture 2026-12-16.0 Buildings and BuildingPart collections for the Arch/downtown AOI; recorded feature counts, height/floor coverage, source mix, and the need for per-feature outlier QA.
 
 - Audited all 503 Overture AOI features by bbox and source; matched the 192 m OSM feature and 32 linked parts to the Gateway Arch, rejected an implausible Microsoft ML height, and quarantined a roof-height conflict.
+
+- Added an isolated, chunked LAS 1.4/LAZ point inventory for the four approved 2017 USGS tiles, with checksums, classification/return summaries, and no retention of raw point-cloud files.
