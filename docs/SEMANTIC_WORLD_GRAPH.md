@@ -1,6 +1,6 @@
 # Semantic world graph contract
 
-Contract: STLWorldSemanticGraph schema 1.0.0.
+Contract: STLWorldSemanticGraph schema 1.1.0.
 
 The semantic graph is a relationship layer over the persistent identity registry. It contains no geometry, tile coordinates, mesh indices, or renderer references. Nodes mirror every identity-registry entry; edges connect persistent IDs and carry evidence.
 
@@ -10,7 +10,8 @@ The semantic graph is a relationship layer over the persistent identity registry
 - has_entrance: building -> entrance
 - entrance_of: entrance -> building
 - pedestrian_access_to: entrance -> road
-- road_incident_to: road -> intersection
+- road_incident_to: road -> intersection (reserved for verified physical intersection features)
+- road_uses_connector: road -> connector (directly sourced from Overture Transportation Segment connector references; a connector is a network node and is not automatically labelled a physical intersection)
 - adjacent_to: block -> block, with lexically ordered endpoints to avoid storing the same undirected relationship twice
 
 These are deliberately a small initial vocabulary. New relationship types require a schema review and explicit endpoint constraints. Do not infer semantic edges merely because polygons touch or lines cross; evidence and a documented derivation method are required.
@@ -21,9 +22,9 @@ Each edge has a deterministic ID derived from relationship type and its two pers
 
 ## Build and validate
 
-    python -m scripts.world.semantic_graph world-identities.json reviewed-relationships.json semantic-graph.json --release-id semantic-graph-2027-01
+    python scripts/world/build_preview_semantic_graph.py --roads artifacts/map-build/roads-preview.json --identities artifacts/map-build/world-identities.json --output artifacts/map-build/semantic-graph.json --release-id 2026-12-16.0
 
-The relationship input is a JSON array. Each record contains relationship, from_identity_id, to_identity_id, and evidence. This initial contract does not automatically infer city topology, entrances, block membership, or road connectivity. Those require dedicated source extraction and QA pipelines.
+The preview graph builder derives only road_uses_connector edges from Overture connector references. Each edge records the road source ID, method, and connector position fraction. The lower-level graph builder still accepts a reviewed relationship JSON array. The downtown graph now includes the road_uses_connector relationship only. In the pinned Overture release, all 2,986 road features expose connector references: 10,280 references resolve to 5,182 unique connector identities. The graph preserves each source road-to-connector link and its normalized position along the road. Connector nodes are network topology anchors, not claims that every connector is a street intersection. Building/block membership, entrances, pedestrian access, block adjacency, and physical intersection classification remain unpopulated until independent evidence is available.
 
 ## Runtime/save policy
 

@@ -28,6 +28,18 @@ class PreviewIdentityBuildTests(unittest.TestCase):
         self.assertEqual(stats["ambiguous_upstream_alias_count"],1)
         self.assertEqual(features[0]["provenance"][1]["source_id"],"w123")
         self.assertFalse(any(p["source_id"]=="w900" for f in features for p in f["provenance"]))
+    def test_connector_nodes_are_deduplicated_and_have_stable_bindings(self):
+        buildings=layer("building",[])
+        roads=layer("road",[
+            {"id":"r1","sources":[],"connectors":[{"connector_id":"c1","at":0.0},{"connector_id":"c2","at":1.0}]},
+            {"id":"r2","sources":[],"connectors":[{"connector_id":"c2","at":0.0},{"connector_id":"c3","at":1.0}]},
+        ])
+        features,stats=normalized_features(buildings,roads)
+        connectors=[f for f in features if f["kind"]=="connector"]
+        self.assertEqual(len(connectors),3)
+        self.assertEqual(stats["connector_reference_count"],4)
+        self.assertEqual({f["id"] for f in connectors},{"connector:c1","connector:c2","connector:c3"})
+
     def test_build_uses_prior_registry(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); build_dir=root/"build"; build_dir.mkdir()
