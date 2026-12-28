@@ -447,6 +447,8 @@ def run_export(output_dir: Path) -> dict:
         "interpretation": [
             "The 512 m square is centered on NGS mark JC0188 for a reproducible image-export test; this is not the approved game world origin.",
             "The image is a QA visual reference, not a survey control dataset or a source of 3D heights.",
+            "The ImageServer high-resolution primary imagery catalog was checked at all four sample corners and the center; the export uses the service's default mosaic behavior across tile boundaries.",
+            "The source imagery is RGBN; the JPEG deliberately preserves RGB only and does not mislabel NIR as alpha.",
             "The RGB JPEG, world file, projection file, and this report are temporary CI artifacts and must not be committed as source assets.",
         ],
     }
