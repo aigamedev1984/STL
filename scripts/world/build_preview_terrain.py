@@ -132,8 +132,10 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
             header={
                 "type":"STLPreviewTerrainGrid","schema_version":"0.1.0",
                 "width":int(width),"height":int(height),
-                "origin_east":float(transform.c+transform.a*0.5),
-                "origin_north":float(transform.f+transform.e*0.5),
+                "origin_east":float(transform.c+transform.a*0.5-anchor_e),
+                "origin_north":float(transform.f+transform.e*0.5-anchor_n),
+                "origin_east_absolute":float(transform.c+transform.a*0.5),
+                "origin_north_absolute":float(transform.f+transform.e*0.5),
                 "spacing_east":float(transform.a),"spacing_north":float(-transform.e),
                 "vertical_base":"relative_to_provisional_preview_anchor",
                 "anchor_elevation_metres":float(anchor_z),

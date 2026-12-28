@@ -52,6 +52,11 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
   const batches = new Map<string, { positions: number[]; indices: number[] }>();
   const classCounts: Record<string, number> = {};
   let roadCount = 0, pathCount = 0, skippedEdgeCount = 0;
+  const safeTerrainSample = (east:number,north:number):number|null => {
+    if (!terrainHeightAt) return 0;
+    try { return terrainHeightAt(east,north); }
+    catch (error) { if (error instanceof Error && error.message.includes("outside the preview grid")) return null; throw error; }
+  };
 
   for (const feature of layer.features) {
     if (!feature || typeof feature.id !== "string" || !feature.id || seen.has(feature.id)) {
@@ -81,10 +86,10 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
         const eastB = x1 - ox, northB = - (z1 - oz);
         const eastC = x2 + ox, northC = - (z2 + oz);
         const eastD = x2 - ox, northD = - (z2 - oz);
-        const heightA = terrainHeightAt ? terrainHeightAt(eastA, northA) : 0;
-        const heightB = terrainHeightAt ? terrainHeightAt(eastB, northB) : 0;
-        const heightC = terrainHeightAt ? terrainHeightAt(eastC, northC) : 0;
-        const heightD = terrainHeightAt ? terrainHeightAt(eastD, northD) : 0;
+        const heightA = safeTerrainSample(eastA, northA);
+        const heightB = safeTerrainSample(eastB, northB);
+        const heightC = safeTerrainSample(eastC, northC);
+        const heightD = safeTerrainSample(eastD, northD);
         if (heightA === null || heightB === null || heightC === null || heightD === null) {
           skippedEdgeCount += 1;
           continue;

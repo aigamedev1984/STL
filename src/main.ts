@@ -78,7 +78,7 @@ const loadLocalWorld = async ():Promise<void> => {
  refreshPreviewStatus();
  const buildings=createBuildingPreview(assets.buildings,-8.5,terrain.sampleHeight);
  world.add(buildings.group);
- previewStatus.buildings=buildings.footprintCount+" footprints / "+buildings.extrudedBuildingCount+" tagged heights";
+ previewStatus.buildings=buildings.footprintCount+" footprints / "+buildings.extrudedBuildingCount+" tagged heights / "+buildings.skippedTerrainPolygonCount+" outside/NoData";
  refreshPreviewStatus();
  const roads=createRoadPreview(assets.roads,-8.5,terrain.sampleHeight);
  world.add(roads.group);
