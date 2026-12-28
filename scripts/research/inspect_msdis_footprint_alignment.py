@@ -260,7 +260,7 @@ def render_overlay(sample: dict, osm_geometries: list, overture_geometries: list
     draw = ImageDraw.Draw(image)
     osm_drawn = 0
     overture_drawn = 0
-    for _, geometry in overture_geometries:
+    for _, geometry, _ in overture_geometries:
         if draw_geometry(draw, geometry, sample["bounds"], sample["world"], OVERTURE_COLOR, 6, image.size):
             overture_drawn += 1
     for _, geometry in osm_geometries:
