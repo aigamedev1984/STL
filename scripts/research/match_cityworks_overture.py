@@ -9,7 +9,10 @@ from shapely.geometry import Polygon, MultiPolygon, Point, shape
 from shapely.ops import transform as transform_geometry
 from shapely.strtree import STRtree
 
-from scripts.research.inspect_city_buildings import AOI, URL, request_json, CityServiceError
+try:
+    from .inspect_city_buildings import AOI, URL, request_json, CityServiceError
+except ImportError:
+    from inspect_city_buildings import AOI, URL, request_json, CityServiceError
 
 
 def signed_area(ring):
