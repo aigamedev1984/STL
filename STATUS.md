@@ -73,11 +73,13 @@
 
 ## Stage 1 tooling
 - The USGS preflight workflow is automated-verified: 7 unit tests passed, the live WESM query returned 3 intersecting index records including the 2017 St. Louis project work unit, and the JSON artifact uploaded successfully.
-- The metadata-resource inventory tool successfully listed the USGS metadata prefix and inspected XML records. A repeated point-cloud directory request received HTTP 429; the tool now uses the observed MO_StLouis_2017.vpc path as a fallback and parses its STAC tile footprints/LAZ links. The VPC/LAZ availability step awaits the next main-branch run; it does not download LAZ/LAS data or bake game assets.
+- The metadata-resource inventory tool successfully listed the USGS metadata prefix and parsed the VPC STAC catalog. It identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. A byte-range LAS header inspector is added in the current PR; it will read only the Arch tile header/EVLR metadata after merge.
 
 ## Current blockers / risks
-- WESM and sampled per-tile VPC WKT support EPSG:6344 + EPSG:5703/GEOID12B for the 2017 St. Louis QL2 source, but original LAS/DEM headers and independent control points must confirm it before transforming or baking data.
-- Exact downtown 2017 LAZ tile coverage still needs VPC polygon intersection, direct asset availability checks, and original LAS header validation.
+- WESM and per-tile VPC WKT support EPSG:6344 + EPSG:5703/GEOID12B for the 2017 St. Louis QL2 source. Original LAS/DEM headers and independent control points still must confirm it before transforming or baking data.
+- [x] VPC polygon intersection identified four AOI LAZ tiles; all four asset links returned HTTP 200. The Arch reference coordinate is in tile 7448_4278.
+- [ ] Verify the original Arch-tile LAS header, WKT/CRS, point count, and coordinate bounds using HTTP byte ranges.
+- [ ] Review project accuracy report and independent NVA/VVA checkpoint data.
 - Original LAS/DEM CRS and vertical headers plus project checkpoints must be checked before transformation or baking.
 - The 2012 legacy WESM record reports vertical Unknown/GEOID09, conflicting with the OpenTopography Geoid03 catalog; do not use this fallback until resolved.
 - City Assessor geometry/height data cannot be redistributed without written permission or a clearly applicable license.
