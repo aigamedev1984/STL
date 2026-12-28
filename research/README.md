@@ -24,12 +24,20 @@ The script at scripts/research/inspect_usgs_lidar_resources.py reads the preflig
 
     python3 scripts/research/inspect_usgs_lidar_resources.py
 
-It writes artifacts/usgs-lidar-resource-inventory.json. Both JSON reports are uploaded together as a 30-day GitHub Actions artifact.
+It writes artifacts/usgs-lidar-resource-inventory.json. The live VPC inventory identified four AOI-intersecting tiles, including the Arch tile 7448_4278; all four LAZ links returned HTTP 200. Both source reports are uploaded together as a 30-day GitHub Actions artifact.
+
+## Original LAZ header inspection
+
+The script at scripts/research/inspect_laz_header.py selects the LAZ tile containing the provisional Arch reference coordinate and reads the LAS public header plus any required EVLR metadata using HTTP byte ranges. It checks LAS signature/version, compression, point count, WKT EPSG codes, and coordinate bounds against the VPC metadata. It does not download or decompress point records. Run it after the resource inventory:
+
+    python3 scripts/research/inspect_laz_header.py
+
+It writes artifacts/usgs-lidar-header-inspection.json.
 
 ## Important interpretation limits
 
 - The AOI in research/aois/arch-downtown-preflight.geojson is provisional and exists only to query source coverage. It is not the final bake boundary.
 - An index-footprint intersection proves only that a catalog work unit intersects the AOI. It does not prove complete coverage, valid point returns, vertical accuracy, or that the tile is suitable for building-height extraction.
-- A metadata XML bbox is not automatically a LAZ tile footprint; match it to a listed file and inspect the original LAS/LAZ header.
+- A metadata XML bbox is not automatically a LAZ tile footprint; the VPC STAC features are the per-tile geometry/asset source. Inspect the original LAS/LAZ header and checkpoint accuracy before baking.
 - Before baking, inspect the linked XML metadata and original LAS/DEM headers, verify CRS/geoid, and inspect the project's checkpoint/accuracy report.
 - The script does not download raw point clouds, transform coordinates, or generate game assets.

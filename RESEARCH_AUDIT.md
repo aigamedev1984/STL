@@ -37,7 +37,17 @@
 - USGS documentation states that EPSG codes are encoded in original LAS/LAZ and source DEM headers. Its WESM metadata includes per-work-unit fields for horizontal CRS, vertical CRS, geoid, point-cloud download link, and metadata link.
 - Automated query result (2026-12-28): the provisional AOI intersects WESM project MO_Saint_Louis_Lidar_2017_B17, work unit MO_StLouis_2017, project_id 70934, workunit_id 70931. The record reports QL 2, 1 m DEM GSD, horizontal CRS 6344, vertical CRS 5703, geoid GEOID12B, and collection dates 2017-02-17 through 2017-02-27. Its metadata and point-cloud directory links are recorded in the generated report.
 - The same AOI query returned the older work unit MO_STLOUIS_2012 under project MO_MISSOURI_and_GRAND_RIVER_BASINS_LIDAR, with horizontal CRS 26915, vertical CRS Unknown, and geoid GEOID09. This conflicts with the OpenTopography Geoid03 catalog record; the 2012 source is not approved as a fallback until its original metadata is reconciled.
-- The project-level WESM footprint intersects the provisional AOI but is not an individual LAZ tile inventory. The linked point-cloud directory exposes MO_StLouis_2017.vpc, a STAC 1.0.0 collection whose per-tile features contain geographic polygons, point counts, projected bounds, compound CRS WKT, and relative LAZ asset links. A sampled VPC item independently identifies EPSG:6344 + EPSG:5703 (NAVD88 height, GEOID12B). This is the preferred path to identify exact AOI tiles.
+- The project-level WESM footprint intersects the provisional AOI but is not an individual LAZ tile inventory. The linked point-cloud directory exposes MO_StLouis_2017.vpc, a STAC 1.0.0 collection whose per-tile features contain geographic polygons, point counts, projected bounds, compound CRS WKT, and relative LAZ asset links. VPC items independently identify EPSG:6344 + EPSG:5703 (NAVD88 height, GEOID12B).
+- Automated VPC/AOI intersection identified four actual LAZ tiles. All four asset URLs returned HTTP 200. The Gateway Arch reference coordinate falls inside tile 7448_4278. Combined source size is 113,815,815 bytes (108.54 MiB) and 24,282,616 points; this is offline source data, not a browser payload.
+
+| LAZ tile | Points | File bytes | Availability |
+|---|---:|---:|---|
+| 7433_4277 | 9,446,247 | 43,187,994 | HTTP 200 |
+| 7433_4278 | 8,790,049 | 41,096,947 | HTTP 200 |
+| 7448_4277 | 3,945,466 | 19,285,469 | HTTP 200 |
+| 7448_4278 (Arch tile) | 2,100,854 | 10,245,405 | HTTP 200 |
+
+- The Arch tile is now the target for a range-only LAS header inspection. The tool requests only the public header and any required EVLR metadata; it never downloads or decompresses point records.
 - The same project metadata prefix contains tile-grid shapefiles (including MSD_Tiles and STLCoGrid) and NVA/VVA survey-check-point shapefile metadata. The STLCoGrid XML describes StatePlane Missouri East in US survey feet; inspect each shapefile's own .prj before using it and do not assume it shares the VPC/LAS CRS.
 - Directory listing requests returned HTTP 429 on a later rapid repeat. The resource-inspection script now falls back to the observed work-unit VPC filename and runs the rate-sensitive directory/VPC inspection only on the main-branch workflow. Individual AOI LAZ tile matching and HEAD availability checks remain pending.
 - USGS states that 3DEP products are public domain and free of charge without use restrictions. Preserve source citation and provenance regardless.
