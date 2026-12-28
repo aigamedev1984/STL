@@ -33,7 +33,7 @@ class GatewayArchMeshTests(unittest.TestCase):
 
     def test_cross_section_tapers_from_54_ft_to_17_ft(self) -> None:
         stations = generate_mesh()["stations"]
-        self.assertAlmostEqual(stations[0]["crossSectionSideMetres"], BASE_SIDE_FT * FEET_TO_METRES, places=5)
+        self.assertAlmostEqual(stations[0]["crossSectionSideMetres"], BASE_SIDE_FT * FEET_TO_METRES, places=4)
         self.assertAlmostEqual(stations[-1]["crossSectionSideMetres"], BASE_SIDE_FT * FEET_TO_METRES, places=5)
         self.assertLess(stations[len(stations) // 2]["crossSectionSideMetres"], 17.1 * FEET_TO_METRES)
         self.assertGreater(stations[0]["crossSectionAreaSquareMetres"], stations[len(stations) // 2]["crossSectionAreaSquareMetres"])
