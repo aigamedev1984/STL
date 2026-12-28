@@ -81,7 +81,7 @@ world.add(arch);
 
 const loadBuildingPreview = async (): Promise<void> => {
   dataStatus.textContent = "Loading pinned downtown building data…";
-  const response = await fetch(`${import.meta.env.BASE_URL}data/buildings-preview.json`, { cache: "no-cache" });
+  const response = await fetch("./data/buildings-preview.json", { cache: "no-cache" });
   if (!response.ok) throw new Error(`Building preview request failed: HTTP ${response.status}`);
   const layer = await response.json() as PreviewBuildingLayer;
   const result = createBuildingPreview(layer, -8.5);
