@@ -14,7 +14,10 @@ on:
       - "scripts/research/query_usgs_lidar.py"
       - "tests/research/test_usgs_lidar_preflight.py"
       - "scripts/research/inspect_usgs_lidar_resources.py"
+      - "scripts/research/inspect_overture_buildings.py"
+      - "requirements-research-overture.txt"
       - "tests/research/test_usgs_lidar_resources.py"
+      - "tests/research/test_overture_buildings.py"
       - "scripts/research/inspect_laz_header.py"
       - "scripts/research/inspect_usgs_accuracy.py"
       - "tests/research/test_laz_header.py"
@@ -59,6 +62,14 @@ jobs:
           python3 scripts/research/query_usgs_lidar.py \
             --aoi research/aois/arch-downtown-preflight.geojson \
             --output artifacts/usgs-lidar-preflight.json
+
+      - name: Inspect pinned Overture building data in the Arch/downtown AOI
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-overture]')
+        run: |
+          python3 -m pip install --disable-pip-version-check -r requirements-research-overture.txt
+          python3 scripts/research/inspect_overture_buildings.py \
+            --release 2026-12-16.0 \
+            --output artifacts/overture-buildings-aoi.json
 
       - name: Inspect USGS metadata terms and source inventory
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-headers]')
