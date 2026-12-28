@@ -81,3 +81,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Retrieved and reviewed three original NGS datasheets. Identified JC0188 as a first-order Class I NAVD 88 benchmark physically located on the Gateway Arch pedestrian-subway headwall (136.310 m), with ±3 m horizontal position and stability class C. Confirmed JC1598 and JC1590 are third-order adjusted spire-top horizontal landmarks without published orthometric heights. Added official NCAT transformations as the next datum-validation step; no point is yet accepted as a horizontal accuracy checkpoint.
+
+
+- Tested NGS NCAT transformations. The Arch headwall benchmark (NAD83(1986)) transformed to NAD83(2011) with ~2 cm local transformation error, but its source coordinate remains ±3 m. The two spire landmarks' direct NAD83(1997) requests returned N/A. NGS Technical Report NOS NGS 63 identifies Missouri's NAD83(1997:MO) as its HARN realization; the NCAT request now uses the documented NAD83(HARN) label for the corrected run.
