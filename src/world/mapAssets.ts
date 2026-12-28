@@ -31,7 +31,7 @@ export async function loadLocalMapAssets():Promise<LocalMapAssets> {
   const buffer=ib.buffer.slice(ib.byteOffset,ib.byteOffset+ib.byteLength) as ArrayBuffer;
   const raw=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   identityRaw=new Uint8Array(raw);
-  if(identityRaw.byteLength!==manifest.assets.identities.uncompressed_bytes||await sha256(identityRaw)!==manifest.assets.identities.uncompressed_sha256) throw new Error("Persistent identity registry decompression integrity check failed.");
+  if(identityRaw.byteLength!==identityAsset.uncompressed_bytes||await sha256(identityRaw)!==identityAsset.uncompressed_sha256) throw new Error("Persistent identity registry decompression integrity check failed.");
  }
  const identityRegistry=identityRaw?parseJson<WorldIdentityRegistry>(identityRaw,"persistent identity registry"):undefined;
  if(identityRegistry&&(identityRegistry.type!=="STLWorldIdentityRegistry"||identityRegistry.schema_version!=="1.1.0"||identityRegistry.release_id!==String((manifest.source_snapshots.buildings as {release?:string}).release||""))) throw new Error("Unsupported or mismatched local identity registry.");

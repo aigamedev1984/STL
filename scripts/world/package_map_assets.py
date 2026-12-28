@@ -26,7 +26,7 @@ def write_asset(root, stem, suffix, payload, schema):
     name=f"{stem}.{sha(payload)[:16]}.{suffix}"
     (root/name).write_bytes(payload)
     return {"file":name,"sha256":sha(payload),"bytes":len(payload),"schema_version":str(schema),
-            "media_type":"application/gzip" if suffix=="bin.gz" else "application/json"}
+            "media_type":"application/gzip" if suffix.endswith(".gz") else "application/json"}
 
 def package(build_dir, output_dir, release):
     bp=build_dir/"buildings-preview.json"; rp=build_dir/"roads-preview.json"
