@@ -21,7 +21,7 @@ class BenchmarkError(ValueError): pass
 def _json(path:Path)->dict[str,Any]:
     try:
         raw=path.read_bytes()
-        if raw.startswith(b"\\x1f\\x8b"): raw=gzip.decompress(raw)
+        if raw.startswith(b"\x1f\x8b"): raw=gzip.decompress(raw)
         value=json.loads(raw.decode("utf-8"))
     except (OSError,UnicodeDecodeError,json.JSONDecodeError,gzip.BadGzipFile) as exc:
         raise BenchmarkError(f"Cannot read {path}: {exc}") from exc
