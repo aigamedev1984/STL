@@ -331,7 +331,46 @@ def _selected_osm_tags(tags: dict) -> dict:
     return {key: tags[key] for key in allowed if key in tags}
 
 
-def _osm_object_diagnostic(element: dict, transformer) -> dict:
+def _nearest_overture_geometry_candidates(osm_geometry, overture_records: list[dict], transformer, limit: int = 5) -> list[dict]:
+    projected_osm = _project(osm_geometry, transformer)
+    if projected_osm is None or projected_osm.is_empty:
+        return []
+    candidates = []
+    for record in overture_records:
+        projected_overture = _project(record.get("geometry"), transformer)
+        if projected_overture is None or projected_overture.is_empty:
+            continue
+        intersection_area = float(projected_osm.intersection(projected_overture).area)
+        union_area = float(projected_osm.union(projected_overture).area)
+        iou = intersection_area / union_area if union_area > 0 else 0.0
+        source_ids = [
+            source.get("record_id")
+            for source in record.get("sources") or []
+            if source.get("dataset") == "OpenStreetMap" and source.get("record_id")
+        ]
+        candidates.append({
+            "featureId": record.get("id"),
+            "sourceRecordIds": sorted(source_ids),
+            "heightMeters": record.get("heightMeters"),
+            "minHeightMeters": record.get("minHeightMeters"),
+            "roofHeightMeters": record.get("roofHeightMeters"),
+            "intersectionOverUnion": round(iou, 6),
+            "intersectionAreaSquareMeters": round(intersection_area, 3),
+            "distanceMeters": round(float(projected_osm.distance(projected_overture)), 3),
+            "centroidDistanceMeters": round(float(projected_osm.centroid.distance(projected_overture.centroid)), 3),
+            "hausdorffDistanceMeters": round(float(projected_osm.hausdorff_distance(projected_overture)), 3),
+            "areaRatioOvertureToOsm": round(float(projected_overture.area / projected_osm.area), 6) if projected_osm.area > 0 else None,
+        })
+    candidates.sort(key=lambda item: (
+        -item["intersectionOverUnion"],
+        item["distanceMeters"],
+        item["centroidDistanceMeters"],
+        str(item["featureId"]),
+    ))
+    return candidates[:limit]
+
+
+def _osm_object_diagnostic(element: dict, transformer, overture_candidates: list[dict]) -> dict:
     object_type = element.get("type")
     object_id = element.get("id")
     tags = element.get("tags") or {}
@@ -353,6 +392,9 @@ def _osm_object_diagnostic(element: dict, transformer) -> dict:
         }
         projected = _project(geometry, transformer)
         if projected is not None and not projected.is_empty:
+            diagnostic["nearestOvertureGeometryCandidates"] = _nearest_overture_geometry_candidates(
+                geometry, overture_candidates, transformer
+            )
             diagnostic["projectedGeometryEPSG26915"] = {
                 "bbox": {
                     "xmin": projected.bounds[0], "ymin": projected.bounds[1],
@@ -390,12 +432,12 @@ def summarize_source_provenance(
             raw_parts[key] = element
 
     missing_parents = [
-        _osm_object_diagnostic(element, transformer)
+        _osm_object_diagnostic(element, transformer, overture_buildings)
         for key, element in sorted(raw_parent.items())
         if key not in parent_inventory
     ]
     missing_parts = [
-        _osm_object_diagnostic(element, transformer)
+        _osm_object_diagnostic(element, transformer, overture_parts)
         for key, element in sorted(raw_parts.items())
         if key not in part_inventory
     ]
@@ -483,7 +525,7 @@ def summarize_source_provenance(
         "limitations": [
             "An absent source record is not proof of an Overture omission: release cutoffs, feature classification, geometry filtering, and source aggregation can differ.",
             "OSM and Overture source-linked geometries are not independent survey measurements.",
-            "Projected coordinates use the same WGS84-to-EPSG:26915 operation recorded in the overlay report (provider accuracy estimate 4 m); geometry metrics are descriptive only.",
+            "Projected coordinates use the same WGS84-to-EPSG:26915 operation recorded in the overlay report (provider accuracy estimate 4 m); nearest-feature IoU/distance metrics are source-geometry diagnostics, not positional accuracy.",
         ],
     }
 
