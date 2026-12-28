@@ -588,3 +588,23 @@ The workflow correction adds [refresh-ngs-control-imagery] to the projection dep
 ### Hilton West Tower union-coverage clarification
 
 The 77.97% figure is the intersection coverage from the named Hilton hotel parent polygon alone. The 99.998% figure is the union of two Overture parent polygons: the Hilton hotel parent (704.273 m², 77.97% of the part) plus an adjacent parking parent (198.971 m², 22.028% of the part). This union almost completely covers the West Tower's 2D plan footprint, but it does not create a dedicated 69 m building_part feature. The parking polygon is not the West Tower, and the hotel parent's 8.2349 m height is not a valid proxy for it. Thus the remaining gap is vertical segmentation/semantics, not a missing 2D plan footprint. Preserve the exact distinction in future coverage metrics.
+
+
+### NGS control imagery first live export — 2026-12-28
+
+Workflow run 52327521309 (main commit 970e06efec1f481cb644891450996b53bcb07de6) successfully exported three Missouri control samples from the MSDIS dynamic ImageServer at approximately 0.14997 m/pixel:
+
+| Mark | JPEG bytes | SHA-256 | NCAT local horizontal transformation error |
+|---|---:|---|---:|
+| AA8572 | 1,005,035 | d40ec734e9690c9bcb6a42da296804975db7fea3bccb7934aa9d608c7f89c14d | 0.02967 m |
+| AA8573 | 864,987 | f6e29905daf4756a765bfa185b76153eef5d0b04189ea96f29590fe7e46c847c | 0.03427 m |
+| AA8574 | 1,043,657 | 0146d34f27d94d8d216b71bec82e2cd0f65427162fd35977bd17d94c31e091ad | 0.02822 m |
+
+These NCAT values are local coordinate-operation error estimates, not the NGS mark's published network accuracy and not orthophoto positional accuracy. The three JPEGs were created in the runner but were not uploaded because the fourth sample caused the batch to fail before the artifact step.
+
+The fourth mark, DF7917, is in Illinois and has no 15 cm primary imagery catalog item at any of its four sample corners or center in the Missouri MSDIS ImageServer. This is expected service coverage limitation, not a coordinate-transform failure. The follow-up changes the exporter to:
+- export a sample when its center has confirmed 15 cm primary imagery, even if some corners are uncovered (recording partial coverage);
+- emit a structured JSON report with coverageStatus=unavailable and no JPEG when the center has no imagery;
+- continue the batch so successful Missouri samples and the Illinois no-coverage report are preserved together.
+
+The Missouri statewide orthophoto NSSDA 95% horizontal accuracy context is 0.539 m. It is not a local sample accuracy guarantee and is not applicable to the Illinois mark. These images are for visual/contextual identification only; they cannot validate centimeter-level NGS coordinates. The three NGS marks are outside the currently approved 2017 LiDAR tile inventory, so no LiDAR cross-check is available at these locations.
