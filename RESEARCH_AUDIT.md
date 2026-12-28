@@ -180,3 +180,10 @@ Save the exact AOI polygon and source query parameters in the experiment manifes
 - [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
 - [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/)
 - [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use)
+
+
+### Independent NVA DEM sampling experiment
+
+The 2017 bare-earth DEM ImageServer exposes the ArcGIS ImageServer `getSamples` operation (Image capability), a 1 m cell size, 32-bit floating-point pixels, and native service WKID 26915. Its service description says the delivered source data is NAD83(2011)/UTM Zone 15N, NAVD88 GEOID12B. The original LAS headers and checkpoint PRJ files confirm the intended input horizontal CRS is EPSG:6344.
+
+The current research tool adds an independent sample of the 35 NVA checkpoint XY locations, supplied as EPSG:6344 multipoint geometry. It requests both nearest-neighbor and bilinear samples at 1 m pixel size and computes DEM-minus-surveyed-Z bias, RMSE, MAE, and 95th-percentile absolute residual. The service's handling of EPSG:6344 input versus native WKID 26915 will be validated from its response; no datum transformation is assumed. This is an independent service-based cross-check, not a replacement for the official accuracy report, and it does not sample VVA checkpoints against a bare-earth DEM.

@@ -77,3 +77,8 @@ Routine pull-request and main-branch CI runs unit tests and the small WESM cover
 - Include both tokens when both inspections need refreshing.
 
 These checks are triggered and maintained by the project developer; the promoter does not need to operate GitHub or run commands.
+
+
+### Independent NVA DEM sample cross-check
+
+The accuracy inspector also samples the 35 NVA checkpoint locations from the public 1 m bare-earth DEM ImageServer using EPSG:6344 input coordinates. It requests both nearest-neighbor and bilinear interpolation at 1 m pixel size, then reports bias, RMSE, MAE and 95th-percentile absolute residual against surveyed checkpoint Z. The service's native spatial reference is WKID 26915, while the original LAS/checkpoint source is EPSG:6344; the request supplies EPSG:6344 explicitly and the returned sample metadata is checked before accepting the comparison. No datum transformation is assumed without evidence. VVA points are not sampled against the bare-earth DEM.

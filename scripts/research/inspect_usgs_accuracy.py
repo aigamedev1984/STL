@@ -22,12 +22,14 @@ import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 import xml.etree.ElementTree as ET
 
 USER_AGENT = "STL-3D-Explorer-Research/1.0"
 S3_BUCKET_URL = "https://prd-tnm.s3.amazonaws.com/"
+DEM_IMAGE_SERVICE_URL = "https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer"
 FILES = {
     "accuracyReportPdf": "Reports/StLouis-MSD LiDAR Accuracy Report.pdf",
     "acquisitionProcessingReportPdf": "Reports/StLouis-MSD LiDAR Acquisition Processing Report.pdf",
@@ -485,6 +487,156 @@ def extract_accuracy_metrics(text: str) -> dict:
     }
 
 
+def get_json_with_retry(url: str) -> dict:
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    for attempt in range(4):
+        try:
+            with urlopen(request, timeout=90) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            if "error" in payload:
+                raise ValueError("ArcGIS ImageServer error: {}".format(payload["error"]))
+            return payload
+        except HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
+                raise
+            retry_after = error.headers.get("Retry-After")
+            try:
+                delay = int(retry_after)
+            except (TypeError, ValueError):
+                delay = min(3 * (2 ** attempt), 20)
+            time.sleep(min(max(delay, 1), 30))
+        except (URLError, TimeoutError):
+            if attempt == 3:
+                raise
+            time.sleep(min(3 * (2 ** attempt), 20))
+    raise RuntimeError("ArcGIS ImageServer request exhausted its retries.")
+
+
+def checkpoint_field(record: dict, field_name: str):
+    for name, value in record.items():
+        if name.lower() == field_name.lower():
+            return value
+    raise KeyError("Checkpoint DBF field not found: {}".format(field_name))
+
+
+def summarize_dem_samples(checkpoints: list[dict], samples: list[dict]) -> dict:
+    residuals = []
+    missing = []
+    seen = set()
+    location_ids = []
+    spatial_references = set()
+
+    for order, sample in enumerate(samples, start=1):
+        try:
+            location_id = int(sample.get("locationId", order))
+        except (TypeError, ValueError):
+            location_id = order
+        if location_id < 1 or location_id > len(checkpoints) or location_id in seen:
+            location_id = order
+        seen.add(location_id)
+        location_ids.append(location_id)
+
+        location = sample.get("location") or {}
+        spatial_reference = (location.get("spatialReference") or {}).get("wkid")
+        if spatial_reference is not None:
+            spatial_references.add(spatial_reference)
+
+        raw_value = sample.get("value")
+        try:
+            dem_z = float(str(raw_value).replace(",", ""))
+        except (TypeError, ValueError):
+            missing.append(location_id)
+            continue
+
+        checkpoint = checkpoints[location_id - 1]
+        residual = dem_z - float(checkpoint["z"])
+        residuals.append(
+            {
+                "id": checkpoint["id"],
+                "locationId": location_id,
+                "surveyedZ": float(checkpoint["z"]),
+                "demZ": dem_z,
+                "residualMeters": residual,
+                "resolution": sample.get("resolution"),
+            }
+        )
+
+    missing.extend(index for index in range(1, len(checkpoints) + 1) if index not in seen)
+    values = [item["residualMeters"] for item in residuals]
+    absolute = sorted(abs(value) for value in values)
+    if values:
+        p95_index = max(0, math.ceil(0.95 * len(absolute)) - 1)
+        statistics = {
+            "count": len(values),
+            "meanBiasMeters": sum(values) / len(values),
+            "rmseMeters": math.sqrt(sum(value * value for value in values) / len(values)),
+            "meanAbsoluteMeters": sum(abs(value) for value in values) / len(values),
+            "percentile95AbsoluteMeters": absolute[p95_index],
+            "maximumAbsoluteMeters": max(absolute),
+        }
+    else:
+        statistics = {"count": 0}
+
+    return {
+        "inputCheckpointCount": len(checkpoints),
+        "returnedSampleCount": len(samples),
+        "validSampleCount": len(residuals),
+        "missingLocationIds": sorted(set(missing)),
+        "sampleLocationSpatialReferences": sorted(spatial_references),
+        "statistics": statistics,
+        "residuals": residuals,
+    }
+
+
+def sample_nva_checkpoints_from_dem(nva_dbf_records: list[dict]) -> dict:
+    checkpoints = [
+        {
+            "id": str(checkpoint_field(record, "ID")),
+            "x": float(checkpoint_field(record, "X")),
+            "y": float(checkpoint_field(record, "Y")),
+            "z": float(checkpoint_field(record, "Z")),
+        }
+        for record in nva_dbf_records
+    ]
+    geometry = {
+        "points": [[point["x"], point["y"]] for point in checkpoints],
+        "spatialReference": {"wkid": 6344},
+    }
+    method_results = {}
+    for interpolation in ("RSP_NearestNeighbor", "RSP_BilinearInterpolation"):
+        parameters = {
+            "geometryType": "esriGeometryMultipoint",
+            "geometry": json.dumps(geometry, separators=(",", ":")),
+            "returnFirstValueOnly": "true",
+            "interpolation": interpolation,
+            "pixelSize": "1,1",
+            "f": "json",
+        }
+        url = DEM_IMAGE_SERVICE_URL + "/getSamples?" + urlencode(parameters)
+        try:
+            payload = get_json_with_retry(url)
+            method_results[interpolation] = {
+                "status": "success",
+                "serviceUrl": DEM_IMAGE_SERVICE_URL,
+                "inputSpatialReference": "EPSG:6344",
+                "serviceNativeSpatialReference": "EPSG:26915",
+                "pixelSizeMeters": 1,
+                "samples": summarize_dem_samples(checkpoints, payload.get("samples", [])),
+            }
+        except Exception as error:
+            method_results[interpolation] = {
+                "status": "error",
+                "serviceUrl": DEM_IMAGE_SERVICE_URL,
+                "inputSpatialReference": "EPSG:6344",
+                "error": str(error),
+            }
+    return {
+        "purpose": "Independent cross-check of surveyed NVA checkpoint elevations against the 1 m bare-earth DEM ImageServer.",
+        "note": "Only NVA points are sampled; VVA points are not compared to a bare-earth DEM. Residual is DEM sample minus surveyed checkpoint Z.",
+        "methods": method_results,
+    }
+
+
 def create_report(snapshot: dict) -> dict:
     metadata_link = snapshot["source"]["metadataLink"]
     prefix = metadata_prefix(metadata_link)
@@ -505,6 +657,9 @@ def create_report(snapshot: dict) -> dict:
 
     accuracy_metrics = extract_accuracy_metrics(
         files["accuracyReportPdf"]["textExtraction"].get("fullText", "")
+    )
+    nva_dem_sample_cross_check = sample_nva_checkpoints_from_dem(
+        files["nvaCheckPointsDbf"]["parsed"]["records"]
     )
     accuracy_metrics["controlCountNarrativeDiscrepancy"]["calibrationCheckpointDbfCount"] = (
         files["calibrationControlPointsDbf"]["parsed"]["activeRecordCount"]
@@ -536,6 +691,7 @@ def create_report(snapshot: dict) -> dict:
         "method": "Downloaded only project accuracy PDFs, small QC/calibration XLSX files, and DBF/SHP/PRJ checkpoint metadata. No LAS/LAZ point-cloud files were downloaded.",
         "crossChecks": cross_checks,
         "accuracyMetrics": accuracy_metrics,
+        "nvaDemSampleCrossCheck": nva_dem_sample_cross_check,
         "files": files,
     }
 
