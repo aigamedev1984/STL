@@ -29,7 +29,7 @@ def sample_dataset():
             "features":[
                 {"id":"building:1","kind":"building","geometry":{"type":"Polygon","coordinates":[[[10,10,5],[30,10,5],[30,30,5],[10,30,5],[10,10,5]]]},
                  "provenance":provenance,"height":{"metres":5,"method":"authoritative_source","method_version":"1","confidence":"high","review_state":"accepted"}},
-                {"id":"road:1","kind":"road","geometry":{"type":"LineString","coordinates":[[250,20,0],[270,20,0]]},"provenance":provenance},
+                {"id":"road:1","kind":"road","geometry":{"type":"LineString","coordinates":[[160,20,0],[180,20,0]]},"provenance":provenance},
                 {"id":"landmark:1","kind":"landmark","geometry":{"type":"Point","coordinates":[-1,-1,0]},"provenance":provenance}
             ]}
 
@@ -67,6 +67,36 @@ class WorldTileBakerTests(unittest.TestCase):
             self.assertEqual(sum(len(tile["owned_feature_ids"]) for tile in manifest["tiles"]),3)
             road=next(f for f in manifest["feature_catalog"] if f["id"]=="road:1")
             self.assertEqual(road["anchor_method"],"length_midpoint")
+
+    def test_cross_tile_feature_has_one_owner_and_two_geometry_fragments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report=bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,
+                output_dir=Path(directory),source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
+            manifest=json.loads((Path(directory)/"tile-manifest.json").read_text())
+            self.assertEqual(report["feature_count"],3)
+            road=next(f for f in manifest["feature_catalog"] if f["id"]=="road:1")
+            road_tiles=[tile for tile in manifest["tiles"] if "road:1" in tile["fragment_feature_ids"]]
+            self.assertEqual(len(road_tiles),2)
+            self.assertEqual(sum("road:1" in tile["owned_feature_ids"] for tile in manifest["tiles"]),1)
+            self.assertEqual(road["owner_tile_id"],next(tile["tile_id"] for tile in road_tiles if "road:1" in tile["owned_feature_ids"]))
+            for tile in road_tiles:
+                payload=json.loads((Path(directory)/tile["payload"]).read_text())
+                self.assertEqual(payload["schema_version"],"1.1.0")
+                self.assertEqual(len([f for f in payload["fragments"] if f["feature_id"]=="road:1"]),1)
+            self.assertEqual(sum(1 for tile in road_tiles if "road:1" not in tile["owned_feature_ids"]),1)
+
+    def test_multipoint_components_are_partitioned_by_half_open_tile_ownership(self):
+        data=sample_dataset()
+        data["features"].append({"id":"poi:multi","kind":"landmark",
+            "geometry":{"type":"MultiPoint","coordinates":[[160,40,1],[180,40,2]]},
+            "provenance":[{"provider":"test-fixture","dataset":"fixture","source_id":"fixture:multi","license":"CC0-1.0"}]})
+        with tempfile.TemporaryDirectory() as directory:
+            bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,
+                output_dir=Path(directory),source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
+            manifest=json.loads((Path(directory)/"tile-manifest.json").read_text())
+            point_tiles=[tile for tile in manifest["tiles"] if "poi:multi" in tile["fragment_feature_ids"]]
+            self.assertEqual(len(point_tiles),2)
+            self.assertEqual(sum("poi:multi" in tile["owned_feature_ids"] for tile in manifest["tiles"]),1)
 
     def test_rejects_unresolved_origin_before_writing(self):
         data=sample_dataset(); data["local_origin"]["status"]="unresolved"

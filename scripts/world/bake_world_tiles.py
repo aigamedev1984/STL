@@ -10,7 +10,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from shapely.geometry import shape
+from shapely.geometry import MultiPoint, Point, box, mapping, shape
+from shapely.affinity import translate
 
 from scripts.world.validate_tile_manifest import (
     GRID_ID, feature_id_set_sha256, tile_bounds, tile_identifier, tile_index, validate_manifest,
@@ -18,8 +19,10 @@ from scripts.world.validate_tile_manifest import (
 from scripts.world.validate_world_dataset import validate_dataset
 from scripts.world.coordinate_transform import origin_from_dataset
 from scripts.world.validate_bake_manifest import build_id_for_inputs, validate_bake_manifest
+from scripts.world.geometry_clipping import clip_geometry_to_tile
+from scripts.world.validate_tile_fragments import validate_tile_fragments
 
-PIPELINE_VERSION = "stl-json-owner-baker-0.1.0"
+PIPELINE_VERSION = "stl-json-owner-baker-0.2.0"
 ANCHOR_VERSION = "1.0.0"
 
 
@@ -74,13 +77,15 @@ def bake_world_dataset(
         raise WorldBakeError("coordinate operation provenance is required")
 
     grouped: dict[str, list[dict[str, Any]]] = {}
+    owner_metadata: dict[str, list[dict[str, Any]]] = {}
     catalog: list[dict[str, Any]] = []
+    tile_size = float(tile_size_m)
     for feature in dataset["features"]:
         local_east, local_north, method = geometry_anchor(feature["geometry"])
         project_east = origin.easting_m + local_east
         project_north = origin.northing_m + local_north
-        tx, ty = tile_index(project_east, project_north, float(tile_size_m))
-        owner = tile_identifier(GRID_ID, tx, ty)
+        owner_x, owner_y = tile_index(project_east, project_north, tile_size)
+        owner = tile_identifier(GRID_ID, owner_x, owner_y)
         feature_id = feature["id"]
         catalog.append({
             "id": feature_id,
@@ -90,7 +95,65 @@ def bake_world_dataset(
             "anchor_method_version": ANCHOR_VERSION,
             "owner_tile_id": owner,
         })
-        grouped.setdefault(owner, []).append(feature)
+        metadata = {key: value for key, value in feature.items() if key != "geometry"}
+        owner_metadata.setdefault(owner, []).append(metadata)
+
+        source_geom = shape(feature["geometry"])
+        min_x, min_y, max_x, max_y = source_geom.bounds
+        # Use half-open tile coverage for candidate ranges. A geometry whose
+        # maximum lies exactly on a seam does not create a zero-area neighbor.
+        def axis_range(minimum: float, maximum: float, origin_value: float) -> range:
+            first = math.floor((origin_value + minimum) / tile_size)
+            if maximum == minimum:
+                last = first
+            else:
+                last = math.floor(math.nextafter(origin_value + maximum, -math.inf) / tile_size)
+            return range(first, last + 1)
+        x_indices = axis_range(min_x, max_x, origin.easting_m)
+        y_indices = axis_range(min_y, max_y, origin.northing_m)
+        candidate_count = len(x_indices) * len(y_indices)
+        if candidate_count > 10000:
+            raise WorldBakeError(f"feature {feature_id} spans {candidate_count} candidate tiles; split or review it before baking")
+        emitted = 0
+        if source_geom.geom_type == "MultiPoint":
+            # Point components use the same half-open owner rule as ordinary
+            # point features; never duplicate a seam point into both neighbors.
+            points_by_tile: dict[str, list[Any]] = {}
+            for point in source_geom.geoms:
+                px, py = float(point.x), float(point.y)
+                ptx, pty = tile_index(origin.easting_m + px, origin.northing_m + py, tile_size)
+                points_by_tile.setdefault(tile_identifier(GRID_ID, ptx, pty), []).append(point)
+            for tile_id, points in sorted(points_by_tile.items()):
+                fragment = points[0] if len(points) == 1 else MultiPoint(points)
+                grouped.setdefault(tile_id, []).append({
+                    "fragment_id": f"{feature_id}@{tile_id}", "feature_id": feature_id,
+                    "owner_tile_id": owner, "geometry": mapping(fragment),
+                })
+                emitted += 1
+        else:
+            for tx in x_indices:
+                for ty in y_indices:
+                    tile_id = tile_identifier(GRID_ID, tx, ty)
+                    if source_geom.geom_type == "Point" and tile_id != owner:
+                        continue
+                    bounds_project = tile_bounds(tx, ty, tile_size)
+                    local_bounds = [bounds_project[0] - origin.easting_m, bounds_project[1] - origin.northing_m,
+                                    bounds_project[2] - origin.easting_m, bounds_project[3] - origin.northing_m]
+                    try:
+                        fragment_geometry = clip_geometry_to_tile(feature["geometry"], local_bounds)
+                    except Exception as exc:
+                        raise WorldBakeError(f"feature {feature_id} failed clipping for {tile_id}: {exc}") from exc
+                    if fragment_geometry is None:
+                        continue
+                    grouped.setdefault(tile_id, []).append({
+                        "fragment_id": f"{feature_id}@{tile_id}", "feature_id": feature_id,
+                        "owner_tile_id": owner, "geometry": fragment_geometry,
+                    })
+                    emitted += 1
+        if emitted == 0:
+            raise WorldBakeError(f"feature {feature_id} produced no geometry fragments")
+        if not any(item["feature_id"] == feature_id for item in grouped.get(owner, [])):
+            raise WorldBakeError(f"feature {feature_id} has no fragment in its canonical owner tile")
 
     if not grouped:
         raise WorldBakeError("cannot bake an empty world dataset")
@@ -101,16 +164,16 @@ def bake_world_dataset(
     for tile_id in sorted(grouped):
         _, x_text, y_text = tile_id.split("/")
         tx, ty = int(x_text), int(y_text)
-        members = sorted(grouped[tile_id], key=lambda feature: feature["id"])
-        # Baseline stores each complete feature in its single owner tile. It does not
-        # clip geometry at tile edges; neighboring-tile fragments are future work.
+        fragments = sorted(grouped[tile_id], key=lambda item: item["feature_id"])
+        members = sorted(owner_metadata.get(tile_id, []), key=lambda item: item["id"])
         payload = {
             "type": "STLTilePayload",
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "tile_id": tile_id,
             "coordinate_reference": {"horizontal": "EPSG:6344", "vertical": dataset["coordinate_reference"].get("vertical", "source-defined"), "axis_order": ["east", "north", "up"], "linear_unit": "metre"},
-            "geometry_policy": "complete_feature_in_canonical_owner_tile_no_clipping",
+            "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
             "features": members,
+            "fragments": fragments,
         }
         payload_bytes = canonical_bytes(payload)
         relative_path = f"tiles/{tx}_{ty}.json"
@@ -120,9 +183,10 @@ def bake_world_dataset(
         digest = hashlib.sha256(payload_bytes).hexdigest()
         payload_records.append({"path": relative_path, "sha256": digest, "byte_count": len(payload_bytes)})
         tile_records.append({
-            "tile_id": tile_id, "tile_x": tx, "tile_y": ty, "bounds_project_m": tile_bounds(tx, ty, float(tile_size_m)),
+            "tile_id": tile_id, "tile_x": tx, "tile_y": ty, "bounds_project_m": tile_bounds(tx, ty, tile_size),
             "payload": relative_path, "payload_sha256": digest,
             "owned_feature_ids": [feature["id"] for feature in members],
+            "fragment_feature_ids": [fragment["feature_id"] for fragment in fragments],
         })
 
     source_ids = [feature["id"] for feature in dataset["features"]]
@@ -143,6 +207,7 @@ def bake_world_dataset(
         "tiles": tile_records,
     }
     validate_manifest(manifest, payload_root=output_dir)
+    validate_tile_fragments(manifest, payload_root=output_dir, source_dataset=dataset)
     manifest_path = output_dir / "tile-manifest.json"
     manifest_path.write_bytes(canonical_bytes(manifest) + b"\n")
     manifest_digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
@@ -163,7 +228,7 @@ def bake_world_dataset(
         "tile_manifest": {"path": "tile-manifest.json", "sha256": manifest_digest, "schema_version": "1.0.0"},
         "bake_settings": {
             "tile_size_m": float(tile_size_m),
-            "geometry_policy": "complete_feature_in_canonical_owner_tile_no_clipping",
+            "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
             "anchor_method_version": ANCHOR_VERSION,
             "payload_encoding": "canonical-json-utf8",
         },
@@ -189,7 +254,7 @@ def bake_world_dataset(
         "feature_count": len(source_ids),
         "tile_count": len(tile_records),
         "outputs": outputs,
-        "geometry_policy": "complete_feature_in_canonical_owner_tile_no_clipping",
+        "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
         "anchor_method_version": ANCHOR_VERSION,
     }
     (output_dir / "bake-report.json").write_bytes(canonical_bytes(report) + b"\n")

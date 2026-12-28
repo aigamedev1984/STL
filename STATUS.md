@@ -208,3 +208,12 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Permit fragment-only tiles with no locally owned feature metadata.
 - [x] Add source-backed partition validation for missing coverage, overlap, owner metadata duplication, and invalid references.
 - **Limit:** validator-only baseline; production baker continues emitting schema 1.0 until atomic integration and bake-manifest updates are complete.
+
+
+## Integrated tile fragments (2026-12-28)
+- [x] Migrate the deterministic baker to payload schema 1.1.0.
+- [x] Store semantic feature metadata once in the canonical owner tile, without duplicate source geometry.
+- [x] Emit deterministic per-tile geometry fragments and owner references.
+- [x] Partition MultiPoint components by half-open tile ownership.
+- [x] Validate fragment partition, no positive-dimensional overlap, unique metadata ownership, and source feature ID agreement before finalizing the bake manifest.
+- [ ] Run full spatial CI and review seam/geometry edge cases before merge.
