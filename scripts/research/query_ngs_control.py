@@ -154,7 +154,6 @@ def select_datasheet_pids(
         if clean_value(item.get("posSource")) == "ADJUSTED" and clean_value(item.get("pid"))
     }
     detail_by_pid = {item.get("pid"): item for item in pid_details}
-    radial_by_pid = {item.get("pid"): item for item in radial_records}
     held1 = []
     for pid, detail in detail_by_pid.items():
         if clean_value(detail.get("posSource")) != "HD_HELD1":
