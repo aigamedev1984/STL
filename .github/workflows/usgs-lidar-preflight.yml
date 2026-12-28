@@ -273,6 +273,7 @@ jobs:
           /tmp/stl-overture-venv/bin/python -m unittest tests.research.test_overture_geojson_export -v
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_world_tile_baker -v
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_geometry_lod -v
+          /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_geometry_lod -v
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_geometry_clipping -v
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_tile_fragment_contract -v
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_world_tile_baker -v

@@ -226,3 +226,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Preserve geometry type, validity, and 3D coordinate values.
 - [x] Add isolated spatial-dependency tests for lines, polygons, points, deterministic output, invalid tolerances, and 2D rejection.
 - **Limit:** LODs are not yet integrated into the tile baker or runtime; the 0.5/2/8 m tolerances are provisional research defaults.
+
+
+## LOD-to-fragment integration (2026-12-28)
+- [x] Generate complete-feature LODs before tile clipping.
+- [x] Store lod0–lod3 geometry per fragment.
+- [x] Validate each LOD fragment partition against independently regenerated whole-feature LOD geometry.
+- [ ] Measure payload growth and compression trade-offs before choosing runtime packaging.
+- [ ] Add camera-distance LOD selection only after visual calibration.

@@ -20,6 +20,7 @@ from scripts.world.validate_world_dataset import validate_dataset
 from scripts.world.coordinate_transform import origin_from_dataset
 from scripts.world.validate_bake_manifest import build_id_for_inputs, validate_bake_manifest
 from scripts.world.geometry_clipping import clip_geometry_to_tile
+from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS, generate_geometry_lods
 from scripts.world.validate_tile_fragments import validate_tile_fragments
 
 PIPELINE_VERSION = "stl-json-owner-baker-0.2.0"
@@ -99,6 +100,10 @@ def bake_world_dataset(
         owner_metadata.setdefault(owner, []).append(metadata)
 
         source_geom = shape(feature["geometry"])
+        # Simplify the complete source feature first; tile fragments are cut from
+        # each shared whole-feature LOD so adjacent tiles cannot drift at seams.
+        lod_sources = {item["lod_id"]: item["geometry"] for item in generate_geometry_lods(feature["geometry"])}
+        lod_fragments_by_tile: dict[str, dict[str, dict[str, Any]]] = {}
         min_x, min_y, max_x, max_y = source_geom.bounds
         # Use half-open tile coverage for candidate ranges. A geometry whose
         # maximum lies exactly on a seam does not create a zero-area neighbor.
@@ -125,9 +130,19 @@ def bake_world_dataset(
                 points_by_tile.setdefault(tile_identifier(GRID_ID, ptx, pty), []).append(point)
             for tile_id, points in sorted(points_by_tile.items()):
                 fragment = points[0] if len(points) == 1 else MultiPoint(points)
+                tx, ty = tile_index(*[origin.easting_m + float(points[0].x), origin.northing_m + float(points[0].y)], tile_size)
+                bounds_project = tile_bounds(tx, ty, tile_size)
+                local_bounds = [bounds_project[0] - origin.easting_m, bounds_project[1] - origin.northing_m,
+                                bounds_project[2] - origin.easting_m, bounds_project[3] - origin.northing_m]
+                lod_geometries = {}
+                for lod_id, lod_geojson in lod_sources.items():
+                    lod_fragment = clip_geometry_to_tile(lod_geojson, local_bounds)
+                    if lod_fragment is not None:
+                        lod_geometries[lod_id] = lod_fragment
                 grouped.setdefault(tile_id, []).append({
                     "fragment_id": f"{feature_id}@{tile_id}", "feature_id": feature_id,
                     "owner_tile_id": owner, "geometry": mapping(fragment),
+                    "lod_geometries": lod_geometries,
                 })
                 emitted += 1
         else:
@@ -148,7 +163,15 @@ def bake_world_dataset(
                     grouped.setdefault(tile_id, []).append({
                         "fragment_id": f"{feature_id}@{tile_id}", "feature_id": feature_id,
                         "owner_tile_id": owner, "geometry": fragment_geometry,
+                        "lod_geometries": {},
                     })
+                    for lod_id, lod_geojson in lod_sources.items():
+                        try:
+                            lod_fragment = clip_geometry_to_tile(lod_geojson, local_bounds)
+                        except Exception as exc:
+                            raise WorldBakeError(f"feature {feature_id} LOD {lod_id} failed clipping for {tile_id}: {exc}") from exc
+                        if lod_fragment is not None:
+                            grouped[tile_id][-1]["lod_geometries"][lod_id] = lod_fragment
                     emitted += 1
         if emitted == 0:
             raise WorldBakeError(f"feature {feature_id} produced no geometry fragments")
@@ -172,6 +195,7 @@ def bake_world_dataset(
             "tile_id": tile_id,
             "coordinate_reference": {"horizontal": "EPSG:6344", "vertical": dataset["coordinate_reference"].get("vertical", "source-defined"), "axis_order": ["east", "north", "up"], "linear_unit": "metre"},
             "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
+            "lod_levels": [{"lod_id": item["lod_id"], "tolerance_m": item["tolerance_m"]} for item in DEFAULT_LOD_LEVELS],
             "features": members,
             "fragments": fragments,
         }
@@ -229,6 +253,7 @@ def bake_world_dataset(
         "bake_settings": {
             "tile_size_m": float(tile_size_m),
             "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
+            "lod_levels": [{"lod_id": item["lod_id"], "tolerance_m": item["tolerance_m"]} for item in DEFAULT_LOD_LEVELS],
             "anchor_method_version": ANCHOR_VERSION,
             "payload_encoding": "canonical-json-utf8",
         },

@@ -98,6 +98,18 @@ class WorldTileBakerTests(unittest.TestCase):
             self.assertEqual(len(point_tiles),2)
             self.assertEqual(sum("poi:multi" in tile["owned_feature_ids"] for tile in manifest["tiles"]),1)
 
+    def test_bake_emits_complete_lod_geometry_for_every_fragment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,
+                output_dir=Path(directory),source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
+            manifest=json.loads((Path(directory)/"tile-manifest.json").read_text())
+            for tile in manifest["tiles"]:
+                payload=json.loads((Path(directory)/tile["payload"]).read_text())
+                for fragment in payload["fragments"]:
+                    self.assertEqual(set(fragment["lod_geometries"]),{"lod0","lod1","lod2","lod3"})
+                    self.assertEqual(fragment["lod_geometries"]["lod0"],fragment["geometry"])
+                    self.assertTrue(all(isinstance(geometry,dict) and geometry.get("type") for geometry in fragment["lod_geometries"].values()))
+
     def test_rejects_unresolved_origin_before_writing(self):
         data=sample_dataset(); data["local_origin"]["status"]="unresolved"
         with tempfile.TemporaryDirectory() as directory:
