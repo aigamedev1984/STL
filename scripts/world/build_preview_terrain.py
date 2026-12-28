@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Acquire a bounded USGS 2017 bare-earth DEM grid for the downtown 3D preview."""
+from __future__ import annotations
+import argparse, gzip, hashlib, json, math
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+import numpy as np
+
+SERVICE_URL = "https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer"
+AOI_PATH = Path("research/aois/arch-downtown-preflight.geojson")
+ANCHOR = {"longitude": -90.184914, "latitude": 38.624523,
+          "name": "Gateway Arch site-level locator", "source": "Library of Congress HAER MO-40",
+          "source_url": "https://www.loc.gov/item/mo1124/"}
+TARGET_EPSG = 6344
+VERTICAL_EPSG = 5703
+DEFAULT_WIDTH = 512
+DEFAULT_HEIGHT = 544
+USER_AGENT = "STL-World-Preview/1.0"
+
+class TerrainPreviewError(ValueError):
+    pass
+
+def finite(value, label):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise TerrainPreviewError(label + " must be finite")
+    return float(value)
+
+def projected_aoi_bounds(aoi_path=AOI_PATH):
+    from pyproj import CRS, Transformer
+    document=json.loads(Path(aoi_path).read_text(encoding="utf-8"))
+    if document.get("type")!="FeatureCollection" or len(document.get("features",[]))!=1:
+        raise TerrainPreviewError("AOI must be a single-feature FeatureCollection")
+    geometry=document["features"][0].get("geometry") or {}
+    if geometry.get("type")!="Polygon":
+        raise TerrainPreviewError("AOI must be a Polygon")
+    rings=geometry.get("coordinates") or []
+    if len(rings)!=1 or len(rings[0])<4 or rings[0][0]!=rings[0][-1]:
+        raise TerrainPreviewError("AOI must have one closed exterior ring")
+    transformer=Transformer.from_crs(CRS.from_user_input("OGC:CRS84"),CRS.from_epsg(TARGET_EPSG),
+        always_xy=True,allow_ballpark=False,only_best=True)
+    samples=[]
+    ring=rings[0]
+    for first,second in zip(ring,ring[1:]):
+        for step in range(33):
+            f=step/32
+            x=first[0]+(second[0]-first[0])*f
+            y=first[1]+(second[1]-first[1])*f
+            samples.append(transformer.transform(x,y,errcheck=True))
+    values=[(finite(x,"projected easting"),finite(y,"projected northing")) for x,y in samples]
+    return {"xmin":min(p[0] for p in values),"ymin":min(p[1] for p in values),
+            "xmax":max(p[0] for p in values),"ymax":max(p[1] for p in values)}, transformer
+
+def export_dem(bounds,width=DEFAULT_WIDTH,height=DEFAULT_HEIGHT,timeout=180):
+    params={"bbox":",".join(f"{bounds[k]:.3f}" for k in ("xmin","ymin","xmax","ymax")),
+        "bboxSR":str(TARGET_EPSG),"imageSR":str(TARGET_EPSG),"size":f"{width},{height}",
+        "format":"tiff","pixelType":"F32","interpolation":"RSP_BilinearInterpolation","f":"image"}
+    url=SERVICE_URL+"/exportImage?"+urlencode(params)
+    request=Request(url,headers={"User-Agent":USER_AGENT,"Accept":"image/tiff,application/octet-stream"})
+    with urlopen(request,timeout=timeout) as response:
+        data=response.read()
+        content_type=response.headers.get("Content-Type","").lower()
+    if not data or b"<html" in data[:256].lower() or b'"error"' in data[:512].lower():
+        raise TerrainPreviewError("USGS DEM ImageServer did not return a TIFF image")
+    if "tiff" not in content_type and not data.startswith((b"II*\x00",b"MM\x00*")):
+        raise TerrainPreviewError("DEM response is not a TIFF image (content type: "+content_type+")")
+    return data,{"requestUrl":url,"contentType":content_type,"responseBytes":len(data)}
+
+def bilinear_sample(array,transform,x,y):
+    col_f=(x-transform.c)/transform.a-0.5
+    row_f=(y-transform.f)/transform.e-0.5
+    col0=math.floor(col_f); row0=math.floor(row_f)
+    col1=col0+1; row1=row0+1
+    if row0<0 or col0<0 or row1>=array.shape[0] or col1>=array.shape[1]:
+        raise TerrainPreviewError("vertical anchor falls outside the DEM grid")
+    fx=col_f-col0; fy=row_f-row0
+    v00=float(array[row0,col0]); v10=float(array[row0,col1])
+    v01=float(array[row1,col0]); v11=float(array[row1,col1])
+    return (v00*(1-fx)*(1-fy)+v10*fx*(1-fy)+v01*(1-fx)*fy+v11*fx*fy)
+
+def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
+    try:
+        from rasterio.io import MemoryFile
+    except ImportError as exc:
+        raise TerrainPreviewError("install rasterio for GeoTIFF decoding") from exc
+    with MemoryFile(tiff_bytes) as memory:
+        with memory.open() as dataset:
+            if dataset.count!=1 or dataset.width!=width or dataset.height!=height:
+                raise TerrainPreviewError("DEM TIFF dimensions or band count do not match the request")
+            if dataset.crs is None or dataset.crs.to_epsg()!=TARGET_EPSG:
+                raise TerrainPreviewError("DEM TIFF CRS must resolve to EPSG:6344; received "+str(dataset.crs))
+            transform=dataset.transform
+            if transform.a<=0 or transform.e>=0 or abs(transform.b)>1e-9 or abs(transform.d)>1e-9:
+                raise TerrainPreviewError("DEM TIFF must be north-up with positive eastward pixel spacing")
+            pixel=max(abs(transform.a),abs(transform.e))
+            for actual,expected in ((dataset.bounds.left,bounds["xmin"]),(dataset.bounds.bottom,bounds["ymin"]),
+                                    (dataset.bounds.right,bounds["xmax"]),(dataset.bounds.top,bounds["ymax"])):
+                if abs(actual-expected)>pixel*2.1:
+                    raise TerrainPreviewError("DEM TIFF extent differs materially from the requested AOI")
+            array=dataset.read(1).astype(np.float64)
+            nodata=dataset.nodata
+            if not np.isfinite(array).all() or (nodata is not None and np.any(array==nodata)):
+                raise TerrainPreviewError("DEM grid contains NoData or non-finite elevations; refusing to invent terrain")
+            anchor_z=bilinear_sample(array,transform,anchor_e,anchor_n)
+            relative=(array-anchor_z).astype("<f4")
+            if not np.isfinite(relative).all():
+                raise TerrainPreviewError("relative terrain elevations are non-finite")
+            header={
+                "type":"STLPreviewTerrainGrid","schema_version":"0.1.0",
+                "width":int(width),"height":int(height),
+                "origin_east":float(transform.c+transform.a*0.5),
+                "origin_north":float(transform.f+transform.e*0.5),
+                "spacing_east":float(transform.a),"spacing_north":float(-transform.e),
+                "vertical_base":"relative_to_provisional_preview_anchor",
+                "anchor_elevation_metres":float(anchor_z),
+                "elevation_min_relative_metres":float(relative.min()),
+                "elevation_max_relative_metres":float(relative.max()),
+                "coordinate_reference":{"horizontal":"EPSG:6344","vertical":"EPSG:5703",
+                    "horizontal_axis_order":["east","north"],"vertical_units":"metres"},
+                "source":{"provider":"U.S. Geological Survey 3D Elevation Program",
+                    "hosting_service":"Missouri Spatial Data Information Service (MSDIS)",
+                    "service_url":SERVICE_URL,"project":"MO_Saint_Louis_Lidar_2017_B17",
+                    "acquisition_year":2017,"product":"1 m bare-earth DEM","source_pixel_size_metres":1,
+                    "horizontal_crs":"EPSG:6344","vertical_crs":"EPSG:5703 / NAVD88 GEOID12B",
+                    "project_qc":{"NVA_RMSEz_metres":0.037,"VVA_RMSEz_metres":0.044,
+                        "scope":"project-wide checkpoint statistics; not a local terrain accuracy guarantee"},
+                    "attribution":"U.S. Geological Survey 3D Elevation Program; hosted by MSDIS"},
+                "preview_frame":{"status":"provisional_not_production_world_origin",
+                    "anchor":ANCHOR,"anchor_easting":float(anchor_e),"anchor_northing":float(anchor_n),
+                    "anchor_elevation_is_vertical_normalization_only":True},
+                "limitations":["AOI is a provisional rectangular preflight extent, not the final Ring 0 boundary.",
+                    "The terrain represents the 2017 bare-earth DEM epoch, not current surface conditions.",
+                    "DEM values are bilinearly resampled to the preview grid; the runtime mesh is not a survey surface.",
+                    "Vertical coordinates are normalized to a provisional HAER site locator, not the surveyed Arch midpoint.",
+                    "Project-wide accuracy statistics are not local per-pixel guarantees."]
+            }
+            raw=relative.tobytes(order="C")
+    compressed=gzip.compress(raw,compresslevel=9,mtime=0)
+    header["data_encoding"]="gzip-compressed little-endian float32 row-major"
+    header["data_bytes"]=len(raw)
+    header["data_gzip_bytes"]=len(compressed)
+    header["data_sha256"]=hashlib.sha256(raw).hexdigest()
+    header["data_gzip_sha256"]=hashlib.sha256(compressed).hexdigest()
+    return header,compressed
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--aoi",default=str(AOI_PATH))
+    parser.add_argument("--width",type=int,default=DEFAULT_WIDTH)
+    parser.add_argument("--height",type=int,default=DEFAULT_HEIGHT)
+    parser.add_argument("--header-output",default="public/data/terrain-preview.json")
+    parser.add_argument("--data-output",default="public/data/terrain-preview.bin.gz")
+    args=parser.parse_args()
+    if not 16<=args.width<=2048 or not 16<=args.height<=2048:
+        raise TerrainPreviewError("terrain preview dimensions must be between 16 and 2048")
+    bounds,transformer=projected_aoi_bounds(Path(args.aoi))
+    anchor_e,anchor_n=transformer.transform(ANCHOR["longitude"],ANCHOR["latitude"],errcheck=True)
+    tiff,request_info=export_dem(bounds,args.width,args.height)
+    header,compressed=build_products(tiff,bounds,anchor_e,anchor_n,args.width,args.height)
+    header["acquisition_request"]=request_info
+    header_path=Path(args.header_output); data_path=Path(args.data_output)
+    header_path.parent.mkdir(parents=True,exist_ok=True); data_path.parent.mkdir(parents=True,exist_ok=True)
+    header_path.write_text(json.dumps(header,sort_keys=True,indent=2,ensure_ascii=False,allow_nan=False)+"\n",encoding="utf-8")
+    data_path.write_bytes(compressed)
+    print(json.dumps({k:header[k] for k in ("width","height","spacing_east","spacing_north",
+        "anchor_elevation_metres","elevation_min_relative_metres","elevation_max_relative_metres",
+        "data_bytes","data_gzip_bytes","data_sha256","data_gzip_sha256")},indent=2))
+    return 0
+
+if __name__=="__main__":
+    raise SystemExit(main())
