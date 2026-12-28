@@ -9,13 +9,13 @@ Each stage is delivered in a focused pull request. The project owner reviews and
 
 ## Stage 1 — Downtown Feasibility Laboratory
 **Goal:** prove the hardest assumptions on a small, real downtown sample before building a city-scale pipeline.  
-**Sample:** a few contiguous blocks around the Gateway Arch/downtown, with actual source footprints/roads, available terrain/elevation, and a deliberately small landmark subset. The exact test polygon is selected after source coverage review.  
+**Sample:** a few contiguous blocks around the Gateway Arch/downtown, with actual source footprints/roads, available terrain/elevation, and a deliberately small landmark subset. The exact test polygon is selected after source coverage review. First-choice elevation source is the MSDIS/USGS 2017 MO St. Louis QL2 lidar collection (0.71 m nominal pulse spacing; 1 m bare-earth DEM; classified LAS 1.4), subject to confirming valid point-cloud tile coverage and resolving its metadata CRS conflict.  
 **Experiments:**
 - Compare OGC 3D Tiles/glTF and a custom documented tile format.
 - Compare 256 m, 512 m, and hierarchical tile layouts.
 - Measure compressed/uncompressed transfer, request count, parse/decode time, peak memory, GPU resource counts, draw calls, triangles, and frame times.
-- Validate CRS/vertical datum transformations and local-origin accuracy.
-- Compare building footprints/road centerlines to authoritative source data; compare heights to reliable lidar or published measurements where available.
+- Validate the 2017 lidar's conflicting NAD83(2011)/UTM 15N survey-report statement and WKID 26915 ImageServer metadata against original LAS/DEM headers and control points; validate NAVD88/GEOID12B transformations and local-origin accuracy.
+- Compare building footprints/road centerlines to OSM/Overture and relevant municipal parcel/block data; derive candidate building heights from classified lidar/ground surfaces only where source classes and footprints support it, and compare selected landmarks against independent published dimensions.
 - Test loading under throttled network, missing/corrupt tile recovery, fast camera travel, repeated tile eviction/reload, quality switching, refresh, and extended sessions.
 - Capture fixed-camera screenshots for visual review.
 **Gate:** evidence-based tile/LOD/height strategy; measured data size and load performance; geographic accuracy report; reproducible build/bake; documented risks and tradeoffs. If evidence fails, revise architecture before expanding.
