@@ -615,13 +615,24 @@ def sample_nva_checkpoints_from_dem(nva_dbf_records: list[dict]) -> dict:
         url = DEM_IMAGE_SERVICE_URL + "/getSamples?" + urlencode(parameters)
         try:
             payload = get_json_with_retry(url)
+            sample_summary = summarize_dem_samples(checkpoints, payload.get("samples", []))
+            returned_references = sample_summary["sampleLocationSpatialReferences"]
             method_results[interpolation] = {
                 "status": "success",
                 "serviceUrl": DEM_IMAGE_SERVICE_URL,
                 "inputSpatialReference": "EPSG:6344",
-                "serviceNativeSpatialReference": "EPSG:26915",
+                "serviceMetadataSpatialReference": "WKID 26915 (ArcGIS ImageServer REST metadata)",
+                "returnedSampleSpatialReferences": returned_references,
+                "returnedSampleSpatialReferenceDescription": (
+                    "Esri WKID 102384: NAD_1983_2011_UTM_Zone_15N, equivalent to EPSG:6344"
+                    if 102384 in returned_references
+                    else None
+                ),
+                "coordinateReferenceMatch": bool(returned_references) and all(
+                    reference in (102384, 6344) for reference in returned_references
+                ),
                 "pixelSizeMeters": 1,
-                "samples": summarize_dem_samples(checkpoints, payload.get("samples", [])),
+                "samples": sample_summary,
             }
         except Exception as error:
             method_results[interpolation] = {
@@ -630,9 +641,24 @@ def sample_nva_checkpoints_from_dem(nva_dbf_records: list[dict]) -> dict:
                 "inputSpatialReference": "EPSG:6344",
                 "error": str(error),
             }
+    nearest = method_results.get("RSP_NearestNeighbor", {})
+    bilinear = method_results.get("RSP_BilinearInterpolation", {})
+    methods_identical = None
+    if nearest.get("status") == "success" and bilinear.get("status") == "success":
+        nearest_values = [
+            (item["id"], item["demZ"])
+            for item in nearest["samples"]["residuals"]
+        ]
+        bilinear_values = [
+            (item["id"], item["demZ"])
+            for item in bilinear["samples"]["residuals"]
+        ]
+        methods_identical = nearest_values == bilinear_values
+
     return {
         "purpose": "Independent cross-check of surveyed NVA checkpoint elevations against the 1 m bare-earth DEM ImageServer.",
         "note": "Only NVA points are sampled; VVA points are not compared to a bare-earth DEM. Residual is DEM sample minus surveyed checkpoint Z.",
+        "methodsReturnedIdenticalSamples": methods_identical,
         "methods": method_results,
     }
 
