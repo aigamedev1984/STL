@@ -97,11 +97,11 @@
     "noPointCloudDownloaded": true
   },
   "provenance": {
-    "workflowRunId": 52199795725,
-    "workflowCommit": "46aeeb7ad7999280648fe04e2c2cd44930d6bd8c",
-    "artifactId": 18012440597,
-    "artifactSha256": "fa0d1b4334babcdd1531f06b2f6663dc06a802d8d87b60dd8a4a164f172bae93",
-    "note": "Summary derived from USGS accuracy and acquisition-processing PDFs, plus small QC/checkpoint metadata files. The main-branch structured parser reproduced all reported accuracy metrics and all five stated compliance checks. Raw LAZ/LAS point records were not downloaded."
+    "workflowRunId": 52201350363,
+    "workflowCommit": "496c885a71bf2cab1d94e29af286586f0879ea3a",
+    "artifactId": 18012617224,
+    "artifactSha256": "85c833c12702b37cfbd4f88dcd01b467147aa5552dc80f4510ce77c56e7bbfd1",
+    "note": "Summary derived from the USGS accuracy and acquisition-processing PDFs, checkpoint metadata, and an independent 35-point NVA sample against the 1 m DEM ImageServer. The main-branch workflow validated returned sample CRS WKID 102384 and reproduced identical nearest-neighbor/bilinear results. Raw LAZ/LAS point records were not downloaded."
   },
   "structuredParser": {
     "accuracyMetrics": {
@@ -185,5 +185,50 @@
       "artifactSha256": "fa0d1b4334babcdd1531f06b2f6663dc06a802d8d87b60dd8a4a164f172bae93",
       "structuredParserVerifiedOnMain": true
     }
+  },
+  "independentNvaDemSampleCrossCheck": {
+    "purpose": "Independent comparison of surveyed NVA checkpoint elevations with the public 1 m bare-earth DEM ImageServer.",
+    "inputCheckpointCount": 35,
+    "validSampleCount": 35,
+    "missingSampleCount": 0,
+    "methodsReturnedIdenticalSamples": true,
+    "methods": {
+      "RSP_NearestNeighbor": {
+        "meanBiasMeters": -0.018871686599996856,
+        "rmseMeters": 0.04349185080220553,
+        "meanAbsoluteMeters": 0.03357285848571304,
+        "percentile95AbsoluteMeters": 0.08446313499999292,
+        "maximumAbsoluteMeters": 0.08946935999998118
+      },
+      "RSP_BilinearInterpolation": {
+        "meanBiasMeters": -0.018871686599996856,
+        "rmseMeters": 0.04349185080220553,
+        "meanAbsoluteMeters": 0.03357285848571304,
+        "percentile95AbsoluteMeters": 0.08446313499999292,
+        "maximumAbsoluteMeters": 0.08946935999998118
+      }
+    },
+    "pixelSizeMeters": 1,
+    "residualDefinition": "DEM sample elevation minus surveyed checkpoint Z.",
+    "coordinateReference": {
+      "input": "EPSG:6344",
+      "serviceMetadata": "WKID 26915 (ArcGIS ImageServer REST metadata)",
+      "returnedSampleSpatialReferences": [
+        102384
+      ],
+      "returnedDescription": "Esri WKID 102384: NAD_1983_2011_UTM_Zone_15N, equivalent to EPSG:6344",
+      "matchesSourceCrs": true
+    },
+    "comparisonToOfficialReport": {
+      "officialNvaRmsezMeters": 0.037,
+      "independentSampleRmseMeters": 0.04349185080220553,
+      "absoluteDifferenceMeters": 0.00649185080220553,
+      "withinNvaRmsezMaximum": true
+    },
+    "caveats": [
+      "This is a service-based sample of the 35 NVA points, not a replacement for the official project QC analysis.",
+      "The 35 checkpoints cover the full project area, not only downtown.",
+      "VVA points are not sampled against the bare-earth DEM."
+    ]
   }
 }
