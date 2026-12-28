@@ -124,6 +124,8 @@ on:
       - "tests/research/test_usgs_lidar_points.py"
       - "scripts/research/inspect_ngs_control_lidar.py"
       - "scripts/research/inspect_city_buildings.py"
+      - "scripts/research/match_cityworks_overture.py"
+      - "tests/research/test_cityworks_overture_match.py"
       - "tests/research/test_city_buildings.py"
       - "research/CITY_BUILDING_LAYER_VALIDATION.md"
       - "tests/research/test_ngs_control_lidar.py"
