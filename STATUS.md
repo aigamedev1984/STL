@@ -77,7 +77,7 @@
 ## Stage 1 tooling
 - Routine CI runs the standard-library unit suite and the live WESM preflight query.
 - Full LAS-header and accuracy/checkpoint inspections are opt-in through merge-title refresh tokens to avoid redundant public-source downloads and rate limits.
-- Latest verified research suite: 40 unit tests passed in the per-feature audit PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts. Per-feature bbox/provenance review identifies the 192 m Gateway Arch feature and rejects/quarantines flagged height anomalies. The isolated LAZ point inventory script is added and awaits its main-branch source-processing run.
+- Latest verified research suite: 40 unit tests passed in the per-feature audit PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts. Per-feature bbox/provenance review identifies the 192 m Gateway Arch feature and rejects/quarantines flagged height anomalies. The isolated LAZ point inventory script is added. Its first main-branch attempt exposed an incompatible lazrs pin before any point data were read; a corrective PR pins a compatible backend and adds PR-time dependency installation checks.
 
 ## Current blockers / risks
 - Horizontal accuracy is not numerically quantified by the 2017 report; independent geometric QA remains.
