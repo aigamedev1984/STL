@@ -460,3 +460,12 @@ Main-branch workflow run 52309899120 successfully transformed the 512 m square a
 ImageServer identify checks at SW, SE, NE, NW, and center all found Category 1 primary imagery with 0.15 m LowPS/HighPS. SW/SE resolve to primary tile 7440_42773 (OBJECTID 52748); NE/NW/center resolve to 7440_42788 (OBJECTID 52749). The service uses default mosaic method Northwest and operator First; the export preserves that behavior across the tile boundary. The source seamline identifies the imagery as RGBN, so the visual JPEG deliberately contains RGB only. A prior TIFF export tagged the fourth NIR band as alpha and was superseded.
 
 The final JPEG is 3,064,511 bytes, SHA-256 e8e24d7d7b5f33167f90d7f923656e0a0c458a7dcc7545ba97da8f46c52a11d9. It was visually inspected and clearly shows the Gateway Arch and riverfront without an obvious missing-data border or tile seam at thumbnail scale. This is a visual QA reference, not a local survey control or a positional accuracy test. The complete result, NCAT estimates, primary tile IDs, and artifact provenance are in research/results/missouri-2023-2024-imagery-qa-source.json. No image or sidecar is committed.
+
+
+### Old Courthouse downtown sample outcome
+
+The same opt-in workflow exported a second 512 m square centered on NGS mark JC1598 (the Old Courthouse dome; third-order horizontal locator only). The resulting RGB JPEG is 3,414 × 3,414 pixels at 0.149973 m/pixel. Its EPSG:26915 .jgw/.prj sidecars were independently validated. The maximum NCAT local horizontal error estimate across the four corners and center was 0.03064 m.
+
+All five ImageServer identify points found Category 1 primary imagery at 0.15 m LowPS/HighPS. SW/SE resolve to tile 7440_42773 (OBJECTID 52748); NE/NW/center resolve to tile 7440_42788 (OBJECTID 52749). The image visually shows dense downtown rooftops, streets, and parking structures; no obvious missing-data border or tile seam was observed at thumbnail scale. It is suitable for qualitative footprint overlay review, but not a local survey control or a positional accuracy test. The JC1598 horizontal position is third-order and used only as a locator.
+
+The JPEG is 3,393,193 bytes, SHA-256 6fa5246a2e5fb608439cf2f8d00bffbd773e0ae0f42511cc0809f15ec05c2f19. Workflow run 52311668765, artifact 18057925325, artifact SHA-256 fc8c09431c3c5be539c1e8305c927afb30261c037ac25a35d0d7e550d4b8e26f. No imagery or sidecars are committed.
