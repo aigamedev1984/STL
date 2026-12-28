@@ -121,6 +121,7 @@ class OvertureOSMGeometryTests(unittest.TestCase):
         self.assertEqual(unmatched[0]["status"], "geometry_audited")
         self.assertEqual(unmatched[0]["bestOvertureGeometryCandidates"][0]["overtureFeatureId"], "overture-feature")
         self.assertGreater(unmatched[0]["areaSquareMeters"], 0)
+        self.assertAlmostEqual(unmatched[0]["overtureSameTypeUnionCoveragePercent"], 100.0)
 
     def test_unmatched_part_audit_checks_parent_building_containment(self):
         from pyproj import Transformer
@@ -167,6 +168,9 @@ class OvertureOSMGeometryTests(unittest.TestCase):
         candidates = result["unmatchedRawOsmObjectAudit"][0]["relatedOvertureParentCandidates"]
         self.assertEqual(candidates[0]["overtureFeatureId"], "parent-building")
         self.assertAlmostEqual(candidates[0]["rawOsmAreaCoveredPercent"], 100.0)
+        self.assertAlmostEqual(
+            result["unmatchedRawOsmObjectAudit"][0]["relatedOvertureParentUnionCoveragePercent"], 100.0
+        )
 
     def test_identical_source_polygons_have_perfect_iou(self):
         from shapely.geometry import Polygon
