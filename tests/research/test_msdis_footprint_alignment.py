@@ -134,6 +134,12 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
         self.assertEqual(arch_part["sources"][0]["currentOsmVersion"], 3)
         self.assertEqual(arch_part["sources"][0]["currentOsmTags"]["min_height"], "41.25")
         self.assertAlmostEqual(result["osmParentObjectsMissingFromOvertureSourceRecords"][0]["projectedGeometryEPSG26915"]["areaSquareMeters"], 0.64)
+        parent_candidate = result["osmParentObjectsMissingFromOvertureSourceRecords"][0]["nearestOvertureGeometryCandidates"][0]
+        self.assertEqual(parent_candidate["featureId"], "parent-feature")
+        self.assertEqual(parent_candidate["intersectionOverUnion"], 1.0)
+        part_candidate = result["osmBuildingPartsMissingFromOvertureSourceRecords"][0]["nearestOvertureGeometryCandidates"][0]
+        self.assertEqual(part_candidate["featureId"], "arch-part")
+        self.assertEqual(part_candidate["intersectionOverUnion"], 1.0)
 
     def test_project_uses_shapely_transform_with_xy_callback(self):
         class FakeTransformer:
