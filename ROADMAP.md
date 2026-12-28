@@ -102,3 +102,7 @@ A CityWorks BUILDINGS polygon layer (CITYWORKS/CW_PRINT, layer 3) advertises BLD
 
 ### CityWorks building-layer research pilot
 The project owner has authorized a bounded noncommercial evaluation of the CITYWORKS/CW_PRINT BUILDINGS layer. The query is restricted to the existing Arch/downtown AOI and emits aggregate field/geometry QA only. No source records, IDs, addresses, or geometries are committed or bundled. This pilot does not approve CityWorks as production height truth: units, height semantics, vertical datum, accuracy, source lineage, and independent validation remain gates. See `research/CITY_BUILDING_LAYER_VALIDATION.md`.
+
+
+### CityWorks source enrichment — bounded pilot complete
+The downtown pilot found 40 CityWorks-only height attributes among 124 one-to-one CityWorks/Overture matches. Continue technical metadata and independent validation research, but keep CityWorks out of production geometry until units, height reference, vertical datum, accuracy, lineage, and applicable use boundaries are verified. The layer is a subset and must not replace the broader Overture footprint base.

@@ -1,0 +1,57 @@
+{
+  "reportSchemaVersion": "1.0.0",
+  "citySource": {
+    "service": "CITYWORKS/CW_PRINT",
+    "layerId": 3,
+    "aoiWgs84": {
+      "xmin": -90.196,
+      "ymin": 38.615,
+      "xmax": -90.1735,
+      "ymax": 38.634
+    },
+    "queryLimit": 5000,
+    "returnedFeatureCount": 177
+  },
+  "matching": {
+    "minimumIntersectionOverUnion": 0.5,
+    "heightScaleDiagnosticMinimumIoU": 0.8,
+    "cityExistingPolygonCount": 167,
+    "cityExistingWithHeightCount": 158,
+    "overtureParentPolygonCount": 437,
+    "oneToOneMatches": 124,
+    "ambiguousCityPolygons": 0,
+    "unmatchedCityPolygons": 43,
+    "overturePolygonsInOneToOneMatches": 124,
+    "overturePolygonsWithAnyCandidate": 124,
+    "overturePolygonsWithoutAnyCandidate": 313,
+    "oneToOneIoU": {
+      "count": 124,
+      "min": 0.5003204448515735,
+      "p10": 0.5468189800541058,
+      "median": 0.8132338623297101,
+      "p90": 0.9305984565501275,
+      "max": 0.9640857772514531
+    },
+    "oneToOneCityFeaturesWithHeightCount": 118,
+    "oneToOneOvertureFeaturesWithHeightCount": 80,
+    "oneToOneBothSourcesHaveHeightCount": 78,
+    "oneToOneCityOnlyHeightCount": 40,
+    "oneToOneOvertureOnlyHeightCount": 2,
+    "oneToOneNeitherSourceHasHeightCount": 4,
+    "heightScaleDiagnosticPairCount": 46,
+    "heightScaleRatioCityRawUnitsPerOvertureMetre": {
+      "count": 46,
+      "min": 0.3809935705714286,
+      "p10": 3.1786127372037534,
+      "median": 5.585040129394594,
+      "p90": 10.991506173420277,
+      "max": 32.527778305267525
+    }
+  },
+  "interpretation": {
+    "geometryMatchingIsIndependentAccuracyValidation": false,
+    "heightScaleRatioEstablishesCityUnits": false,
+    "productionEligible": false,
+    "note": "Spatial correspondence and unit-scale diagnostic only. Overture has mixed provenance and may share OSM lineage; no City records, IDs, attributes, or geometries are emitted."
+  }
+}
