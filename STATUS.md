@@ -168,3 +168,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Validate programmatically supplied origin objects, including evidence and finite coordinates.
 - [x] Require resolved world-dataset origins to declare EPSG:6344 horizontal CRS and explicit vertical CRS; add schema tests.
 - **Limit:** no vertical datum conversion, topology repair, source-accuracy assertion, or production origin selection.
+
+
+## Reproducible bake manifest foundation (2026-12-28)
+- [x] Define canonical content-addressed build identity over pipeline/schema versions, source snapshots/licenses/checksums, world dataset hash, coordinate operations, resolved origin evidence, tile manifest, and settings.
+- [x] Require deterministic sorted source/operation/output inventories and per-output size/SHA-256 metadata.
+- [x] Add optional on-disk output verification with path traversal protection.
+- [x] Enforce a production bake gate requiring the independently resolved Gateway Arch origin and rejecting ballpark transformations.
+- **Limit:** no geometry baker, payload format, tile size, production origin, or runtime streaming system is implemented.

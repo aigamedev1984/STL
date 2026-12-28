@@ -140,3 +140,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** extend the pyproj preprocessing boundary to vector-transform supported 3D geometry collections while preserving nesting and metadata. A resolved dataset origin must explicitly declare EPSG:6344 horizontal CRS, vertical CRS identifier, finite coordinates, and evidence; validate these requirements in both schema and transformation code.  
 **Rationale:** coordinate conversion must operate consistently over complete features, not only isolated points, and the origin's vertical reference must be explicit before any height offset.  
 **Status:** implementation and regression tests added; vertical datum conversion and geometry topology repair remain separate gated work.
+
+
+### T-014 — Reproducible bake identity and production gate
+**Decision:** require a canonical, content-addressed bake manifest covering every source snapshot, license, dataset checksum, coordinate operation, resolved local origin/evidence, tile manifest, bake setting, and output checksum. Reject production bake manifests with unresolved origins or ballpark coordinate operations.  
+**Rationale:** reproducibility and source lineage must survive rebuilds and future pipeline changes; an unresolved coordinate anchor must not leak into production assets.  
+**Status:** standard-library validator and tests added; actual geometry baking and release hosting remain subsequent work.

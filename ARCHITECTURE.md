@@ -110,3 +110,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Source geometries are transformed in preprocessing using vectorized pyproj operations; supported 3D geometry nesting is preserved and all output positions remain local [east,north,up] metres.
 - The resolved origin must declare horizontal EPSG:6344, an explicit vertical CRS, finite coordinates, and evidence references. Both the schema validator and transformation API enforce these gates.
 - Vertical values are only offset after exact source/origin vertical CRS equality. No implicit geoid/datum transformation is performed.
+
+
+## 14. Reproducible bake and release identity
+- Every bake records a canonical build-input object and SHA-256 build ID covering pipeline/schema versions, all source snapshots and licenses, world dataset hash, coordinate operations, resolved origin evidence, tile-manifest hash, and explicit bake settings.
+- Outputs are listed with deterministic relative paths, byte counts, and SHA-256 checksums. CI can verify output files without trusting filenames or metadata alone.
+- Production bake validation is blocked until the approved Gateway Arch origin is resolved from independent evidence. Research benchmarks remain separately labelled and cannot be promoted by changing a status field.
