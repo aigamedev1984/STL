@@ -64,8 +64,6 @@ def build_analysis_footprints(
     transformer,
     minimum_area_coverage: float = 0.98,
 ) -> tuple[list[dict], list[dict], dict]:
-    from shapely.ops import unary_union
-
     selected, parents_with_parts = select_analysis_records(buildings, parts)
     footprints = []
     skipped = []
@@ -173,7 +171,6 @@ def build_analysis_footprints(
 
 def build_ground_grid(
     tile_paths: list[Path],
-    tile_bounds: list[tuple[float, float, float, float]],
     bounds: tuple[float, float, float, float],
     cell_size_meters: float,
     chunk_size: int,
@@ -190,7 +187,6 @@ def build_ground_grid(
     cell_count = rows * columns
     ground_sum = np.zeros(cell_count, dtype=np.float64)
     ground_count = np.zeros(cell_count, dtype=np.uint32)
-    points_read = 0
     ground_points_used = 0
 
     for tile_path, tile_bound in zip(tile_paths, tile_bounds):
@@ -221,7 +217,6 @@ def build_ground_grid(
                 ground_sum += np.bincount(cell_indices, weights=z, minlength=cell_count)
                 ground_count += np.bincount(cell_indices, minlength=cell_count).astype(np.uint32)
                 ground_points_used += len(z)
-                points_read += len(points)
 
     valid_cells = np.flatnonzero(ground_count)
     if len(valid_cells) < 4:
@@ -533,7 +528,6 @@ def run_experiment(
 
         ground_tree, ground_z, ground_summary = build_ground_grid(
             tile_paths,
-            tile_bounds,
             analysis_bounds,
             ground_cell_size_meters,
             chunk_size,
