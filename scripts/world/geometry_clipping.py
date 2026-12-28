@@ -95,6 +95,13 @@ def validate_fragment_partition(source_geometry: dict[str, Any], fragments: list
     difference = source_2d.symmetric_difference(union_2d)
     dimension = 0 if source.geom_type in {"Point", "MultiPoint"} else 1 if source.geom_type in {"LineString", "MultiLineString"} else 2
     error = 0.0 if dimension == 0 and source_2d.equals(union_2d) else difference.length if dimension == 1 else difference.area
+    overlap_error = 0.0
+    for index, first in enumerate(pieces):
+        for second in pieces[index + 1:]:
+            overlap = force_2d(first).intersection(force_2d(second))
+            overlap_error += 1.0 if dimension == 0 and not overlap.is_empty else overlap.length if dimension == 1 else overlap.area
     if error > tolerance:
         raise GeometryClipError(f"fragment union does not reconstruct source coverage; error={error}")
-    return {"coverage_error": float(error), "fragment_count": float(len(fragments))}
+    if overlap_error > tolerance:
+        raise GeometryClipError(f"fragments overlap beyond tolerance; overlap={overlap_error}")
+    return {"coverage_error": float(error), "overlap_error": float(overlap_error), "fragment_count": float(len(fragments))}

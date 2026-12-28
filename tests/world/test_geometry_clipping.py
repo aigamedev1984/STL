@@ -35,6 +35,19 @@ class GeometryClippingTests(unittest.TestCase):
         polygon={"type":"Polygon","coordinates":[[[0,0,0],[5,0,0],[5,5,0],[0,5,0],[0,0,0]]]}
         self.assertIsNone(clip_geometry_to_tile(polygon,[5,0,10,5]))
 
+    def test_rejects_fragment_gaps(self):
+        polygon={"type":"Polygon","coordinates":[[[0,0,0],[10,0,0],[10,10,0],[0,10,0],[0,0,0]]]}
+        left=clip_geometry_to_tile(polygon,[0,0,5,10])
+        with self.assertRaisesRegex(GeometryClipError,"does not reconstruct"):
+            validate_fragment_partition(polygon,[left])
+
+    def test_rejects_overlapping_fragments(self):
+        polygon={"type":"Polygon","coordinates":[[[0,0,0],[10,0,0],[10,10,0],[0,10,0],[0,0,0]]]}
+        left=clip_geometry_to_tile(polygon,[0,0,7,10])
+        overlap=clip_geometry_to_tile(polygon,[3,0,10,10])
+        with self.assertRaisesRegex(GeometryClipError,"overlap"):
+            validate_fragment_partition(polygon,[left,overlap])
+
     def test_rejects_non_3d_geometry(self):
         line={"type":"LineString","coordinates":[[0,0],[10,0]]}
         with self.assertRaises(GeometryClipError):
