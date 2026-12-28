@@ -182,7 +182,22 @@ def extract_metadata_details(xml_bytes: bytes) -> dict:
         "horizdn", "geogcsn", "projcsn", "mapprojn",
         "utmzone", "altdatum", "altunits", "vert_datum",
     }
+    text_fields = {
+        "title": "title",
+        "abstract": "abstract",
+        "purpose": "purpose",
+        "accessConstraints": "accconst",
+        "useConstraints": "useconst",
+        "distributionLiability": "distliab",
+        "disclaimer": "disclaim",
+        "supplementalInformation": "supplinf",
+        "citationOrigin": "origin",
+        "publicationDate": "pubdate",
+        "metadataStandardName": "metstdn",
+        "metadataStandardVersion": "metstdv",
+    }
     spatial_reference = {}
+    access_and_use = {key: [] for key in text_fields}
     for element in root.iter():
         name = local_name(element.tag)
         value = (element.text or "").strip()
@@ -192,10 +207,14 @@ def extract_metadata_details(xml_bytes: bytes) -> dict:
             attribute_labels.append(value)
         elif name in spatial_fields and name not in spatial_reference:
             spatial_reference[name] = value
+        for output_name, source_name in text_fields.items():
+            if name == source_name and value not in access_and_use[output_name]:
+                access_and_use[output_name].append(value)
     return {
         "rootElement": local_name(root.tag),
         "attributeLabels": attribute_labels,
         "spatialReferenceMetadata": spatial_reference,
+        "accessAndUseMetadata": access_and_use,
     }
 
 

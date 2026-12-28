@@ -60,6 +60,13 @@ jobs:
             --aoi research/aois/arch-downtown-preflight.geojson \
             --output artifacts/usgs-lidar-preflight.json
 
+      - name: Inspect USGS metadata terms and source inventory
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-headers]')
+        run: |
+          python3 scripts/research/inspect_usgs_lidar_resources.py \
+            --input artifacts/usgs-lidar-preflight.json \
+            --output artifacts/usgs-lidar-resource-inventory.json
+
       - name: Inspect original LAS headers for all AOI-intersecting tiles
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-headers]')
         run: |

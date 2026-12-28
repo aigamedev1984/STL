@@ -12,7 +12,7 @@
 - Stack direction: TypeScript + Vite + Three.js + WebGL 2; Python geospatial data pipeline; glTF/GLB for suitable 3D assets.
 - World scale: 1 unit = 1 metre.
 - Origin: ground-level midpoint between the Gateway Arch legs.
-- USGS WESM, VPC per-tile WKT, and all four original LAS headers confirm EPSG:6344 (NAD83(2011) / UTM zone 15N) and EPSG:5703 (NAVD88 height, GEOID12B). The ImageServer still exposes WKID 26915; treat that as a service-metadata discrepancy, not the source LAS CRS. Remaining checks: numeric horizontal/geometric validation and valid point returns. Vertical accuracy is supported by the official project-wide QC report; its results are not a per-building/per-tile guarantee.
+- USGS WESM, VPC per-tile WKT, and all four original LAS headers confirm EPSG:6344 (NAD83(2011) / UTM zone 15N) and EPSG:5703 (NAVD88 height, GEOID12B). The ImageServer still exposes WKID 26915; treat that as a service-metadata discrepancy, not the source LAS CRS. Remaining checks: verify project-specific USGS access/use constraints from the FGDC metadata, numeric horizontal/geometric validation, and valid point returns. Vertical accuracy is supported by the official project-wide QC report; its results are not a per-building/per-tile guarantee.
 - Art direction: clean stylized realism.
 - Production hosting: GitHub Pages. Pull-request preview hosting: Cloudflare Pages, subject to confirming free-tier limits and deployment behavior.
 - Data priorities: OpenStreetMap primary for suitable vectors; Overture Maps secondary; USGS 3DEP terrain/elevation/lidar; Saint Louis City and County open data as supplements.
