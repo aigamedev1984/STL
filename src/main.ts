@@ -4,12 +4,10 @@ import {
   Color,
   DirectionalLight,
   Fog,
-  GridHelper,
   Group,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   WebGLRenderer,
   Vector3,
@@ -17,7 +15,9 @@ import {
 import { createGatewayArchGeometry } from "./world/gatewayArchGeometry";
 import { worldLightingAt } from "./world/WorldClock";
 import { createBuildingPreview, type PreviewBuildingLayer } from "./world/buildingPreview";
-import { createRoadPreview, type PreviewRoadLayer } from "./world/roadPreview";
+import { createRoadPreview } from "./world/roadPreview";
+import { createTerrainPreview } from "./world/terrainPreview";
+import { loadLocalMapAssets } from "./world/mapAssets";
 
 const root = document.querySelector<HTMLElement>("#scene-root");
 const positionReadout = document.querySelector<HTMLElement>("#position-readout");
@@ -59,18 +59,6 @@ scene.add(sun);
 const world = new Group();
 scene.add(world);
 
-const ground = new Mesh(
-  new PlaneGeometry(2800, 2800),
-  new MeshStandardMaterial({ color: 0x56635f, roughness: 0.96 }),
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -8.5;
-world.add(ground);
-
-const grid = new GridHelper(2400, 120, 0x81918c, 0x687a75);
-grid.position.y = -8.42;
-world.add(grid);
-
 const archMaterial = new MeshStandardMaterial({
   color: 0xc4c9c8,
   metalness: 0.62,
@@ -80,41 +68,25 @@ const arch = new Mesh(createGatewayArchGeometry(), archMaterial);
 arch.name = "gateway-arch-design-reference";
 world.add(arch);
 
-const previewStatus = { buildings: "loading", roads: "loading" };
-const refreshPreviewStatus = (): void => {
-  dataStatus.textContent = `Buildings: ${previewStatus.buildings} · Roads: ${previewStatus.roads}`;
+const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading" };
+const refreshPreviewStatus = ():void => { dataStatus.textContent="Terrain: "+previewStatus.terrain+" · Buildings: "+previewStatus.buildings+" · Roads: "+previewStatus.roads; };
+const loadLocalWorld = async ():Promise<void> => {
+ const assets=await loadLocalMapAssets();
+ const terrain=createTerrainPreview(assets.terrainHeader,assets.terrainElevations,-8.5);
+ world.add(terrain.group);
+ previewStatus.terrain=terrain.width+"×"+terrain.height+" grid / "+terrain.minElevation.toFixed(1)+" to "+terrain.maxElevation.toFixed(1)+" m relief / "+terrain.noDataCount+" NoData";
+ refreshPreviewStatus();
+ const buildings=createBuildingPreview(assets.buildings,-8.5,terrain.sampleHeight);
+ world.add(buildings.group);
+ previewStatus.buildings=buildings.footprintCount+" footprints / "+buildings.extrudedBuildingCount+" tagged heights";
+ refreshPreviewStatus();
+ const roads=createRoadPreview(assets.roads,-8.5,terrain.sampleHeight);
+ world.add(roads.group);
+ previewStatus.roads=roads.roadCount+" centerlines / "+roads.skippedEdgeCount+" edges over NoData";
+ refreshPreviewStatus();
+ console.info("Loaded local STL map snapshot.",assets.manifest.summary);
 };
-
-const loadBuildingPreview = async (): Promise<void> => {
-  const response = await fetch("./data/buildings-preview.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error(`Building preview request failed: HTTP ${response.status}`);
-  const layer = await response.json() as PreviewBuildingLayer;
-  const result = createBuildingPreview(layer, -8.5);
-  world.add(result.group);
-  previewStatus.buildings = `${result.footprintCount} footprints / ${result.extrudedBuildingCount} tagged heights`;
-  refreshPreviewStatus();
-};
-
-const loadRoadPreview = async (): Promise<void> => {
-  const response = await fetch("./data/roads-preview.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error(`Road preview request failed: HTTP ${response.status}`);
-  const layer = await response.json() as PreviewRoadLayer;
-  const result = createRoadPreview(layer, -8.5);
-  world.add(result.group);
-  previewStatus.roads = `${result.roadCount} centerlines`;
-  refreshPreviewStatus();
-};
-
-void loadBuildingPreview().catch((error: unknown) => {
-  previewStatus.buildings = "unavailable";
-  refreshPreviewStatus();
-  console.error("Unable to load downtown building preview.", error);
-});
-void loadRoadPreview().catch((error: unknown) => {
-  previewStatus.roads = "unavailable";
-  refreshPreviewStatus();
-  console.error("Unable to load downtown road preview.", error);
-});
+void loadLocalWorld().catch((error:unknown)=>{previewStatus.terrain="map assets unavailable";previewStatus.buildings="not loaded";previewStatus.roads="not loaded";refreshPreviewStatus();console.error("Unable to load locally generated STL map assets.",error);});
 
 const keyState = new Set<string>();
 let dragging = false;
@@ -240,12 +212,5 @@ window.addEventListener("beforeunload", () => {
   renderer.dispose();
   arch.geometry.dispose();
   archMaterial.dispose();
-  ground.geometry.dispose();
-  (ground.material as MeshStandardMaterial).dispose();
-  grid.geometry.dispose();
-  if (Array.isArray(grid.material)) {
-    for (const material of grid.material) material.dispose();
-  } else {
-    grid.material.dispose();
-  }
+  world.traverse((object) => { if (object instanceof Mesh) { object.geometry.dispose(); const material=object.material; if(Array.isArray(material)) material.forEach((item)=>item.dispose()); else material.dispose(); } });
 });
