@@ -9,6 +9,9 @@ on:
       - stage-1/usgs-lidar-preflight
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
+      - "scripts/world/**"
+      - "tests/world/**"
+      - "research/WORLD_DATASET_SCHEMA.md"
       - "research/aois/arch-downtown-preflight.geojson"
       - "research/results/usgs-2017-arch-aoi-vpc-inventory.json"
       - "scripts/research/generate_gateway_arch_mesh.py"
@@ -69,6 +72,9 @@ on:
   pull_request:
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
+      - "scripts/world/**"
+      - "tests/world/**"
+      - "research/WORLD_DATASET_SCHEMA.md"
       - "research/aois/arch-downtown-preflight.geojson"
       - "research/results/usgs-2017-arch-aoi-vpc-inventory.json"
       - "scripts/research/query_usgs_lidar.py"
