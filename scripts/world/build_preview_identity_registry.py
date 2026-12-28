@@ -52,6 +52,7 @@ def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None
     previous=json.loads(previous_path.read_text(encoding="utf-8")) if previous_path and previous_path.exists() else None
     registry=build_identity_registry(features,release_id=release_id,previous_registry=previous)
     registry["build_summary"]=stats
+    registry["source_reconciliation"]={"canonical_identity_source":"Overture feature ID scoped by entity type and dataset","upstream_aliases":"retained only when globally unique within the current building+road package","ambiguous_aliases":"omitted and counted; never assigned arbitrarily","osm_record_version":"stripped from upstream alias because OSM primitive identity is stable across edit versions"}
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(registry,indent=2,sort_keys=True,ensure_ascii=False)+"\n",encoding="utf-8")
     return registry
