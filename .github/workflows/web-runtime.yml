@@ -37,13 +37,23 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-          cache: npm
+
+      - name: Generate reproducible npm lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Install pinned dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Type-check and build
         run: npm run build
 
       - name: Run unit tests
         run: npm test
+
+      - name: Preserve generated lockfile for repository pinning
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: generated-npm-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7

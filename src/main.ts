@@ -19,9 +19,10 @@ import { worldLightingAt } from "./world/WorldClock";
 
 const root = document.querySelector<HTMLElement>("#scene-root");
 const positionReadout = document.querySelector<HTMLElement>("#position-readout");
+const fpsReadout = document.querySelector<HTMLElement>("#fps-readout");
 const timeInput = document.querySelector<HTMLInputElement>("#time-of-day");
 const timeLabel = document.querySelector<HTMLOutputElement>("#time-label");
-if (!root || !positionReadout || !timeInput || !timeLabel) {
+if (!root || !positionReadout || !fpsReadout || !timeInput || !timeLabel) {
   throw new Error("Required explorer UI elements are missing.");
 }
 
@@ -170,6 +171,7 @@ const renderFrame = (now: number): void => {
   frameCount += 1;
   if (elapsed >= 0.5) {
     fps = Math.round(frameCount / elapsed);
+    fpsReadout.textContent = `${fps} FPS`;
     elapsed = 0;
     frameCount = 0;
   }
