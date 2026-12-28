@@ -52,6 +52,9 @@ on:
       - "requirements-research-imagery.txt"
       - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
       - "STATUS.md"
+      - "DATA_GOVERNANCE.md"
+      - "ASSETS.md"
+      - "AGENTS.md"
   pull_request:
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
@@ -94,6 +97,9 @@ on:
       - "tests/research/test_msdis_qa_export.py"
       - "requirements-research-projection.txt"
       - "STATUS.md"
+      - "DATA_GOVERNANCE.md"
+      - "ASSETS.md"
+      - "AGENTS.md"
       - "ROADMAP.md"
       - "RESEARCH_AUDIT.md"
       - "CHANGELOG.md"
