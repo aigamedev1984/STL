@@ -41,3 +41,14 @@ It writes artifacts/usgs-lidar-header-inspection.json. The main-branch GitHub Ac
 - A metadata XML bbox is not automatically a LAZ tile footprint; the VPC STAC features are the per-tile geometry/asset source. Inspect the original LAS/LAZ header and checkpoint accuracy before baking.
 - Before baking, inspect the linked XML metadata and original LAS/DEM headers, verify CRS/geoid, and inspect the project's checkpoint/accuracy report.
 - The script does not download raw point clouds, transform coordinates, or generate game assets.
+
+
+## Accuracy report and independent checkpoint inspection
+
+The script at scripts/research/inspect_usgs_accuracy.py downloads only the small 2017 Accuracy Report and Acquisition Processing Report PDFs, QC/calibration XLSX workbooks, NVA/VVA/calibration DBF and SHP files, and their PRJ definitions. It extracts PDF text when `pdftotext` is available, parses workbook rows and DBF attributes, computes candidate residual statistics, and reads checkpoint point coordinates. It does not download any LAZ/LAS point-cloud files.
+
+Run it against the committed VPC source snapshot:
+
+    python3 scripts/research/inspect_usgs_accuracy.py --snapshot research/results/usgs-2017-arch-aoi-vpc-inventory.json
+
+It writes `artifacts/usgs-lidar-accuracy-inspection.json`. The main-branch workflow runs this inspection and uploads the report; accuracy values must be reviewed before the source data-bake gate can pass.
