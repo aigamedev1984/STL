@@ -276,6 +276,53 @@ def interpolate_ground(
     return estimated, nearest_distance, valid
 
 
+def resolve_overlapping_footprint_matches(
+    point_indices: list[int],
+    footprint_indices: list[int],
+    footprint_areas: list[float],
+) -> tuple[list[int], list[int], int, int]:
+    """Assign each point to one deterministic, most-specific footprint.
+
+    If a point falls inside multiple selected polygons, choose the smallest
+    footprint area. Ties are resolved by the stable footprint index (the
+    footprint list is sorted by analysis ID before extraction). This avoids
+    counting one LiDAR return multiple times in overlapping building parts.
+    """
+    if len(point_indices) != len(footprint_indices):
+        raise ValueError("Point and footprint match arrays must have equal lengths.")
+    if not point_indices:
+        return [], [], 0, 0
+
+    matches = sorted(
+        (
+            int(point_index),
+            float(footprint_areas[int(footprint_index)]),
+            int(footprint_index),
+        )
+        for point_index, footprint_index in zip(point_indices, footprint_indices)
+    )
+    assigned_points: list[int] = []
+    assigned_footprints: list[int] = []
+    duplicate_matches = 0
+    overlapping_points = 0
+    current_point = None
+    matches_for_point = 0
+    for point_index, _area, footprint_index in matches:
+        if point_index != current_point:
+            if matches_for_point > 1:
+                overlapping_points += 1
+            current_point = point_index
+            matches_for_point = 0
+            assigned_points.append(point_index)
+            assigned_footprints.append(footprint_index)
+        matches_for_point += 1
+        if matches_for_point > 1:
+            duplicate_matches += 1
+    if matches_for_point > 1:
+        overlapping_points += 1
+    return assigned_points, assigned_footprints, duplicate_matches, overlapping_points
+
+
 def extract_footprint_returns(
     tile_paths: list[Path],
     footprints: list[dict],
@@ -334,10 +381,23 @@ def extract_footprint_returns(
                 if matches.size == 0:
                     continue
 
-                point_indices = matches[0]
-                footprint_indices = matches[1]
-                total_point_matches += len(point_indices)
-                duplicate_point_matches += len(point_indices) - len(np.unique(point_indices))
+                raw_point_indices = matches[0]
+                raw_footprint_indices = matches[1]
+                total_point_matches += len(raw_point_indices)
+                (
+                    assigned_point_indices,
+                    assigned_footprint_indices,
+                    duplicate_matches,
+                    overlapping_points,
+                ) = resolve_overlapping_footprint_matches(
+                    raw_point_indices.tolist(),
+                    raw_footprint_indices.tolist(),
+                    footprint_areas,
+                )
+                duplicate_point_matches += duplicate_matches
+                overlapping_point_count += overlapping_points
+                point_indices = np.asarray(assigned_point_indices, dtype=np.int64)
+                footprint_indices = np.asarray(assigned_footprint_indices, dtype=np.int64)
                 candidate_counts += np.bincount(footprint_indices, minlength=count).astype(np.uint64)
 
                 query_xy = np.column_stack((x[point_indices], y[point_indices]))
@@ -423,7 +483,10 @@ def extract_footprint_returns(
         "class1FirstReturnPointCountInAnalysisBounds": int(total_class1_first_returns),
         "pointToFootprintMatchCount": int(total_point_matches),
         "duplicatePointToFootprintMatches": int(duplicate_point_matches),
+        "pointsMatchingMultipleFootprints": int(overlapping_point_count),
+        "uniqueCandidatePointsInsideFootprints": int(np.sum(candidate_counts)),
         "candidatePointsInsideFootprints": int(np.sum(candidate_counts)),
+        "overlapAssignment": "Each point is assigned once to the smallest containing footprint; equal-area ties use stable footprint order.",
         "groundReferencedCandidatePoints": int(np.sum(referenced_counts)),
         "candidatePointsWithoutGroundReferenceWithinLimit": int(np.sum(candidate_counts) - np.sum(referenced_counts)),
         "maxGroundDistanceMeters": max_ground_distance_meters,
