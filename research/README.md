@@ -90,3 +90,8 @@ The first independent sample returned all 35 NVA values (no NoData) and identica
 ### Project-specific source terms
 
 The source inventory tool extracts FGDC access constraints, use constraints, distribution liability, disclaimers, citation details and metadata-standard fields from the project's XML metadata. It runs on the explicit `[refresh-lidar-headers]` source refresh, alongside the LAS header inventory. General USGS 3DEP public-domain guidance does not replace inspection of the actual project metadata.
+
+
+### Source terms outcome
+
+USGS 3DEP's program page says all 3DEP products are free of charge and without use restrictions; the USGS Science Data Catalog identifies its lidar point-cloud collection as public domain. The 2017 St. Louis project FGDC XML itself records access/use as `Unknown`, so both facts are preserved. The separate St. Louis County grid has a no-sharing restriction and the project boundary shapefile metadata has only placeholder terms; both are excluded. NVA/VVA/calibration checkpoints remain internal QA only. See `research/results/usgs-2017-source-terms-summary.json`.
