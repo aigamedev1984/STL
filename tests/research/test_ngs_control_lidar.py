@@ -91,6 +91,8 @@ class NgsControlLidarSelectionTests(unittest.TestCase):
         self.assertEqual(radius_one["pointCount"], 2)
         self.assertEqual(radius_one["nearestPoint"]["distanceMeters"], 0.0)
         self.assertEqual(radius_one["highestPoint"]["zMeters"], 100.3)
+        self.assertEqual(radius_one["highestFirstReturnPoint"]["zMeters"], 100.3)
+        self.assertEqual(radius_one["firstReturnZMeters"]["count"], 2)
         self.assertEqual(
             radius_one["verticalBenchmarkComparison"]["countsWithinTolerance"]["0.1"]["class2"],
             1,
