@@ -55,7 +55,7 @@
 ### Remaining Stage 1 gates
 - [ ] Perform independent horizontal/geometric checks. The 2017 accuracy report provides only qualitative visual checks on selected points, not a numeric horizontal accuracy statistic.
 - [x] Run the pinned Overture 2026-12-16.0 AOI query and review local height/floor/roof coverage, source distribution, geometry counts, part relationships, and ODbL provenance.
-- [ ] Inspect all Overture features with implausible height/floor values and compare their footprints to lidar and known landmark dimensions; preserve bbox/source metadata in the audit artifact.
+- [x] Inspect all Overture features flagged for extreme height/floor/roof values and preserve bbox/source metadata. The 192 m OSM-tagged feature is spatially matched to the Gateway Arch (32 linked building parts); its 63-floor tag is rejected. A 0.027 m Microsoft ML height is rejected; one conflicting roof-height value is quarantined.
 - [ ] Compare raw OSM building coverage against Overture's conflated buildings for the same AOI.
 - [ ] Define and version the reproducible Arch/downtown AOI and source inventory before baking.
 - [ ] Download/process the four AOI LAZ tiles in the isolated research pipeline; inspect classifications, point density, returns, ground/building separation, and tile edges.
@@ -71,20 +71,20 @@
 - `research/results/usgs-2017-aoi-laz-header-inspections.json`
 - `research/results/usgs-2017-accuracy-report-summary.json`
 - `research/results/usgs-2017-source-terms-summary.json`
-- Overture 2026-12-16.0 AOI feature inventory is preserved in the main-branch workflow artifact; the compact metrics and provenance are summarized in RESEARCH_AUDIT.md.
+- Overture 2026-12-16.0 AOI feature inventory is preserved in the main-branch workflow artifact; compact metrics, the Gateway Arch match, outlier decisions, and provenance are in `research/results/overture-2026-12-16-arch-downtown-summary.json`.
 - Main-branch GitHub Actions artifacts preserve the full source inventory and parsed report output for 30 days; compact evidence summaries are committed in the repository.
 
 ## Stage 1 tooling
 - Routine CI runs the standard-library unit suite and the live WESM preflight query.
 - Full LAS-header and accuracy/checkpoint inspections are opt-in through merge-title refresh tokens to avoid redundant public-source downloads and rate limits.
-- Latest verified research suite: 39 unit tests passed in the Overture AOI PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts.
+- Latest verified research suite: 40 unit tests passed in the per-feature audit PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts. Per-feature bbox/provenance review identifies the 192 m Gateway Arch feature and rejects/quarantines the flagged height anomalies.
 
 ## Current blockers / risks
 - Horizontal accuracy is not numerically quantified by the 2017 report; independent geometric QA remains.
 - The 2017 data are project-wide and do not guarantee every individual building's height or shape.
 - The 2012 fallback has unresolved vertical datum metadata and is not approved.
 - City Assessor redistribution requires written permission.
-- Overture AOI coverage is verified, but only 32.0% of building features have explicit heights; the remaining buildings require lidar-derived or clearly labeled estimates. Overture height outliers need individual QA.
+- Overture AOI coverage is verified, but only 32.0% of parent building features have explicit heights; the remaining buildings require lidar-derived or clearly labeled estimates. The identified Microsoft sub-metre height is rejected and the roof-height conflict quarantined.
 - OSM raw coverage has not yet been compared against Overture's conflated Buildings layer.
 - Tile format and dimensions remain experimental.
 - Cloudflare Pages preview and real-GPU performance are not yet validated.

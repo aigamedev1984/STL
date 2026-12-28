@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T02:06:36Z",
+  "provider": "Overture Maps Foundation",
+  "release": "2026-12-16.0",
+  "schemaVersionOverture": "v2.1.0",
+  "pythonClientVersion": "2.2.0",
+  "collectionLicense": "ODbL-1.0",
+  "aoiWgs84": {
+    "west": -90.196,
+    "south": 38.615,
+    "east": -90.1735,
+    "north": 38.634
+  },
+  "method": "Official overturemaps Python client with pinned release and STAC spatial index. Bounding-box intersection, not exact polygon clipping. Geometries were inspected via bbox only; no raw feature geometry is included in this summary.",
+  "collections": {
+    "building": {
+      "count": 437,
+      "geometryPresent": 437,
+      "bboxPresent": 437,
+      "duplicateIds": 0,
+      "explicitHeight": {
+        "count": 140,
+        "coveragePercent": 32.037,
+        "medianMeters": 11.416249752044678,
+        "p95Meters": 87,
+        "maximumMeters": 192
+      },
+      "explicitFloors": {
+        "count": 278,
+        "coveragePercent": 63.616,
+        "median": 3,
+        "p95": 19.15,
+        "maximum": 63
+      },
+      "roofHeight": {
+        "count": 2,
+        "coveragePercent": 0.458
+      },
+      "hasParts": 22,
+      "allFeaturesWithSources": 437,
+      "sourceRecords": {
+        "OpenStreetMap": 433,
+        "Microsoft ML Buildings": 86
+      },
+      "sourceRecordTotal": 519,
+      "sourceUpdateRange": {
+        "earliest": "2013-11-15T00:37:30Z",
+        "latest": "2026-10-21T15:26:50Z"
+      },
+      "qualityFlags": {
+        "heightBelow1m": 1,
+        "heightAbove150m": 1,
+        "floorsAbove50": 1,
+        "roofHeightExceedsHeight": 1
+      }
+    },
+    "buildingPart": {
+      "count": 66,
+      "geometryPresent": 66,
+      "bboxPresent": 66,
+      "duplicateIds": 0,
+      "explicitHeight": {
+        "count": 54,
+        "coveragePercent": 81.818,
+        "medianMeters": 145.5,
+        "maximumMeters": 192
+      },
+      "explicitFloors": {
+        "count": 27,
+        "coveragePercent": 40.909,
+        "median": 17
+      },
+      "roofHeight": {
+        "count": 22,
+        "coveragePercent": 33.333
+      },
+      "parentsPresentInSameAoiQuery": 66,
+      "parentsOutsideSameAoiQuery": 0,
+      "sourceRecords": {
+        "OpenStreetMap": 66
+      },
+      "qualityFlags": {
+        "heightBelow1m": 0,
+        "heightAbove150m": 24,
+        "floorsAbove50": 0,
+        "roofHeightExceedsHeight": 0
+      }
+    }
+  },
+  "reviewedFeatures": {
+    "gatewayArch": {
+      "identity": "Gateway Arch, matched by OSM relation r12813920@11 and spatial bbox",
+      "overtureBuildingId": "a185e8da-ec77-4bbb-bb7e-55b882691d51",
+      "source": "OpenStreetMap",
+      "sourceUpdateTime": "2026-08-21T23:22:40Z",
+      "heightMeters": 192,
+      "numFloors": 63,
+      "roofHeightMeters": 186.8,
+      "roofShape": "round",
+      "subtype": "entertainment",
+      "hasParts": true,
+      "bboxWgs84": {
+        "xmin": -90.1854019165039,
+        "ymin": 38.6237678527832,
+        "xmax": -90.1845474243164,
+        "ymax": 38.625457763671875
+      },
+      "bboxApproxDimensionsMeters": {
+        "eastWest": 74.41,
+        "northSouth": 187.59
+      },
+      "partCount": 32,
+      "partsWithHeight": 32,
+      "partHeightRangeMeters": {
+        "minimum": 82.5,
+        "median": 167.5,
+        "maximum": 192
+      },
+      "partSource": "OpenStreetMap for all 32 parts",
+      "assessment": "The OSM relation identity, location, 192 m parent height, and approximately 188 m north-south bbox strongly match the Gateway Arch and its published 192 m height. This is a high-confidence identity/scale cross-check, not a substitute for checking the full polygon/mesh against lidar. The 63-floor tag is semantically invalid for the Arch and must not drive its geometry."
+    },
+    "rejectedMicrosoftHeight": {
+      "overtureBuildingId": "d9d80a98-c985-4df5-a386-dbc40d8773a1",
+      "source": "Microsoft ML Buildings",
+      "heightMeters": 0.02721685729920864,
+      "bboxWgs84": {
+        "xmin": -90.17586517333984,
+        "ymin": 38.626922607421875,
+        "xmax": -90.17578125,
+        "ymax": 38.62715530395508
+      },
+      "assessment": "Reject as a building height. This sub-metre value is physically implausible for a building and has no OSM source record or confidence value."
+    },
+    "roofHeightConflict": {
+      "overtureBuildingId": "64ed8219-af9c-43be-a2cb-cab14354980b",
+      "sourceRecords": [
+        "OpenStreetMap w42645792@13",
+        "Microsoft ML Buildings"
+      ],
+      "heightMeters": 8.499332427978516,
+      "roofHeightMeters": 13,
+      "roofShape": "hipped",
+      "subtype": "religious",
+      "assessment": "Flag for source-level review. Roof height exceeds the parent height; do not consume the roof-height attribute without reconciling semantics and source geometry."
+    }
+  },
+  "decisions": {
+    "useOvertureFor": "Footprint coverage, stable IDs, semantic attributes, building-part relationships, source provenance, and selected explicitly tagged heights after feature-level validation.",
+    "doNotUseOvertureAs": "A complete or uniformly accurate height source. Only 32.0% of parent buildings have explicit height; mixed OSM/Microsoft provenance and flagged outliers require per-feature handling.",
+    "gatewayArch": "Accept 192 m as a promising OSM-tagged cross-check; do not use the 63-floor attribute. Validate shape and exact footprint against lidar/authoritative dimensions before final hero geometry.",
+    "microsoftSubMeterHeight": "Reject.",
+    "unresolvedRoofHeight": "Quarantine pending review."
+  },
+  "provenance": {
+    "workflowRunId": 52206958536,
+    "workflowCommit": "4b61f9ae5ee78df2d80ad7ab34df47fddb3b9759",
+    "artifactId": 18015106356,
+    "artifactSha256": "d81b30236b08cd7ff779677f5f1e3de46228e2c4111cfedfce096f9603928b78",
+    "npsDimensionsUrl": "https://www.nps.gov/jeff/faqs.htm",
+    "overtureBuildingCollectionUrl": "https://stac.overturemaps.org/2026-12-16.0/buildings/building/collection.json",
+    "overtureBuildingPartCollectionUrl": "https://stac.overturemaps.org/2026-12-16.0/buildings/building_part/collection.json"
+  }
+}

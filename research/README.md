@@ -106,3 +106,7 @@ The query covers both `building` and `building_part`, and summarizes height/floo
 
 ### First Overture AOI result
 The 2026-12-16.0 query returned 437 building features and 66 building parts. All have geometry and bbox. Parent-building explicit height coverage is 32.037% and floor coverage 63.616%; building-part height coverage is 81.818%. Parent source records include OpenStreetMap and Microsoft ML Buildings; all part source records are OpenStreetMap. See RESEARCH_AUDIT.md for complete metrics and the pending outlier review. The full query result is a GitHub Actions artifact, not a committed geometry dump.
+
+
+### Per-feature review
+All 503 AOI features have geometry and bbox, with no duplicate IDs; all 66 building parts have a parent in the same AOI. The 192 m OSM parent feature and 32 linked parts spatially match the Gateway Arch (approx. 74.4 m × 187.6 m bbox). Its 63-floor tag is not used. A Microsoft ML 0.027 m height is rejected and a 13 m roof height on an 8.5 m parent is quarantined. See `research/results/overture-2026-12-16-arch-downtown-summary.json`.
