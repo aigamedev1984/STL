@@ -91,3 +91,7 @@ At an intersection-over-union threshold of 0.50:
 For 46 one-to-one pairs with IoU at least 0.80 and positive height values in both sources, the City raw-height / Overture-metre ratio had median 5.585, p90 10.992, spanning 0.381–32.528. This spread is not consistent with a safe universal unit conversion. Overture has mixed lineage and may share OSM sources; this is a scale diagnostic, not independent validation.
 
 The exact number of matched CityWorks buildings with a non-null BLDGHEIGHT is now reported separately by the matcher. Do not treat a geometry match as proof of height semantics or positional accuracy. City units, ground/eave/ridge reference, vertical datum, acquisition method, accuracy, and lineage remain unresolved. No City height is production eligible.
+
+### Matched-height coverage (first cross-tab pending)
+
+The latest run found 118 of the 124 one-to-one CityWorks matches with BLDGHEIGHT, compared with 80 matched Overture parents with positive `height_m`. The 46 high-IoU pairs used for the raw-unit ratio are a stricter subset (IoU >= 0.80). A cross-tab is being added to distinguish City-only, Overture-only, both-source, and neither-source height coverage; do not infer a net coverage gain by subtracting 80 from 118 until that overlap is measured.
