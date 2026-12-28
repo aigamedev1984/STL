@@ -36,6 +36,17 @@ class PreviewIdentityBuildTests(unittest.TestCase):
             first=build(build_dir,root/"one.json","r1")
             second=build(build_dir,root/"two.json","r1",root/"one.json")
             self.assertEqual(first["entries"],second["entries"])
+    def test_rejects_previous_registry_checksum_mismatch(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); build_dir=root/"build"; build_dir.mkdir()
+            (build_dir/"buildings-preview.json").write_text(json.dumps(layer("building",[feature("b1",[])])))
+            (build_dir/"roads-preview.json").write_text(json.dumps(layer("road",[feature("r1",[])])))
+            previous=build(build_dir,root/"previous.json","r1")
+            previous_path=root/"previous.json"
+            with self.assertRaisesRegex(ValueError,"checksum"):
+                build(build_dir,root/"next.json","r1",previous_path,"0"*64)
+
     def test_rejects_mismatched_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); build_dir=root/"build"; build_dir.mkdir()
