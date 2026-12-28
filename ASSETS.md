@@ -47,4 +47,4 @@ Store method, source, confidence, units, and whether the value is measured or es
 - No City Assessor-derived data approved for public deployment; written permission is required before redistribution.
 - No third-party 3D models or textures.
 - No generated city tiles.
-- USGS LAS header/accuracy/terms checks and Overture AOI collection/schema/license/coverage checks are recorded in RESEARCH_AUDIT.md; per-feature outlier QA is recorded; raw OSM source-ID coverage is 99.77% for parent buildings and 98.507% for parts. Polygon geometry comparison remains.
+- USGS LAS header/accuracy/terms checks and Overture AOI collection/schema/license/coverage checks are recorded in RESEARCH_AUDIT.md; per-feature outlier QA is recorded; raw OSM source-ID coverage is 99.77% for parent buildings and 98.507% for parts. Polygon geometry comparison against source-linked OSM objects found IoU >=0.98 for all 499 matched parent/part pairs; this is not independent positional QA. Independent LiDAR/ground validation remains.
