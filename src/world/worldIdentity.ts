@@ -1,0 +1,79 @@
+import type { WorldIdentityRegistry } from "./mapAssets";
+
+export type PersistentIdentityId = string & { readonly __persistentIdentityId: unique symbol };
+export type WorldEntityType = "building" | "road" | "block" | "entrance" | "intersection" | "water" | "vegetation" | "landmark" | "terrain";
+export type WorldIdentityStatus = "active" | "retired" | "merged" | "split";
+
+export interface WorldIdentityEntry {
+  identity_id: string;
+  entity_type: WorldEntityType;
+  status: WorldIdentityStatus;
+  canonical_source: Record<string, string>;
+  source_aliases: Array<Record<string, string>>;
+  successor_identity_ids?: string[];
+}
+export interface WorldIdentityIndex {
+  readonly size: number;
+  resolveFeature(featureId: string): PersistentIdentityId;
+  get(identityId: string): Readonly<WorldIdentityEntry> | undefined;
+  has(identityId: string): boolean;
+}
+
+const ID_PATTERN = /^stl:([a-z]+):[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const ENTITY_TYPES = new Set<WorldEntityType>(["building","road","block","entrance","intersection","water","vegetation","landmark","terrain"]);
+const STATUSES = new Set<WorldIdentityStatus>(["active","retired","merged","split"]);
+
+export function createWorldIdentityIndex(registry: WorldIdentityRegistry): WorldIdentityIndex {
+  if (!registry || registry.type !== "STLWorldIdentityRegistry" || registry.schema_version !== "1.1.0") {
+    throw new Error("Unsupported persistent world identity registry.");
+  }
+  if (!Array.isArray(registry.entries) || !Array.isArray(registry.feature_bindings)) {
+    throw new Error("Persistent world identity registry is missing entries or feature bindings.");
+  }
+  const entries = new Map<string, Readonly<WorldIdentityEntry>>();
+  for (const entry of registry.entries) {
+    const match = typeof entry.identity_id === "string" ? ID_PATTERN.exec(entry.identity_id) : null;
+    if (!match || match[1] !== entry.entity_type || !ENTITY_TYPES.has(entry.entity_type as WorldEntityType)) {
+      throw new Error("Persistent identity has an invalid ID or entity type.");
+    }
+    if (!STATUSES.has(entry.status as WorldIdentityStatus)) {
+      throw new Error("Persistent identity has an unsupported lifecycle status.");
+    }
+    if (entries.has(entry.identity_id)) throw new Error("Persistent identity registry contains duplicate IDs.");
+    if (!entry.canonical_source || !Array.isArray(entry.source_aliases) || entry.source_aliases.length === 0) {
+      throw new Error("Persistent identity is missing canonical source provenance.");
+    }
+    entries.set(entry.identity_id, entry as WorldIdentityEntry);
+  }
+  const bindings = new Map<string, PersistentIdentityId>();
+  for (const binding of registry.feature_bindings) {
+    if (!binding || typeof binding.feature_id !== "string" || !binding.feature_id.trim()) {
+      throw new Error("Persistent identity feature binding has an invalid feature ID.");
+    }
+    if (bindings.has(binding.feature_id)) throw new Error("Persistent identity registry contains duplicate feature bindings.");
+    const entry = entries.get(binding.identity_id);
+    if (!entry) throw new Error("Persistent identity feature binding references an unknown identity.");
+    const expectedType = binding.feature_id.split(":", 1)[0];
+    if (expectedType !== entry.entity_type) throw new Error("Persistent identity feature binding has a mismatched entity type.");
+    bindings.set(binding.feature_id, binding.identity_id as PersistentIdentityId);
+  }
+  return Object.freeze({
+    size: entries.size,
+    resolveFeature(featureId: string): PersistentIdentityId {
+      const identity = bindings.get(featureId);
+      if (!identity) throw new Error("No persistent identity is registered for feature: " + featureId);
+      return identity;
+    },
+    get(identityId: string): Readonly<WorldIdentityEntry> | undefined {
+      return entries.get(identityId);
+    },
+    has(identityId: string): boolean {
+      return entries.has(identityId);
+    },
+  });
+}
+
+export function assertPersistentIdentity(index: WorldIdentityIndex, identityId: string): PersistentIdentityId {
+  if (!index.has(identityId)) throw new Error("Unknown persistent world identity: " + identityId);
+  return identityId as PersistentIdentityId;
+}
