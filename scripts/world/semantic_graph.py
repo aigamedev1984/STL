@@ -4,7 +4,10 @@ from __future__ import annotations
 import argparse, json, unicodedata, uuid
 from pathlib import Path
 from typing import Any
-from scripts.world.semantic_identity import IDENTITY_NAMESPACE, IdentityError, validate_identity_registry
+try:
+    from scripts.world.semantic_identity import IDENTITY_NAMESPACE, IdentityError, validate_identity_registry
+except ModuleNotFoundError:
+    from semantic_identity import IDENTITY_NAMESPACE, IdentityError, validate_identity_registry
 
 SCHEMA_VERSION="1.1.0"
 GRAPH_NAMESPACE=uuid.uuid5(IDENTITY_NAMESPACE,"semantic-relationship-graph-v1")
