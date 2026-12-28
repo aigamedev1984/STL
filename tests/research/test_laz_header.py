@@ -6,7 +6,9 @@ from pathlib import Path
 from scripts.research.inspect_laz_header import (
     epsg_codes_from_wkt,
     parse_las_header,
+    select_all_tiles,
     select_arch_tile,
+    tile_validation_passed,
 )
 
 
@@ -69,6 +71,33 @@ class LazHeaderInspectionTests(unittest.TestCase):
         self.assertTrue(tile["id"].endswith("_7448_4278"))
         self.assertAlmostEqual(reference["longitude"], -90.184914)
         self.assertAlmostEqual(reference["latitude"], 38.624523)
+
+    def test_selects_all_four_aoI_tiles_from_snapshot(self):
+        root = Path(__file__).resolve().parents[2]
+        snapshot = json.loads(
+            (root / "research/results/usgs-2017-arch-aoi-vpc-inventory.json").read_text(encoding="utf-8")
+        )
+        tiles = select_all_tiles(snapshot)
+        self.assertEqual(len(tiles), 4)
+        self.assertEqual(
+            [tile["id"].rsplit("_", 1)[-1] for tile in tiles],
+            ["4277", "4277", "4278", "4278"],
+        )
+
+    def test_tile_validation_requires_all_source_checks(self):
+        validation = {
+            "lasSignatureValid": True,
+            "compressedLas": True,
+            "headerRangeHonored": True,
+            "fileSizeMatchesVPC": True,
+            "pointCountMatchesVPC": True,
+            "projectedBoundsMatchVPCWithin5cm": True,
+            "horizontalEPSG6344InHeaderWkt": True,
+            "verticalEPSG5703InHeaderWkt": True,
+        }
+        self.assertTrue(tile_validation_passed({"validation": validation}))
+        validation["pointCountMatchesVPC"] = False
+        self.assertFalse(tile_validation_passed({"validation": validation}))
 
     def test_rejects_non_las_signature(self):
         with self.assertRaises(ValueError):
