@@ -18,7 +18,7 @@ def fixture(root: Path):
     for tx in (0,1):
         tid=tile_identifier("epsg6344-global-v1",tx,0)
         fragment={"fragment_id":f"building:1@{tid}","feature_id":"building:1","owner_tile_id":"epsg6344-global-v1/0/0",
-                  "geometry":{"type":"Polygon","coordinates":[[[tx*5,0,10+tx*10],[(tx+1)*5,0,15+tx*10],[(tx+1)*5,10,25+tx*10],[tx*5,10,20+tx*10],[tx*5,0,10+tx*10]]]}}
+                  "geometry":{"type":"Polygon","coordinates":([[0,0,10],[5,0,15],[5,10,35],[0,10,40],[0,0,10]] if tx==0 else [[5,0,15],[10,0,20],[10,10,30],[5,10,35],[5,0,15]])}}
         payload={"type":"STLTilePayload","schema_version":"1.1.0","tile_id":tid,
                  "features":[{"id":"building:1","kind":"building","height":{"metres":20}}] if tx==0 else [],
                  "fragments":[fragment]}
