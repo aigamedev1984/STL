@@ -51,6 +51,8 @@ class LazHeaderInspectionTests(unittest.TestCase):
         self.assertEqual(header["pointCount"], 1234)
         self.assertTrue(header["globalEncodingWktFlag"])
         self.assertEqual(epsg_codes_from_wkt(header["wkt"]), ["5703", "6344"])
+        wkt2 = 'PROJCRS["NAD83(2011)",ID["EPSG",6344]] VERTCRS["NAVD88",ID["EPSG",5703]]'
+        self.assertEqual(epsg_codes_from_wkt(wkt2), ["5703", "6344"])
 
     def test_rejects_non_las_signature(self):
         with self.assertRaises(ValueError):
