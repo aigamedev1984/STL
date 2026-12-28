@@ -13,7 +13,14 @@ def main(argv: list[str] | None = None, query_fn: Callable[[], dict] | None = No
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     if query_fn is None:
-        from scripts.research.inspect_msdis_footprint_alignment import query_osm_api_parent_relations
+        try:
+            from scripts.research.inspect_msdis_footprint_alignment import query_osm_api_parent_relations
+        except ModuleNotFoundError as exc:
+            # Direct script execution sets sys.path[0] to scripts/research,
+            # not the repository root; the sibling import is the CLI-safe path.
+            if exc.name != "scripts":
+                raise
+            from inspect_msdis_footprint_alignment import query_osm_api_parent_relations
         query_fn = query_osm_api_parent_relations
     report = query_fn()
     args.output.parent.mkdir(parents=True, exist_ok=True)
