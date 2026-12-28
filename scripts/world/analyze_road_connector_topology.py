@@ -39,7 +39,6 @@ def analyze(roads:dict[str,Any],graph:dict[str,Any])->dict[str,Any]:
     for roads_for_connector in connector_roads.values():
         for road_id in roads_for_connector[1:]: union(roads_for_connector[0],road_id)
     components=Counter(find(road_id) for road_id in road_ids)
-    graph_edges={(edge.get("from_feature_id"),edge.get("to_feature_id")) for edge in []}
     graph_connector_edges={(edge.get("from_identity_id"),edge.get("to_identity_id")) for edge in graph.get("edges",[]) if edge.get("relationship")=="road_uses_connector"}
     # The graph stores persistent IDs, while the source layer stores feature IDs.
     if len(graph_connector_edges)!=len(expected_edges):
