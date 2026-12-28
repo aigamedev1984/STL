@@ -436,11 +436,10 @@ def build_osm_parent_relation_query(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS
         raise ValueError("OSM relation audit way IDs must be unique.")
     ids = ",".join(str(value) for value in way_ids)
     return (
-        "[out:json][timeout:60];"
+        "[out:json][timeout:30];"
         "way(id:{})->.focusWays;"
         "rel(bw.focusWays)->.parentRelations;"
-        "(.focusWays;.parentRelations;);"
-        "out meta geom;"
+        ".parentRelations out meta;"
     ).format(ids)
 
 
