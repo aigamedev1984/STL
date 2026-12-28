@@ -1,6 +1,6 @@
 """Research-only local floor-count/height calibration audit."""
 from __future__ import annotations
-import argparse, json, math, statistics
+import argparse, hashlib, json, math, statistics
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -205,7 +205,9 @@ def main() -> int:
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    report = build_floor_height_report(json.loads(Path(args.input).read_text(encoding="utf-8")))
+    input_bytes = Path(args.input).read_bytes()
+    report = build_floor_height_report(json.loads(input_bytes.decode("utf-8")))
+    report["sourceInputSha256"] = hashlib.sha256(input_bytes).hexdigest()
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -3,6 +3,7 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Committed a provenance-backed floor-height calibration summary and made the pinned Overture refresh verify the source hash, leave-one-out metrics, and zero-candidate quality-gate result.
 - Floor-count calibration result: the pinned downtown OSM-only sample failed leave-one-out screening (49 pairs; MAE 7.02 m; p90 absolute error 14.62 m; 48.98% within 5 m). The fallback is rejected for this AOI; a hard quality gate now emits zero candidates when the model is poor.
 - Added a research-only floor-count calibration audit to test whether OSM-only paired height/floor records can support cautious low-confidence estimates for floor-only features; the Gateway Arch, mixed-source records, and parents replaced by parts are excluded. Results are not production height truth.
 - Merged PR #131: added deterministic byte-budgeted resource-cache planning with pinned resources, request priority, LRU retention, and in-flight reservations.
