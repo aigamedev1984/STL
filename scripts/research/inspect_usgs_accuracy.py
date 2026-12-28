@@ -313,6 +313,18 @@ def parse_xlsx(data: bytes) -> dict:
         return {"sheetCount": len(sheets), "sheets": sheets}
 
 
+def metric_context_snippets(text: str) -> list[str]:
+    lines = text.splitlines()
+    keywords = ("rmsez", "95% confidence level", "95th percentile")
+    snippets = []
+    for index, line in enumerate(lines):
+        if any(keyword in line.lower() for keyword in keywords):
+            snippet = "\n".join(lines[max(0, index - 1) : min(len(lines), index + 4)]).strip()
+            if snippet and snippet not in snippets:
+                snippets.append(snippet)
+    return snippets
+
+
 def extract_pdf_text(pdf_bytes: bytes) -> dict:
     executable = shutil.which("pdftotext")
     if not executable:
@@ -341,8 +353,12 @@ def extract_pdf_text(pdf_bytes: bytes) -> dict:
         "available": True,
         "exitCode": process.returncode,
         "characterCount": len(text),
+        "pageCount": len(text.split(chr(12))),
         "relevantLines": relevant[:200],
+        "metricContextSnippets": metric_context_snippets(text),
         "textPreview": text[:6000],
+        "textTail": text[-6000:],
+        "fullText": text,
         "stderr": process.stderr[:2000],
     }
 
