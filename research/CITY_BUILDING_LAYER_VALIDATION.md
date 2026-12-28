@@ -2,7 +2,7 @@
 
 ## Research status
 
-**Promising schema, not approved for data ingestion.** The CityWorks CITYWORKS/CW_PRINT ArcGIS MapServer exposes a polygon feature layer named BUILDINGS (layer ID 3) with building-height and roof attributes. Its advertised extent appears to cover the City of St. Louis. This is a credible local lead for improving building massing and roof form, but the City GIS terms create a hard redistribution gate.
+**Bounded noncommercial research pilot authorized by project owner; production ingestion remains gated.** The CityWorks CITYWORKS/CW_PRINT ArcGIS MapServer exposes a polygon feature layer named BUILDINGS (layer ID 3) with building-height and roof attributes. Its advertised extent appears to cover the City of St. Louis. This is a credible local lead for improving building massing and roof form, but the City GIS terms create a hard redistribution gate.
 
 Primary references (reviewed 2026-12-28):
 
@@ -24,7 +24,15 @@ Primary references (reviewed 2026-12-28):
 - The published layer metadata does not specify the units or vertical reference of the height/elevation fields, the measurement method, accuracy, acquisition date, maintenance cadence, or source lineage.
 - The layer's copyright text field is blank in the indexed metadata. A blank copyright field is not a grant of rights.
 
-## Legal and provenance gate
+## Use boundary and project-owner direction
+
+The project owner has clarified that this is a free, noncommercial city simulation and that the project will not sell or redistribute the City's source dataset. The owner authorizes a bounded technical evaluation of the publicly exposed service. This is an engineering instruction, not a legal determination that every possible use is permitted.
+
+The pilot queries only the Arch/downtown AOI, keeps feature records in memory during processing, and emits aggregate QA statistics only. It does not commit, publish, bundle, or attach feature records, identifiers, addresses, or source geometries to the repository or game. Public runtime outputs must not reproduce City source records. If City guidance or applicable terms are determined to prohibit this limited evaluation, stop and quarantine the source.
+
+The City's terms are understood to prohibit sale or redistribution without written permission and to disclaim completeness/accuracy warranties. The project will not sell or redistribute source records. If the game is commercialized, or downloadable assets expose source data, pause and obtain a specific rights review.
+
+## Technical provenance gate
 
 The City's Mapping and Graphics terms state that map pages are informational and that no information may be sold or redistributed without written permission from the City. The terms also disclaim completeness and accuracy warranties.
 
@@ -45,7 +53,7 @@ The public Assessor Buildings layer (MapServer layer ID 9) also advertises BLDGH
 
 The Assessor Building Sections dataset remains separately excluded pending written redistribution permission and adequate technical metadata. This newly identified CityWorks layer is not assumed to be independent of that dataset.
 
-## Pilot acceptance plan — only after written permission
+## Bounded pilot acceptance plan
 
 1. Archive the written permission and exact applicable terms with the source snapshot manifest.
 2. Retrieve a bounded downtown pilot, not the full city, with stable source identifiers and source metadata.
