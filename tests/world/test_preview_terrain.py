@@ -1,0 +1,52 @@
+import gzip
+import json
+import unittest
+import numpy as np
+from rasterio.io import MemoryFile
+from rasterio.transform import from_origin
+from scripts.world.build_preview_terrain import build_products, bilinear_sample, TerrainPreviewError
+
+class TerrainPreviewPipelineTests(unittest.TestCase):
+    def test_bilinear_anchor_sample(self):
+        array=np.array([[10,20],[30,40]],dtype=np.float64)
+        transform=from_origin(0,2,1,1)
+        self.assertAlmostEqual(bilinear_sample(array,transform,1,1),25)
+    def test_builds_deterministic_relative_grid_and_gzip(self):
+        array=np.array([[100,101,102],[99,100,101],[98,99,100]],dtype=np.float32)
+        with MemoryFile() as memory:
+            with memory.open(driver="GTiff",height=3,width=3,count=1,dtype="float32",
+                crs="EPSG:6344",transform=from_origin(100,200,4,4)) as dataset:
+                dataset.write(array,1)
+            tiff=memory.read()
+        bounds={"xmin":100,"ymin":188,"xmax":112,"ymax":200}
+        header,compressed=build_products(tiff,bounds,106,194,3,3)
+        decoded=gzip.decompress(compressed)
+        values=np.frombuffer(decoded,dtype="<f4").reshape(3,3)
+        self.assertEqual(header["type"],"STLPreviewTerrainGrid")
+        self.assertAlmostEqual(header["anchor_elevation_metres"],100)
+        self.assertAlmostEqual(float(values[1,1]),0)
+        self.assertAlmostEqual(float(values[0,0]),0.0)
+        self.assertEqual(header["data_bytes"],36)
+        self.assertEqual(header["data_gzip_sha256"],__import__("hashlib").sha256(compressed).hexdigest())
+    def test_rejects_nodata_and_wrong_crs(self):
+        array=np.array([[1,2],[3,-9999]],dtype=np.float32)
+        def tiff(crs,nodata):
+            with MemoryFile() as memory:
+                with memory.open(driver="GTiff",height=2,width=2,count=1,dtype="float32",
+                    crs=crs,transform=from_origin(100,200,4,4),nodata=nodata) as dataset:
+                    dataset.write(array,1)
+                return memory.read()
+        bounds={"xmin":100,"ymin":192,"xmax":108,"ymax":200}
+        header,compressed=build_products(tiff("EPSG:6344",-9999),bounds,102,198,2,2)
+        values=np.frombuffer(gzip.decompress(compressed),dtype="<f4").reshape(2,2)
+        self.assertEqual(header["no_data_count"],1)
+        self.assertTrue(np.isnan(values[1,1]))
+        self.assertAlmostEqual(float(values[0,0]),0)
+        clean=np.ones((2,2),dtype=np.float32)
+        with MemoryFile() as memory:
+            with memory.open(driver="GTiff",height=2,width=2,count=1,dtype="float32",
+                crs="EPSG:26915",transform=from_origin(100,200,4,4)) as dataset: dataset.write(clean,1)
+            wrong=memory.read()
+        with self.assertRaisesRegex(TerrainPreviewError,"CRS"):
+            build_products(wrong,bounds,104,196,2,2)
+if __name__=="__main__": unittest.main()

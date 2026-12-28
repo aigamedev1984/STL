@@ -11,6 +11,7 @@ import {
   ExtrudeGeometry,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { TerrainHeightSampler } from "./terrainPreview";
 
 export interface PreviewPolygon {
   type: "Polygon" | "MultiPolygon";
@@ -89,6 +90,7 @@ function polygonsOf(feature: PreviewBuildingFeature): number[][][][] {
 export function createBuildingPreview(
   layer: PreviewBuildingLayer,
   baseY = -8.5,
+  terrainHeightAt?: TerrainHeightSampler,
 ): BuildingPreviewResult {
   if (layer.type !== "STLPreviewBuildingLayer" || !Array.isArray(layer.features)) {
     throw new Error("Unsupported downtown building preview layer.");
@@ -121,12 +123,21 @@ export function createBuildingPreview(
       const shape = buildShape(polygon);
       footprintCount += 1;
       const outer = polygon[0];
+      const centroidPoints = outer.slice(0, -1);
+      const centerEast = centroidPoints.reduce((sum, point) => sum + finiteCoordinate(point[0], "easting"), 0) / centroidPoints.length;
+      const centerNorth = centroidPoints.reduce((sum, point) => sum + finiteCoordinate(point[1], "northing"), 0) / centroidPoints.length;
+      const sampledBase = terrainHeightAt ? terrainHeightAt(centerEast, centerNorth) : 0;
+      if (sampledBase === null) throw new Error("Building " + feature.id + " has no valid terrain sample at its footprint.");
+      const polygonBaseY = baseY + sampledBase;
       for (let index = 0; index < outer.length - 1; index += 1) {
         const start = outer[index];
         const end = outer[index + 1];
+        const startHeight = terrainHeightAt ? terrainHeightAt(start[0], start[1]) : 0;
+        const endHeight = terrainHeightAt ? terrainHeightAt(end[0], end[1]) : 0;
+        if (startHeight === null || endHeight === null) throw new Error("Building " + feature.id + " footprint outline intersects terrain NoData.");
         outlinePositions.push(
-          finiteCoordinate(start[0], "easting"), baseY + 0.16, -finiteCoordinate(start[1], "northing"),
-          finiteCoordinate(end[0], "easting"), baseY + 0.16, -finiteCoordinate(end[1], "northing"),
+          finiteCoordinate(start[0], "easting"), baseY + startHeight + 0.16, -finiteCoordinate(start[1], "northing"),
+          finiteCoordinate(end[0], "easting"), baseY + endHeight + 0.16, -finiteCoordinate(end[1], "northing"),
         );
       }
       if (validHeight) {
@@ -136,7 +147,7 @@ export function createBuildingPreview(
           curveSegments: 1,
         });
         geometry.rotateX(-Math.PI / 2);
-        geometry.translate(0, baseY, 0);
+        geometry.translate(0, polygonBaseY, 0);
         geometry.computeBoundingBox();
         extrusionGeometries.push(geometry);
         extrudedBuildingCount += 1;

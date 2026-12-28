@@ -19,6 +19,9 @@ on:
       - "scripts/research/inspect_overture_roads.py"
       - "scripts/research/export_overture_roads_geojson.py"
       - "scripts/world/build_preview_roads.py"
+      - "scripts/world/build_preview_terrain.py"
+      - "tests/world/test_preview_terrain.py"
+      - "requirements-research-terrain.txt"
       - "tests/research/test_overture_roads.py"
       - "tests/world/test_preview_roads.py"
       - "public/data/**"
@@ -74,8 +77,8 @@ jobs:
 
       - name: Test preview-coordinate and provenance rules
         run: |
-          python -m pip install pyproj==3.8.0
-          python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.research.test_overture_roads -v
+          python -m pip install pyproj==3.8.0 -r requirements-research-terrain.txt
+          python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.research.test_overture_roads -v
 
       - name: Install pinned Overture source tooling
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -109,6 +112,10 @@ jobs:
       - name: Build local-metre runtime road layer
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: python scripts/world/build_preview_roads.py --input artifacts/overture-roads.geojson --manifest artifacts/overture-roads-manifest.json --output public/data/roads-preview.json
+
+      - name: Acquire and build 2017 bare-earth terrain preview
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: python scripts/world/build_preview_terrain.py --aoi research/aois/arch-downtown-preflight.geojson --width 512 --height 544 --header-output public/data/terrain-preview.json --data-output public/data/terrain-preview.bin.gz
 
       - name: Build static explorer
         run: npm run build

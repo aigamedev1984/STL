@@ -39,6 +39,18 @@ describe("downtown building preview geometry", () => {
     });
   });
 
+  it("drapes building bases and footprint outlines to sampled terrain", () => {
+    const layer:PreviewBuildingLayer={type:"STLPreviewBuildingLayer",schema_version:"0.1.0",feature_count:1,
+      features:[{id:"slope",geometry:polygon,height_m:12.5,height_status:"source_tagged_unvalidated"}]};
+    const result=createBuildingPreview(layer,-8.5,()=>3);
+    const building=result.group.children[0] as Mesh;
+    building.geometry.computeBoundingBox();
+    expect(building.geometry.boundingBox?.min.y).toBeCloseTo(-5.5);
+    expect(building.geometry.boundingBox?.max.y).toBeCloseTo(7);
+    result.group.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();(object.material as import("three").Material).dispose();}
+      if(object instanceof LineSegments){object.geometry.dispose();object.material.dispose();}});
+  });
+
   it("rejects duplicate feature IDs and open polygon rings", () => {
     const duplicate: PreviewBuildingLayer = {
       type: "STLPreviewBuildingLayer", schema_version: "0.1.0", feature_count: 2,
