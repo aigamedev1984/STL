@@ -47,6 +47,9 @@ on:
       - "scripts/research/export_msdis_qa_sample.py"
       - "tests/research/test_msdis_qa_export.py"
       - "requirements-research-projection.txt"
+      - "scripts/research/inspect_msdis_footprint_alignment.py"
+      - "tests/research/test_msdis_footprint_alignment.py"
+      - "requirements-research-imagery.txt"
       - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
       - "STATUS.md"
   pull_request:
@@ -133,6 +136,15 @@ jobs:
           .venv-projection/bin/pip install -r requirements-research-projection.txt
           .venv-projection/bin/pip check
           .venv-projection/bin/python -c "from pyproj.transformer import TransformerGroup; from pyproj import CRS; g=TransformerGroup(CRS.from_epsg(6344), CRS.from_epsg(6318), always_xy=True); assert g.best_available and g.transformers; print(g.transformers[0].description, g.transformers[0].accuracy)"
+
+      - name: Validate isolated orthophoto overlay dependencies and tests
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]'))
+        run: |
+          python3 -m venv .venv-imagery
+          .venv-imagery/bin/python -m pip install --disable-pip-version-check -r requirements-research-imagery.txt
+          .venv-imagery/bin/python -m pip check
+          .venv-imagery/bin/python -c "import PIL, overturemaps, pyproj, shapely; print('Imagery QA stack', PIL.__version__, pyproj.__version__, shapely.__version__)"
+          .venv-imagery/bin/python -m unittest tests.research.test_msdis_footprint_alignment -v
 
       - name: Validate committed roof candidate summary JSON
         run: python3 -m json.tool research/results/usgs-2017-footprint-roof-candidate-summary.json > /dev/null
@@ -282,6 +294,14 @@ jobs:
         run: |
           .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/msdis-arch-qa --sample-name arch --center-east 745052.345 --center-north 4278828.094 --center-label "NGS JC0188 Gateway Arch headwall mark" --sample-size 512
           .venv-projection/bin/python scripts/research/export_msdis_qa_sample.py --output-dir artifacts/msdis-courthouse-qa --sample-name courthouse --center-east 744682.340 --center-north 4278988.444 --center-label "NGS JC1598 Old Courthouse dome mark, locator only" --sample-size 512
+
+      - name: Overlay OSM and Overture building footprints on downtown imagery
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]')
+        run: |
+          .venv-imagery/bin/python scripts/research/inspect_msdis_footprint_alignment.py \
+            --sample arch,artifacts/msdis-arch-qa/msdis-arch-qa-sample.json,artifacts/msdis-arch-qa/msdis-arch-qa-sample.jpg,artifacts/msdis-arch-qa/msdis-arch-qa-sample.jgw \
+            --sample courthouse,artifacts/msdis-courthouse-qa/msdis-courthouse-qa-sample.json,artifacts/msdis-courthouse-qa/msdis-courthouse-qa-sample.jpg,artifacts/msdis-courthouse-qa/msdis-courthouse-qa-sample.jgw \
+            --output-dir artifacts/msdis-footprint-overlays
 
       - name: Inspect USGS accuracy report and independent checkpoints
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]')
