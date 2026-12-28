@@ -48,6 +48,8 @@
 
 - Stage 1 source-validation audit PR #2 merged by assistant using squash merge (commit 92e2f159320986b98a1870fce4227c27a615825a).
 
+- [x] Implement a standard-library USGS 3DEP work-unit preflight query and unit tests on branch stage-1/usgs-lidar-preflight; execution remains unverified until GitHub Actions runs.
+
 ## Stage 1 research findings
 - The 2017 lidar ImageServer description states NAD83(2011)/UTM 15N and NAVD88/GEOID12B, but the REST spatial reference is WKID 26915. USGS documentation identifies original LAS/DEM headers and per-work-unit WESM fields as the correct resolution path.
 - The WIFIRE catalog's project-named GeoJSON resource contains only one tile footprint west of downtown; it is not a complete projectwide tile index and cannot prove downtown absence or availability.
@@ -67,6 +69,9 @@
 | City Assessor redistribution | Blocked pending permission | Published Mapping Division terms |
 | Performance targets | Unverified goals | Must be measured on representative hardware |
 | Visual quality | Unverified | No rendered scene exists |
+
+## Stage 1 tooling
+- A provisional Arch/downtown GeoJSON AOI and a no-dependency Python query tool now target USGS 3DEP Lidar Point Cloud index layer 8. The tool captures intersecting work-unit footprints, project IDs, horizontal/vertical CRS, geoid, and source links. It is not yet executed/verified; it does not download raw lidar or bake game data.
 
 ## Current blockers / risks
 - The 2017 St. Louis QL2 lidar is promising, but its horizontal CRS conflict must be resolved before transforming or baking data.
