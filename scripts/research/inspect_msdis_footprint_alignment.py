@@ -303,6 +303,191 @@ def _build_source_layers(osm_elements: list[dict], overture_records: list[dict],
     return osm_geometries, overture_geometries, summary
 
 
+def _source_record_inventory(records: list[dict]) -> dict[str, list[dict]]:
+    inventory: dict[str, list[dict]] = {}
+    for record in records:
+        for source in record.get("sources") or []:
+            if source.get("dataset") != "OpenStreetMap":
+                continue
+            parsed = parse_osm_record_id(source.get("record_id"))
+            if parsed is None or parsed[0] not in ("w", "r"):
+                continue
+            object_type = "way" if parsed[0] == "w" else "relation"
+            key = "{}:{}".format(object_type, parsed[1])
+            inventory.setdefault(key, []).append({
+                "featureId": record.get("id"),
+                "sourceRecordId": source.get("record_id"),
+                "sourceVersion": parsed[2],
+            })
+    return inventory
+
+
+def _selected_osm_tags(tags: dict) -> dict:
+    allowed = (
+        "name", "building", "building:part", "height", "min_height",
+        "roof:height", "roof:shape", "building:levels", "building:material",
+        "amenity", "man_made", "bridge", "location", "layer", "start_date",
+    )
+    return {key: tags[key] for key in allowed if key in tags}
+
+
+def _osm_object_diagnostic(element: dict, transformer) -> dict:
+    object_type = element.get("type")
+    object_id = element.get("id")
+    tags = element.get("tags") or {}
+    geometry = osm_element_geometry(element)
+    diagnostic = {
+        "objectKey": "{}:{}".format(object_type, object_id),
+        "objectType": object_type,
+        "objectId": object_id,
+        "version": element.get("version"),
+        "timestamp": element.get("timestamp"),
+        "changeset": element.get("changeset"),
+        "tags": _selected_osm_tags(tags),
+        "geometryValid": bool(geometry.is_valid) if geometry is not None else False,
+    }
+    if geometry is not None and not geometry.is_empty:
+        diagnostic["bboxWgs84"] = {
+            "xmin": geometry.bounds[0], "ymin": geometry.bounds[1],
+            "xmax": geometry.bounds[2], "ymax": geometry.bounds[3],
+        }
+        projected = _project(geometry, transformer)
+        if projected is not None and not projected.is_empty:
+            diagnostic["projectedGeometryEPSG26915"] = {
+                "bbox": {
+                    "xmin": projected.bounds[0], "ymin": projected.bounds[1],
+                    "xmax": projected.bounds[2], "ymax": projected.bounds[3],
+                },
+                "areaSquareMeters": round(float(projected.area), 3),
+                "centroid": {
+                    "easting": round(float(projected.centroid.x), 3),
+                    "northing": round(float(projected.centroid.y), 3),
+                },
+            }
+    return diagnostic
+
+
+def summarize_source_provenance(
+    osm_elements: list[dict],
+    overture_buildings: list[dict],
+    overture_parts: list[dict],
+    transformer,
+) -> dict:
+    parent_inventory = _source_record_inventory(overture_buildings)
+    part_inventory = _source_record_inventory(overture_parts)
+    raw_parent: dict[str, dict] = {}
+    raw_parts: dict[str, dict] = {}
+    for element in osm_elements:
+        object_type = element.get("type")
+        object_id = element.get("id")
+        tags = element.get("tags") or {}
+        if object_type not in ("way", "relation") or not isinstance(object_id, int):
+            continue
+        key = "{}:{}".format(object_type, object_id)
+        if "building" in tags:
+            raw_parent[key] = element
+        if "building:part" in tags:
+            raw_parts[key] = element
+
+    missing_parents = [
+        _osm_object_diagnostic(element, transformer)
+        for key, element in sorted(raw_parent.items())
+        if key not in parent_inventory
+    ]
+    missing_parts = [
+        _osm_object_diagnostic(element, transformer)
+        for key, element in sorted(raw_parts.items())
+        if key not in part_inventory
+    ]
+
+    def source_only_features(records: list[dict], collection: str) -> list[dict]:
+        output = []
+        for record in records:
+            source_keys = _source_osm_keys(record)
+            if source_keys:
+                continue
+            geometry = record.get("geometry")
+            output.append({
+                "collection": collection,
+                "featureId": record.get("id"),
+                "bboxWgs84": (
+                    {
+                        "xmin": geometry.bounds[0], "ymin": geometry.bounds[1],
+                        "xmax": geometry.bounds[2], "ymax": geometry.bounds[3],
+                    }
+                    if geometry is not None else None
+                ),
+                "heightMeters": record.get("heightMeters"),
+                "minHeightMeters": record.get("minHeightMeters"),
+                "roofHeightMeters": record.get("roofHeightMeters"),
+                "subtype": record.get("subtype"),
+                "class": record.get("class"),
+            })
+        return output
+
+    arch_part_audit = []
+    arch_parent_id = "a185e8da-ec77-4bbb-bb7e-55b882691d51"
+    osm_by_key = {
+        "{}:{}".format(item.get("type"), item.get("id")): item
+        for item in osm_elements
+    }
+    for record in overture_parts:
+        if str(record.get("buildingId")) != arch_parent_id:
+            continue
+        source_details = []
+        for source in record.get("sources") or []:
+            if source.get("dataset") != "OpenStreetMap":
+                continue
+            parsed = parse_osm_record_id(source.get("record_id"))
+            if parsed is None or parsed[0] not in ("w", "r"):
+                continue
+            key = "{}:{}".format("way" if parsed[0] == "w" else "relation", parsed[1])
+            osm = osm_by_key.get(key)
+            source_details.append({
+                "sourceRecordId": source.get("record_id"),
+                "sourceUpdateTime": source.get("update_time"),
+                "sourceVersion": parsed[2],
+                "currentOsmVersion": osm.get("version") if osm else None,
+                "currentOsmTimestamp": osm.get("timestamp") if osm else None,
+                "currentOsmTags": _selected_osm_tags(osm.get("tags") or {}) if osm else None,
+            })
+        arch_part_audit.append({
+            "featureId": record.get("id"),
+            "heightMeters": record.get("heightMeters"),
+            "minHeightMeters": record.get("minHeightMeters"),
+            "roofHeightMeters": record.get("roofHeightMeters"),
+            "roofShape": record.get("roofShape"),
+            "bboxWgs84": (
+                {
+                    "xmin": record["geometry"].bounds[0], "ymin": record["geometry"].bounds[1],
+                    "xmax": record["geometry"].bounds[2], "ymax": record["geometry"].bounds[3],
+                }
+                if record.get("geometry") is not None else None
+            ),
+            "sources": source_details,
+        })
+    arch_part_audit.sort(key=lambda item: item["featureId"])
+
+    return {
+        "rawOsmBuildingObjectCount": len(raw_parent),
+        "rawOsmBuildingPartObjectCount": len(raw_parts),
+        "overtureBuildingFeatureCount": len(overture_buildings),
+        "overtureBuildingPartFeatureCount": len(overture_parts),
+        "osmParentObjectsMissingFromOvertureSourceRecords": missing_parents,
+        "osmBuildingPartsMissingFromOvertureSourceRecords": missing_parts,
+        "overtureFeaturesWithoutOsmSource": (
+            source_only_features(overture_buildings, "building")
+            + source_only_features(overture_parts, "building_part")
+        ),
+        "gatewayArchBuildingPartSourceAudit": arch_part_audit,
+        "limitations": [
+            "An absent source record is not proof of an Overture omission: release cutoffs, feature classification, geometry filtering, and source aggregation can differ.",
+            "OSM and Overture source-linked geometries are not independent survey measurements.",
+            "Projected coordinates use the same WGS84-to-EPSG:26915 operation recorded in the overlay report (provider accuracy estimate 4 m); geometry metrics are descriptive only.",
+        ],
+    }
+
+
 def _draw_label(image: Image.Image, sample_name: str, counts: dict, transform_accuracy: float) -> None:
     draw = ImageDraw.Draw(image, "RGBA")
     try:
