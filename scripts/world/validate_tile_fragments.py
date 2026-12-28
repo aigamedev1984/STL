@@ -9,6 +9,7 @@ from typing import Any
 from shapely.geometry import shape
 
 from scripts.world.geometry_clipping import GeometryClipError, validate_fragment_partition
+from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS, generate_geometry_lods
 from scripts.world.validate_tile_manifest import validate_manifest
 
 
@@ -39,6 +40,9 @@ def validate_tile_fragments(manifest: dict[str, Any], *, payload_root: Path,
 
     owner_records: dict[str, dict[str, Any]] = {}
     fragments_by_feature: dict[str, list[dict[str, Any]]] = {fid: [] for fid in catalog}
+    lod_fragments_by_feature: dict[str, dict[str, list[dict[str, Any]]]] = {
+        fid: {level["lod_id"]: [] for level in DEFAULT_LOD_LEVELS} for fid in catalog
+    }
     fragment_ids: set[str] = set()
     tile_by_id = {tile["tile_id"]: tile for tile in manifest["tiles"]}
 
@@ -96,6 +100,17 @@ def validate_tile_fragments(manifest: dict[str, Any], *, payload_root: Path,
             if source_kind == "Point" and tile["tile_id"] != owner:
                 _fail(f"point feature {fid} may only be fragmented in its owner tile")
             fragments_by_feature[fid].append(geometry)
+            lod_geometries = fragment.get("lod_geometries")
+            if not isinstance(lod_geometries, dict) or set(lod_geometries) != {level["lod_id"] for level in DEFAULT_LOD_LEVELS}:
+                _fail(f"{expected_id} must contain every declared LOD geometry")
+            for lod_id, lod_geometry in lod_geometries.items():
+                try:
+                    lod_shape = shape(lod_geometry)
+                except Exception as exc:
+                    _fail(f"{expected_id} {lod_id} geometry is invalid: {exc}")
+                if lod_shape.is_empty or not lod_shape.is_valid or not lod_shape.has_z:
+                    _fail(f"{expected_id} {lod_id} geometry must be valid, non-empty, and 3D")
+                lod_fragments_by_feature[fid][lod_id].append(lod_geometry)
             fragment_ids.add(expected_id)
             fragment_feature_ids.append(fid)
         if fragment_feature_ids != sorted(fragment_feature_ids):
@@ -114,6 +129,12 @@ def validate_tile_fragments(manifest: dict[str, Any], *, payload_root: Path,
             validate_fragment_partition(source_features[fid]["geometry"], fragments)
         except GeometryClipError as exc:
             _fail(f"feature {fid} fragment partition failed: {exc}")
+        expected_lods = {item["lod_id"]: item["geometry"] for item in generate_geometry_lods(source_features[fid]["geometry"])}
+        for lod_id, lod_geometry in expected_lods.items():
+            try:
+                validate_fragment_partition(lod_geometry, lod_fragments_by_feature[fid][lod_id])
+            except GeometryClipError as exc:
+                _fail(f"feature {fid} {lod_id} fragment partition failed: {exc}")
         owner = catalog[fid]["owner_tile_id"]
         owner_fragments = [
             fragment for tile in manifest["tiles"] if tile["tile_id"] == owner

@@ -54,3 +54,7 @@ Candidate tile coverage uses half-open ranges to avoid creating zero-measure nei
 A new whole-feature LOD preparation primitive applies topology-preserving simplification to the complete source geometry before any tile clipping. The baseline levels use horizontal tolerances of 0 m, 0.5 m, 2 m, and 8 m. Each candidate retains 3D coordinates, must remain valid and the same geometry type, and must stay within its declared 2D Hausdorff error budget.
 
 LOD is not yet integrated into tile payload generation. The sequence is intentionally whole-feature first, then clip each LOD to tile boundaries; independently simplifying neighboring tile fragments is prohibited because it can move seam vertices and create cracks. The tolerances are research defaults, not approved final visual/performance settings.
+
+## LOD-integrated fragment payloads
+
+Tile payload v1.1 fragments now carry a geometry map for the declared whole-feature LOD set (lod0–lod3). The baker simplifies each complete source feature, then clips each LOD to the same tile boundaries. The fragment validator independently regenerates the source LODs and verifies complete partition coverage/no positive-dimensional overlap for each level. LOD tolerances remain provisional; no runtime distance selection or automatic geometry budget is claimed.

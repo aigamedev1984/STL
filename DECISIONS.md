@@ -184,3 +184,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** simplify complete source feature geometry before clipping into tiles; validate topology, geometry type, 3D preservation, and Hausdorff error against declared horizontal tolerances.
 **Rationale:** independently simplified tile fragments can diverge at seams; whole-feature simplification guarantees adjacent tiles derive from the same LOD geometry.
 **Status:** standalone deterministic primitive and tests added; payload integration and visual/performance calibration remain open.
+
+
+### T-021 — Integrate whole-feature LODs into tile fragments
+**Decision:** each tile fragment carries all declared LOD geometries derived from whole-feature simplification before clipping.
+**Rationale:** preserve exact shared seam construction while allowing future runtime LOD selection.
+**Status:** implementation and validation tests added; payload cost and visual calibration remain open.

@@ -152,3 +152,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Initial research levels: 0 m, 0.5 m, 2 m, and 8 m horizontal tolerances.
 - Each candidate must preserve geometry type, validity, and 3D coordinates and satisfy its 2D Hausdorff error budget.
 - LOD output is not yet integrated into tile payloads or selected by camera distance. Defaults require visual and performance calibration.
+
+## 21. LOD-aware tile fragments
+- Each geometry fragment contains the base geometry plus all declared LOD geometries.
+- Simplification occurs once per whole source feature before clipping; tile fragments inherit identical seam coordinates from that shared result.
+- Validation independently regenerates LOD source geometries and checks full partition coverage and non-overlap for each LOD.
+- LOD levels remain provisional research settings and are not yet selected dynamically by camera distance.
