@@ -7,6 +7,16 @@
       "schema_version": "0.1.0",
       "sha256": "9d0d2d9aa683bad8f69a9b89f53a875d046041c2d677681cc82ed6daaa3276d7"
     },
+    "connectors": {
+      "bytes": 693773,
+      "compression": "gzip",
+      "file": "connectors-preview.9661e033b1761174.json.gz",
+      "media_type": "application/gzip",
+      "schema_version": "0.1.0",
+      "sha256": "9661e033b17611740484435284c3f8b1f279224ca2898f132608bb1950192e66",
+      "uncompressed_bytes": 3657436,
+      "uncompressed_sha256": "699b0972b6319f8439d1dc54d3c9abe72cf8b5dcc8a3e0ecc1d7fff0c4fd5d94"
+    },
     "identities": {
       "bytes": 881084,
       "compression": "gzip",
@@ -58,7 +68,7 @@
     "units": "metres"
   },
   "dataset": "stl-arch-downtown-preview",
-  "generated_at": "2026-12-28T23:05:22.317575+00:00",
+  "generated_at": "2026-12-28T23:16:10.249916+00:00",
   "limitations": [
     "Downtown preview only; not a production citywide map dataset.",
     "The HAER site locator is not a surveyed Arch leg-midpoint origin.",
@@ -115,11 +125,13 @@
     }
   },
   "summary": {
-    "asset_bytes": 8996288,
+    "asset_bytes": 9690061,
     "building_features": 437,
     "building_height_quarantined": 2,
     "building_height_tagged": 138,
     "building_height_unknown": 297,
+    "connector_position_count": 5182,
+    "connector_quarantined_count": 0,
     "identity_feature_bindings": 8605,
     "persistent_identities": 8605,
     "road_connector_edges": 10280,
