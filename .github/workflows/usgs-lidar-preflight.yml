@@ -288,10 +288,10 @@ jobs:
             --snapshot research/results/usgs-2017-arch-aoi-vpc-inventory.json \
             --output artifacts/usgs-lidar-accuracy-inspection.json
 
-      - name: Upload machine-readable source reports
+      - name: Upload research reports and temporary QA imagery
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: usgs-lidar-source-reports-${{ github.sha }}
-          path: artifacts/*.json
+          name: stl-stage1-research-artifacts-${{ github.sha }}
+          path: artifacts/**
           if-no-files-found: error
           retention-days: 30
