@@ -54,3 +54,10 @@ These rules apply to every contributor, automated agent, pull request, and futur
 - Update ARCHITECTURE.md and DECISIONS.md when architecture or decisions change.
 - Update ROADMAP.md, PERFORMANCE.md, ASSETS.md, and CHANGELOG.md when relevant.
 - Mark claims as automated-verified, promoter-verified, or unverified. Never blur these states.
+
+
+## Public-source refresh discipline
+- Keep routine CI lightweight: run deterministic unit tests and the small WESM coverage query on normal PRs/pushes.
+- Do not repeatedly download large or rate-limited public-source metadata when the exact source snapshot and inspection report are already versioned.
+- The expensive LAS-header and accuracy-report inspections are opt-in main-branch checks. Use merge commit title token `[refresh-lidar-headers]` for original LAZ header byte-range validation and `[refresh-lidar-accuracy]` for the accuracy/checkpoint report inspection. Include both tokens when both need refreshing.
+- Refresh only when the source release/snapshot changes, parser logic changes in a way that needs live validation, or a documented research question requires it. Preserve resulting reports with provenance.
