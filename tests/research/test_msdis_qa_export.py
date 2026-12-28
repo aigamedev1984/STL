@@ -1,4 +1,5 @@
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -145,6 +146,23 @@ class MsdisQaExportTests(unittest.TestCase):
             "7440_42788",
         )
         self.assertEqual(result["image"]["georeferencing"]["projectionFile"], projection_path.name)
+
+    def test_committed_msdis_imagery_qa_summary_has_both_verified_samples(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        summary_path = repository_root / "research" / "results" / "missouri-2023-2024-imagery-qa-source.json"
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        self.assertEqual(summary["coverage"]["flightYear"], 2024)
+        self.assertEqual(summary["coverage"]["seamlineEvidence"]["archPointMatch"]["sdate"], "02/23/2024 13:28")
+        self.assertAlmostEqual(summary["accuracyAssessment"]["recomputedMetricsMeters"]["nssdaAccuracy95"], 0.5390397769722253)
+        for key in ("controlledSampleExport", "downtownSampleExport"):
+            sample = summary[key]
+            self.assertTrue(sample["visualReview"]["inspected"])
+            self.assertTrue(sample["imageServer"]["allFivePointsHaveHighResolutionPrimaryCoverage"])
+            self.assertEqual(sample["sample"]["imageDimensionsPixels"], {"width": 3414, "height": 3414})
+            self.assertEqual(sample["output"]["projectionEpsg"], 26915)
+            self.assertEqual(len(sample["output"]["imageSha256"]), 64)
+            self.assertEqual(sample["output"]["worldFile"].split(".")[-1], "jgw")
+            self.assertEqual(sample["output"]["projectionFile"].split(".")[-1], "prj")
 
     def test_export_rejects_unexpected_service_spatial_reference(self):
         with patch.object(export, "_request_json", return_value={"spatialReference": {"wkid": 4326}}):
