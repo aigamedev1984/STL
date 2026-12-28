@@ -73,7 +73,7 @@ def fetch_city_features(max_features=5000,page_size=500):
     return records
 
 
-def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0.8):
+def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0.8,height_iou_thresholds=(0.8,0.85,0.9,0.95)):
     transformer=Transformer.from_crs("EPSG:4326","EPSG:6344",always_xy=True)
     city_items=[]
     for row in city_records:
@@ -128,11 +128,23 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
         elif has_city: city_only_height+=1
         elif has_overture: overture_only_height+=1
         else: neither_height+=1
-    ratios=[]
-    for ci,oi,iou in one_to_one:
-        city_height=city_items[ci][1]; overture_height=overture_heights[oi]
-        if iou>=height_iou and city_height is not None and overture_height is not None:
-            ratios.append(city_height/overture_height)
+    thresholds=sorted(set(float(value) for value in height_iou_thresholds) | {float(height_iou)})
+    if any(not math.isfinite(value) or value < minimum_iou or value > 1.0 for value in thresholds):
+        raise ValueError("height IoU thresholds must be finite and within [minimum_iou, 1]")
+    ratios_by_threshold={}
+    for threshold in thresholds:
+        ratios=[]
+        for ci,oi,iou in one_to_one:
+            city_height=city_items[ci][1]; overture_height=overture_heights[oi]
+            if iou>=threshold and city_height is not None and overture_height is not None:
+                ratios.append(city_height/overture_height)
+        ratios_by_threshold[f"{threshold:.2f}"]={
+            "minimumIntersectionOverUnion":threshold,
+            "pairCount":len(ratios),
+            "cityRawUnitsPerOvertureMetre":numeric_summary(ratios),
+        }
+    ratios= [city_items[ci][1]/overture_heights[oi] for ci,oi,iou in one_to_one
+             if iou>=height_iou and city_items[ci][1] is not None and overture_heights[oi] is not None]
     return {
       "matching":{"minimumIntersectionOverUnion":minimum_iou,"heightScaleDiagnosticMinimumIoU":height_iou,
         "cityExistingPolygonCount":len(city_items),"overtureParentPolygonCount":len(overture_geoms),
@@ -146,7 +158,8 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
         "overturePolygonsWithAnyCandidate":len(candidate_overture),
         "overturePolygonsWithoutAnyCandidate":len(overture_geoms)-len(candidate_overture),
         "oneToOneIoU":numeric_summary(ious),"heightScaleRatioCityRawUnitsPerOvertureMetre":numeric_summary(ratios),
-        "heightScaleDiagnosticPairCount":len(ratios)},
+        "heightScaleDiagnosticPairCount":len(ratios),
+        "heightScaleDiagnosticsByMinimumIoU":ratios_by_threshold},
       "interpretation":{"geometryMatchingIsIndependentAccuracyValidation":False,
         "heightScaleRatioEstablishesCityUnits":False,"productionEligible":False,
         "note":"Spatial correspondence and unit-scale diagnostic only. Overture has mixed provenance and may share OSM lineage; no City records, IDs, attributes, or geometries are emitted."}

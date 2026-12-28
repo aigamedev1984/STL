@@ -42,6 +42,27 @@ class CityWorksOvertureMatchTests(unittest.TestCase):
         self.assertAlmostEqual(out["matching"]["heightScaleRatioCityRawUnitsPerOvertureMetre"]["median"],100/30,places=4)
         self.assertFalse(out["interpretation"]["productionEligible"])
 
+    def test_height_scale_diagnostics_are_reported_at_stricter_iou_thresholds(self):
+        from pyproj import Transformer
+        to_geo=Transformer.from_crs("EPSG:6344","EPSG:4326",always_xy=True)
+        base=Polygon([(741000,4278000),(741000,4278010),(741010,4278010),(741010,4278000),(741000,4278000)])
+        shifted=Polygon([(742001,4278000),(742001,4278010),(742011,4278010),(742011,4278000),(742001,4278000)])
+        overture_geometries=[base,Polygon([(742000,4278000),(742000,4278010),(742010,4278010),(742010,4278000),(742000,4278000)])]
+        overture=[]
+        for geometry in overture_geometries:
+            geographic=shapely_transform(geometry,to_geo.transform,interleaved=False)
+            overture.append({"geometry":mapping(geographic),"properties":{"height_m":30.0}})
+        city=[
+            {"attributes":{"Boundary_T":"Existing","BLDGHEIGHT":100.0},"geometry":{"rings":[esri_ring(list(base.exterior.coords))]}},
+            {"attributes":{"Boundary_T":"Existing","BLDGHEIGHT":90.0},"geometry":{"rings":[esri_ring(list(shifted.exterior.coords))]}},
+        ]
+        out=compare_features(city,overture,minimum_iou=0.5,height_iou=0.8)
+        diagnostics=out["matching"]["heightScaleDiagnosticsByMinimumIoU"]
+        self.assertEqual(diagnostics["0.80"]["pairCount"],2)
+        self.assertEqual(diagnostics["0.85"]["pairCount"],1)
+        self.assertEqual(diagnostics["0.90"]["pairCount"],1)
+        self.assertEqual(diagnostics["0.95"]["pairCount"],1)
+
     def test_ambiguous_overlapping_city_features_are_not_forced_into_one_to_one(self):
         from pyproj import Transformer
         to_geo=Transformer.from_crs("EPSG:6344","EPSG:4326",always_xy=True)
