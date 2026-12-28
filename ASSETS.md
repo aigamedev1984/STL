@@ -7,23 +7,25 @@
 |---|---|---|
 | OpenStreetMap | Roads, building footprints, water, land use, and other suitable vectors | Coverage, tag completeness, extraction date, ODbL attribution/share-alike implications |
 | Overture Maps | Secondary building/transport/place geometry and reconciliation | Release version, schema, coverage, license/terms, stable identifiers |
-| USGS 3DEP / MSDIS | Terrain, elevation, lidar point clouds/derived surfaces | 2017 St. Louis QL2 collection discovered: 0.71 m nominal pulse spacing, 1 m bare-earth DEM, classified LAS 1.4; verify downtown point-cloud coverage, CRS metadata conflict, vertical geoid, checkpoint report, and product terms |
-| City of St. Louis open data | Parcels, blocks, land use, zoning, parks, streets, orthophotos | Current parcels/blocks/zoning listed as updated 2026-08-27; streets download is dated 2013; 2012/2015 six-inch orthophotos are large offline QA references. Inspect schema and license; no authoritative building footprints/heights confirmed |
+| USGS 3DEP / MSDIS | Preferred candidate for terrain, elevation, lidar point clouds, and derived surfaces | 2017 St. Louis QL2: 0.71 m nominal pulse spacing, 1 m bare-earth DEM, classified LAS 1.4. USGS identifies 3DEP products as public domain/free without use restrictions. Verify downtown coverage, WESM work-unit CRS/geoid, original LAS/DEM headers, and checkpoints |
+| City of St. Louis open datasets | Parcel/block context, land use, zoning, permit context, and possible QA | Current parcels and blocks listed as updated 2026-08-27. Public-dataset terms disclaim completeness/accuracy; check each distribution's terms |
+| City Assessor public map service | Potential building footprint/height QA only, pending terms | Buildings layer 7 has polygon footprints and BLDGHEIGHT/EAVEHEIGHT/ROOFFORM/BASEELEV/ROOFDIR fields, but HasZ=false and public schema does not state units, method, or accuracy. Mapping Division terms prohibit redistribution without written permission; not approved for public runtime/derived tiles absent permission |
 | St. Louis County open data | Supplemental county coverage and later expansion | County Geospatial Data Center provides an all-data catalog and REST services; inspect each dataset's schema, accuracy, license, and geographic scope |
 
 Municipal tree inventories must not be described as a complete canopy surface. Keep observed tree points/inventories distinct from canopy products and estimated procedural vegetation.
 
 ## Data provenance required for every source
-Record source title/owner, canonical URL, dataset/release identifier, retrieval date, source date, checksum, source CRS and vertical reference, processing steps, license/terms URL, attribution text, and intended use. Keep this metadata with baked outputs.
+Record source title/owner, canonical URL, dataset/release identifier, retrieval date, source date, checksum, source CRS and vertical reference, processing steps, license/terms URL, attribution text, and intended use. Keep this metadata with baked outputs. For conflated sources, preserve feature-level source records and exact release/schema.
 
 ## Height provenance
 Every building height should be traceable to one of:
 1. lidar-derived measurement,
 2. authoritative explicit height,
-3. floor-count-derived estimate,
-4. building-type/neighborhood estimate.
+3. authoritative local height only where measurement method, units, license, and accuracy are verified,
+4. floor-count-derived estimate,
+5. building-type/neighborhood estimate.
 
-Store method, source, confidence, and whether the value is measured or estimated. Do not silently substitute an estimate for a missing measurement.
+Store method, source, confidence, units, and whether the value is measured or estimated. Do not silently substitute an estimate for a missing measurement. Overture heights are expressed in metres where present, but source quality varies by feature.
 
 ## Visual/3D assets
 - Prefer original procedural or hand-authored assets where licensing is uncertain.
@@ -34,12 +36,14 @@ Store method, source, confidence, and whether the value is measured or estimated
 
 ## Licensing safeguards
 - Review each dataset's actual license/terms before download, modification, redistribution, or public deployment.
-- OSM-derived data requires specific ODbL review, attribution, and consideration of derivative database obligations. Do not assume that merely mixing OSM with other sources removes those obligations.
+- OSM-derived and Overture Buildings data require ODbL review, attribution, and consideration of derivative database/share-alike obligations. Do not assume that mixing OSM with other sources removes those obligations.
+- City Assessor Mapping Division terms state that information may not be sold or redistributed without written permission. Do not ship that layer or derived tiles unless written permission or an applicable redistribution license is obtained.
 - Keep data with incompatible licenses separated where required.
 - Maintain in-game credits and a public data/asset credits page before public release.
 
 ## Current asset inventory
 - No downloaded data.
+- No City Assessor-derived data approved for public deployment; written permission is required before redistribution.
 - No third-party 3D models or textures.
 - No generated city tiles.
 - Preliminary source/coverage desk audit recorded in RESEARCH_AUDIT.md; exact AOI intersections, source-file metadata, and licensing checks remain unverified.
