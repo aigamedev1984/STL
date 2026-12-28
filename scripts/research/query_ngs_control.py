@@ -158,7 +158,6 @@ def select_datasheet_pids(
     for pid, detail in detail_by_pid.items():
         if clean_value(detail.get("posSource")) != "HD_HELD1":
             continue
-        radial = radial_by_pid.get(pid, {})
         try:
             mark_lat = float(detail.get("lat"))
             mark_lon = float(detail.get("lon"))
