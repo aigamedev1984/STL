@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 USER_AGENT = "STL-3D-Explorer-Research/1.0"
 HEADER_RANGE_BYTES = 1_048_576
 EVLR_RANGE_BYTES = 1_048_576
-EPSG_PATTERN = re.compile(r'AUTHORITY\["EPSG","(\d+)"\]')
+EPSG_PATTERN = re.compile(r'(?:AUTHORITY|ID)\["EPSG",\s*"?(\d+)"?\]')
 
 
 def epsg_codes_from_wkt(wkt: str) -> list[str]:
