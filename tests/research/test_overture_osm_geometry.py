@@ -1,5 +1,8 @@
 import importlib.util
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 from scripts.research.compare_overture_osm_geometry import (
     compare_polygon_geometries,
@@ -15,6 +18,17 @@ SPATIAL_DEPENDENCIES_AVAILABLE = (
 
 @unittest.skipUnless(SPATIAL_DEPENDENCIES_AVAILABLE, "Install pinned Overture spatial research dependencies")
 class OvertureOSMGeometryTests(unittest.TestCase):
+    def test_direct_script_help_resolves_local_research_modules(self):
+        script = Path(__file__).resolve().parents[2] / "scripts" / "research" / "compare_overture_osm_geometry.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--release", result.stdout)
+
     def test_osm_building_way_becomes_a_closed_polygon(self):
         element = {
             "type": "way",
