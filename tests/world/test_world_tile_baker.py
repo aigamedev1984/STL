@@ -83,7 +83,7 @@ class WorldTileBakerTests(unittest.TestCase):
                 payload=json.loads((Path(directory)/tile["payload"]).read_text())
                 self.assertEqual(payload["schema_version"],"1.1.0")
                 self.assertEqual(len([f for f in payload["fragments"] if f["feature_id"]=="road:1"]),1)
-            self.assertEqual(sum(1 for tile in road_tiles if not tile["owned_feature_ids"]),1)
+            self.assertEqual(sum(1 for tile in road_tiles if "road:1" not in tile["owned_feature_ids"]),1)
 
     def test_multipoint_components_are_partitioned_by_half_open_tile_ownership(self):
         data=sample_dataset()
