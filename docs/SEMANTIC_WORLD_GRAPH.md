@@ -43,3 +43,8 @@ A separate `STLPreviewConnectorLayer` stores one 2D local point per persistent c
 ## Runtime/save policy
 
 Gameplay systems query this graph by persistent identity. Save files store persistent IDs and gameplay state; they do not store graph array offsets or tile-local geometry references. The graph is rebuilt/versioned independently of the renderer assets. Any future graph migration must preserve old identity IDs and provide explicit successor mappings.
+
+
+## Runtime topology index
+
+`src/world/roadNetwork.ts` provides an on-demand, renderer-neutral index over the semantic graph and connector point layer. It exposes road-to-connector membership, roads sharing a connector, and accepted connector positions in local east/north metres. It uses persistent identity IDs rather than mesh indices or tile IDs. Quarantined connector points remain addressable topologically but return no coordinate. The index does not calculate routes or infer one-way, access, turn, pedestrian, or grade-separation rules; those are still required before claiming a routable navigation network.
