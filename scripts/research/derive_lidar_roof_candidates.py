@@ -276,6 +276,73 @@ def interpolate_ground(
     return estimated, nearest_distance, valid
 
 
+def resolve_overlapping_footprint_matches(
+    point_indices,
+    footprint_indices,
+    footprint_areas: list[float],
+):
+    """Assign each point to one deterministic, most-specific footprint.
+
+    If a point falls inside multiple selected polygons, choose the smallest
+    footprint area. Ties are resolved by stable footprint index. NumPy arrays
+    use a vectorized lexicographic sort to keep million-point chunks bounded;
+    plain lists use a dependency-free path for standard-library tests.
+    """
+    if len(point_indices) != len(footprint_indices):
+        raise ValueError("Point and footprint match arrays must have equal lengths.")
+    if len(point_indices) == 0:
+        return [], [], 0, 0
+
+    if hasattr(point_indices, "dtype") and hasattr(footprint_indices, "dtype"):
+        import numpy as np
+
+        point_array = np.asarray(point_indices, dtype=np.int64)
+        footprint_array = np.asarray(footprint_indices, dtype=np.int64)
+        areas = np.asarray(footprint_areas, dtype=np.float64)
+        order = np.lexsort((footprint_array, areas[footprint_array], point_array))
+        ordered_points = point_array[order]
+        group_starts_mask = np.empty(len(order), dtype=bool)
+        group_starts_mask[0] = True
+        group_starts_mask[1:] = ordered_points[1:] != ordered_points[:-1]
+        selected_order = order[group_starts_mask]
+        group_starts = np.flatnonzero(group_starts_mask)
+        group_sizes = np.diff(np.append(group_starts, len(order)))
+        return (
+            point_array[selected_order],
+            footprint_array[selected_order],
+            int(len(order) - len(selected_order)),
+            int(np.count_nonzero(group_sizes > 1)),
+        )
+
+    matches = sorted(
+        (
+            int(point_index),
+            float(footprint_areas[int(footprint_index)]),
+            int(footprint_index),
+        )
+        for point_index, footprint_index in zip(point_indices, footprint_indices)
+    )
+    assigned_points: list[int] = []
+    assigned_footprints: list[int] = []
+    duplicate_matches = 0
+    overlapping_points = 0
+    current_point = None
+    matches_for_point = 0
+    for point_index, _area, footprint_index in matches:
+        if point_index != current_point:
+            if matches_for_point > 1:
+                overlapping_points += 1
+            current_point = point_index
+            matches_for_point = 0
+            assigned_points.append(point_index)
+            assigned_footprints.append(footprint_index)
+        matches_for_point += 1
+        if matches_for_point > 1:
+            duplicate_matches += 1
+    if matches_for_point > 1:
+        overlapping_points += 1
+    return assigned_points, assigned_footprints, duplicate_matches, overlapping_points
+
 def extract_footprint_returns(
     tile_paths: list[Path],
     footprints: list[dict],
@@ -334,10 +401,23 @@ def extract_footprint_returns(
                 if matches.size == 0:
                     continue
 
-                point_indices = matches[0]
-                footprint_indices = matches[1]
-                total_point_matches += len(point_indices)
-                duplicate_point_matches += len(point_indices) - len(np.unique(point_indices))
+                raw_point_indices = matches[0]
+                raw_footprint_indices = matches[1]
+                total_point_matches += len(raw_point_indices)
+                (
+                    assigned_point_indices,
+                    assigned_footprint_indices,
+                    duplicate_matches,
+                    overlapping_points,
+                ) = resolve_overlapping_footprint_matches(
+                    raw_point_indices,
+                    raw_footprint_indices,
+                    footprint_areas,
+                )
+                duplicate_point_matches += duplicate_matches
+                overlapping_point_count += overlapping_points
+                point_indices = np.asarray(assigned_point_indices, dtype=np.int64)
+                footprint_indices = np.asarray(assigned_footprint_indices, dtype=np.int64)
                 candidate_counts += np.bincount(footprint_indices, minlength=count).astype(np.uint64)
 
                 query_xy = np.column_stack((x[point_indices], y[point_indices]))
@@ -423,7 +503,10 @@ def extract_footprint_returns(
         "class1FirstReturnPointCountInAnalysisBounds": int(total_class1_first_returns),
         "pointToFootprintMatchCount": int(total_point_matches),
         "duplicatePointToFootprintMatches": int(duplicate_point_matches),
+        "pointsMatchingMultipleFootprints": int(overlapping_point_count),
+        "uniqueCandidatePointsInsideFootprints": int(np.sum(candidate_counts)),
         "candidatePointsInsideFootprints": int(np.sum(candidate_counts)),
+        "overlapAssignment": "Each point is assigned once to the smallest containing footprint; equal-area ties use stable footprint order.",
         "groundReferencedCandidatePoints": int(np.sum(referenced_counts)),
         "candidatePointsWithoutGroundReferenceWithinLimit": int(np.sum(candidate_counts) - np.sum(referenced_counts)),
         "maxGroundDistanceMeters": max_ground_distance_meters,
