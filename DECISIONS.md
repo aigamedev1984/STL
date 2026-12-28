@@ -95,5 +95,5 @@ A technical choice is not locked merely because it appears in this register. Mar
 
 
 ## LiDAR research reader
-- For the Stage 1 point-inventory experiment, use `laspy 2.7.0` with `lazrs 0.9.0` in a separate research-only requirements file. The official laspy docs describe LAS 1.2–1.4 support and chunked reads; lazrs is the LAZ backend. This avoids introducing PDAL and its system-level toolchain for a simple inventory.
+- For the Stage 1 point-inventory experiment, use `laspy 2.7.0` with `lazrs 0.9.0` and `pyproj 3.8.0` in a separate research-only requirements file. The official laspy docs describe LAS 1.2–1.4 support and chunked reads; lazrs is the LAZ backend; pyproj is required for compound CRS parsing. This avoids introducing PDAL and its system-level toolchain for a simple inventory.
 - This does not select the production geospatial processing stack. Reassess PDAL and other tools for filtering, ground models, surface generation, and reproducible baking after the initial point-cloud inspection.
