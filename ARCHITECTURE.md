@@ -122,3 +122,8 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - A research-only Shapely/GEOS preprocessing tool computes polygon point-on-surface, line length-midpoint, and point representative ownership anchors in local coordinates, restores the project EPSG:6344 origin, and assigns exactly one global-grid owner tile per feature.
 - Tile payloads preserve full feature geometry and provenance, sorted feature IDs, canonical JSON serialization, and SHA-256 checksums. The existing tile manifest validator verifies output payloads.
 - The first bake intentionally does not clip geometry at tile boundaries. This is a deterministic ownership baseline, not a production streaming package. Seam clipping, non-owning fragments, LOD, and OGC 3D Tiles remain separate stages.
+
+## 16. Reproducible bake integration
+- The geometry baker requires explicit source snapshot/license/checksum and coordinate-operation/version records; it does not infer provenance.
+- It emits and validates a content-addressed STLBakeManifest against actual tile payload and tile-manifest bytes before reporting a build ID.
+- Changes to source snapshots, origin evidence, operations, settings, or outputs are detectable through build identity and checksums.
