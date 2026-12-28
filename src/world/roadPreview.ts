@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial } from "three";
+import type { TerrainHeightSampler } from "./terrainPreview";
 
 export interface PreviewRoadFeature {
   id: string;
@@ -41,7 +42,7 @@ function pathsOf(feature: PreviewRoadFeature): number[][][] {
   throw new Error(`Road ${feature.id} has unsupported geometry.`);
 }
 
-export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5): RoadPreviewResult {
+export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrainHeightAt?: TerrainHeightSampler): RoadPreviewResult {
   if (layer.type !== "STLPreviewRoadLayer" || !Array.isArray(layer.features)) throw new Error("Unsupported downtown road preview layer.");
   if (!Number.isFinite(baseY)) throw new Error("Road preview base elevation must be finite.");
   const group = new Group();
@@ -74,8 +75,16 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5): RoadPr
         if (length < 0.001) continue;
         const half = style.width * 0.5;
         const ox = (-dz / length) * half, oz = (dx / length) * half;
-        const base = batch.positions.length / 3, y = baseY + 0.24;
-        batch.positions.push(x1 + ox,y,z1 + oz, x1 - ox,y,z1 - oz, x2 + ox,y,z2 + oz, x2 - ox,y,z2 - oz);
+        const base = batch.positions.length / 3;
+        const eastA = x1 + ox, northA = - (z1 + oz);
+        const eastB = x1 - ox, northB = - (z1 - oz);
+        const eastC = x2 + ox, northC = - (z2 + oz);
+        const eastD = x2 - ox, northD = - (z2 - oz);
+        const yA = baseY + (terrainHeightAt ? terrainHeightAt(eastA, northA) : 0) + 0.24;
+        const yB = baseY + (terrainHeightAt ? terrainHeightAt(eastB, northB) : 0) + 0.24;
+        const yC = baseY + (terrainHeightAt ? terrainHeightAt(eastC, northC) : 0) + 0.24;
+        const yD = baseY + (terrainHeightAt ? terrainHeightAt(eastD, northD) : 0) + 0.24;
+        batch.positions.push(eastA,yA,z1 + oz, eastB,yB,z1 - oz, eastC,yC,z2 + oz, eastD,yD,z2 - oz);
         batch.indices.push(base,base+2,base+1, base+2,base+3,base+1);
       }
     }
