@@ -103,8 +103,15 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                     raise TerrainPreviewError("DEM TIFF extent differs materially from the requested AOI")
             array=dataset.read(1).astype(np.float64)
             nodata=dataset.nodata
-            if not np.isfinite(array).all() or (nodata is not None and np.any(array==nodata)):
-                raise TerrainPreviewError("DEM grid contains NoData or non-finite elevations; refusing to invent terrain")
+            mask=dataset.read_masks(1)
+            diagnostics={"crs":str(dataset.crs),"nodata":nodata,"maskFlags":[str(flag) for flag in dataset.mask_flag_enums[0]],
+                "maskedPixelCount":int(np.count_nonzero(mask==0)),"zeroPixelCount":int(np.count_nonzero(array==0)),
+                "minimumValue":float(np.min(array)),"maximumValue":float(np.max(array))}
+            print("DEM raster diagnostics: "+json.dumps(diagnostics,sort_keys=True))
+            if not np.isfinite(array).all() or np.any(mask==0) or (nodata is not None and np.any(array==nodata)):
+                raise TerrainPreviewError("DEM grid contains masked/NoData or non-finite elevations; refusing to invent terrain")
+            if np.any(array==0):
+                raise TerrainPreviewError("DEM grid contains zero-valued pixels with no declared NoData mask; count="+str(diagnostics["zeroPixelCount"]))
             anchor_z=bilinear_sample(array,transform,anchor_e,anchor_n)
             relative=(array-anchor_z).astype("<f4")
             if not np.isfinite(relative).all():
