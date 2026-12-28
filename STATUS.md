@@ -242,3 +242,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Reject malformed tile coordinates, bounds, and duplicate cells.
 - [ ] Integrate index artifact into bake manifest and streaming package.
 - [ ] Add runtime prioritization, request scheduling, cancellation, and cache policy.
+
+
+## Spatial index bake artifact and payload baseline (2026-12-28)
+- [x] Emit deterministic `tile-spatial-index.json` from the canonical tile manifest.
+- [x] Include spatial-index path, schema, SHA-256 and byte count in reproducibility outputs.
+- [x] Report deterministic gzip size per tile and aggregate totals.
+- [x] Report canonical uncompressed geometry byte sums per LOD.
+- [ ] Split LOD resources only after package-level network/cache benchmarks establish a benefit.
