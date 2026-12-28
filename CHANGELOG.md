@@ -3,6 +3,7 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Merged PR #84: added live OSM/Overture source-gap diagnostics for unmatched parent/building-part objects, current tags/versions/timestamps, geometry bounds, Overture features without OSM sources, and current OSM metadata for all 32 Gateway Arch parts. PR CI run 52318804275 passed, including 12 dedicated imagery/overlay tests. The opt-in live source refresh is the next step.
 - Added source-provenance diagnostics to the live orthophoto overlay report: unmatched OSM parent/building-part objects, current tags/versions/timestamps, geometry bounds, Overture features without OSM sources, and current OSM metadata for all 32 Gateway Arch parts. Reuses the existing OSM query and pinned Overture artifact.
 - Merged PR #80: the overlay source-layer builder now uses predecoded Overture geometry from the validated GeoJSON/WKB artifact instead of calling the removed raw decoder. The new source-layer regression test and full PR CI passed; the live overlay rerun is pending.
 - The corrected live run (52316074906) passed the Shapely 2.2 vectorized transformation but then stopped on a stale Overture geometry decoder reference after the artifact had already been decoded. Replaced that call with the validated in-memory geometry and added a regression test for source-layer construction; rerun after merge.
