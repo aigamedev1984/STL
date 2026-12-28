@@ -5,6 +5,7 @@ import zipfile
 
 from scripts.research.inspect_usgs_accuracy import (
     column_index,
+    extract_accuracy_metrics,
     metadata_prefix,
     metric_context_snippets,
     parse_dbf,
