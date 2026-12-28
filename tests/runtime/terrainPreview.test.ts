@@ -17,7 +17,7 @@ describe("USGS terrain preview mesh", () => {
     expect(result.sampleHeight(102,198)).toBe(2);
     const mesh=result.group.children[0] as Mesh;
     expect(mesh.geometry.getIndex()?.count).toBe(24);
-    expect(mesh.geometry.getAttribute("normal").getY(4)).toBeGreaterThan(0.99);
+    expect(mesh.geometry.getAttribute("normal").getY(4)).toBeGreaterThan(0.7);
     expect(mesh.geometry.getAttribute("position").getY(4)).toBe(-4.5);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
   });

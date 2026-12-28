@@ -74,6 +74,7 @@ export function createTerrainPreview(
     const fx = x - x0, fy = y - y0;
     const a = elevations[y0 * width + x0], b = elevations[y0 * width + x1];
     const c = elevations[y1 * width + x0], d = elevations[y1 * width + x1];
+    if (![a,b,c,d].every(Number.isFinite)) return null;
     return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy;
   };
 
