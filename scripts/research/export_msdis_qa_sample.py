@@ -82,17 +82,20 @@ def _download_bytes(url: str, limit: int = MAX_IMAGE_BYTES, timeout: int = 120) 
     return data, content_type
 
 
-def project_sample_corners(half_size_meters: float = SAMPLE_SIZE_METERS / 2) -> dict:
-    if half_size_meters <= 0 or half_size_meters > 1000:
-        raise ValueError("Sample half-size must be in (0, 1000] metres.")
-    x0, y0 = CENTER_EASTING, CENTER_NORTHING
+def project_sample_corners(
+    center_easting: float = DEFAULT_CENTER_EASTING,
+    center_northing: float = DEFAULT_CENTER_NORTHING,
+    sample_size_meters: float = SAMPLE_SIZE_METERS,
+) -> dict:
+    if sample_size_meters <= 0 or sample_size_meters > 2000:
+        raise ValueError("Sample size must be in (0, 2000] metres.")
+    half_size_meters = sample_size_meters / 2.0
     return {
-        "SW": (x0 - half_size_meters, y0 - half_size_meters),
-        "SE": (x0 + half_size_meters, y0 - half_size_meters),
-        "NE": (x0 + half_size_meters, y0 + half_size_meters),
-        "NW": (x0 - half_size_meters, y0 + half_size_meters),
+        "SW": (center_easting - half_size_meters, center_northing - half_size_meters),
+        "SE": (center_easting + half_size_meters, center_northing - half_size_meters),
+        "NE": (center_easting + half_size_meters, center_northing + half_size_meters),
+        "NW": (center_easting - half_size_meters, center_northing + half_size_meters),
     }
-
 
 def _verified_project_to_geographic_transform():
     try:
