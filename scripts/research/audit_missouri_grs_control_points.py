@@ -51,7 +51,7 @@ class ControlAuditError(RuntimeError):
     """Raised when the public control-point service cannot be audited safely."""
 
 
-def _request_json(url: str, timeout: float = 30.0) -> dict[str, Any]:
+def _request_json(url: str, timeout: float = 30.0, attempts: int = 3) -> dict[str, Any]:
     request = Request(
         url,
         headers={
@@ -59,16 +59,45 @@ def _request_json(url: str, timeout: float = 30.0) -> dict[str, Any]:
             "User-Agent": "STL-OpenGeodata-Research/1.0 (non-commercial QA)",
         },
     )
-    try:
-        with urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ControlAuditError(f"Request failed for {url}: {exc}") from exc
-    if not isinstance(payload, dict):
-        raise ControlAuditError("ArcGIS service returned a non-object JSON response")
-    if "error" in payload:
-        raise ControlAuditError(f"ArcGIS service error: {json.dumps(payload['error'], sort_keys=True)}")
-    return payload
+    for attempt in range(attempts):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ControlAuditError("ArcGIS service returned a non-object JSON response")
+            if "error" in payload:
+                raise ControlAuditError(
+                    f"ArcGIS service error: {json.dumps(payload['error'], sort_keys=True)}"
+                )
+            return payload
+        except HTTPError as exc:
+            if exc.code in (429, 500, 502, 503, 504) and attempt + 1 < attempts:
+                time.sleep(2 ** attempt)
+                continue
+            raise ControlAuditError(f"HTTP {exc.code} for {url}: {exc}") from exc
+        except (URLError, TimeoutError) as exc:
+            if attempt + 1 < attempts:
+                time.sleep(2 ** attempt)
+                continue
+            raise ControlAuditError(f"Request failed for {url}: {exc}") from exc
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ControlAuditError(f"Invalid JSON response from {url}: {exc}") from exc
+    raise ControlAuditError(f"Request exhausted retries for {url}")
+
+
+def _assert_output_spatial_reference(payload: dict[str, Any]) -> None:
+    spatial_reference = payload.get("spatialReference")
+    if not isinstance(spatial_reference, dict):
+        for feature in payload.get("features", []):
+            geometry = feature.get("geometry") if isinstance(feature, dict) else None
+            if isinstance(geometry, dict) and isinstance(geometry.get("spatialReference"), dict):
+                spatial_reference = geometry["spatialReference"]
+                break
+    if not isinstance(spatial_reference, dict):
+        raise ControlAuditError("ArcGIS response did not declare its output spatial reference")
+    wkid = spatial_reference.get("latestWkid", spatial_reference.get("wkid"))
+    if wkid != 26915:
+        raise ControlAuditError(f"Expected EPSG:26915 output coordinates, received WKID {wkid!r}")
 
 
 def _query_parameters(
@@ -192,6 +221,7 @@ def fetch_control_points(
         params = _query_parameters(center_x, center_y, radius_m, offset, page_size)
         url = QUERY_URL + "?" + urlencode(params)
         payload = request_json(url)
+        _assert_output_spatial_reference(payload)
         features = payload.get("features")
         if not isinstance(features, list):
             raise ControlAuditError("ArcGIS response is missing a features array")
@@ -223,7 +253,14 @@ def build_audit(
     center_y: float,
     radius_m: float,
     retrieved_at: str,
+    service_metadata: dict[str, Any] | None = None,
+    item_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    item_metadata = item_metadata or {}
+    license_info = item_metadata.get("licenseInfo") or ""
+    access_information = item_metadata.get("accessInformation") or ATTRIBUTION
+    service_metadata = service_metadata or {}
+    service_sr = service_metadata.get("spatialReference") or service_metadata.get("extent", {}).get("spatialReference") or {"wkid": 26915}
     return {
         "schema_version": "1.0.0",
         "type": "MissouriGRSControlPointAudit",
@@ -234,12 +271,34 @@ def build_audit(
             "service_item_id": SERVICE_ITEM_ID,
             "title": "Missouri Geographic Reference System Control Points",
             "description": SOURCE_DESCRIPTION,
-            "attribution": ATTRIBUTION,
+            "attribution": access_information,
             "source_crs": SOURCE_CRS,
+            "license_info": license_info,
             "license_status": (
                 "The service item metadata has blank licenseInfo. Do not redistribute or "
                 "incorporate the data into production until reuse terms are confirmed."
+                if not license_info else
+                "A licenseInfo field is present; review its exact terms before reuse."
             ),
+            "item_metadata": {
+                "title": item_metadata.get("title"),
+                "description": item_metadata.get("description"),
+                "summary": item_metadata.get("summary"),
+                "access_information": access_information,
+                "license_info": license_info,
+            },
+            "service_metadata": {
+                "name": service_metadata.get("name"),
+                "display_field": service_metadata.get("displayField"),
+                "max_record_count": service_metadata.get("maxRecordCount"),
+                "supports_pagination": service_metadata.get("advancedQueryCapabilities", {}).get("supportsPagination"),
+                "spatial_reference": service_sr,
+                "geometry_type": service_metadata.get("geometryType"),
+                "field_names": [
+                    field.get("name") for field in service_metadata.get("fields", [])
+                    if isinstance(field, dict) and field.get("name")
+                ],
+            },
         },
         "query": {
             "retrieved_at_utc": retrieved_at,
@@ -278,10 +337,20 @@ def run_audit(
     center_y: float = SEARCH_CENTER_Y,
     radius_m: float = 5000.0,
 ) -> dict[str, Any]:
+    service_metadata = _request_json(SERVICE_URL + "?f=pjson")
+    item_metadata = _request_json(ITEMINFO_URL + "?f=json")
+    service_sr = service_metadata.get("spatialReference") or service_metadata.get("extent", {}).get("spatialReference")
+    service_wkid = (
+        service_sr.get("latestWkid", service_sr.get("wkid"))
+        if isinstance(service_sr, dict) else None
+    )
+    if service_wkid != 26915:
+        raise ControlAuditError(f"Control-point layer is not EPSG:26915: WKID {service_wkid!r}")
     features, missing_geometry = fetch_control_points(center_x, center_y, radius_m)
     retrieved_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     audit = build_audit(
-        features, missing_geometry, center_x, center_y, radius_m, retrieved_at
+        features, missing_geometry, center_x, center_y, radius_m, retrieved_at,
+        service_metadata=service_metadata, item_metadata=item_metadata,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "missouri-grs-control-points-arch-area.json"
