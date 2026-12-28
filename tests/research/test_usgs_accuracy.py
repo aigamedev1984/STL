@@ -106,6 +106,31 @@ class UsgsAccuracyInspectionTests(unittest.TestCase):
         value = metadata_prefix("https://example.gov/index.html?prefix=StagedProducts%2Ffoo%2Fbar")
         self.assertEqual(value, "StagedProducts/foo/bar/")
 
+    def test_extracts_structured_accuracy_metrics_and_compliance(self):
+        text = (
+            "Swath Lidar Control Accuracy Results\n"
+            "The field survey control consisted of 35 NVA control points.\n"
+            "Stat NVA\nCount 20\nRMSEz (meters) 0.020\n"
+            "95 Confidence Level (meters) 0.035\n"
+            "Lidar QC Check\n"
+            "Unclassified Swath LAS QC Accuracy Results\n"
+            "Stat NVA\nCount 35\nRMSEz (meters) 0.033\n"
+            "95% Confidence Level (meters) 0.064\n"
+            "DEM QC Accuracy Results\n"
+            "Stat Overall NVA VVA\nCount 60 35 25\n"
+            "RMSEz (meter) 0.040 0.037 0.044\n"
+            "95% Confidence Level (meter)\n0.078 0.072 0.086\n"
+            "95th Percentile (meter)\n0.079 0.079 0.080\n"
+            "Horizontal Check for Ground Point matching Lidar points"
+        )
+        metrics = extract_accuracy_metrics(text)
+        self.assertEqual(metrics["swathControl"]["count"], 20)
+        self.assertAlmostEqual(metrics["unclassifiedSwathNVA"]["rmsezMeters"], 0.033)
+        self.assertEqual(metrics["derivedDEM"]["vva"]["count"], 25)
+        self.assertAlmostEqual(metrics["derivedDEM"]["vva"]["percentile95Meters"], 0.080)
+        self.assertTrue(all(metrics["compliance"].values()))
+        self.assertEqual(metrics["controlCountNarrativeDiscrepancy"]["narrativeCount"], 35)
+
     def test_metric_context_includes_adjacent_accuracy_table_values(self):
         text = (
             "RMSEz (meter) 0.040 0.037 0.044\\n"
