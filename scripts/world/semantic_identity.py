@@ -4,10 +4,10 @@ from __future__ import annotations
 import argparse, copy, json, re, unicodedata, uuid
 from pathlib import Path
 from typing import Any
-SCHEMA_VERSION="1.1.0"
+SCHEMA_VERSION="1.2.0"
 REGISTRY_ID="stl:saint-louis"
 IDENTITY_NAMESPACE=uuid.UUID("ef30f2c0-7f6a-5e95-9a65-8b2f80f2d941")
-ENTITY_TYPES={"building","road","block","entrance","intersection","water","vegetation","landmark","terrain"}
+ENTITY_TYPES={"building","road","block","entrance","intersection","connector","water","vegetation","landmark","terrain"}
 STATUSES={"active","retired","merged","split"}
 IDENTITY_PATTERN=re.compile(r"^stl:([a-z]+):([0-9a-f]{8}-[0-9a-f]{4}-[5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 class IdentityError(ValueError):
@@ -24,7 +24,7 @@ def _identity_id(entity_type:str,canonical:dict[str,str])->str:
     return f"stl:{entity_type}:{uuid.uuid5(IDENTITY_NAMESPACE,'|'.join((entity_type,*alias_key(canonical))))}"
 def validate_identity_registry(registry:Any)->dict[str,int]:
     if not isinstance(registry,dict) or registry.get("type")!="STLWorldIdentityRegistry": raise IdentityError("root.type must be STLWorldIdentityRegistry")
-    if registry.get("schema_version")!=SCHEMA_VERSION or registry.get("registry_id")!=REGISTRY_ID: raise IdentityError("unsupported identity registry schema or registry_id")
+    if registry.get("schema_version") not in {"1.1.0",SCHEMA_VERSION} or registry.get("registry_id")!=REGISTRY_ID: raise IdentityError("unsupported identity registry schema or registry_id")
     _text(registry.get("release_id"),"release_id")
     entries=registry.get("entries")
     if not isinstance(entries,list): raise IdentityError("entries must be an array")

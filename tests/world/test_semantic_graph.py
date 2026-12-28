@@ -7,7 +7,7 @@ from scripts.world.semantic_graph import SemanticGraphError,build_semantic_graph
 def source(kind,source_id):
     return {"id":source_id,"kind":kind,"provenance":[{"provider":"STL-Test","dataset":kind,"source_id":source_id,"license":"CC0-1.0"}]}
 def sample():
-    features=[source("building","b1"),source("block","blk1"),source("entrance","e1"),source("road","r1"),source("intersection","i1")]
+    features=[source("building","b1"),source("block","blk1"),source("entrance","e1"),source("road","r1"),source("intersection","i1"),source("connector","c1")]
     registry=build_identity_registry(features,release_id="sample-1")
     ids={e["canonical_source"]["source_id"]:e["identity_id"] for e in registry["entries"]}
     evidence=[{"provider":"survey","dataset":"test","source_id":"record-1","method":"reviewed_fixture"}]
@@ -23,7 +23,13 @@ class SemanticGraphTests(unittest.TestCase):
         registry,rels,_=sample()
         a=build_semantic_graph(registry,rels,release_id="graph-1")
         b=build_semantic_graph(registry,rels,release_id="graph-1")
-        self.assertEqual(a,b); self.assertEqual(validate_semantic_graph(a,registry)["node_count"],5); self.assertEqual(len(a["edges"]),4)
+        self.assertEqual(a,b); self.assertEqual(validate_semantic_graph(a,registry)["node_count"],6); self.assertEqual(len(a["edges"]),4)
+    def test_road_connects_to_requires_connector_entity(self):
+        registry,rels,ids=sample()
+        rels.append({"relationship":"road_connects_to","from_identity_id":ids["r1"],"to_identity_id":ids["c1"],"evidence":[{"provider":"test","dataset":"transportation","source_id":"r1","method":"connector-reference"}]})
+        graph=build_semantic_graph(registry,rels,release_id="graph")
+        self.assertTrue(any(edge["relationship"]=="road_connects_to" for edge in graph["edges"]))
+
     def test_rejects_wrong_endpoint_types(self):
         registry,rels,ids=sample()
         rels[0]["to_identity_id"]=ids["r1"]

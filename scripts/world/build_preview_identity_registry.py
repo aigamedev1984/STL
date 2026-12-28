@@ -42,7 +42,15 @@ def normalized_features(buildings:dict[str,Any],roads:dict[str,Any])->tuple[list
             if counts[key]==1:
                 provenance.append(alias); unique_aliases+=1
         result.append({"id":item["id"],"kind":item["kind"],"provenance":provenance})
-    return result,{"feature_count":len(result),"unique_upstream_alias_count":unique_aliases,"ambiguous_upstream_alias_count":sum(1 for count in counts.values() if count>1)}
+    connector_ids=set()
+    for road in roads.get("features",[]):
+        for connector in road.get("connectors",[]):
+            connector_id=connector.get("connector_id") if isinstance(connector,dict) else None
+            if not isinstance(connector_id,str) or not connector_id.strip(): raise ValueError("road connector references must have a non-empty connector_id")
+            connector_ids.add(connector_id)
+    for connector_id in sorted(connector_ids):
+        result.append({"id":"connector:"+connector_id,"kind":"connector","provenance":[{"provider":"Overture Maps Foundation","dataset":"transportation-connectors","source_id":connector_id,"license":LICENSE}]})
+    return result,{"feature_count":len(result),"unique_upstream_alias_count":unique_aliases,"ambiguous_upstream_alias_count":sum(1 for count in counts.values() if count>1),"connector_count":len(connector_ids)}
 def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None,previous_sha256:str|None=None)->dict[str,Any]:
     buildings=json.loads((build_dir/"buildings-preview.json").read_text(encoding="utf-8"))
     roads=json.loads((build_dir/"roads-preview.json").read_text(encoding="utf-8"))
