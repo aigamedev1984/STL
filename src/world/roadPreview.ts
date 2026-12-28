@@ -18,6 +18,7 @@ export interface RoadPreviewResult {
   roadCount: number;
   pathCount: number;
   classCounts: Record<string, number>;
+  skippedEdgeCount: number;
 }
 
 const STYLES: Record<string, { width: number; color: number }> = {
@@ -50,7 +51,7 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
   const seen = new Set<string>();
   const batches = new Map<string, { positions: number[]; indices: number[] }>();
   const classCounts: Record<string, number> = {};
-  let roadCount = 0, pathCount = 0;
+  let roadCount = 0, pathCount = 0, skippedEdgeCount = 0;
 
   for (const feature of layer.features) {
     if (!feature || typeof feature.id !== "string" || !feature.id || seen.has(feature.id)) {
@@ -80,10 +81,16 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
         const eastB = x1 - ox, northB = - (z1 - oz);
         const eastC = x2 + ox, northC = - (z2 + oz);
         const eastD = x2 - ox, northD = - (z2 - oz);
-        const yA = baseY + (terrainHeightAt ? terrainHeightAt(eastA, northA) : 0) + 0.24;
-        const yB = baseY + (terrainHeightAt ? terrainHeightAt(eastB, northB) : 0) + 0.24;
-        const yC = baseY + (terrainHeightAt ? terrainHeightAt(eastC, northC) : 0) + 0.24;
-        const yD = baseY + (terrainHeightAt ? terrainHeightAt(eastD, northD) : 0) + 0.24;
+        const heightA = terrainHeightAt ? terrainHeightAt(eastA, northA) : 0;
+        const heightB = terrainHeightAt ? terrainHeightAt(eastB, northB) : 0;
+        const heightC = terrainHeightAt ? terrainHeightAt(eastC, northC) : 0;
+        const heightD = terrainHeightAt ? terrainHeightAt(eastD, northD) : 0;
+        if (heightA === null || heightB === null || heightC === null || heightD === null) {
+          skippedEdgeCount += 1;
+          continue;
+        }
+        const yA = baseY + heightA + 0.24, yB = baseY + heightB + 0.24;
+        const yC = baseY + heightC + 0.24, yD = baseY + heightD + 0.24;
         batch.positions.push(eastA,yA,z1 + oz, eastB,yB,z1 - oz, eastC,yC,z2 + oz, eastD,yD,z2 - oz);
         batch.indices.push(base,base+2,base+1, base+2,base+3,base+1);
       }
@@ -102,5 +109,5 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     mesh.name = `overture-road-class-${roadClass}`;
     group.add(mesh);
   }
-  return { group, roadCount, pathCount, classCounts };
+  return { group, roadCount, pathCount, classCounts, skippedEdgeCount };
 }
