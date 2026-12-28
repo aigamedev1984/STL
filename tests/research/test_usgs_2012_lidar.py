@@ -29,11 +29,6 @@ class Usgs2012LidarInventoryTests(unittest.TestCase):
             )
 
 
-    def test_fetch_range_timeout_is_configurable(self):
-        import inspect
-        from scripts.research.inspect_laz_header import fetch_range
-        self.assertIn("timeout_seconds", inspect.signature(fetch_range).parameters)
-
     def test_fetch_range_timeout_and_retry_controls_are_configurable(self):
         import inspect
         from scripts.research.inspect_laz_header import fetch_range

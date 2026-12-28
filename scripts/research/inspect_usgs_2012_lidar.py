@@ -226,10 +226,17 @@ def create_report(aoi_path: Path, tile_numbers=TILE_NUMBERS) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--aoi", type=Path, default=AOI_DEFAULT)
+    parser.add_argument("--tile-numbers", type=int, nargs="+", default=None,
+                        help="Optional targeted tile numbers; defaults to all 99 project tiles.")
     parser.add_argument("--output", type=Path, default=Path("artifacts/usgs-2012-lidar-header-inventory.json"))
     args = parser.parse_args()
     try:
-        report = create_report(args.aoi)
+        tile_numbers = TILE_NUMBERS if args.tile_numbers is None else tuple(args.tile_numbers)
+        if not tile_numbers or len(set(tile_numbers)) != len(tile_numbers):
+            raise ValueError("tile numbers must be a non-empty list without duplicates")
+        for number in tile_numbers:
+            tile_url(number)  # validate every requested tile number
+        report = create_report(args.aoi, tile_numbers=tile_numbers)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except Exception as error:
