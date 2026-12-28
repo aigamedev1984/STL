@@ -49,6 +49,25 @@ CSL-28 is a state-only first-order horizontal mark: GPS observations and a Misso
 
 The automated audit downloads the relevant Missouri GRS sheets, NGS datasheets, NGS local-accuracy reports, and station-photo indexes to a short-lived artifact. No PDF or station dataset is committed to production.
 
+### Expanded regional control network
+
+The 10 km NGS radial query returned 157 marks (61 within 5 km), including 22 with published horizontal network accuracy and 13 with a published horizontal position-order code (2 first-order, 2 second-order, 9 third-order). The API records provide NAD 83(2011), epoch 2010.00 coordinates in UTM zone 15N; these map to the project's EPSG:6344 coordinate reference system. All accuracy figures below are at 95% confidence in centimetres, verified against the full NGS local-accuracy reports.
+
+| PID / designation | Distance from JC0188 locator | EPSG:6344 E / N (m) | Network accuracy | Local median | Stability / condition | Recovery and photo evidence |
+|---|---:|---:|---:|---:|---|---|
+| AJ8307 / CPS A | 7.16 km | 748579.510 / 4272596.031 | 0.74 cm | 0.68 cm | B / GOOD | Recovered 2019-10-08; 2019 photo. Primary Airport Control Station. |
+| AC8843 / CPS CONT PT C | 5.56 km | 747238.551 / 4273723.071 | 0.95 cm | 0.61 cm | B / GOOD | Recovered 2019-10-07; 2019 photos show survey occupation. Secondary Airport Control Station. |
+| JC1140 / D 284 | 8.45 km | 744588.142 / 4270405.129 | 1.11 cm | 0.98 cm | B / GOOD | Recovered 2019-04-17; 2019 photos show survey occupation. Position source is marked "NO CHECK", so treat as secondary pending confirmation. |
+| AA8574 / CSL-14 | 3.71 km | 743475.428 / 4282185.916 | 1.12 cm | 1.15 cm | C / GOOD | NGS photo dated 2021-08-06 shows a survey tripod over the monument; later occupation evidence than the API's 2011 recovery field. |
+| AA8577 / CSL-17 | 6.57 km | 742494.167 / 4284875.824 | 1.07 cm | 0.85 cm | C / GOOD | NGS photos dated 2020-09-27 show the monument and its location. |
+| AA8568 / CSL-08 | 6.10 km | 741440.565 / 4273913.100 | 1.93 cm | 1.77 cm | C / GOOD | NGS photos dated 2021-10-29 include a survey tripod over the mark. |
+
+The AJ8307/AC8843 airport-control pair has 0.61 cm local relative accuracy; AJ8307 to JC1140 is 0.97 cm. The AA8574/AA8577 pair has 0.70 cm local relative accuracy. These local accuracy figures describe relative coordinate differences between marks observed in common sessions; they do not prove that a monument has not moved since its last field recovery.
+
+AJ8307 and AC8843 are at Bi-State Parks Airport, so physical access may require airport permission. Their stability B, good condition, 2019 recovery, sub-centimetre network accuracy, and local ties make them the strongest regional horizontal-control pair. AA8574 is the strongest nearby downtown candidate because it combines 1.12 cm network accuracy with a 2021 occupation photograph. The older recovery fields and stability C classifications remain caveats, not reasons to discard the points automatically.
+
+Other network-accuracy marks with good but older recovery include DE9188 (1.48 cm, stability B, 2007), DF7916 (0.96 cm, stability C, 2012), and several CSL marks last recovered in 2010–2011. Exclude marks explicitly reported MARK NOT FOUND or POOR (including AA8562, AA8569, AA8571, AA8576, AA8578, DE9187, and JC0163). JC0160 is second-order but last recovered in 1968; the first-order JC1594/JC1600 records also have older recoveries and no comparable numeric network accuracy.
+
 ## Acceptance criteria before any point is used
 
 1. Verify the individual station detail record/PDF, station identity, monument description, recovery status, condition, survey date, and published coordinate reference frame/epoch.
