@@ -71,15 +71,15 @@ def inspect(max_features=5000,page_size=500):
             types["polyline"]+=1; vertices+=sum(len(p) for p in g["paths"] if isinstance(p,list))
         else: types["other"]+=1
     field_metadata=[]
-    for item in metadata.get("fields",[]):
+    for item in meta.get("fields",[]):
         name=item.get("name")
         if name in fields:
             domain=item.get("domain")
             field_metadata.append({"name":name,"alias":item.get("alias"),"type":item.get("type"),
               "length":item.get("length"),"domain":domain})
-    extent=metadata.get("extent",{})
-    layer_metadata={"description":metadata.get("description"),"copyrightText":metadata.get("copyrightText"),
-      "displayField":metadata.get("displayField"),"geometryType":metadata.get("geometryType"),
+    extent=meta.get("extent",{})
+    layer_metadata={"description":meta.get("description"),"copyrightText":meta.get("copyrightText"),
+      "displayField":meta.get("displayField"),"geometryType":meta.get("geometryType"),
       "objectIdField":oid,"spatialReference":extent.get("spatialReference")}
     return {"reportSchemaVersion":"1.0.0","layerMetadata":layer_metadata,"fieldMetadata":field_metadata,"source":{"service":"CITYWORKS/CW_PRINT","layerId":3,
       "layerName":meta.get("name"),"retrievedAtUtc":datetime.now(timezone.utc).isoformat(),
