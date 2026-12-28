@@ -426,6 +426,9 @@ def export_image_sample(bbox_result: dict, output_dir: Path, sample_name: str = 
         "serviceSpatialReference": service_sr,
         "servicePixelSizeMeters": {"x": pixel_size_x, "y": pixel_size_y},
         "mosaicCatalogCoverageChecks": mosaic_coverage_checks,
+        "coverageStatus": coverage_status,
+        "uncoveredPoints": uncovered_points,
+        "imageExportSucceeded": True,
         "serviceMosaicDefaults": {
             "defaultMosaicMethod": service_metadata.get("defaultMosaicMethod"),
             "mosaicOperator": service_metadata.get("mosaicOperator"),
@@ -483,7 +486,7 @@ def run_export(
         "interpretation": [
             "The {} m square is centered on {}; this is a reproducible QA locator, not the approved game world origin.".format(sample_size_meters, center_label),
             "The image is a QA visual reference, not a survey control dataset or a source of 3D heights.",
-            "The ImageServer high-resolution primary imagery catalog was checked at all four sample corners and the center; the export uses the service's default mosaic behavior across tile boundaries.",
+            "The ImageServer high-resolution primary imagery catalog was checked at all four sample corners and the center. A JPEG is exported only when the sample center has confirmed 15 cm primary imagery; missing corner coverage is recorded as partial coverage.",
             "The source imagery is RGBN; the JPEG deliberately preserves RGB only and does not mislabel NIR as alpha.",
             "The RGB JPEG, world file, projection file, and this report are temporary CI artifacts and must not be committed as source assets.",
         ],
@@ -493,7 +496,8 @@ def run_export(
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({
         "report": str(report_path),
-        "image": image_result["image"],
+        "image": image_result.get("image"),
+        "coverageStatus": image_result.get("coverageStatus"),
         "bboxEPSG26915": bbox_result["imageBbox"],
         "ncatErrorMeters": {
             "latitude": bbox_result["maximumReportedNcatLatitudeErrorMeters"],
