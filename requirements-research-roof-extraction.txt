@@ -1,0 +1,5 @@
+# Isolated research-only stack for LiDAR footprint-constrained roof experiments.
+-r requirements-research-lidar.txt
+-r requirements-research-overture.txt
+numpy==2.5.5
+scipy==1.18.1
