@@ -356,3 +356,10 @@ All 32 Gateway Arch building-part source versions match current OSM versions and
 ### Nearest-geometry findings and cross-collection check
 
 The live same-collection comparison (run 52320821687, artifact 18059398850) found that OSM parent way 1349287640 partially overlaps an Overture parent feature (IoU 0.614812; 1,236.880 m² overlap; Overture height 87 m), but the source tags conflict with the OSM two-level residential classification. The unmatched Hilton West Tower building part way 481119267 has no intersecting Overture building_part candidate; its nearest part is 51.225 m away. A cross-collection comparison is required before deciding whether the Hilton part is represented by an Overture parent building. Candidate-source OSM tags and versions are now included in that follow-up. Treat these metrics as geometry-source diagnostics only, not positional accuracy.
+
+
+### Cross-collection source representation result
+
+The cross-collection refresh (run 52321799941, artifact 18059059362) confirms the unmatched two-level residential OSM parent way 1349287640 contains a smaller 87 m/28-level Overture residential tower polygon (IoU 0.614812; Overture geometry is about 61.5% of the OSM polygon). These are not exact duplicates and may be vertically overlapping building components; do not merge them automatically.
+
+The Hilton West Tower OSM building part way 481119267 (69 m/22 levels) is absent from Overture BuildingPart. The nearest Overture part is the distinct East Tower, 51.225 m away. The Overture parent hotel geometry overlaps 704.273 m² (about 78% of the West Tower's 903.264 m² plan area) but is 7.46 times larger and has an 8.2349 m parent height; it cannot represent the tower's height. Keep OSM as primary building/part coverage and Overture as secondary, with feature-level provenance and explicit parent/part semantics. Never deduplicate solely by overlapping plan polygons or transfer parent heights to child towers.
