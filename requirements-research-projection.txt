@@ -1,0 +1,2 @@
+# Research-only coordinate transformation dependency; never imported by the browser runtime.
+pyproj==3.8.0
