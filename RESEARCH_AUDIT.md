@@ -17,6 +17,11 @@
 
 ## Source findings and implications
 
+### Hero landmark validation baseline
+
+- The National Park Service states that the Gateway Arch is 630 ft (192 m) tall and 630 ft (192 m) from leg to leg at ground level. These are authoritative high-level dimensions for a scale regression test, not a substitute for a surveyed centerline/curve model.
+- The Stage 1 landmark check should validate the procedural Arch's height and leg-to-leg span against those dimensions, and separately validate the ground-level midpoint used as the local origin.
+
 ### USGS / MSDIS lidar
 
 **2017 MO St. Louis lidar service**
@@ -114,6 +119,8 @@ Save the exact AOI polygon and source query parameters in the experiment manifes
 
 ## Primary references
 
+- [NPS Gateway Arch dimensions](https://www.nps.gov/jeff/faqs.htm)
+- [NPS Gateway Arch fact sheet](https://home.nps.gov/jeff/planyourvisit/gateway-arch-fact-sheet.htm)
 - [USGS/MSDIS 2017 lidar ImageServer](https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer)
 - [2017 St. Louis lidar survey report](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/metadata/MO__Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/Reports/StLouis-MSD%20LiDAR%20Survey%20Report.pdf)
 - [USGS 3DEP spatial metadata/WESM](https://www.usgs.gov/3d-elevation-program/3dep-spatial-metadata)
