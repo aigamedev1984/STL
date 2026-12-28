@@ -13,10 +13,11 @@ export interface PreviewTerrainHeader {
   spacing_north: number;
   data_bytes: number;
   data_sha256: string;
+  no_data_count: number;
   elevation_min_relative_metres: number;
   elevation_max_relative_metres: number;
 }
-export type TerrainHeightSampler = (east: number, north: number) => number;
+export type TerrainHeightSampler = (east: number, north: number) => number | null;
 export interface TerrainPreviewResult {
   group: Group;
   sampleHeight: TerrainHeightSampler;
@@ -24,6 +25,7 @@ export interface TerrainPreviewResult {
   height: number;
   minElevation: number;
   maxElevation: number;
+  noDataCount: number;
 }
 
 function finite(value: unknown, label: string): number {
@@ -49,7 +51,12 @@ export function createTerrainPreview(
   if (spacingEast <= 0 || spacingNorth <= 0 || !Number.isFinite(baseY)) {
     throw new Error("Terrain preview spacing and base elevation must be valid.");
   }
-  for (const value of elevations) finite(value, "sample");
+  let noDataCount = 0;
+  for (const value of elevations) {
+    if (Number.isNaN(value)) noDataCount += 1;
+    else finite(value, "sample");
+  }
+  if (header.no_data_count !== noDataCount) throw new Error("Terrain preview NoData count does not match its header.");
   if (header.data_bytes !== elevations.length * Float32Array.BYTES_PER_ELEMENT) {
     throw new Error("Terrain preview binary byte count does not match its header.");
   }
@@ -76,23 +83,24 @@ export function createTerrainPreview(
     for (let col = 0; col < width; col += 1) {
       const index = row * width + col;
       positions[index * 3] = originEast + col * spacingEast;
-      positions[index * 3 + 1] = baseY + elevations[index];
+      positions[index * 3 + 1] = baseY + (Number.isFinite(elevations[index]) ? elevations[index] : 0);
       positions[index * 3 + 2] = -north;
     }
   }
-  const indices = new Uint32Array((width - 1) * (height - 1) * 6);
-  let offset = 0;
+  const indexValues: number[] = [];
   for (let row = 0; row < height - 1; row += 1) {
     for (let col = 0; col < width - 1; col += 1) {
       const topLeft = row * width + col;
       const topRight = topLeft + 1;
       const bottomLeft = topLeft + width;
       const bottomRight = bottomLeft + 1;
-      indices[offset++] = topLeft; indices[offset++] = bottomLeft; indices[offset++] = topRight;
-      indices[offset++] = topRight; indices[offset++] = bottomLeft; indices[offset++] = bottomRight;
+      if (![elevations[topLeft],elevations[bottomLeft],elevations[topRight],elevations[bottomRight]].every(Number.isFinite)) continue;
+      indexValues.push(topLeft,bottomLeft,topRight,topRight,bottomLeft,bottomRight);
     }
   }
 
+  if (indexValues.length === 0) throw new Error("Terrain preview contains no complete valid mesh cells.");
+  const indices = new Uint32Array(indexValues);
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setIndex(new Uint32BufferAttribute(indices, 1));
@@ -110,5 +118,6 @@ export function createTerrainPreview(
     group, sampleHeight, width, height,
     minElevation: finite(header.elevation_min_relative_metres, "minimum elevation"),
     maxElevation: finite(header.elevation_max_relative_metres, "maximum elevation"),
+    noDataCount,
   };
 }
