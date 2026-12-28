@@ -1,10 +1,14 @@
-# Stage 0 Research Audit
+# Stage 1 Research Audit — Source Validation Update
 
-**Research snapshot:** 2026-12-27  
+**Research snapshot:** 2026-12-28  
 **Status:** Preliminary desk audit; not a substitute for source-file inspection, local data extraction, legal review, or Stage 1 measurements.  
 **Scope:** source availability, coordinate reference systems, streaming options, hosting constraints, and engineering risks.
 
 ## Executive findings
+
+9. **USGS provides a project-specific route to resolve the lidar CRS conflict.** The ImageServer description states NAD83(2011)/UTM 15N and NAVD88/GEOID12B, but its REST spatial reference is WKID 26915. USGS says original LAS/LAZ and DEM headers encode EPSG codes, and WESM includes per-work-unit horizontal CRS, vertical CRS, geoid, and download/metadata links. These must be checked for the actual downtown work units.
+10. **A City Assessor building layer exists, but its redistribution terms block public use pending permission.** The Buildings polygon layer exposes height and roof attributes, but the REST schema does not state units or accuracy and the layer has no Z values. City Mapping Division terms prohibit redistribution without written permission.
+11. **Overture provides useful building-part/height data, but its source quality is mixed.** The Buildings theme combines OSM, Esri Community Maps, and ML-derived sources; its theme is ODbL. Heights are in metres where present and source records are available per feature.
 
 1. **A promising St. Louis lidar source exists.** The Missouri Spatial Data Information Service (MSDIS) exposes the 2017 MO St. Louis lidar project. Its ImageServer describes a QL2 collection with nominal pulse spacing 0.71 m, a 1 m bare-earth DEM, classified LAS 1.4 point clouds, intensity rasters, and hydro-flattened breaklines. The survey report specifies NAD83(2011), UTM zone 15, NAVD88/GEOID12B, and metres.
 2. **There is a coordinate-reference metadata conflict to resolve.** The survey report says NAD83(2011) / UTM 15N (EPSG:6344), while the ArcGIS ImageServer's exposed spatial-reference identifier is WKID/EPSG:26915 (NAD83 / UTM 15N). These are not identical datum realizations. Before baking, inspect original LAS/DEM metadata and control points, establish the actual source CRS, and document any transformation. Do not silently relabel the service as EPSG:6344 or EPSG:26915.
@@ -39,19 +43,22 @@
 - [Missouri lidar quality presentation](https://mgisac.org/wp-content/uploads/2011/01/MGISAC_MO-LIDAR.pdf) reports St. Louis County 2012 checkpoint results; this is useful historical context but does not replace checking the exact city AOI and source metadata.
 - Because this source uses a different vertical geoid model and may use different horizontal coordinates, it must be processed as a separate source, not merged by assuming identical heights.
 
-**Stage 1 data decision:** start by requesting the smallest available 2017 QL2 source tiles intersecting the Arch/downtown test polygon. Use the 2012 collection only as an independent comparison or gap fallback after checking access and terms. Query USGS 3DEP WESM/LidarExplorer for the exact polygon; coverage metadata is updated frequently.
+**Stage 1 data decision:** use the 2017 QL2 project as the preferred candidate, but do not bake until project-specific WESM records, exact point-cloud tiles, original file CRS headers, vertical metadata, and checkpoint results are inspected. Use the 2012 collection only as an independent comparison or gap fallback after checking access and terms.
 
 ### Vector and municipal sources
 
 - OpenStreetMap is ODbL-licensed. Attribution is required, and adapted database redistribution can trigger share-alike obligations. Perform a source-specific license review before publishing derived data; keep provenance and a clear separation of source-derived and original/independent assets.
-- Overture publishes cloud-native Parquet by theme/type and exposes versioned releases. Pin a specific release and schema. The 2026-12-16 release notes document a bbox field-order change; parse named fields, not ordinal positions.
-- City of St. Louis public downloads currently list parcel, block, and strategic land-use GIS datasets. These can support parcel/block validation and context; do not assume they contain authoritative building footprints/heights until the actual schemas are inspected.
+- Overture publishes cloud-native Parquet by theme/type and exposes versioned releases. Its Buildings theme combines OSM, Esri Community Maps, and ML-derived sources; it is ODbL. Building/building-part height values are in metres where present, and feature-level source records should be retained. Pin a specific release/schema (2026-12-16 candidate) and parse named fields, not ordinal positions.
+- City of St. Louis public downloads list current parcels, blocks, strategic land use, and building-permit records. These are useful for context, but permit records are not building footprints or reliable building-height geometry.
+- The City Assessor ASR_PUBLIC_PARCELS Buildings layer (ID 7) is a polygon layer with BLDGHEIGHT, EAVEHEIGHT, ROOFFORM, BASEELEV, ROOFDIR, building IDs, and construction/demolition dates. It reports HasZ=false; its public REST schema does not specify height units, measurement method, or accuracy.
+- City Mapping Division terms say information may not be sold or redistributed without written permission. Do not use the Assessor layer or derivatives in public game tiles unless written permission or an applicable redistribution license is obtained. City public-dataset terms are separate and disclaim completeness/accuracy; check each dataset's terms.
 - St. Louis County's Geospatial Data Center provides an all-data catalog and REST services. Assess datasets individually for coverage, date, schema, coordinate system, accuracy, license, and reuse rights.
 - Municipal tree inventory points are not a complete tree-canopy surface. Treat inventories, canopy rasters, and procedural tree placement as separate evidence classes.
 
 ### Coordinate reference system
 
 - EPSG:26915 is NAD83 / UTM zone 15N, metre units.
+- USGS documentation says the EPSG code is present in original LAS/LAZ and source DEM headers; WESM includes per-work-unit horizontal/vertical CRS and geoid fields. Those are the authoritative metadata to retrieve for the AOI.
 - EPSG:6344 is NAD83(2011) / UTM zone 15N, metre units.
 - The 2017 lidar report's NAD83(2011) wording suggests EPSG:6344 may be the correct horizontal CRS for its delivered coordinates, but the service's WKID 26915 metadata conflicts. Source headers and control points must settle this before adopting a project CRS.
 - NAVD88 is not a complete vertical specification by itself. Record the geoid model (for example GEOID12B or GEOID03), units, and transformation for every vertical source.
@@ -107,12 +114,14 @@ Save the exact AOI polygon and source query parameters in the experiment manifes
 - Tile format and dimensions remain undecided until both candidates complete the same benchmark.
 - No performance claim based solely on virtualized CI graphics.
 - Any license ambiguity blocks publication of affected data until resolved.
+- City Assessor data and derivatives must not be published without written permission or a clear redistribution license.
+- Overture/OSM-derived outputs must comply with ODbL attribution and share-alike obligations.
 
 ## Known uncertainties / open questions
 - Exact 2017 LAS point-cloud tile coverage and availability over the chosen downtown AOI.
 - Whether the ArcGIS ImageServer WKID is a legacy/misassigned CRS identifier or whether source delivery has been transformed relative to the survey report.
 - Exact vertical model metadata on each raster and LAS product; GEOID12B is stated in the survey report, but each source file must be checked.
-- City open-data building-footprint/height layers and their current schemas.
+- Whether City Assessor height fields are in feet or metres, their measurement method, update date, and accuracy; and whether written permission for redistribution can be obtained.
 - Current OSM/Overture feature coverage and conflict rates in the AOI.
 - Best no-cost durable location for growing baked tiles if Pages limits become restrictive.
 - Cloudflare Pages account setup and preview deploy behavior.
@@ -124,6 +133,18 @@ Save the exact AOI polygon and source query parameters in the experiment manifes
 - [USGS/MSDIS 2017 lidar ImageServer](https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer)
 - [2017 St. Louis lidar survey report](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/metadata/MO__Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/Reports/StLouis-MSD%20LiDAR%20Survey%20Report.pdf)
 - [USGS 3DEP spatial metadata/WESM](https://www.usgs.gov/3d-elevation-program/3dep-spatial-metadata)
+- [USGS WESM data dictionary](https://www.usgs.gov/ngp-standards-and-specifications/wesm-data-dictionary)
+- [USGS guide to EPSG codes in LAS/LAZ and DEM headers](https://rockyweb.usgs.gov/outgoing/TNM_Help/Documents/EPSG_Code_and_Projection.pdf)
+- [USGS 3DEP product terms and access](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services)
+- [USGS TNM Access API](https://tnmaccess.nationalmap.gov/api/v1/docs)
+- [WIFIRE 2017 St. Louis LAZ catalog resource](https://wifire-data.sdsc.edu/dataset/usgs_lpc_mo_stlouis_2017_las_2018)
+- [City Assessor Buildings layer](https://maps8.stlouis-mo.gov/arcgis/rest/services/ASSESSOR/ASR_PUBLIC_PARCELS/MapServer/7)
+- [City Mapping Division terms of use](https://www.stlouis-mo.gov/government/departments/planning/mapping-graphics/terms.cfm)
+- [City public dataset terms of use](https://dynamic.stlouis-mo.gov/opendata/terms.cfm)
+- [Overture Buildings guide](https://docs.overturemaps.org/guides/buildings/)
+- [Overture Building schema](https://docs.overturemaps.org/schema/v1.18.0/reference/buildings/building/)
+- [Overture BuildingPart schema](https://docs.overturemaps.org/schema/v1.18.0/reference/buildings/building_part/)
+- [Overture attribution and licensing](https://docs.overturemaps.org/attribution/)
 - [USGS LidarExplorer](https://apps.nationalmap.gov/lidar-explorer/)
 - [City of St. Louis public datasets](https://dynamic.stlouis-mo.gov/opendata/downloads.cfm)
 - [City mapping and graphics division](https://www.stlouis-mo.gov/government/departments/planning/mapping-graphics/)
