@@ -66,3 +66,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Fixed duplicate LiDAR point assignment across overlapping building footprints. Each return is now assigned once to the smallest containing footprint with deterministic tie-breaking; the large-chunk path uses vectorized NumPy sorting. Added regression tests and passed PR CI. A fresh live roof-candidate run is queued to measure the corrected distributions.
+
+
+- Fixed missing per-run overlap accumulator and footprint-area initialization in the LiDAR roof-candidate extraction path. Added an end-to-end synthetic LAS regression test that executes the complete footprint-return extraction function. The isolated CI environment passed all 11 roof-extraction tests, including the new integration test. A fresh live run from the corrected main revision is queued.
