@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T12:14:01Z",
+  "provider": "NOAA National Geodetic Survey original datasheets",
+  "sourceUrlPattern": "https://www.ngs.noaa.gov/cgi-bin/ds_mark.prl?PidBox={PID}",
+  "records": [
+    {
+      "pid": "JC0188",
+      "designation": "A 311",
+      "horizontalDatum": "NAD 83(1986)",
+      "latitudeDms": "N 38 37 26.94",
+      "longitudeDms": "W 090 11 06.40",
+      "horizontalSource": "HD_HELD1",
+      "horizontalEstimatedAccuracyMeters": 3,
+      "verticalDatum": "NAVD 88",
+      "orthometricHeightMeters": 136.310,
+      "verticalSource": "ADJUSTED",
+      "verticalOrder": "FIRST",
+      "verticalClass": "I",
+      "verticalAdjustment": "Differential leveling; adjusted by NGS June 1991",
+      "monument": "Bench mark disk; A 311 1969",
+      "setting": "Top of east end of concrete headwall of pedestrian subway connecting the two Gateway Arch legs",
+      "relativeLocation": "75 ft north of the north corner of the south Arch leg; approximately 45 ft south of the extended Market Street centerline",
+      "markHeightAboveGroundMeters": 0.5,
+      "stability": "C — may hold, but of type commonly subject to surface motion",
+      "condition": "GOOD",
+      "lastRecovered": "2026-07-29",
+      "lastRecoveryReport": "CANTER SURVEYING GPS",
+      "assessment": "Strong candidate for a local vertical checkpoint because it is a first-order class-I NAVD 88 benchmark physically at the Arch; horizontal location is only ±3 m and monument stability is class C, so it is not a precise horizontal control. Confirm the headwall surface/mark in the 2017 point cloud before comparison."
+    },
+    {
+      "pid": "JC1598",
+      "designation": "ST LOUIS COURTHOUSE",
+      "horizontalDatum": "NAD 83(1997)",
+      "latitudeDms": "N 38 37 32.48688",
+      "longitudeDms": "W 090 11 21.48622",
+      "horizontalSource": "ADJUSTED",
+      "horizontalOrder": "THIRD",
+      "horizontalClass": null,
+      "adjustment": "Classical geodetic methods; adjusted by NGS February 2000",
+      "monument": "Spire; station description identifies the ball at the top of the dome",
+      "condition": "GOOD",
+      "lastRecovered": "2016-07-30",
+      "orthometricHeightMeters": null,
+      "assessment": "Potential high-level horizontal landmark if the dome ball is identifiable in the 2017 point cloud. No vertical height or numeric local/network accuracy is published in this datasheet. Transform NAD 83(1997) to NAD83(2011) using the official NGS NCAT service before any comparison."
+    },
+    {
+      "pid": "JC1590",
+      "designation": "ST LOUIS BOHEMIAN CHURCH",
+      "horizontalDatum": "NAD 83(1997)",
+      "latitudeDms": "N 38 36 44.69570",
+      "longitudeDms": "W 090 12 19.16950",
+      "horizontalSource": "ADJUSTED",
+      "horizontalOrder": "THIRD",
+      "horizontalClass": null,
+      "adjustment": "Classical geodetic methods; adjusted by NGS February 2000",
+      "monument": "Church spire; station description identifies the gold cross and ball atop an approximately 100 ft spire",
+      "condition": "GOOD",
+      "lastRecovered": "2012-07-25",
+      "orthometricHeightMeters": null,
+      "assessment": "Potential high-level horizontal landmark if the cross/ball is identifiable in the 2017 point cloud. No vertical height or numeric local/network accuracy is published in this datasheet. Transform NAD 83(1997) to NAD83(2011) using the official NGS NCAT service before any comparison."
+    }
+  ],
+  "interpretation": [
+    "JC0188 is the most useful nearby independent vertical reference: NAVD 88, first-order Class I, 136.310 m, with a precise physical description on the Gateway Arch pedestrian-subway headwall.",
+    "JC0188's ±3 m horizontal position estimate and stability class C prevent treating it as precise horizontal control; the exact mark and headwall plane must be identified in the point cloud.",
+    "JC1598 and JC1590 are landmark spires with third-order adjusted horizontal coordinates, not ground monuments. The datasheets do not state a third-order class or numeric network/local accuracy, and neither has an orthometric height.",
+    "All three coordinates must be transformed into the project's NAD83(2011)/EPSG:6344 frame using an authoritative transformation. Do not use a ballpark PROJ transformation.",
+    "No NGS point is accepted as a measured horizontal accuracy checkpoint until the NCAT transformation and point-cloud identification checks are complete."
+  ]
+}
