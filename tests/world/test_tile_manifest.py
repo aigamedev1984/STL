@@ -52,8 +52,11 @@ class TileManifestTests(unittest.TestCase):
     def test_verifies_payload_checksum(self):
         d=sample_manifest()
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory); p=root/d["tiles"][0]["payload"]; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(b"payload")
-            validate_manifest(d,payload_root=root); p.write_bytes(b"modified")
+            root=Path(directory)
+            for tile in d["tiles"]:
+                payload=root/tile["payload"]; payload.parent.mkdir(parents=True,exist_ok=True); payload.write_bytes(b"payload")
+            validate_manifest(d,payload_root=root)
+            p=root/d["tiles"][0]["payload"]; p.write_bytes(b"modified")
             with self.assertRaisesRegex(TileManifestError,"does not match file bytes"): validate_manifest(d,payload_root=root)
 
 if __name__=="__main__": unittest.main()
