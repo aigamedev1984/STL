@@ -124,6 +124,8 @@ on:
       - "tests/research/test_usgs_lidar_points.py"
       - "scripts/research/inspect_ngs_control_lidar.py"
       - "scripts/research/inspect_city_buildings.py"
+      - "scripts/research/match_cityworks_overture.py"
+      - "tests/research/test_cityworks_overture_match.py"
       - "tests/research/test_city_buildings.py"
       - "research/CITY_BUILDING_LAYER_VALIDATION.md"
       - "tests/research/test_ngs_control_lidar.py"
@@ -438,6 +440,7 @@ jobs:
         run: |
           python3 -m unittest tests.research.test_city_buildings -v
           .venv-imagery/bin/python -m unittest tests.research.test_cityworks_overture_match -v
+          .venv-imagery/bin/python scripts/research/match_cityworks_overture.py --help > /dev/null
 
       - name: Upload research reports and temporary QA imagery
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
