@@ -490,3 +490,26 @@ The correction replaces the legacy operation with Shapely's supported shapely.tr
 Main-branch workflow run 52316074906 successfully refreshed the pinned Overture geometry artifact, exported both 512 m MSDIS samples, and passed the earlier Shapely coordinate-transformation point. The overlay then stopped with a NameError because the layer builder still called the removed raw-record decoder instead of using the already decoded geometry stored in each validated Overture record. No overlay image or overlay summary was produced, and no footprint-alignment findings are claimed from this run.
 
 PR #80 now reads the predecoded geometry directly from the validated record and adds an isolated regression test for source-layer construction; that PR and its full CI passed. The live overlay must be rerun after this fix is merged.
+
+
+### Successful live orthophoto footprint overlay — 2026-12-28
+
+The first corrected main-branch refresh completed all source and overlay steps successfully. Workflow run 52316904655 (run #182, commit 36eae467e10ef1ae28c582076f577be64f82b453) refreshed the pinned Overture 2026-12-16.0 AOI artifact, exported both 512 m MSDIS samples, fetched current OSM building/building-part geometry, validated the georeferencing, and generated both overlays. Artifact ID 18057804679, archive SHA-256 578bb2939d379b390e24e4742c381a823d20bb856ac5900dbc2dd49a1c8dd345, retained until 2027-01-27.
+
+- Arch sample: 11 OSM parent building geometries and 11 Overture building geometries intersect the sample.
+- Old Courthouse sample: 76 OSM parent building geometries and 75 Overture building geometries intersect the sample.
+- Both images are 3,414 × 3,414 RGB JPEGs. The live OSM snapshot timestamp was 2026-12-28T14:35:51Z; the pinned Overture artifact was generated at 2026-12-28T14:37:28.964580Z and reports release 2026-12-16.0/schema v2.1.0.
+- Manual visual review of both full-resolution overlays found close general agreement between cyan OSM and magenta Overture outlines. No obvious gross shape/orientation mismatch, missing-data border, or tile seam was observed at overview scale. This is not a feature-by-feature survey review and cannot establish local positional accuracy.
+
+The report repeats two source-record coverage gaps from the earlier AOI-wide reconciliation: OSM parent way 1349287640 is absent from Overture parent-building source records; OSM building-part way 481119267 is absent from Overture building-part source records. The initial overlay report does not include enough per-object detail to determine whether either gap intersects the samples, whether the object was created/edited after the Overture release cutoff, or whether another Overture feature spatially represents it. The follow-up source-provenance audit in scripts/research/inspect_msdis_footprint_alignment.py uses the same already-required OSM query and the same pinned Overture artifact to report current OSM tags/version/timestamp, WGS84 bounds, descriptive projected bounds/area, the four Overture features without OSM sources, and the current OSM tag/version records for all 32 Gateway Arch building parts. It does not make a second Overture query and does not treat the coordinate operation's 4 m provider estimate as positional accuracy.
+
+### Gateway Arch low-return part anomalies — interpretation guardrail
+
+The overlap-resolved class-1 experiment found four of the 32 Arch building parts with p95 candidate heights below 1 m despite Overture source heights of 82.5 m or 122.5 m. The affected parts are:
+- 3dfffb16-d7f9-3774-b44d-e0561ba75bfa / OSM way 1419494404: height 82.5 m, min_height 41.25 m, 32 candidate returns, 17 positive above-ground samples, p95 0.077 m.
+- a2e53bc7-64b2-3632-8d3b-dc68842d8293 / OSM way 1419494403: height 122.5 m, min_height 102.5 m, 52 candidate returns, 31 positive samples, p95 0.784 m.
+- b37e6fa0-bc62-3f3f-8983-01a6a58e4700 / OSM way 1419494409: height 82.5 m, roof:height 82.5 m, 40 candidate returns, 21 positive samples, p95 0.045 m.
+- fb9fc1db-df95-3f9d-8a9e-d3a74b282ec9 / OSM way 1419494410: height 122.5 m, min_height 82.5 m, roof:height 40 m, 38 candidate returns, 17 positive samples, p95 0.243 m.
+
+All four polygons lie around the north end of the Arch's plan-view structure. Three explicitly have non-zero min_height; the fourth has roof:height equal to its full height. This is a strong warning that the 2D plan polygons represent vertically elevated structural segments and that the generic footprint-constrained roof heuristic can capture ground/vegetation below them instead of the structure. It is not yet a definitive physical diagnosis: current OSM tags/versions, actual point distributions, the Arch's unusual metal surface, and source geometry still need inspection. Do not repair these values by inventing height offsets or treating the p95 candidate as the structure's elevation. Treat the Gateway Arch as a bespoke landmark with separately validated 3D geometry, not an ordinary building roof extraction case.
+
