@@ -1,8 +1,10 @@
 import json
 import tempfile
+import sys
+from unittest.mock import patch
 import unittest
 from pathlib import Path
-from scripts.world.build_preview_identity_registry import build,normalized_features
+from scripts.world.build_preview_identity_registry import build,normalized_features,main
 
 def layer(kind,features):
     return {"source":{"release":"r1"},"features":features}
@@ -46,6 +48,20 @@ class PreviewIdentityBuildTests(unittest.TestCase):
             previous_path=root/"previous.json"
             with self.assertRaisesRegex(ValueError,"checksum"):
                 build(build_dir,root/"next.json","r1",previous_path,"0"*64)
+
+    def test_cli_accepts_previous_registry_checksum_argument(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); build_dir=root/"build"; build_dir.mkdir()
+            (build_dir/"buildings-preview.json").write_text(json.dumps(layer("building",[feature("b1",[])])))
+            (build_dir/"roads-preview.json").write_text(json.dumps(layer("road",[feature("r1",[])])))
+            previous=build(build_dir,root/"previous.json","r1")
+            import hashlib
+            checksum=hashlib.sha256((root/"previous.json").read_bytes()).hexdigest()
+            args=["build_preview_identity_registry.py","--build-dir",str(build_dir),"--previous",str(root/"previous.json"),
+                  "--previous-sha256",checksum,"--output",str(root/"next.json"),"--release-id","r1"]
+            with patch.object(sys,"argv",args):
+                self.assertEqual(main(),0)
+            self.assertTrue((root/"next.json").is_file())
 
     def test_rejects_mismatched_release(self):
         with tempfile.TemporaryDirectory() as tmp:
