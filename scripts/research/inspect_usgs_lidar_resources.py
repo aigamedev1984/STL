@@ -236,6 +236,18 @@ def inspect_one_metadata_object(item: dict, aoi_bbox: dict) -> dict:
     return result
 
 
+
+def text_preview(url: str, max_lines: int = 60, max_chars: int = 12000) -> dict:
+    text = request_bytes(url, limit=20_000_000).decode("utf-8", errors="replace")
+    lines = text.splitlines()
+    return {
+        "lineCount": len(lines),
+        "characterCount": len(text),
+        "preview": lines[:max_lines],
+        "truncated": len(lines) > max_lines or len(text) > max_chars,
+    }
+
+
 def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
     attributes = candidate.get("attributes") or {}
     result = {
@@ -304,13 +316,42 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
                     link_text = request_bytes(download_link_file["url"], limit=20_000_000).decode("utf-8", errors="replace")
                     result["pointCloudTileFiles"] = parse_download_links(link_text)
                     result["pointCloudTileFileCount"] = len(result["pointCloudTileFiles"])
+                    result["downloadLinksTextPreview"] = text_preview(download_link_file["url"])
                     if not result["pointCloudTileFiles"]:
-                        result["warnings"].append("The download-links file contained no LAS/LAZ URLs.")
+                        result["warnings"].append("The download-links file contained no LAS/LAZ URLs; inspect its text preview and the VPC manifest.")
                 except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
                     result["downloadLinksFileError"] = str(error)
                     result["warnings"].append("The point-cloud download-links file could not be inspected.")
             else:
                 result["warnings"].append("The point-cloud directory did not expose 0_file_download_links.txt.")
+            vpc_file = next(
+                (item for item in result["pointCloudDirectoryFiles"] if item["name"].lower().endswith(".vpc")),
+                None,
+            )
+            if vpc_file:
+                try:
+                    result["vpcTextPreview"] = text_preview(vpc_file["url"], max_lines=80)
+                except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
+                    result["vpcFileError"] = str(error)
+            metadata_objects = result.get("metadataObjects", [])
+            result["tileGridObjects"] = [
+                item for item in metadata_objects
+                if "/Shapefiles/" in str(item.get("key", ""))
+                and (
+                    "MSD_Tiles." in str(item.get("key", ""))
+                    or "StLouisTileGrid/" in str(item.get("key", ""))
+                )
+            ]
+            projection_file = next(
+                (item for item in result["tileGridObjects"] if str(item.get("key", "")).lower().endswith(".prj")),
+                None,
+            )
+            if projection_file:
+                try:
+                    projection_url = S3_BUCKET_URL + quote(projection_file["key"], safe="/")
+                    result["tileGridProjection"] = request_bytes(projection_url).decode("utf-8", errors="replace")
+                except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
+                    result["tileGridProjectionError"] = str(error)
         except (HTTPError, URLError, ValueError, TimeoutError) as error:
             result["pointCloudDirectoryError"] = str(error)
             result["warnings"].append("Point-cloud directory listing could not be inspected.")
