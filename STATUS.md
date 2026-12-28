@@ -266,3 +266,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Account for memory reserved by in-flight loads before admitting additional resources.
 - [x] Emit explicit load, eviction, and deferred resource lists; reject unknown IDs, invalid byte values, and pinned over-budget states.
 - **Limit:** policy only. It does not measure heap/GPU memory, perform I/O, cancel requests, mutate a cache, or dispose renderer resources. Resource byte estimates and in-flight reservations must come from a future runtime adapter. See research/TILE_RESOURCE_CACHE_POLICY.md.
+
+
+## Deterministic resource request scheduler policy (2026-12-28)
+- [x] Add bounded-concurrency request planning in caller-supplied priority order.
+- [x] Identify obsolete in-flight requests for cancellation and preserve still-desired work.
+- [x] Define deterministic request IDs, retry limits, retry deadlines, and capped exponential backoff.
+- [x] Reject late completions unless the exact request identity remains active and its resource is still desired.
+- **Limit:** policy only. The browser runtime must execute fetch/abort, persist state, classify errors, validate payloads, and own decode/GPU lifecycle. See research/TILE_RESOURCE_REQUEST_SCHEDULER.md.

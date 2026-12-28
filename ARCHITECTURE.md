@@ -180,3 +180,7 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 
 ### Byte-budgeted resource cache planning
 A pure cache policy complements tile residency selection. It plans by estimated resident resource bytes rather than tile count alone, accounts for caller-reported in-flight reservations, protects pinned resources, and retains existing resources by deterministic last-used sequence. The policy does not own browser memory, network requests, decoded objects, or GPU allocations; a future runtime adapter must supply measured costs and execute its plan.
+
+
+### Deterministic asynchronous request scheduling
+A pure request planner now defines bounded concurrency, desired-order prioritization, cancellation candidates for obsolete work, deterministic request identities, retry deadlines, capped exponential backoff, and exact-identity stale-response rejection. It does not execute requests or aborts. A future browser adapter must own network operations, persistence, payload validation, and GPU lifecycle.
