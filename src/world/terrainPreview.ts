@@ -27,7 +27,7 @@ export interface TerrainPreviewResult {
 }
 
 function finite(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(\`Terrain preview \${label} must be finite.\`);
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`Terrain preview ${label} must be finite.`);
   return value;
 }
 
