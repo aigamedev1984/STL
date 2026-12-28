@@ -2,3 +2,4 @@
 laspy[lazrs]==2.7.0
 lazrs==0.8.2
 pyproj==3.8.0
+numpy==2.5.5
