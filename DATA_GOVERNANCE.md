@@ -28,7 +28,7 @@ Each acquired dataset must have a manifest entry containing:
 - Never infer coordinate systems, units, height datums, or accuracy from numeric values alone; verify source metadata and headers.
 
 ## Source-specific licensing gates
-- USGS 3DEP products are identified by USGS as public domain and available free of charge without use restrictions. Retain source citation, project identifiers, and provenance.
+- USGS 3DEP products are generally public domain and available free of charge, but inspect the actual project's FGDC access/use constraints, distribution-liability text, and companion metadata before acquisition and publication. Retain source citation, project identifiers, checksums, and provenance. A general USGS statement does not replace project-specific metadata review.
 - OpenStreetMap and the Overture Buildings theme are ODbL. Preserve attribution and review share-alike obligations for redistributed source-derived databases and derivatives.
 - City Assessor Mapping Division terms state that information may not be sold or redistributed without written permission. Do not publish its source data or derived geometry/attributes unless written permission or a clearly applicable redistribution license is obtained.
 - The City's general public-dataset terms disclaim completeness and accuracy. Do not interpret portal availability as a blanket license for every linked service or dataset.
