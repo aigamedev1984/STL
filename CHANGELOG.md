@@ -63,3 +63,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Completed the first footprint-constrained 2017 LiDAR roof-candidate experiment. Recorded per-footprint candidate/ground-support metrics and Gateway Arch part comparisons; results show a useful feasibility signal but expose overlapping-footprint duplicates, incomplete ground support, and significant outliers. Added a compact provenance-linked summary and kept all derived heights explicitly research-only.
+
+
+- Fixed duplicate LiDAR point assignment across overlapping building footprints. Each return is now assigned once to the smallest containing footprint with deterministic tie-breaking; the large-chunk path uses vectorized NumPy sorting. Added regression tests and passed PR CI. A fresh live roof-candidate run is queued to measure the corrected distributions.
