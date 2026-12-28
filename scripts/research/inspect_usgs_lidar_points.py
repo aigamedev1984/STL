@@ -159,8 +159,8 @@ def inspect_tile(tile: dict, local_path: Path, download: dict, chunk_size: int) 
                     class_z_ranges[class_code]["maximum"] = max(
                         class_z_ranges[class_code]["maximum"], float(np.max(class_z))
                     )
-                class_return_values, class_return_counts = np.unique(returns[mask], return_counts=True)
-                for return_number, return_count in zip(class_return_values, class_return_counts):
+                class_return_values, class_return_value_counts = np.unique(returns[mask], return_counts=True)
+                for return_number, return_count in zip(class_return_values, class_return_value_counts):
                     class_return_counts[class_code][int(return_number)] += int(return_count)
 
             _merge_counts(return_number_counts, returns)
