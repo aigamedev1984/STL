@@ -97,29 +97,41 @@ class MissouriGRSControlPointTests(unittest.TestCase):
         self.assertEqual([item["object_id"] for item in features], [1, 2, 3])
 
     def test_ngs_pid_cross_reference_uses_unique_pids(self) -> None:
-        requested_urls: list[str] = []
+        requested_pids: list[str] = []
 
         def fake_request(url: str) -> list[dict]:
-            requested_urls.append(url)
-            return [
-                {"pid": "AA8572", "posDatum": "NAD 83(2011)", "posOrder": "1"},
-                {"pid": "AA8573", "posDatum": "NAD 83(2011)", "posOrder": "1"},
-            ]
+            pid = parse_qs(urlparse(url).query)["pid"][0]
+            requested_pids.append(pid)
+            return [{"pid": pid, "posDatum": "NAD 83(2011)", "posOrder": "1"}]
 
-        records = fetch_ngs_records(["AA8573", "AA8572", "AA8572"], request_json=fake_request)
-        self.assertEqual(len(requested_urls), 1)
-        self.assertEqual(
-            parse_qs(urlparse(requested_urls[0]).query)["pid"],
-            ["AA8572,AA8573"],
+        records, errors = fetch_ngs_records(
+            ["AA8573", "AA8572", "AA8572"], request_json=fake_request
         )
+        self.assertEqual(requested_pids, ["AA8572", "AA8573"])
         self.assertEqual([record["pid"] for record in records], ["AA8572", "AA8573"])
+        self.assertEqual(errors, {})
 
-    def test_ngs_pid_cross_reference_rejects_unexpected_shape(self) -> None:
+    def test_invalid_ngs_pid_does_not_suppress_other_records(self) -> None:
+        def fake_request(url: str) -> list[dict]:
+            pid = parse_qs(urlparse(url).query)["pid"][0]
+            if pid == "AA8572":
+                raise ControlAuditError("ArcGIS service error: Invalid pid; process terminated.")
+            return [{"pid": pid, "posDatum": "NAD 83(2011)", "posOrder": "1"}]
+
+        records, errors = fetch_ngs_records(
+            ["AA8572", "AA8573"], request_json=fake_request
+        )
+        self.assertEqual([record["pid"] for record in records], ["AA8573"])
+        self.assertIn("AA8572", errors)
+        self.assertNotIn("AA8573", errors)
+
+    def test_unexpected_ngs_response_shape_is_recorded(self) -> None:
         def fake_request(url: str) -> dict:
             return {"unexpected": "object"}
 
-        with self.assertRaisesRegex(ControlAuditError, "JSON array"):
-            fetch_ngs_records(["AA8572"], request_json=fake_request)
+        records, errors = fetch_ngs_records(["AA8572"], request_json=fake_request)
+        self.assertEqual(records, [])
+        self.assertIn("JSON array", errors["AA8572"])
 
     def test_wrong_output_crs_is_rejected(self) -> None:
         def fake_request(url: str) -> dict:
