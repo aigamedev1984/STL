@@ -318,6 +318,22 @@ def inspect_vpc(vpc_url: str, aoi_bbox: dict) -> dict:
     }
 
 
+def resolve_vpc_url(point_cloud_link: str | None, workunit: str | None, directory_files: list[dict]) -> tuple[str | None, str | None]:
+    vpc_file = next(
+        (item for item in directory_files if str(item.get("name", "")).lower().endswith(".vpc")),
+        None,
+    )
+    if vpc_file:
+        return vpc_file.get("url"), "directory listing"
+    if point_cloud_link and workunit:
+        fallback_url = urljoin(
+            point_cloud_link.rstrip("/") + "/",
+            str(workunit) + ".vpc",
+        )
+        return fallback_url, "observed work-unit filename fallback"
+    return None, None
+
+
 def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
     attributes = candidate.get("attributes") or {}
     result = {
@@ -365,7 +381,7 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
                 ]
             else:
                 result["warnings"].append("No XML metadata objects were found in the S3 prefix.")
-        except (HTTPError, URLError, ET.ParseError, ValueError, RuntimeError, TimeoutError) as error:
+        except (HTTPError, URLError, ET.ParseError, OSError, ValueError, RuntimeError, TimeoutError) as error:
             result["metadataListingError"] = str(error)
             result["warnings"].append("Project metadata listing could not be inspected.")
     else:
@@ -377,50 +393,52 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
             result["pointCloudDirectoryFiles"] = list_lpc_directory(point_cloud_link)
             if not result["pointCloudDirectoryFiles"]:
                 result["warnings"].append("The point-cloud directory returned no browsable file links.")
-            vpc_file = next(
-                (item for item in result["pointCloudDirectoryFiles"] if item["name"].lower().endswith(".vpc")),
-                None,
-            )
-            vpc_url = (
-                vpc_file["url"]
-                if vpc_file
-                else urljoin(point_cloud_link.rstrip("/") + "/", str(attributes.get("workunit") or "") + ".vpc")
-            )
-            if vpc_url and vpc_url.endswith(".vpc"):
-                result["vpcUrlSource"] = "directory listing" if vpc_file else "work-unit filename fallback, based on observed USGS directory convention"
-                try:
-                    result["vpcInventory"] = inspect_vpc(vpc_url, aoi_bbox)
-                    if result["vpcInventory"]["intersectingTileCount"] == 0:
-                        result["warnings"].append("The VPC catalog contains no tile footprint intersecting the provisional AOI.")
-                except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
-                    result["vpcFileError"] = str(error)
-                    result["warnings"].append("The VPC catalog could not be inspected.")
-            else:
-                result["warnings"].append("The point-cloud directory did not expose a VPC catalog.")
-            metadata_objects = result.get("metadataObjects", [])
-            result["tileGridObjects"] = [
-                item for item in metadata_objects
-                if "/Shapefiles/" in str(item.get("key", ""))
-                and (
-                    "MSD_Tiles." in str(item.get("key", ""))
-                    or "StLouisTileGrid/" in str(item.get("key", ""))
-                )
-            ]
-            projection_file = next(
-                (item for item in result["tileGridObjects"] if str(item.get("key", "")).lower().endswith(".prj")),
-                None,
-            )
-            if projection_file:
-                try:
-                    projection_url = S3_BUCKET_URL + quote(projection_file["key"], safe="/")
-                    result["tileGridProjection"] = request_bytes(projection_url).decode("utf-8", errors="replace")
-                except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
-                    result["tileGridProjectionError"] = str(error)
-        except (HTTPError, URLError, ValueError, TimeoutError) as error:
+        except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
             result["pointCloudDirectoryError"] = str(error)
-            result["warnings"].append("Point-cloud directory listing could not be inspected.")
+            result["warnings"].append(
+                "Point-cloud directory listing could not be inspected; attempting the observed VPC filename fallback."
+            )
     else:
         result["warnings"].append("No lpc_link was supplied by the work-unit index.")
+
+    vpc_url, vpc_source = resolve_vpc_url(
+        point_cloud_link,
+        attributes.get("workunit"),
+        result["pointCloudDirectoryFiles"],
+    )
+    if vpc_url:
+        result["vpcUrlSource"] = vpc_source
+        try:
+            result["vpcInventory"] = inspect_vpc(vpc_url, aoi_bbox)
+            if result["vpcInventory"]["intersectingTileCount"] == 0:
+                result["warnings"].append(
+                    "The VPC catalog contains no tile footprint intersecting the provisional AOI."
+                )
+        except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
+            result["vpcFileError"] = str(error)
+            result["warnings"].append("The VPC catalog could not be inspected.")
+    else:
+        result["warnings"].append("No VPC catalog URL could be resolved for the work unit.")
+
+    metadata_objects = result.get("metadataObjects", [])
+    result["tileGridObjects"] = [
+        item for item in metadata_objects
+        if "/Shapefiles/" in str(item.get("key", ""))
+        and (
+            "MSD_Tiles." in str(item.get("key", ""))
+            or "StLouisTileGrid/" in str(item.get("key", ""))
+        )
+    ]
+    projection_file = next(
+        (item for item in result["tileGridObjects"] if str(item.get("key", "")).lower().endswith(".prj")),
+        None,
+    )
+    if projection_file:
+        try:
+            projection_url = S3_BUCKET_URL + quote(projection_file["key"], safe="/")
+            result["tileGridProjection"] = request_bytes(projection_url).decode("utf-8", errors="replace")
+        except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
+            result["tileGridProjectionError"] = str(error)
 
     return result
 
