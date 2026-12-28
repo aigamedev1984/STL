@@ -202,7 +202,7 @@ def extract_metadata_details(xml_bytes: bytes) -> dict:
 def parse_download_links(text: str) -> list[dict]:
     links = {}
     for line in text.splitlines():
-        for match in re.findall(r"https?://\\S+", line):
+        for match in re.findall(r"https?://\S+", line):
             url = match.rstrip(".,;)]}")
             path = urlparse(url).path
             if path.lower().endswith((".laz", ".las")):
