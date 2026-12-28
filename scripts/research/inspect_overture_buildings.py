@@ -118,6 +118,11 @@ def summarize_records(records: list[dict], feature_type: str, schema_fields: lis
     has_parts_count = 0
     underground_count = 0
     examples = []
+    feature_audit = []
+    height_below_one_meter_count = 0
+    height_above_150_meters_count = 0
+    floors_above_50_count = 0
+    roof_height_exceeds_height_count = 0
 
     for record in records:
         feature_id = record.get("id")
@@ -135,16 +140,24 @@ def summarize_records(records: list[dict], feature_type: str, schema_fields: lis
         if isinstance(height, (int, float)) and math.isfinite(float(height)) and height > 0:
             heights.append(float(height))
             height_count += 1
+            if height < 1.0:
+                height_below_one_meter_count += 1
+            if height > 150.0:
+                height_above_150_meters_count += 1
 
         num_floors = record.get("num_floors")
         if isinstance(num_floors, (int, float)) and math.isfinite(float(num_floors)) and num_floors > 0:
             floors.append(float(num_floors))
             floors_count += 1
+            if num_floors > 50:
+                floors_above_50_count += 1
 
         roof_height = record.get("roof_height")
         if isinstance(roof_height, (int, float)) and math.isfinite(float(roof_height)) and roof_height > 0:
             roof_heights.append(float(roof_height))
             roof_height_count += 1
+            if isinstance(height, (int, float)) and roof_height > height:
+                roof_height_exceeds_height_count += 1
 
         if record.get("roof_shape"):
             roof_shapes[str(record["roof_shape"])] += 1
@@ -169,6 +182,34 @@ def summarize_records(records: list[dict], feature_type: str, schema_fields: lis
             if source.get("update_time"):
                 source_update_times.append(str(source["update_time"]))
 
+        bbox_value = record.get("bbox")
+        if isinstance(bbox_value, dict):
+            bbox_summary = {
+                key: bbox_value.get(key)
+                for key in ("xmin", "ymin", "xmax", "ymax")
+            }
+        elif isinstance(bbox_value, (list, tuple)):
+            bbox_summary = list(bbox_value)
+        else:
+            bbox_summary = None
+
+        feature_audit.append(
+            {
+                "id": feature_id,
+                "buildingId": record.get("building_id"),
+                "bboxWgs84": bbox_summary,
+                "heightMeters": height,
+                "minHeightMeters": record.get("min_height"),
+                "numFloors": num_floors,
+                "roofHeightMeters": roof_height,
+                "roofShape": record.get("roof_shape"),
+                "subtype": record.get("subtype"),
+                "class": record.get("class"),
+                "hasParts": record.get("has_parts"),
+                "sources": simplify_sources(sources),
+            }
+        )
+
         if len(examples) < 12:
             examples.append(
                 {
@@ -192,6 +233,12 @@ def summarize_records(records: list[dict], feature_type: str, schema_fields: lis
         "geometryPresentCount": geometry_count,
         "bboxPresentCount": bbox_count,
         "duplicateIdCount": duplicate_ids,
+        "qualityFlags": {
+            "heightBelowOneMeterCount": height_below_one_meter_count,
+            "heightAbove150MetersCount": height_above_150_meters_count,
+            "numFloorsAbove50Count": floors_above_50_count,
+            "roofHeightExceedsHeightCount": roof_height_exceeds_height_count,
+        },
         "height": {
             "presentCount": height_count,
             "coveragePercent": round(100.0 * height_count / total, 3) if total else 0.0,
@@ -220,6 +267,7 @@ def summarize_records(records: list[dict], feature_type: str, schema_fields: lis
             "latest": max(source_update_times) if source_update_times else None,
         },
         "examples": examples,
+        "featureAudit": feature_audit,
     }
 
 
