@@ -62,7 +62,7 @@ def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None
     output.write_text(json.dumps(registry,indent=2,sort_keys=True,ensure_ascii=False)+"\n",encoding="utf-8")
     return registry
 def main()->int:
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument("--build-dir",default="artifacts/map-build"); p.add_argument("--previous",type=Path); p.add_argument("--output",default="artifacts/map-build/world-identities.json"); p.add_argument("--release-id",required=True); a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument("--build-dir",default="artifacts/map-build"); p.add_argument("--previous",type=Path); p.add_argument("--previous-sha256"); p.add_argument("--output",default="artifacts/map-build/world-identities.json"); p.add_argument("--release-id",required=True); a=p.parse_args()
     registry=build(Path(a.build_dir),Path(a.output),a.release_id,a.previous,a.previous_sha256)
     print(json.dumps({"identity_count":len(registry["entries"]),**registry.get("build_summary",{})},indent=2)); return 0
 if __name__=="__main__": raise SystemExit(main())
