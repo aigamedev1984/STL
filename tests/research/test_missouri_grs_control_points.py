@@ -15,6 +15,7 @@ from scripts.research.audit_missouri_grs_control_points import (
     _finite_number,
     build_audit,
     download_station_documents,
+    extract_ngs_photo_urls,
     fetch_control_points,
     fetch_ngs_radial_records,
     fetch_ngs_records,
@@ -165,6 +166,20 @@ class MissouriGRSControlPointTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ControlAuditError, "radial API"):
             fetch_ngs_radial_records(38.62415, -90.1851111111, 5000, request_json=fake_request)
+
+    def test_ngs_photo_index_extracts_only_matching_station_images(self) -> None:
+        page = """
+        <html><body>
+          <a href="/cgi-bin/get_image.prl?PROCESSING=get_image&PID=AA8574&
+          filename=AA8574-1.jpg">photo</a>
+          <a href="/cgi-bin/get_image.prl?PROCESSING=get_image&PID=AA8573&filename=AA8573-1.jpg">other station</a>
+          <a href="/cgi-bin/ds_mark.prl?PidBox=AA8574.pdf">datasheet</a>
+        </body></html>
+        """
+        urls = extract_ngs_photo_urls(page, "AA8574")
+        self.assertEqual(len(urls), 1)
+        self.assertIn("AA8574-1.jpg", urls[0])
+        self.assertIn("geodesy.noaa.gov", urls[0])
 
     def test_candidate_station_documents_are_downloaded_to_research_artifact(self) -> None:
         features = [
