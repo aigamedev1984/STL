@@ -25,9 +25,10 @@ export async function loadLocalMapAssets():Promise<LocalMapAssets> {
  const manifest=await response.json() as MapAssetManifest;
  if(manifest.type!=="STLMapAssetManifest"||manifest.schema_version!=="1.0.0"||!manifest.assets) throw new Error("Unsupported local STL map manifest.");
  const [bb,rb,hb,compressed]=await Promise.all([fetchVerified(manifest.assets.buildings,"buildings"),fetchVerified(manifest.assets.roads,"roads"),fetchVerified(manifest.assets.terrain_header,"terrain header"),fetchVerified(manifest.assets.terrain_data,"terrain data")]);
- const ib=manifest.assets.identities?await fetchVerified(manifest.assets.identities,"persistent identities"):undefined;
+ const identityAsset=manifest.assets.identities;
+ const ib=identityAsset?await fetchVerified(identityAsset,"persistent identities"):undefined;
  let identityRaw=ib;
- if(ib&&manifest.assets.identities.compression==="gzip"){
+ if(ib&&identityAsset?.compression==="gzip"){
   const buffer=ib.buffer.slice(ib.byteOffset,ib.byteOffset+ib.byteLength) as ArrayBuffer;
   const raw=await new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   identityRaw=new Uint8Array(raw);
