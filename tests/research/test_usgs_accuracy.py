@@ -121,6 +121,18 @@ class UsgsAccuracyInspectionTests(unittest.TestCase):
         self.assertAlmostEqual(report["statistics"]["percentile95AbsoluteMeters"], 0.2)
         self.assertEqual(report["missingLocationIds"], [])
 
+    def test_dem_sample_summary_preserves_returned_spatial_reference(self):
+        checkpoints = [{"id": "T201", "z": 100.0}]
+        samples = [
+            {
+                "locationId": 1,
+                "value": "100.05",
+                "location": {"spatialReference": {"wkid": 102384}},
+            }
+        ]
+        report = summarize_dem_samples(checkpoints, samples)
+        self.assertEqual(report["sampleLocationSpatialReferences"], [102384])
+
     def test_dem_sample_summary_tracks_nodata_points(self):
         checkpoints = [{"id": "T201", "z": 100.0}, {"id": "T202", "z": 101.0}]
         samples = [
