@@ -1,4 +1,7 @@
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 from scripts.research.compare_osm_overture_buildings import (
     build_overpass_query,
@@ -8,6 +11,17 @@ from scripts.research.compare_osm_overture_buildings import (
 
 
 class OSMOvertureComparisonTests(unittest.TestCase):
+    def test_direct_script_help_resolves_local_overture_module(self):
+        script = Path(__file__).resolve().parents[2] / "scripts" / "research" / "compare_osm_overture_buildings.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--release", result.stdout)
+
     def test_builds_same_aoi_overpass_query_for_buildings_and_parts(self):
         query = build_overpass_query((-90.196, 38.615, -90.1735, 38.634))
         self.assertIn('way["building"]', query)
