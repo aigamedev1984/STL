@@ -371,3 +371,8 @@ The overlay research now also queries explicit parent relations for the six OSM 
 
 
 The first live parent-relation request returned HTTP 504 from all Overpass endpoints. The follow-up reduces the query to relation metadata/member references only (no geometry) and reuses way tags/versions from the existing AOI response. Failure remains explicitly reported without blocking the orthophoto QA.
+
+
+### Overpass endpoint failover
+
+The current global failover list uses the FOSSGIS endpoint and the canonical Private.coffee endpoint (the former Kumi instance): https://overpass-api.de/api/interpreter and https://overpass.private.coffee/api/interpreter. Public Overpass instances can be overloaded; HTTP 504 is an upstream availability error, not evidence that an OSM feature is absent. The source refresh must report failures and retain the last successful dated artifact rather than silently presenting stale results as current. Public-instance references: https://wiki.openstreetmap.org/wiki/Overpass_API and https://overpass.private.coffee/ .
