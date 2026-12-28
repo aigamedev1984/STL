@@ -363,3 +363,7 @@ CityWorks aggregate output now captures the public ArcGIS layer and field schema
 
 
 CityWorks layer schema metadata has now been inspected. The ArcGIS layer description and copyrightText are empty; BLDGHEIGHT/EAVEHEIGHT/BASEELEV are Double fields with no units or measurement definitions; ROOFFORM is String; ROOFDIR/RoofDirAdj are Integer. No units, vertical datum, reference point, method, or accuracy are documented in the layer metadata. This does not change the research-only gate.
+
+
+### Independent 2012 LiDAR source investigation
+The USGS 3DEP AOI index identifies a separate `MO_STLOUIS_2012` point-cloud acquisition intersecting the Arch/downtown AOI. A header-only inventory tool and opt-in workflow now prepare to inspect all 99 source tile headers without downloading point records. Its vertical reference is unresolved: the USGS index reports Unknown while a secondary catalog reports NAVD88/GEOID03 metres. No heights are derived or approved. The newer Northern SEMO 2021 dataset was not returned as intersecting the Arch/downtown AOI and is not assumed to cover the City.
