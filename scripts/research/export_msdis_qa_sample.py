@@ -440,13 +440,23 @@ def export_image_sample(bbox_result: dict, output_dir: Path, sample_name: str = 
     return summary
 
 
-def run_export(output_dir: Path) -> dict:
-    bbox_result = transform_sample_bbox()
-    image_result = export_image_sample(bbox_result, output_dir)
+def run_export(
+    output_dir: Path,
+    center_easting: float = DEFAULT_CENTER_EASTING,
+    center_northing: float = DEFAULT_CENTER_NORTHING,
+    center_label: str = DEFAULT_CENTER_LABEL,
+    sample_size_meters: float = SAMPLE_SIZE_METERS,
+    sample_name: str = DEFAULT_SAMPLE_NAME,
+) -> dict:
+    bbox_result = transform_sample_bbox(
+        center_easting, center_northing, center_label, sample_size_meters
+    )
+    image_result = export_image_sample(bbox_result, output_dir, sample_name)
     report = {
         "schemaVersion": 1,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "provider": "MSDIS Missouri Statewide Aerial Imagery Collection",
+        "sampleName": sample_name,
         "acquisitionDateForArchDowntownAOI": "2024-02-23",
         "sourceAccuracyContext": {
             "statewideNssdaAccuracy95Meters": 0.5390397769722253,
@@ -456,7 +466,7 @@ def run_export(output_dir: Path) -> dict:
         "coordinateTransformation": bbox_result,
         "export": image_result,
         "interpretation": [
-            "The 512 m square is centered on NGS mark JC0188 for a reproducible image-export test; this is not the approved game world origin.",
+            "The {} m square is centered on {}; this is a reproducible QA locator, not the approved game world origin.".format(sample_size_meters, center_label),
             "The image is a QA visual reference, not a survey control dataset or a source of 3D heights.",
             "The ImageServer high-resolution primary imagery catalog was checked at all four sample corners and the center; the export uses the service's default mosaic behavior across tile boundaries.",
             "The source imagery is RGBN; the JPEG deliberately preserves RGB only and does not mislabel NIR as alpha.",
@@ -464,7 +474,7 @@ def run_export(output_dir: Path) -> dict:
         ],
     }
     output_dir.mkdir(parents=True, exist_ok=True)
-    report_path = output_dir / "msdis-arch-qa-sample.json"
+    report_path = output_dir / "msdis-{}-qa-sample.json".format(sample_name)
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({
         "report": str(report_path),
@@ -473,6 +483,7 @@ def run_export(output_dir: Path) -> dict:
         "ncatErrorMeters": {
             "latitude": bbox_result["maximumReportedNcatLatitudeErrorMeters"],
             "longitude": bbox_result["maximumReportedNcatLongitudeErrorMeters"],
+            "horizontal": bbox_result["maximumReportedNcatHorizontalErrorMeters"],
         },
     }, indent=2))
     return report
@@ -481,10 +492,24 @@ def run_export(output_dir: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/msdis-arch-qa"))
+    parser.add_argument("--sample-name", default=DEFAULT_SAMPLE_NAME)
+    parser.add_argument("--center-east", type=float, default=DEFAULT_CENTER_EASTING)
+    parser.add_argument("--center-north", type=float, default=DEFAULT_CENTER_NORTHING)
+    parser.add_argument("--center-label", default=DEFAULT_CENTER_LABEL)
+    parser.add_argument("--sample-size", type=float, default=SAMPLE_SIZE_METERS)
     args = parser.parse_args()
-    run_export(args.output_dir)
+    sample_name = re.sub(r"[^a-z0-9-]+", "-", args.sample_name.lower()).strip("-")
+    if not sample_name:
+        parser.error("--sample-name must contain at least one alphanumeric character.")
+    run_export(
+        args.output_dir,
+        args.center_east,
+        args.center_north,
+        args.center_label,
+        args.sample_size,
+        sample_name,
+    )
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
