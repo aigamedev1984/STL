@@ -232,6 +232,7 @@ def benchmark(data_dir:Path,output_dir:Path,tile_size:float=256.0)->dict[str,Any
         "root":{"boundingVolume":{"box":_bounds(records)},"geometricError":0,"refine":"ADD","children":children}}
     tileset_bytes=(json.dumps(tileset,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode()
     (output_dir/"tileset.json").write_bytes(tileset_bytes)
+    validate_tileset(output_dir,tileset)
     json_inputs=[(data_dir/assets["buildings"]["file"]).read_bytes(),(data_dir/assets["roads"]["file"]).read_bytes()]
     json_raw=sum(map(len,json_inputs)); json_gzip=sum(len(gzip.compress(data,compresslevel=9,mtime=0)) for data in json_inputs)
     semantic_gzip=len(gzip.compress(semantic_bytes,compresslevel=9,mtime=0))
