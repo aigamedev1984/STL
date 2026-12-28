@@ -5,7 +5,9 @@ from scripts.research.inspect_usgs_lidar_resources import (
     aoi_bbox_from_report,
     bbox_intersects,
     extract_geographic_bbox,
+    extract_metadata_details,
     extract_s3_prefix,
+    parse_download_links,
 )
 
 
@@ -27,6 +29,17 @@ class UsgsResourceInventoryTests(unittest.TestCase):
             extract_geographic_bbox(xml),
             {"west": -90.20, "east": -90.17, "north": 38.64, "south": 38.61},
         )
+
+    def test_extracts_metadata_field_names_and_horizontal_datum(self):
+        xml = b"<metadata><spref><horizdn>NAD83(2011)</horizdn></spref><eainfo><detailed><attr><attrlabl>Tile_ID</attrlabl></attr></detailed></eainfo></metadata>"
+        details = extract_metadata_details(xml)
+        self.assertEqual(details["spatialReferenceMetadata"]["horizdn"], "NAD83(2011)")
+        self.assertEqual(details["attributeLabels"], ["Tile_ID"])
+
+    def test_parses_laz_and_las_download_links(self):
+        text = "https://example.gov/data/tile-a.laz\nhttps://example.gov/data/tile-b.las\nhttps://example.gov/data/readme.txt"
+        links = parse_download_links(text)
+        self.assertEqual([item["name"] for item in links], ["tile-a.laz", "tile-b.las"])
 
     def test_rejects_incomplete_bbox(self):
         xml = b"<metadata><westbc>-90.2</westbc><eastbc>-90.1</eastbc></metadata>"
