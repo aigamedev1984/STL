@@ -8,6 +8,9 @@ from typing import Any
 
 GATEWAY_ARCH_PARENT_ID = "a185e8da-ec77-4bbb-bb7e-55b882691d51"
 MIN_OVERALL_PAIRS, MIN_SUBTYPE_PAIRS = 30, 10
+MAX_LOO_MAE_METERS = 3.0
+MAX_LOO_P90_METERS = 6.0
+MIN_WITHIN_5_METERS_PERCENT = 80.0
 
 def _number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -132,19 +135,33 @@ def build_floor_height_report(document: dict[str, Any], *,
     overall = _model(calibration) if len(calibration) >= minimum_overall_pairs else None
     subtype_models = {key: _model(values) for key, values in sorted(by_subtype.items())
                       if len(values) >= minimum_subtype_pairs}
-    candidates, unmodelled = [], 0
+    overall_validation = _leave_one_out(calibration)
+    subtype_validation = {key: _leave_one_out(values) for key, values in sorted(by_subtype.items())}
+    def passes_quality(validation: dict[str, Any] | None) -> bool:
+        return bool(validation is not None
+            and validation["meanAbsoluteErrorMeters"] <= MAX_LOO_MAE_METERS
+            and validation["p90AbsoluteErrorMeters"] <= MAX_LOO_P90_METERS
+            and validation["within5MetersPercent"] >= MIN_WITHIN_5_METERS_PERCENT)
+    overall_pass = passes_quality(overall_validation)
+    subtype_pass = {key: passes_quality(value) for key, value in subtype_validation.items()}
+    candidates, unmodelled, rejected_by_quality = [], 0, 0
     for item in floor_only:
         model = subtype_models.get(item["subtype"])
+        validation = subtype_validation.get(item["subtype"])
         level = "subtype"
         if model is None:
-            model, level = overall, "local_overall"
+            model, validation, level = overall, overall_validation, "local_overall"
         if model is None:
             unmodelled += 1
+            continue
+        if not passes_quality(validation):
+            rejected_by_quality += 1
             continue
         floors = item["numFloors"]
         candidates.append({**item, "estimatedHeightMeters": floors*model["medianMetersPerFloor"],
             "empiricalRangeMeters": [floors*model["p10MetersPerFloor"], floors*model["p90MetersPerFloor"]],
             "calibrationModel": level, "calibrationSampleCount": model["sampleCount"],
+            "calibrationLeaveOneOut": validation,
             "confidence": "low", "reviewState": "unreviewed", "productionEligible": False})
     return {
         "schemaVersion": 1, "generatedAt": datetime.now(timezone.utc).isoformat(),

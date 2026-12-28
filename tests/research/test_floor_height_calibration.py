@@ -74,6 +74,18 @@ class FloorHeightCalibrationTests(unittest.TestCase):
         self.assertEqual(candidate["calibrationModel"], "subtype")
         self.assertAlmostEqual(candidate["estimatedHeightMeters"], 25.0)
 
+    def test_poor_leave_one_out_fit_blocks_candidate_generation(self):
+        data = fixture(20)
+        records = data["aoiResults"]["building"]["featureAudit"]
+        for index in range(10):
+            records.append({"id": f"tall-floor-ratio-{index}", "heightMeters": 18,
+                "numFloors": 3, "subtype": "residential", "sources": sources()})
+        report = build_floor_height_report(data)
+        self.assertFalse(report["calibration"]["qualityGate"]["overallModelPass"])
+        self.assertFalse(report["calibration"]["qualityGate"]["subtypeModelPass"]["residential"])
+        self.assertEqual(report["calibration"]["candidateEstimates"], [])
+        self.assertEqual(report["coverage"]["floorOnlyRejectedByQualityGateCount"], 1)
+
     def test_requires_pinned_release(self):
         with self.assertRaises(ValueError):
             build_floor_height_report({"aoiResults": {}})

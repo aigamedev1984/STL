@@ -314,3 +314,12 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Report robust overall/subtype metres-per-floor models and leave-one-out internal consistency.
 - [x] Emit only low-confidence, unreviewed candidate estimates with empirical ranges; never mark them production-eligible.
 - **Limit:** calibration uses OSM-derived source attributes and is not independent validation. Actual pinned-snapshot results must be reviewed before considering this fallback. See research/FLOOR_COUNT_HEIGHT_CALIBRATION.md.
+
+
+### Floor-count calibration result — fallback rejected for current AOI (2026-12-28)
+- [x] Run the audit against the pinned Overture 2026-12-16.0 AOI.
+- [x] Measure 49 valid OSM-only height/floor pairs after strict exclusions.
+- [x] Quantify leave-one-out performance: MAE 7.021 m, p90 absolute error 14.615 m, only 48.98% within 5 m.
+- [x] Check subtype models; commercial, residential, and unspecified groups also fail conservative screening.
+- [x] Add a hard quality gate so poor models emit zero candidate heights.
+- **Decision:** do not use floor-count estimates to fill the downtown height gap. The 193 floor-only features remain unknown until supported by LiDAR/independent authoritative sources. See research/FLOOR_COUNT_HEIGHT_CALIBRATION.md.
