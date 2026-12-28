@@ -176,3 +176,12 @@ For each matched source pair it records intersection-over-union (IoU), signed an
 Pinned research spatial requirements now include `overturemaps==2.2.0`, `shapely==2.2.0`, and `pyproj==3.8.0`. None are browser-runtime dependencies.
 
 **Interpretation:** IoU/area/centroid/Hausdorff metrics measure agreement between the two source representations, not absolute geodetic accuracy. OSM is current while Overture is pinned to release `2026-12-16.0`; version differences must be retained in the report. Geometry repair is disclosed and original validity is counted. No survey control is used.
+
+
+#### Measured polygon geometry comparison result
+
+The live comparison completed on 2026-12-28 using Overpass snapshot `2026-12-28T03:30:06Z`, Overture release `2026-12-16.0`, and EPSG:6344 for area/distance metrics. It compared 433 parent-building and 66 building-part source pairs. All 499 pairs had IoU >=0.98. Parent-building IoU ranged from 0.997443 to 1.0 (median 1.0); the maximum absolute area difference was 0.047%, maximum centroid offset 0.13 m, and maximum Hausdorff distance 1.38 m. All 66 building parts matched exactly at reported precision. No matched OSM or Overture geometries were missing or invalid before repair.
+
+The largest parent difference is relation 2511955 (IoU 0.997443, area difference 0.047%, centroid offset 0.13 m, Hausdorff 1.38 m). The three parent source-version mismatches remain: Gateway Arch relation 12813920 (Overture v11/current OSM v12), way 108706999 (v31/v33), and way 625474290 (v3/v4). All three still have IoU >=0.999724. The raw OSM parent way 1349287640 and part way 481119267 are not represented in Overture source records and were not geometry-compared.
+
+**Critical interpretation:** Overture's source records identify the same OSM objects being compared. These high scores demonstrate geometry preservation between the OSM source objects and Overture's stored representation; they are not an independent survey or horizontal-accuracy test. The next independent validation must use LiDAR/ground evidence. The compact summary and artifact provenance are committed in `research/results/osm-overture-2026-12-16-geometry-comparison-summary.json`.
