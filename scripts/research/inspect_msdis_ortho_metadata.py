@@ -124,9 +124,7 @@ def summarize_accuracy_workbook(parsed_workbook: dict) -> dict:
         rows = sheet.get("records", [])
         checkpoint_rows = [
             row for row in rows
-            if isinstance(row.get("Column2"), str)
-            and (row["Column2"].startswith("CKP") or row["Column2"].startswith("2024_CKPT"))
-            and isinstance(row.get("Column7"), (int, float))
+            if isinstance(row.get("Column7"), (int, float))
             and isinstance(row.get("Column8"), (int, float))
         ]
         if not checkpoint_rows:
