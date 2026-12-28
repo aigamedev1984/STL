@@ -122,6 +122,52 @@ class OvertureOSMGeometryTests(unittest.TestCase):
         self.assertEqual(unmatched[0]["bestOvertureGeometryCandidates"][0]["overtureFeatureId"], "overture-feature")
         self.assertGreater(unmatched[0]["areaSquareMeters"], 0)
 
+    def test_unmatched_part_audit_checks_parent_building_containment(self):
+        from pyproj import Transformer
+        from shapely.geometry import Polygon
+        from scripts.research.compare_overture_osm_geometry import compare_feature_type
+
+        part_coordinates = [
+            (-90.185, 38.624),
+            (-90.184, 38.624),
+            (-90.184, 38.625),
+            (-90.185, 38.625),
+            (-90.185, 38.624),
+        ]
+        parent_coordinates = [
+            (-90.186, 38.623),
+            (-90.183, 38.623),
+            (-90.183, 38.626),
+            (-90.186, 38.626),
+            (-90.186, 38.623),
+        ]
+        element = {
+            "type": "way",
+            "id": 99,
+            "version": 4,
+            "tags": {"building:part": "yes", "name": "Unmatched tower"},
+            "geometry": [{"lon": lon, "lat": lat} for lon, lat in part_coordinates],
+        }
+        part_record = {
+            "id": "other-part",
+            "sources": [{"dataset": "OpenStreetMap", "record_id": "w100@2"}],
+            "geometry": Polygon(part_coordinates).wkb,
+        }
+        parent_record = {
+            "id": "parent-building",
+            "geometry": Polygon(parent_coordinates).wkb,
+        }
+        result = compare_feature_type(
+            [part_record],
+            [element],
+            "building_part",
+            Transformer.from_crs("EPSG:4326", "EPSG:6344", always_xy=True),
+            related_records=[parent_record],
+        )
+        candidates = result["unmatchedRawOsmObjectAudit"][0]["relatedOvertureParentCandidates"]
+        self.assertEqual(candidates[0]["overtureFeatureId"], "parent-building")
+        self.assertAlmostEqual(candidates[0]["rawOsmAreaCoveredPercent"], 100.0)
+
     def test_identical_source_polygons_have_perfect_iou(self):
         from shapely.geometry import Polygon
 
