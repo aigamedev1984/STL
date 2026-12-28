@@ -277,7 +277,15 @@ def identify_mosaic_catalog_items(point_name: str, point_coordinate: dict) -> di
     }
 
 
-def _write_world_file(image_path: Path, extent: dict, width: int, height: int) -> dict:
+def _epsg26915_wkt() -> str:
+    try:
+        from pyproj import CRS
+    except ImportError as error:
+        raise RuntimeError("pyproj is required to write the EPSG:26915 projection sidecar.") from error
+    return CRS.from_epsg(26915).to_wkt("WKT1_ESRI")
+
+
+def _write_world_file(image_path: Path, extent: dict, width: int, height: int, projection_wkt: str) -> dict:
     xmin = float(extent["xmin"])
     ymin = float(extent["ymin"])
     xmax = float(extent["xmax"])
@@ -294,12 +302,8 @@ def _write_world_file(image_path: Path, extent: dict, width: int, height: int) -
     ]
     world_file = image_path.with_suffix(".jgw")
     world_file.write_text("".join("{:.12f}\n".format(value) for value in values), encoding="ascii")
-    try:
-        from pyproj import CRS
-    except ImportError as error:
-        raise RuntimeError("pyproj is required to write the EPSG:26915 projection sidecar.") from error
     projection_file = image_path.with_suffix(".prj")
-    projection_file.write_text(CRS.from_epsg(26915).to_wkt("WKT1_ESRI") + "\n", encoding="utf-8")
+    projection_file.write_text(projection_wkt + "\n", encoding="utf-8")
     return {
         "worldFile": world_file.name,
         "projectionFile": projection_file.name,
@@ -382,7 +386,15 @@ def export_image_sample(bbox_result: dict, output_dir: Path) -> dict:
     }
     returned_width = int(export_metadata.get("width") or image_width)
     returned_height = int(export_metadata.get("height") or image_height)
-    georeferencing = _write_world_file(image_path, returned_extent, returned_width, returned_height)
+    returned_sr = returned_extent.get("spatialReference") or export_metadata.get("spatialReference") or {}
+    returned_wkid = returned_sr.get("latestWkid", returned_sr.get("wkid"))
+    if str(returned_wkid) not in ("26915", "102384"):
+        raise ValueError("ImageServer returned an unexpected export spatial reference: {}".format(returned_sr))
+    georeferencing = _write_world_file(
+        image_path, returned_extent, returned_width, returned_height, _epsg26915_wkt()
+    )
+    if georeferencing["pixelSizeMeters"]["x"] > 0.20 or georeferencing["pixelSizeMeters"]["y"] > 0.20:
+        raise ValueError("Returned JPEG georeferencing is coarser than the 0.20 m QA limit.")
     summary = {
         "imageService": IMAGE_SERVICE_URL,
         "serviceSpatialReference": service_sr,
