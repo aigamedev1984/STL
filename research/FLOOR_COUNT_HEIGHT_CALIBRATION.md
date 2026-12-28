@@ -29,3 +29,20 @@ The pinned Arch/downtown Overture snapshot has more parent floor-count attribute
     python3 -m unittest tests.research.test_floor_height_calibration -v
 
 The refresh workflow runs this audit only when the pinned Overture snapshot is explicitly refreshed.
+
+## Actual pinned AOI result (2026-12-28)
+
+The first run against Overture release 2026-12-16.0 found 49 valid OSM-only paired height/floor records after parent/part replacement, Arch exclusion, source-lineage filtering, and plausibility filters. The median ratio was 3.942 m/floor (p10 3.344, p90 4.800), but leave-one-out prediction performance was poor:
+
+- Overall MAE: 7.021 m.
+- Overall p90 absolute error: 14.615 m.
+- Within 5 m: 48.98%.
+- Within 3 m: 36.73%.
+
+Subtype leave-one-out results were also poor: commercial (n=12) MAE 8.33 m / p90 16.05 m; residential (n=10) MAE 8.62 m / p90 23.26 m; unspecified (n=22) MAE 5.96 m / p90 12.00 m.
+
+Therefore the floor-count fallback fails the screening gate and must generate zero height candidates for this AOI. The 193 floor-only features with otherwise usable floor counts remain unresolved; do not fill them with a generic 3.94 m/floor estimate. Prioritize LiDAR roof classification/ground validation and independently sourced authoritative heights instead.
+
+The screening gate is deliberately conservative: leave-one-out MAE at most 3 m, p90 absolute error at most 6 m, and at least 80% of predictions within 5 m. Passing this screen would still not make estimates production-eligible; independent evidence and per-feature review remain mandatory.
+
+Provenance for the first run: workflow run 52355147573, artifact 18073478931, input AOI JSON SHA-256 5e21fa60a426cbaf0f44e752ad93c11898bedeea899af4eb46a136c36615fa48. The initial pre-gate report SHA-256 was 5a26de284eb886ce6a00ce7f0308097574e1df3e9fe994b27ec7f0cb5bcbb4d8.
