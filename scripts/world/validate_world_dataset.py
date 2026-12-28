@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA_VERSION = "1.0.0"
-GEOMETRY_TYPES = {"Point": 1, "MultiPoint": 1, "LineString": 2, "MultiLineString": 2, "Polygon": 3, "MultiPolygon": 3}
+GEOMETRY_TYPES = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
 FEATURE_KINDS = {"building", "road", "terrain", "water", "vegetation", "landmark"}
 HEIGHT_METHODS = {"lidar_measured", "authoritative_source", "osm_overture_tag", "floor_count_estimate", "contextual_estimate", "unknown"}
 HEIGHT_CONFIDENCE = {"surveyed", "high", "medium", "low", "unknown"}
