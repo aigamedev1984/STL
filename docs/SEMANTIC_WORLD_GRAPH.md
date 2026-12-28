@@ -34,7 +34,11 @@ The deterministic `scripts/world/analyze_road_connector_topology.py` refresh ste
 - Connector positions: 2,986 at road start, 4,308 interior, and 2,986 at road end.
 - Connected components formed by shared connector IDs: 14 total; largest component 2,970 road features, next component 4, and 12 singleton road features.
 
-This is a useful integrity/coverage diagnostic. It does not establish navigable routes, physical intersections, legal access, one-way direction, turn permissions, pedestrian connectivity, or grade-separated crossing behavior. Those require additional source semantics and validation. Building/block membership, entrances, pedestrian access, block adjacency, and physical intersection classification remain unpopulated until independent evidence is available.
+This is a useful integrity/coverage diagnostic. It does not establish navigable routes, physical intersections, legal access, one-way direction, turn permissions, pedestrian connectivity, or grade-separated crossing behavior.
+
+### Derived connector point layer
+
+A separate `STLPreviewConnectorLayer` stores one 2D local point per persistent connector ID. The point is derived by interpolating the connector's normalized `at` fraction along the source road's projected LineString. For connectors referenced by multiple roads, the builder compares every derived position and accepts the mean only when the maximum pairwise spread is at most 0.05 m; otherwise it quarantines the connector and exposes no point geometry. In the pinned downtown snapshot, all 5,182 connector points pass, none are quarantined, and the maximum shared-reference spread is 0.0012776 m. The points remain derived from the same road geometry, not independent survey checkpoints, and contain no elevation. They are packaged separately from the semantic graph and lazy-loaded only when navigation/gameplay asks for them. Those require additional source semantics and validation. Building/block membership, entrances, pedestrian access, block adjacency, and physical intersection classification remain unpopulated until independent evidence is available.
 
 ## Runtime/save policy
 
