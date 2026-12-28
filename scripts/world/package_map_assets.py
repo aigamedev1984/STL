@@ -10,7 +10,7 @@ except ModuleNotFoundError:
     from semantic_identity import validate_identity_registry
 
 LIMIT = 75 * 1024 * 1024
-PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview|world-identities)\.[0-9a-f]{16}\.(json|bin\.gz)$")]
+PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview|world-identities)\.[0-9a-f]{16}\.(json|json\.gz|bin\.gz)$")]
 
 class PackageError(ValueError): pass
 
@@ -26,12 +26,12 @@ def write_asset(root, stem, suffix, payload, schema):
     name=f"{stem}.{sha(payload)[:16]}.{suffix}"
     (root/name).write_bytes(payload)
     return {"file":name,"sha256":sha(payload),"bytes":len(payload),"schema_version":str(schema),
-            "media_type":"application/gzip" if suffix=="bin.gz" else "application/json"}
+            "media_type":"application/gzip" if suffix.endswith(".gz") else "application/json"}
 
 def package(build_dir, output_dir, release):
     bp=build_dir/"buildings-preview.json"; rp=build_dir/"roads-preview.json"
     tp=build_dir/"terrain-preview.json"; dp=build_dir/"terrain-preview.bin.gz"; ip=build_dir/"world-identities.json"
-    bb=bp.read_bytes(); rb=rp.read_bytes(); db=dp.read_bytes(); ib=ip.read_bytes()
+    bb=bp.read_bytes(); rb=rp.read_bytes(); db=dp.read_bytes(); ib=ip.read_bytes(); identity_gzip=gzip.compress(ib,compresslevel=9,mtime=0)
     buildings=load(bp); roads=load(rp); terrain=load(tp); identities=load(ip)
     validate_identity_registry(identities)
     if identities.get("release_id")!=release: raise PackageError("identity registry release does not match map source release")
@@ -56,7 +56,7 @@ def package(build_dir, output_dir, release):
     for old in output_dir.iterdir():
         if old.is_file() and (any(p.fullmatch(old.name) for p in PATTERNS)
                               or old.name in {"buildings-preview.json", "roads-preview.json",
-                                              "terrain-preview.json", "terrain-preview.bin.gz"}):
+                                              "terrain-preview.json", "terrain-preview.bin.gz", "world-identities.json"}):
             old.unlink()
     data_name=f"terrain-preview.{sha(db)[:16]}.bin.gz"
     terrain["data_file"]=data_name
@@ -66,9 +66,8 @@ def package(build_dir, output_dir, release):
       "roads":write_asset(output_dir,"roads-preview","json",rb,roads.get("schema_version","unknown")),
       "terrain_header":write_asset(output_dir,"terrain-preview","json",tb,terrain.get("schema_version","unknown")),
       "terrain_data":write_asset(output_dir,"terrain-preview","bin.gz",db,terrain.get("schema_version","unknown")),
-      "identities":write_asset(output_dir,"world-identities","json",ib,identities.get("schema_version","unknown")),
+      "identities":{**write_asset(output_dir,"world-identities","json.gz",identity_gzip,identities.get("schema_version","unknown")),"compression":"gzip","uncompressed_bytes":len(ib),"uncompressed_sha256":sha(ib)},
     }
-    (output_dir/"world-identities.json").write_bytes(ib)
     total=sum(x["bytes"] for x in assets.values())
     if total>100*1024*1024: raise PackageError("Combined map assets exceed the 100 MiB repository gate; tile the data before publishing")
     bs,rs=buildings["source"],roads["source"]

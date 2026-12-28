@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create persistent STL gameplay identities for the local downtown preview layers."""
 from __future__ import annotations
-import argparse,json
+import argparse,gzip,json
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -49,7 +49,11 @@ def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None
     if buildings.get("source",{}).get("release")!=release_id or roads.get("source",{}).get("release")!=release_id:
         raise ValueError("building and road layers must match the requested pinned Overture release")
     features,stats=normalized_features(buildings,roads)
-    previous=json.loads(previous_path.read_text(encoding="utf-8")) if previous_path and previous_path.exists() else None
+    if previous_path and previous_path.exists():
+        previous_bytes=previous_path.read_bytes()
+        if previous_path.name.endswith(".gz"): previous_bytes=gzip.decompress(previous_bytes)
+        previous=json.loads(previous_bytes)
+    else: previous=None
     registry=build_identity_registry(features,release_id=release_id,previous_registry=previous)
     registry["build_summary"]=stats
     registry["source_reconciliation"]={"canonical_identity_source":"Overture feature ID scoped by entity type and dataset","upstream_aliases":"retained only when globally unique within the current building+road package","ambiguous_aliases":"omitted and counted; never assigned arbitrarily","osm_record_version":"stripped from upstream alias because OSM primitive identity is stable across edit versions"}
@@ -57,7 +61,7 @@ def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None
     output.write_text(json.dumps(registry,indent=2,sort_keys=True,ensure_ascii=False)+"\n",encoding="utf-8")
     return registry
 def main()->int:
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument("--build-dir",default="artifacts/map-build"); p.add_argument("--previous",type=Path,default=Path("public/data/world-identities.json")); p.add_argument("--output",default="artifacts/map-build/world-identities.json"); p.add_argument("--release-id",required=True); a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument("--build-dir",default="artifacts/map-build"); p.add_argument("--previous",type=Path); p.add_argument("--output",default="artifacts/map-build/world-identities.json"); p.add_argument("--release-id",required=True); a=p.parse_args()
     registry=build(Path(a.build_dir),Path(a.output),a.release_id,a.previous)
     print(json.dumps({"identity_count":len(registry["entries"]),**registry.get("build_summary",{})},indent=2)); return 0
 if __name__=="__main__": raise SystemExit(main())

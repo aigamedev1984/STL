@@ -61,6 +61,8 @@ class LocalMapPackageTests(unittest.TestCase):
             self.assertEqual(result["terrain_nodata_pixels"], 1)
             self.assertEqual(result["persistent_identities"], 2)
             self.assertEqual(result["identity_feature_bindings"], 2)
+            self.assertEqual(manifest["assets"]["identities"]["compression"], "gzip")
+            self.assertTrue(manifest["assets"]["identities"]["uncompressed_sha256"])
             self.assertEqual(set(manifest["assets"]), {"buildings", "roads", "terrain_header", "terrain_data", "identities"})
             self.assertTrue(all(len(item["sha256"]) == 64 for item in manifest["assets"].values()))
 

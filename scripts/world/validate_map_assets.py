@@ -25,7 +25,7 @@ def validate(root):
         except OSError as e: raise ValidationError(f"Missing {key} asset: {e}") from e
         if len(data)!=item.get("bytes") or sha(data)!=item.get("sha256"): raise ValidationError(f"{key} checksum/size mismatch")
         payload[key]=data
-    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"]); identities=json.loads(payload["identities"]) if "identities" in payload else None
+    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"]); identities_bytes=gzip.decompress(payload["identities"]) if "identities" in payload and assets["identities"].get("compression")=="gzip" else payload.get("identities"); identities=json.loads(identities_bytes) if identities_bytes is not None else None
     except json.JSONDecodeError as e: raise ValidationError(f"Invalid layer JSON: {e}") from e
     for layer,kind in ((b,"STLPreviewBuildingLayer"),(r,"STLPreviewRoadLayer")):
         if layer.get("type")!=kind or not layer.get("features") or layer.get("feature_count")!=len(layer["features"]):
@@ -43,8 +43,9 @@ def validate(root):
         expected_bindings={("building:"+f["id"]) for f in b["features"]} | {("road:"+f["id"]) for f in r["features"]}
         actual_bindings={item.get("feature_id") for item in identities.get("feature_bindings",[])}
         if actual_bindings!=expected_bindings: raise ValidationError("Identity bindings do not exactly cover current building and road features")
-        stable_registry=root/"world-identities.json"
-        if not stable_registry.is_file() or stable_registry.read_bytes()!=payload["identities"]: raise ValidationError("Stable previous identity registry does not match packaged registry")
+        if assets["identities"].get("compression")=="gzip":
+            if len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256"): raise ValidationError("Identity registry decompressed size/checksum mismatch")
+        elif (root/"world-identities.json").is_file() and (root/"world-identities.json").read_bytes()!=payload["identities"]: raise ValidationError("Legacy stable identity registry does not match packaged registry")
     compressed=payload["terrain_data"]
     if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
     try: raw=gzip.decompress(compressed)
