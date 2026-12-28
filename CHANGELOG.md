@@ -28,3 +28,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Extended the USGS metadata inventory to extract project-specific access/use constraints, distribution liability, citation and metadata-standard fields from FGDC XML.
+
+
+- Verified USGS 3DEP program-level public-domain/no-use-restrictions terms and recorded the project's FGDC “Unknown” access/use fields. Excluded the restricted St. Louis County grid and boundary metadata with unresolved placeholder terms.
