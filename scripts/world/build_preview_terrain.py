@@ -54,7 +54,7 @@ def projected_aoi_bounds(aoi_path=AOI_PATH):
 def export_dem(bounds,width=DEFAULT_WIDTH,height=DEFAULT_HEIGHT,timeout=180):
     params={"bbox":",".join(f"{bounds[k]:.3f}" for k in ("xmin","ymin","xmax","ymax")),
         "bboxSR":str(TARGET_EPSG),"imageSR":str(TARGET_EPSG),"size":f"{width},{height}",
-        "format":"tiff","pixelType":"F32","interpolation":"RSP_BilinearInterpolation","f":"image"}
+        "format":"tiff","pixelType":"F32","interpolation":"RSP_BilinearInterpolation","adjustAspectRatio":"false","f":"image"}
     url=SERVICE_URL+"/exportImage?"+urlencode(params)
     request=Request(url,headers={"User-Agent":USER_AGENT,"Accept":"image/tiff,application/octet-stream"})
     with urlopen(request,timeout=timeout) as response:
@@ -87,7 +87,11 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
         with memory.open() as dataset:
             if dataset.count!=1 or dataset.width!=width or dataset.height!=height:
                 raise TerrainPreviewError("DEM TIFF dimensions or band count do not match the request")
-            if dataset.crs is None or dataset.crs.to_epsg()!=TARGET_EPSG:
+            if dataset.crs is None:
+                raise TerrainPreviewError("DEM TIFF is missing its coordinate reference system")
+            from pyproj import CRS
+            actual_epsg=CRS.from_wkt(dataset.crs.to_wkt()).to_epsg()
+            if actual_epsg!=TARGET_EPSG:
                 raise TerrainPreviewError("DEM TIFF CRS must resolve to EPSG:6344; received "+str(dataset.crs))
             transform=dataset.transform
             if transform.a<=0 or transform.e>=0 or abs(transform.b)>1e-9 or abs(transform.d)>1e-9:
