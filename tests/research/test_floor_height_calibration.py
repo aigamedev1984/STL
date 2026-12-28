@@ -90,7 +90,7 @@ class FloorHeightCalibrationTests(unittest.TestCase):
         data = fixture(100)
         records = data["aoiResults"]["building"]["featureAudit"]
         for index in range(10):
-            records.append({"id": f"office-pair-{index}", "heightMeters": 18,
+            records.append({"id": f"office-pair-{index}", "heightMeters": 9 if index < 5 else 24,
                 "numFloors": 3, "subtype": "office", "sources": sources()})
         records.append({"id": "office-floor-only", "heightMeters": None,
             "numFloors": 5, "subtype": "office", "sources": sources()})
