@@ -7,7 +7,8 @@
     "artifactId": 18073478931,
     "sourceCommit": "4da21c3d027eec8cb4578e91e190bac4d360128c",
     "inputFile": "overture-buildings-aoi.json",
-    "inputSha256": "5e21fa60a426cbaf0f44e752ad93c11898bedeea899af4eb46a136c36615fa48"
+    "artifactInputSha256": "5e21fa60a426cbaf0f44e752ad93c11898bedeea899af4eb46a136c36615fa48",
+    "featureDataSha256": "4786bc77751ccb87f0569aa1a18d0537ec053816d422ca8885129a81e72b9793"
   },
   "rawParentCoverage": {
     "parentCount": 437,
@@ -108,6 +109,7 @@
     "The initial report artifact was generated before the hard quality gate was added; its provisional candidates were never accepted.",
     "The quality-gate result is calculated from the same pinned AOI input and the committed leave-one-out implementation.",
     "OSM/Overture lineage is not independent validation; height semantics and vertical reference points are not fully verified.",
-    "All 193 floor-only features remain unknown. No floor-count estimate is inserted into production geometry."
+    "All 193 floor-only features remain unknown. No floor-count estimate is inserted into production geometry.",
+    "The stable feature-data hash canonicalizes the pinned release and featureAudit records sorted by feature ID; it intentionally excludes the generatedAt timestamp so identical source records remain verifiable across refresh runs."
   ]
 }

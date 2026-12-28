@@ -9,7 +9,7 @@ SUMMARY = json.loads((ROOT / "research/results/floor-height-calibration-summary.
 class FloorHeightCalibrationSummaryTests(unittest.TestCase):
     def test_summary_is_provenance_backed_and_rejects_floor_count_fallback(self):
         self.assertEqual(SUMMARY["source"]["release"], "2026-12-16.0")
-        self.assertRegex(SUMMARY["source"]["inputSha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(SUMMARY["source"]["featureDataSha256"], r"^[0-9a-f]{64}$")
         self.assertEqual(SUMMARY["coverage"]["pairedCalibrationCount"], 49)
         self.assertEqual(SUMMARY["coverage"]["floorOnlyCandidatePoolCount"], 193)
         self.assertFalse(SUMMARY["qualityGate"]["candidateGenerationEnabled"])

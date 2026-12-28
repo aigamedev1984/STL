@@ -272,7 +272,7 @@ jobs:
           actual = json.loads(Path("artifacts/floor-height-calibration.json").read_text())
           expected = json.loads(Path("research/results/floor-height-calibration-summary.json").read_text())
           assert actual["release"] == expected["source"]["release"]
-          assert actual["sourceInputSha256"] == expected["source"]["inputSha256"]
+          assert actual["sourceFeatureDataSha256"] == expected["source"]["featureDataSha256"]
           assert actual["coverage"]["pairedCalibrationCount"] == expected["coverage"]["pairedCalibrationCount"]
           assert actual["coverage"]["floorOnlyCandidatePoolCount"] == expected["coverage"]["floorOnlyCandidatePoolCount"]
           assert actual["coverage"]["floorOnlyRejectedByQualityGateCount"] == expected["qualityGate"]["floorOnlyRejectedByQualityGateCount"]

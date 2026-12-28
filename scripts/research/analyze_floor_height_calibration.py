@@ -24,6 +24,16 @@ def _percentile(values: list[float], fraction: float) -> float:
     lower, upper = math.floor(position), math.ceil(position)
     return ordered[lower] if lower == upper else ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
 
+def _feature_data_sha256(document: dict[str, Any]) -> str:
+    results = document.get("aoiResults") or {}
+    normalized = {}
+    for feature_type in ("building", "building_part"):
+        records = (results.get(feature_type) or {}).get("featureAudit") or []
+        normalized[feature_type] = sorted(records, key=lambda item: str(item.get("id", "")))
+    payload = json.dumps({"release": document.get("release"), "features": normalized},
+                         sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
 def _osm_only(record: dict[str, Any]) -> bool:
     datasets = {str(item.get("dataset")) for item in (record.get("sources") or [])
                 if isinstance(item, dict) and item.get("dataset")}
@@ -208,6 +218,7 @@ def main() -> int:
     input_bytes = Path(args.input).read_bytes()
     report = build_floor_height_report(json.loads(input_bytes.decode("utf-8")))
     report["sourceInputSha256"] = hashlib.sha256(input_bytes).hexdigest()
+    report["sourceFeatureDataSha256"] = _feature_data_sha256(json.loads(input_bytes.decode("utf-8")))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
