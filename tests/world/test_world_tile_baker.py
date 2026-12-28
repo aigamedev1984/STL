@@ -4,10 +4,19 @@ from pathlib import Path
 try:
     from scripts.world.bake_world_tiles import bake_world_dataset, geometry_anchor
     from scripts.world.validate_tile_manifest import validate_manifest
+    from scripts.world.validate_bake_manifest import validate_bake_manifest
     BAKE_DEPENDENCIES_AVAILABLE = True
 except ImportError:
     BAKE_DEPENDENCIES_AVAILABLE = False
 
+
+def source_snapshots():
+    return [{"source_id":"fixture-source","release":"fixture-1","license":"CC0-1.0","sha256":"a"*64}]
+
+def coordinate_operations():
+    return [{"source_crs":"EPSG:6344","target_crs":"EPSG:6344","operation":"Identity transform EPSG:6344",
+             "operation_accuracy_m":0.0,"pyproj_version":"3.8.0","proj_version":"9.5.1",
+             "vertical_operation":"none; source and origin vertical CRS match"}]
 
 def sample_dataset():
     origin={"status":"resolved","anchor":"Gateway Arch ground-level midpoint",
@@ -37,19 +46,23 @@ class WorldTileBakerTests(unittest.TestCase):
     def test_bake_is_deterministic_and_manifest_validates(self):
         data=sample_dataset()
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
-            a=bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(first))
-            b=bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(second))
+            a=bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(first),source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
+            b=bake_world_dataset(data,snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(second),source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
             self.assertEqual(a,b)
-            for relative in ["tile-manifest.json","bake-report.json","tiles/2902_16703.json","tiles/2903_16703.json","tiles/2902_16718.json"]:
+            for relative in ["tile-manifest.json","bake-manifest.json","bake-report.json","tiles/2902_16703.json","tiles/2903_16703.json","tiles/2902_16718.json"]:
                 pa,pb=Path(first)/relative,Path(second)/relative
                 if pa.exists() or pb.exists():
                     self.assertEqual(pa.read_bytes(),pb.read_bytes())
             manifest=json.loads((Path(first)/"tile-manifest.json").read_text())
             self.assertEqual(validate_manifest(manifest,payload_root=Path(first))["feature_count"],3)
+            bake=json.loads((Path(first)/"bake-manifest.json").read_text())
+            result=validate_bake_manifest(bake,output_root=Path(first))
+            self.assertEqual(result["output_count"],len(manifest["tiles"])+1)
+            self.assertEqual(a["build_id"],b["build_id"])
 
     def test_all_features_have_one_owner_even_when_geometry_crosses_tile_edge(self):
         with tempfile.TemporaryDirectory() as directory:
-            bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(directory))
+            bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,output_dir=Path(directory),source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
             manifest=json.loads((Path(directory)/"tile-manifest.json").read_text())
             self.assertEqual(sum(len(tile["owned_feature_ids"]) for tile in manifest["tiles"]),3)
             road=next(f for f in manifest["feature_catalog"] if f["id"]=="road:1")
