@@ -42,7 +42,7 @@ def build_overpass_query(bbox: tuple[float, float, float, float]) -> str:
         '  way["building:part"](' + bounds + ");\n"
         '  relation["building:part"](' + bounds + ");\n"
         ");\n"
-        "out meta tags;"
+        "out meta;"
     )
 
 
@@ -175,6 +175,7 @@ def summarize_comparison(
             "sourceVersionMatches": version_matches,
             "sourceVersionMismatches": version_mismatches,
             "sourceVersionUnknown": version_unknown,
+            "rawOsmObjectCoveragePercent": round(100 * len(matched_keys) / len(raw_keys), 3) if raw_keys else None,
         }
 
     parent = source_inventory(building_records, raw_parent)
@@ -193,20 +194,8 @@ def summarize_comparison(
             "buildingSourceMatchPercent": round(
                 100 * parent["uniqueObjectsMatchedInRawOsm"] / parent["uniqueOpenStreetMapObjectCount"], 3
             ) if parent["uniqueOpenStreetMapObjectCount"] else None,
-            "rawOsmBuildingCoveragePercent": round(
-                100 * len(raw_parent & {
-                    item["objectKey"]
-                    for record in building_records
-                    for source in (record.get("sources") or [])
-                    if source.get("dataset") == "OpenStreetMap"
-                    for parsed in [parse_osm_record_id(source.get("record_id"))]
-                    if parsed and parsed[0] in ("w", "r")
-                    for item in [{
-                        "objectKey": _object_key("way" if parsed[0] == "w" else "relation", parsed[1])
-                    }]
-                }) / len(raw_parent), 3
-            ) if raw_parent else None,
-            "warning": "Object-ID coverage is not geometry accuracy. Version mismatches can be expected because Over­ture is a pinned historical release while Overpass reflects current OSM state.",
+            "rawOsmBuildingCoveragePercent": parent["rawOsmObjectCoveragePercent"],
+            "warning": "Object-ID coverage is not geometry accuracy. Version mismatches can be expected because Overture is a pinned historical release while Overpass reflects current OSM state.",
         },
     }
 
