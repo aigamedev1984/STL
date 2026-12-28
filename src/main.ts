@@ -17,6 +17,7 @@ import {
 import { createGatewayArchGeometry } from "./world/gatewayArchGeometry";
 import { worldLightingAt } from "./world/WorldClock";
 import { createBuildingPreview, type PreviewBuildingLayer } from "./world/buildingPreview";
+import { createRoadPreview, type PreviewRoadLayer } from "./world/roadPreview";
 
 const root = document.querySelector<HTMLElement>("#scene-root");
 const positionReadout = document.querySelector<HTMLElement>("#position-readout");
@@ -79,20 +80,40 @@ const arch = new Mesh(createGatewayArchGeometry(), archMaterial);
 arch.name = "gateway-arch-design-reference";
 world.add(arch);
 
+const previewStatus = { buildings: "loading", roads: "loading" };
+const refreshPreviewStatus = (): void => {
+  dataStatus.textContent = \`Buildings: \${previewStatus.buildings} · Roads: \${previewStatus.roads}\`;
+};
+
 const loadBuildingPreview = async (): Promise<void> => {
-  dataStatus.textContent = "Loading pinned downtown building data…";
   const response = await fetch("./data/buildings-preview.json", { cache: "no-cache" });
-  if (!response.ok) throw new Error(`Building preview request failed: HTTP ${response.status}`);
+  if (!response.ok) throw new Error(\`Building preview request failed: HTTP \${response.status}\`);
   const layer = await response.json() as PreviewBuildingLayer;
   const result = createBuildingPreview(layer, -8.5);
   world.add(result.group);
-  dataStatus.textContent = layer.feature_count > 0
-    ? `${result.footprintCount} footprints · ${result.extrudedBuildingCount} tagged heights`
-    : "Building source preview is not yet available";
+  previewStatus.buildings = \`\${result.footprintCount} footprints / \${result.extrudedBuildingCount} tagged heights\`;
+  refreshPreviewStatus();
 };
+
+const loadRoadPreview = async (): Promise<void> => {
+  const response = await fetch("./data/roads-preview.json", { cache: "no-cache" });
+  if (!response.ok) throw new Error(\`Road preview request failed: HTTP \${response.status}\`);
+  const layer = await response.json() as PreviewRoadLayer;
+  const result = createRoadPreview(layer, -8.5);
+  world.add(result.group);
+  previewStatus.roads = \`\${result.roadCount} centerlines\`;
+  refreshPreviewStatus();
+};
+
 void loadBuildingPreview().catch((error: unknown) => {
-  dataStatus.textContent = "Downtown building data unavailable";
+  previewStatus.buildings = "unavailable";
+  refreshPreviewStatus();
   console.error("Unable to load downtown building preview.", error);
+});
+void loadRoadPreview().catch((error: unknown) => {
+  previewStatus.roads = "unavailable";
+  refreshPreviewStatus();
+  console.error("Unable to load downtown road preview.", error);
 });
 
 const keyState = new Set<string>();

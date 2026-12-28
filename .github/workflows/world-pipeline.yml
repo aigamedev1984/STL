@@ -5,7 +5,10 @@ on:
     branches: [main]
     paths:
       - "scripts/world/**"
+      - "scripts/research/inspect_overture_roads.py"
+      - "scripts/research/export_overture_roads_geojson.py"
       - "tests/world/**"
+      - "tests/research/test_overture_roads.py"
       - "requirements-research-projection.txt"
       - ".github/workflows/world-pipeline.yml"
   pull_request:
