@@ -8,9 +8,9 @@
         "name": "Gateway Arch and adjacent downtown provisional preflight AOI",
         "status": "provisional",
         "purpose": "Query USGS 3DEP lidar work-unit coverage and CRS metadata only; not an approved final bake boundary.",
-        "center_reference": "Approximate Gateway Arch ground-level midpoint",
-        "center_lon": -90.1848,
-        "center_lat": 38.6247
+        "center_reference": "Approximate Arch site coordinate from Library of Congress Historic American Buildings Survey record; not the surveyed leg-midpoint origin",
+        "center_lon": -90.184914,
+        "center_lat": 38.624523
       },
       "geometry": {
         "type": "Polygon",
