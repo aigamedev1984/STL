@@ -12,7 +12,7 @@
 - Stack direction: TypeScript + Vite + Three.js + WebGL 2; Python geospatial data pipeline; glTF/GLB for suitable 3D assets.
 - World scale: 1 unit = 1 metre.
 - Origin: ground-level midpoint between the Gateway Arch legs.
-- Horizontal CRS remains unresolved: EPSG:6344 (NAD83(2011) / UTM zone 15N) is the survey-report candidate, while the 2017 lidar ImageServer exposes WKID 26915. The service description itself says NAD83(2011). USGS says original LAS/DEM headers and per-work-unit WESM fields identify the CRS; inspect those before approval. Preserve vertical datum/geoid model per dataset.
+- USGS WESM reports EPSG:6344 (NAD83(2011) / UTM zone 15N) for the 2017 St. Louis work unit intersecting the provisional AOI; the ImageServer still exposes WKID 26915. Treat EPSG:6344 as the provisional source CRS, pending original LAS/DEM header and independent control-point validation. WESM reports EPSG:5703/NAVD88 with GEOID12B.
 - Art direction: clean stylized realism.
 - Production hosting: GitHub Pages. Pull-request preview hosting: Cloudflare Pages, subject to confirming free-tier limits and deployment behavior.
 - Data priorities: OpenStreetMap primary for suitable vectors; Overture Maps secondary; USGS 3DEP terrain/elevation/lidar; Saint Louis City and County open data as supplements.
@@ -37,8 +37,9 @@
 - **Validation note:** documentation-only stage; application build/runtime tests were not applicable. GitHub had no check-runs configured for the PR commit.
 
 ## Stage 1 — Downtown Feasibility Laboratory
-- [ ] Resolve 2017 lidar horizontal CRS discrepancy from original LAS/DEM headers and independent control/check points.
-- [ ] Confirm exact 2017 lidar point-cloud coverage and availability over the proposed Arch/downtown AOI.
+- [x] Query project-specific WESM record for the 2017 work unit: horizontal EPSG:6344, vertical EPSG:5703, GEOID12B, QL2, 1 m DEM GSD.
+- [ ] Verify EPSG:6344 and vertical/geoid metadata in original LAS/DEM headers and independent control/check points.
+- [ ] Confirm individual 2017 LAZ tile coverage and availability over the proposed Arch/downtown AOI using tile-level metadata and file inventory.
 - [x] Perform preliminary source-terms review: USGS 3DEP public-domain terms, Overture Buildings ODbL, and City Assessor redistribution restriction identified.
 - [ ] Obtain written permission or exclude City Assessor data and derivatives from public runtime outputs.
 - [ ] Inspect OSM/Overture schemas, feature provenance, and height completeness for the same AOI.
@@ -48,10 +49,10 @@
 
 - Stage 1 source-validation audit PR #2 merged by assistant using squash merge (commit 92e2f159320986b98a1870fce4227c27a615825a).
 
-- [x] Implement a standard-library USGS 3DEP work-unit preflight query and unit tests on branch stage-1/usgs-lidar-preflight; execution remains unverified until GitHub Actions runs.
+- [x] Implement and run the standard-library USGS 3DEP work-unit preflight query; GitHub Actions verified 7 unit tests and uploaded the live WESM report.
 
 ## Stage 1 research findings
-- The 2017 lidar ImageServer description states NAD83(2011)/UTM 15N and NAVD88/GEOID12B, but the REST spatial reference is WKID 26915. USGS documentation identifies original LAS/DEM headers and per-work-unit WESM fields as the correct resolution path.
+- The 2017 WESM work unit reports EPSG:6344, EPSG:5703, and GEOID12B. The ImageServer still exposes WKID 26915; original LAS/DEM headers and independent control points must confirm the delivered coordinates.
 - The WIFIRE catalog's project-named GeoJSON resource contains only one tile footprint west of downtown; it is not a complete projectwide tile index and cannot prove downtown absence or availability.
 - The City Assessor Buildings layer has useful polygon and height/roof fields, but its published schema lacks units/accuracy and the Mapping Division terms prohibit redistribution without written permission. It is not approved for public game data unless permission is secured.
 - Overture offers height/building-part data in metres where present, but the theme mixes community and ML-derived sources and is ODbL. Per-feature provenance and completeness must be inspected.
@@ -65,18 +66,20 @@
 | Product plan and scope | Promoter-approved | Approved project plan |
 | Runtime/build | Not implemented | No application code |
 | City geography/data | Not implemented | No baked data |
-| Horizontal CRS | Unresolved | Service description, REST WKID, WESM/header path identified |
+| Horizontal CRS | Provisional EPSG:6344 supported by WESM | Work unit 70931 reports horiz_crs 6344; LAS/DEM headers and controls pending |
 | City Assessor redistribution | Blocked pending permission | Published Mapping Division terms |
 | Performance targets | Unverified goals | Must be measured on representative hardware |
 | Visual quality | Unverified | No rendered scene exists |
 
 ## Stage 1 tooling
-- A provisional Arch/downtown GeoJSON AOI and a no-dependency Python query tool now target USGS 3DEP Lidar Point Cloud index layer 8. The tool captures intersecting work-unit footprints, project IDs, horizontal/vertical CRS, geoid, and source links. It is not yet executed/verified; it does not download raw lidar or bake game data.
+- The USGS preflight workflow is automated-verified: 7 unit tests passed, the live WESM query returned 3 intersecting index records including the 2017 St. Louis project work unit, and the JSON artifact uploaded successfully.
+- The metadata-resource inventory tool successfully listed the USGS metadata prefix and inspected XML records. A repeated point-cloud directory request received HTTP 429; the tool now uses the observed MO_StLouis_2017.vpc path as a fallback and parses its STAC tile footprints/LAZ links. The VPC/LAZ availability step awaits the next main-branch run; it does not download LAZ/LAS data or bake game assets.
 
 ## Current blockers / risks
-- The 2017 St. Louis QL2 lidar is promising, but its horizontal CRS conflict must be resolved before transforming or baking data.
-- Project-specific WESM rows and exact downtown 2017 LAS/LAZ tile coverage still need to be retrieved.
+- WESM and sampled per-tile VPC WKT support EPSG:6344 + EPSG:5703/GEOID12B for the 2017 St. Louis QL2 source, but original LAS/DEM headers and independent control points must confirm it before transforming or baking data.
+- Exact downtown 2017 LAZ tile coverage still needs VPC polygon intersection, direct asset availability checks, and original LAS header validation.
 - Original LAS/DEM CRS and vertical headers plus project checkpoints must be checked before transformation or baking.
+- The 2012 legacy WESM record reports vertical Unknown/GEOID09, conflicting with the OpenTopography Geoid03 catalog; do not use this fallback until resolved.
 - City Assessor geometry/height data cannot be redistributed without written permission or a clearly applicable license.
 - OSM/Overture and municipal source schemas, coverage, and licenses require AOI-specific review.
 - Tile format and dimensions remain experimental decisions.
@@ -84,4 +87,4 @@
 - No real-GPU benchmark environment has been established.
 
 ## Next action
-Continue Stage 1 source validation. Retrieve the project-specific WESM entries and downtown source files, resolve CRS/vertical metadata, and complete license/coverage checks. Do not begin city-data baking or runtime implementation until these gates are satisfied.
+Continue Stage 1 source validation. Inspect the linked metadata XML and point-cloud directory inventory, identify LAZ files covering the AOI, and verify original LAS/DEM headers and project checkpoint accuracy. Do not begin city-data baking or runtime implementation until these gates are satisfied.

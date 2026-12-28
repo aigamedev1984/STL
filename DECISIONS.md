@@ -36,12 +36,12 @@ This register separates promoter-approved product decisions from technical hypot
 ## Technical decisions still open
 
 ### T-001 — Horizontal CRS
-**Leading candidate:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, because the 2017 St. Louis lidar survey report and ImageServer descriptive text specify NAD83(2011).  
-**Critical unresolved conflict:** the same MSDIS ImageServer REST properties expose WKID/EPSG:26915 (NAD83 / UTM zone 15N). These datum realizations must not be silently treated as identical. USGS says the EPSG code is encoded in original LAS/LAZ and source DEM headers and exposes per-work-unit CRS/geoid fields in WESM. Retrieve the exact downtown work-unit metadata, inspect source headers, and compare independent control/check points before locking the project CRS. See RESEARCH_AUDIT.md.  
-**Validation required:** source CRS coverage, transformation accuracy, coordinate bounds, and consistent conversion to local-origin coordinates.
+**Provisional source CRS:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units. The live USGS WESM record for project MO_Saint_Louis_Lidar_2017_B17 / work unit MO_StLouis_2017 reports horiz_crs=6344 for the downtown-intersecting work unit.  
+**Remaining discrepancy:** the same MSDIS ImageServer REST properties expose WKID/EPSG:26915 (NAD83 / UTM zone 15N). WESM and sampled per-tile VPC WKT support EPSG:6344, but original LAS/DEM headers and independent control/check points must confirm the delivered source coordinates before final approval. See RESEARCH_AUDIT.md.  
+**Status:** EPSG:6344 supported by WESM; original file headers, independent control points, transformation accuracy, and local-origin checks pending.
 
 ### T-002 — Vertical datum
-**Current candidate:** NAVD88 with the source-specific geoid model preserved. The 2017 St. Louis lidar survey report and ImageServer description specify NAVD88/GEOID12B; the older 2012 collection is catalogued with NAVD88/Geoid03.  
+**Current candidate:** EPSG:5703 (NAVD88 height) with GEOID12B for the 2017 St. Louis work unit, as reported by WESM, the survey report, and sampled per-tile VPC WKT. The older 2012 work unit is reported by WESM as vertical Unknown/GEOID09, conflicting with an OpenTopography Geoid03 catalog record; do not use it until source files and metadata are reconciled.  
 **Validation required:** inspect vertical CRS metadata for every elevation/height source. Never combine ellipsoidal and orthometric heights, or different geoid models, without an explicit documented transformation.
 
 ### T-003 — Spatial tile representation
