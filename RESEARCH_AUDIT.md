@@ -444,3 +444,10 @@ The standard-library inspector scripts/research/inspect_msdis_ortho_metadata.py 
 Machine-readable results: research/results/missouri-2023-2024-imagery-qa-source.json. The live source workflow was run on 2026-12-28 (run 52306813923, artifact 18054292579, artifact SHA-256 3e795670d77be2f160f00bcf75a7812217a0b5a4656688aa134c01e286b7f2eb).
 
 **Next experiment:** perform the EPSG:6344-to-EPSG:26915 transformation through official NGS NCAT or a verified NADCON5 grid, record its local error, then export a small controlled AOI from the MSDIS dynamic ImageServer. Compare a stratified sample of ground-level footprint edges and report descriptive offsets only; do not claim downtown-local RMSE without surveyed control.
+
+
+### Controlled Arch-area ImageServer export procedure
+
+A temporary 512 m × 512 m sample is centered on NGS mark JC0188 solely as a repeatable export locator; it is not the game world origin. The script scripts/research/export_msdis_qa_sample.py converts the four EPSG:6344 corners to EPSG:6318 geographic coordinates using a verified inverse UTM operation, then requests NAD83(2011)-to-NAD83(1986)/UTM15 transformations from NOAA NGS NCAT. It records all four NCAT responses and local error estimates before forming the EPSG:26915 image bbox.
+
+The script queries the dynamic ImageServer metadata, respects its maximum image dimensions, requests a georeferenced TIFF at approximately 0.15 m GSD, verifies TIFF magic and a 100 MB size cap, and records the image checksum and returned georeferencing. The research-only dependency pyproj==3.8.0 is pinned separately in requirements-research-projection.txt. The opt-in workflow runs this only for explicit main-branch [refresh-msdis-imagery] commits. Image and report are CI artifacts, not committed game assets.
