@@ -250,3 +250,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Report deterministic gzip size per tile and aggregate totals.
 - [x] Report canonical uncompressed geometry byte sums per LOD.
 - [ ] Split LOD resources only after package-level network/cache benchmarks establish a benefit.
+
+
+## Tile residency planning foundation (2026-12-28)
+- [x] Deterministic distance-based tile selection with stable tie-breaking.
+- [x] Optional importance weights and mandatory pinned tiles.
+- [x] Explicit load/eviction candidates and bounded tile-count budget.
+- [ ] Add frustum/visibility filtering in the renderer adapter.
+- [ ] Add asynchronous request scheduler, cancellation, retries, byte-budget cache and GPU lifecycle.

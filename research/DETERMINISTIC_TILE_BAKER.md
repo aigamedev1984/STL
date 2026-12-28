@@ -66,3 +66,7 @@ A runtime-neutral spatial-index primitive now derives a deterministic tile coord
 ## Bake-emitted spatial index and payload measurements
 
 The bake now emits `tile-spatial-index.json` alongside tile payloads and the canonical tile manifest. Its SHA-256 and byte count are included in the reproducibility bake manifest. The bake report records per-tile raw bytes and deterministic gzip level-9 bytes, aggregate totals, and uncompressed canonical JSON geometry byte sums by LOD. LOD sums are diagnostic measurements, not separate downloadable resource sizes; all LODs remain embedded in each tile payload.
+
+## Tile residency planning contract
+
+A pure, deterministic planning primitive now selects a bounded desired tile set from the spatial index using point-to-tile-AABB distance, optional non-negative importance weights, stable ID tie-breaking, and mandatory pinned tiles. It returns explicit load and eviction candidates but performs no I/O. It is not a streaming manager: it does not model frustum visibility, asynchronous requests, cancellation, memory-byte budgets, decode/GPU costs, cache recency, or failure recovery.

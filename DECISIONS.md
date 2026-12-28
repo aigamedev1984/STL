@@ -202,3 +202,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** emit the deterministic tile spatial index as a checksum-verified bake output and report raw/gzip tile sizes plus per-LOD geometry byte totals.
 **Rationale:** streaming metadata must be versioned and reproducible alongside the geometry it indexes; payload optimization needs measured baselines.
 **Status:** implemented in the research baker; runtime fetch/cache profiling remains open.
+
+
+### T-024 — Separate tile residency planning from streaming execution
+**Decision:** implement a pure deterministic planner that outputs desired/load/evict tile IDs, while keeping I/O and renderer lifecycle outside the policy.
+**Rationale:** deterministic selection can be tested independently from browser scheduling, network behavior, and GPU resource ownership.
+**Status:** planner and unit tests implemented; runtime execution remains future work.
