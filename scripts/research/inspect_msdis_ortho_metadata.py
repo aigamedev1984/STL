@@ -10,12 +10,18 @@ import argparse
 import hashlib
 import gzip
 import json
+import sys
 import tempfile
 import urllib.request
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from xml.etree import ElementTree
+
+# Reuse the repository's tested, dependency-free XLSX and DBF parsers.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.research.inspect_usgs_accuracy import parse_dbf, parse_xlsx
 
 DEFAULT_URL = (
     "https://msdis-archive.missouri.edu/archive/Missouri_Imagery/"
@@ -100,13 +106,26 @@ def _is_city_metadata(member_name: str, xml_bytes: bytes) -> bool:
     return any(term in text for term in CITY_TERMS)
 
 
+def _city_rows(parsed_dbf: dict) -> list[dict]:
+    matches = []
+    for record in parsed_dbf.get("records", []):
+        text = json.dumps(record, ensure_ascii=False).lower()
+        if any(term in text for term in CITY_TERMS):
+            matches.append(record)
+    return matches
+
+
 def inspect_archive(archive_path: Path) -> dict:
     records = []
+    all_xml_metadata = []
     city_named_members = []
     archive_inventory = []
     city_text_matches = []
     text_members_scanned = 0
     xml_members_scanned = 0
+    workbook_summaries = []
+    dbf_summaries = []
+    projection_files = []
     with zipfile.ZipFile(archive_path, "r") as archive:
         for info in archive.infolist():
             member_lower = info.filename.lower()
@@ -121,12 +140,55 @@ def inspect_archive(archive_path: Path) -> dict:
                     "bytes": info.file_size,
                     "compressedBytes": info.compress_size,
                 })
-            if not member_lower.endswith(TEXT_SUFFIXES):
+            if info.is_dir():
                 continue
             if info.file_size > MAX_METADATA_MEMBER_BYTES:
                 continue
-            text_members_scanned += 1
             raw = archive.read(info)
+            if member_lower.endswith((".prj", ".wkt")):
+                projection_files.append({
+                    "member": info.filename,
+                    "text": raw.decode("utf-8", errors="replace").strip(),
+                })
+                continue
+            if member_lower.endswith((".xlsx", ".xlsm")):
+                parsed = parse_xlsx(raw)
+                sheet_summaries = []
+                for sheet in parsed.get("sheets", []):
+                    records_for_sheet = sheet.get("records", [])
+                    city_records = []
+                    for row in records_for_sheet:
+                        row_text = json.dumps(row, ensure_ascii=False).lower()
+                        if any(term in row_text for term in CITY_TERMS):
+                            city_records.append(row)
+                    sheet_summaries.append({
+                        "name": sheet.get("name"),
+                        "headers": sheet.get("headers", []),
+                        "rowCount": sheet.get("rowCount", 0),
+                        "cityMatchingRows": city_records,
+                        "records": records_for_sheet[:500],
+                    })
+                workbook_summaries.append({
+                    "member": info.filename,
+                    "bytes": info.file_size,
+                    "sheetCount": parsed.get("sheetCount", 0),
+                    "sheets": sheet_summaries,
+                })
+                continue
+            if member_lower.endswith(".dbf"):
+                parsed = parse_dbf(raw)
+                dbf_summaries.append({
+                    "member": info.filename,
+                    "bytes": info.file_size,
+                    "recordCount": parsed.get("recordCount", 0),
+                    "fields": parsed.get("fields", []),
+                    "cityMatchingRecords": _city_rows(parsed),
+                    "cityMatchingRecordCount": len(_city_rows(parsed)),
+                })
+                continue
+            if not member_lower.endswith(TEXT_SUFFIXES):
+                continue
+            text_members_scanned += 1
             if member_lower.endswith((".xml.gz", ".txt.gz")):
                 raw = gzip.decompress(raw)
             decoded = raw.decode("utf-8", errors="replace")
@@ -144,16 +206,18 @@ def inspect_archive(archive_path: Path) -> dict:
             if not member_lower.endswith((".xml", ".xml.gz")):
                 continue
             xml_members_scanned += 1
-            if not matched_terms and not any(term in member_lower.replace("_", " ").replace("-", " ") for term in CITY_TERMS):
-                continue
             try:
-                records.append(summarize_xml(raw, info.filename))
+                xml_summary = summarize_xml(raw, info.filename)
+                all_xml_metadata.append(xml_summary)
+                if matched_terms or any(term in member_lower.replace("_", " ").replace("-", " ") for term in CITY_TERMS):
+                    records.append(xml_summary)
             except ElementTree.ParseError as error:
-                records.append({
-                    "member": info.filename,
-                    "parseError": str(error),
-                    "matchedCityText": bool(matched_terms),
-                })
+                if matched_terms:
+                    records.append({
+                        "member": info.filename,
+                        "parseError": str(error),
+                        "matchedCityText": True,
+                    })
     return {
         "archiveMemberCount": len(archive_inventory),
         "archiveMemberInventory": archive_inventory[:1000],
@@ -161,8 +225,12 @@ def inspect_archive(archive_path: Path) -> dict:
         "xmlMembersScanned": xml_members_scanned,
         "cityNamedArchiveMembers": city_named_members,
         "cityTextMatches": city_text_matches,
+        "allXmlMetadata": all_xml_metadata,
         "cityMetadataRecords": records,
         "cityMetadataRecordCount": len(records),
+        "workbooks": workbook_summaries,
+        "dbfDatasets": dbf_summaries,
+        "projectionFiles": projection_files,
     }
 
 def download_archive(url: str, destination: Path, expected_bytes: int = EXPECTED_BYTES) -> dict:
