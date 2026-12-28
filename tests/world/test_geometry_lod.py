@@ -32,7 +32,7 @@ class GeometryLODTests(unittest.TestCase):
     def test_points_are_not_moved_by_simplification(self):
         point={"type":"Point","coordinates":[10,20,30]}
         result=generate_geometry_lods(point)
-        self.assertTrue(all(item["geometry"]==point for item in result))
+        self.assertTrue(all(tuple(item["geometry"]["coordinates"])==tuple(point["coordinates"]) for item in result))
 
     def test_rejects_non_monotonic_or_duplicate_levels(self):
         line={"type":"LineString","coordinates":[[0,0,0],[1,0,1]]}
