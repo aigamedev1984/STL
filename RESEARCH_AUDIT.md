@@ -489,4 +489,4 @@ The correction replaces the legacy operation with Shapely's supported shapely.tr
 
 Main-branch workflow run 52316074906 successfully refreshed the pinned Overture geometry artifact, exported both 512 m MSDIS samples, and passed the earlier Shapely coordinate-transformation point. The overlay then stopped with a NameError because the layer builder still called the removed raw-record decoder instead of using the already decoded geometry stored in each validated Overture record. No overlay image or overlay summary was produced, and no footprint-alignment findings are claimed from this run.
 
-The correction now reads the predecoded geometry directly from the validated record and adds an isolated regression test for source-layer construction. The live overlay must be rerun after this fix is merged.
+PR #80 now reads the predecoded geometry directly from the validated record and adds an isolated regression test for source-layer construction; that PR and its full CI passed. The live overlay must be rerun after this fix is merged.
