@@ -42,7 +42,7 @@
       "condition": "GOOD",
       "lastRecovered": "2016-07-30",
       "orthometricHeightMeters": null,
-      "assessment": "Potential high-level horizontal landmark if the dome ball is identifiable in the 2017 point cloud. No vertical height or numeric local/network accuracy is published in this datasheet. Transform NAD 83(1997) to NAD83(2011) using the official NGS NCAT service before any comparison."
+      "assessment": "Potential high-level horizontal landmark if the dome ball is identifiable in the 2017 point cloud. No vertical height or numeric local/network accuracy is published in this datasheet. Transform Missouri's NAD 83(1997:MO) HARN realization to NAD83(2011) using the official NGS NCAT service with NAD83(HARN) as the input frame before any comparison."
     },
     {
       "pid": "JC1590",
