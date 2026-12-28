@@ -188,3 +188,7 @@ A pure request planner now defines bounded concurrency, desired-order prioritiza
 
 ### Independently addressable geometry LOD resources
 Tile payload schema 1.2.0 contains canonical feature metadata and base geometry fragments. Each tile references separate checksummed LOD resources, one per declared LOD, with source snapshot identity and deterministic fragment ordering. The bake validator verifies all resource bytes and reconstructs source-derived whole-feature partitions at every LOD. Runtime fetching and camera-distance selection remain separate implementation work.
+
+
+### Screen-space tile LOD selection
+A pure LOD selector estimates projected geometric error from horizontal Hausdorff tolerance, viewport height, vertical field of view, and conservative camera distance. It selects the coarsest LOD within a caller-supplied pixel-error budget and uses hysteresis to reduce threshold oscillation. The selector does not request or transition resources; runtime integration and visual calibration remain open.

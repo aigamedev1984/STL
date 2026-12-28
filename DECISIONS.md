@@ -226,3 +226,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** keep base geometry and canonical feature metadata in the tile payload, and package each tile/LOD geometry set as a separate deterministic resource. Bind every LOD resource to its tile, LOD ID, source snapshot, fragment identities, byte count, and SHA-256 checksum.
 **Rationale:** the runtime must be able to request coarse or detailed geometry independently rather than downloading every LOD whenever it loads a tile. Whole-feature simplification remains upstream of clipping, and validators reconstruct every LOD partition across tile seams.
 **Status:** tile payload schema 1.2.0 and LOD resource schema 1.0.0 implemented in the research baker. Runtime selection, request integration, and visual/performance calibration remain open.
+
+
+### T-028 — Screen-space tile LOD selection
+**Decision:** choose tile LOD from a caller-supplied projected pixel-error budget rather than fixed world-distance bands. Estimate projected error from horizontal tolerance, viewport height, vertical FOV, and camera distance. Apply a hysteresis margin when coarsening or refining.
+**Rationale:** the same world-space geometric error occupies different screen area at different viewport sizes and camera FOVs. A pixel-error contract adapts more coherently to resolution and camera settings, while hysteresis prevents repeated resource swaps near a threshold.
+**Status:** deterministic policy and tests implemented. Runtime camera integration, per-tile state, resource loading/transitions, and visual/performance calibration remain open.
