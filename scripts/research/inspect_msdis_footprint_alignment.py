@@ -21,8 +21,8 @@ if __package__ in (None, ""):
 from PIL import Image, ImageDraw, ImageFont
 from pyproj import CRS
 from pyproj.transformer import TransformerGroup
-from shapely import make_valid
-from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box
+from shapely import make_valid, wkb
+from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box, shape
 from shapely.ops import transform as transform_geometry
 
 from scripts.research.compare_osm_overture_buildings import (
@@ -32,13 +32,11 @@ from scripts.research.compare_osm_overture_buildings import (
 from scripts.research.compare_overture_osm_geometry import (
     _polygonal,
     osm_element_geometry,
-    overture_record_geometry,
 )
 from scripts.research.inspect_overture_buildings import (
     AOI,
     OVERTURE_RELEASE,
     OVERTURE_SCHEMA_VERSION,
-    query_feature_type,
 )
 from scripts.research.compare_osm_overture_buildings import build_overpass_query
 
@@ -181,6 +179,56 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _decode_overture_geometry(feature: dict):
+    encoded = feature.get("geometry")
+    if not encoded:
+        return None
+    geometry_format = encoded.get("format")
+    if geometry_format == "geojson":
+        return shape(encoded["data"])
+    if geometry_format == "wkb_hex":
+        return wkb.loads(bytes.fromhex(encoded["data"]))
+    raise ValueError("Unsupported serialized Overture geometry format: {!r}".format(geometry_format))
+
+
+def _load_overture_records(report_path: Path, release: str) -> tuple[list[dict], dict]:
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if report.get("provider") != "Overture Maps Foundation":
+        raise ValueError("Unexpected Overture report provider.")
+    if report.get("release") != release:
+        raise ValueError("Overture artifact release does not match the requested pinned release.")
+    aoi = report.get("aoiWgs84") or {}
+    expected = {"west": AOI["west"], "south": AOI["south"], "east": AOI["east"], "north": AOI["north"]}
+    if any(abs(float(aoi.get(key, float("nan"))) - value) > 1e-9 for key, value in expected.items()):
+        raise ValueError("Overture artifact AOI does not match the approved Arch/downtown bbox.")
+    result = report.get("aoiResults", {}).get("building", {})
+    features = result.get("featureAudit") or []
+    if not features or len(features) != int(result.get("featureCount", -1)):
+        raise ValueError("Overture building artifact is missing per-feature geometry audit records.")
+    records = []
+    missing_geometry = 0
+    for feature in features:
+        geometry = _decode_overture_geometry(feature)
+        if geometry is None:
+            missing_geometry += 1
+        records.append({
+            "id": feature.get("id"),
+            "sources": feature.get("sources") or [],
+            "geometry": geometry,
+        })
+    metadata = {
+        "generatedAt": report.get("generatedAt"),
+        "release": report.get("release"),
+        "schemaVersion": report.get("schemaVersion"),
+        "featureCount": len(records),
+        "featuresMissingGeometry": missing_geometry,
+        "sourceReportPath": str(report_path),
+    }
+    if missing_geometry:
+        raise ValueError("Pinned Overture artifact has {} building features without geometry.".format(missing_geometry))
+    return records, metadata
+
+
 def _project(geometry, transformer):
     if geometry is None:
         return None
@@ -299,7 +347,7 @@ def render_overlay(sample: dict, osm_geometries: list, overture_geometries: list
     }
 
 
-def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: str, output_dir: Path) -> dict:
+def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: str, overture_report_path: Path, output_dir: Path) -> dict:
     group = TransformerGroup(CRS.from_user_input(SOURCE_CRS), CRS.from_user_input(IMAGE_CRS), always_xy=True)
     if not group.best_available or not group.transformers:
         raise RuntimeError("No best-available WGS84-to-EPSG:26915 coordinate operation is available.")
@@ -308,7 +356,7 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
     if not math.isfinite(accuracy) or accuracy < 0 or accuracy > 5.0:
         raise RuntimeError("WGS84-to-imagery operation accuracy is unknown or exceeds 5 m.")
     bbox = (AOI["west"], AOI["south"], AOI["east"], AOI["north"])
-    overture_records, schema_fields = query_feature_type("building", release, bbox)
+    overture_records, overture_metadata = _load_overture_records(overture_report_path, release)
     osm_payload, endpoint = fetch_overpass(build_overpass_query(bbox, include_geometry=True))
     osm_elements = osm_payload["elements"]
     reports = []
@@ -327,7 +375,8 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
             "imageAcquisitionDate": "2024-02-23",
             "imageCRS": IMAGE_CRS,
             "overtureRelease": release,
-            "overtureSchemaVersion": OVERTURE_SCHEMA_VERSION,
+            "overtureSchemaVersion": overture_metadata["schemaVersion"],
+            "overtureArtifactGeneratedAt": overture_metadata["generatedAt"],
             "osmTimestamp": (osm_payload.get("osm3s") or {}).get("timestamp_osm_base"),
             "overpassEndpoint": endpoint,
             "coordinateOperation": {
@@ -354,7 +403,8 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "provider": "MSDIS + OpenStreetMap + Overture Maps Foundation",
         "overtureRelease": release,
-        "overtureSchemaVersion": OVERTURE_SCHEMA_VERSION,
+        "overtureSchemaVersion": overture_metadata["schemaVersion"],
+        "overtureArtifactGeneratedAt": overture_metadata["generatedAt"],
         "osmTimestamp": (osm_payload.get("osm3s") or {}).get("timestamp_osm_base"),
         "samples": reports,
     }
@@ -374,10 +424,11 @@ def _sample_argument(value: str) -> tuple[str, Path, Path, Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release", default=OVERTURE_RELEASE)
+    parser.add_argument("--overture-report", type=Path, default=Path("artifacts/overture-buildings-aoi.json"))
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/msdis-footprint-overlays"))
     parser.add_argument("--sample", action="append", type=_sample_argument, required=True)
     args = parser.parse_args()
-    inspect_samples(args.sample, args.release, args.output_dir)
+    inspect_samples(args.sample, args.release, args.overture_report, args.output_dir)
     return 0
 
 
