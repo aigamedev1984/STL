@@ -195,13 +195,20 @@ jobs:
         run: python3 -m unittest tests.research.test_msdis_qa_export -v
 
       - name: Validate isolated projection research dependencies
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]')))
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]') || contains(github.event.head_commit.message, '[refresh-lidar-2012-aoi-tiles]')))
         run: |
           python3 -m venv .venv-projection
           .venv-projection/bin/pip install -r requirements-research-projection.txt
           .venv-projection/bin/pip check
           .venv-projection/bin/python -c "from pyproj.transformer import TransformerGroup; from pyproj import CRS; g=TransformerGroup(CRS.from_epsg(6344), CRS.from_epsg(6318), always_xy=True); assert g.best_available and g.transformers; print(g.transformers[0].description, g.transformers[0].accuracy)"
           .venv-projection/bin/python -m unittest tests.world.test_coordinate_transform -v
+
+      - name: Inspect targeted 2012 AOI and adjacent tile headers
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-2012-aoi-tiles]')
+        run: |
+          python3 scripts/research/inspect_usgs_2012_lidar.py \
+            --tile-numbers 54 55 \
+            --output artifacts/usgs-2012-lidar-aoi-tile-inspection.json
 
       - name: Validate isolated orthophoto overlay dependencies and tests
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-osm-relations]') || contains(github.event.head_commit.message, '[refresh-city-buildings]')))
@@ -227,13 +234,6 @@ jobs:
           /tmp/stl-lidar-2012-venv/bin/python -m unittest tests.research.test_usgs_2012_lidar -v
           /tmp/stl-lidar-2012-venv/bin/python scripts/research/inspect_usgs_2012_lidar.py --output artifacts/usgs-2012-lidar-header-inventory.json
 
-
-      - name: Inspect targeted 2012 AOI and adjacent tile headers
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-2012-aoi-tiles]')
-        run: |
-          python3 scripts/research/inspect_usgs_2012_lidar.py \
-            --tile-numbers 54 55 \
-            --output artifacts/usgs-2012-lidar-aoi-tile-inspection.json
 
       - name: Validate independent 2012 LiDAR inventory tests
         run: python3 -m unittest tests.research.test_usgs_2012_lidar -v
