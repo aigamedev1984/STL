@@ -3,11 +3,12 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
-- Added a provisional Arch/downtown AOI and a standard-library USGS 3DEP work-unit preflight tool with unit tests and pinned GitHub Actions workflow; no raw lidar is downloaded by this tool.
+- Added a provisional Arch/downtown AOI and a standard-library USGS 3DEP work-unit preflight tool with unit tests and pinned GitHub Actions workflow; live query and 7 unit tests passed. A follow-on tool now inventories metadata XML and point-cloud directory listings; no raw LAZ/LAS is downloaded.
 - Merged Stage 1 source-validation research PR #2 (squash commit 92e2f159320986b98a1870fce4227c27a615825a).
 - Completed assistant review and merged Stage 0 PR #1 using squash merge.
 - Corrected the operating model: the assistant owns all coding, repository operations, pull request review/merging, and deployment; the promoter's role is limited to browser/real-world verification.
-- Clarified that the 2017 lidar horizontal CRS remains unresolved pending original source metadata and control-point validation.
+- Automated WESM query now reports EPSG:6344 horizontal, EPSG:5703 vertical, GEOID12B, QL2, and 1 m DEM GSD for the 2017 St. Louis work unit intersecting the provisional AOI; original file headers and independent controls remain pending.
+- The 2012 legacy WESM record reports vertical Unknown/GEOID09, conflicting with the OpenTopography Geoid03 catalog; the 2012 fallback is on hold.
 - Extended Stage 1 source research: identified USGS WESM/LAS-header metadata as the authoritative path to resolve the lidar CRS conflict; identified a public City Assessor building layer and its redistribution restriction; documented Overture building-height provenance and ODbL obligations.
 - Updated Stage 1 gates to prevent publishing City Assessor-derived data without permission and to require project-specific lidar work-unit coverage/CRS validation.
 - No application code, city geometry, raw datasets, or 3D assets added.
