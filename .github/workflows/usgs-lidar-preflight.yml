@@ -74,7 +74,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: usgs-lidar-preflight-${{ github.ref }}
+# Isolate runs by commit so a new opt-in experiment does not cancel a different long-running source inspection.
+  group: usgs-lidar-preflight-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
