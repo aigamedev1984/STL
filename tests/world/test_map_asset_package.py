@@ -29,7 +29,7 @@ class LocalMapPackageTests(unittest.TestCase):
             "type": "STLPreviewRoadLayer", "schema_version": "0.1.0", "feature_count": 1,
             "source": {"provider": "Overture Maps Foundation", "release": "2026-12-16.0",
                        "license": "ODbL-1.0", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/"},
-            "features": [{"id": "road-1", "connectors": [{"connector_id":"c1","at":0.0},{"connector_id":"c2","at":1.0}]}],
+            "features": [{"id": "road-1", "geometry":{"type":"LineString","coordinates":[[0,0],[1,0]]}, "connectors": [{"connector_id":"c1","at":0.0},{"connector_id":"c2","at":1.0}]}],
         }
         raw = struct.pack("<4f", 0.0, 1.0, 2.0, float("nan"))
         compressed = gzip.compress(raw, compresslevel=9, mtime=0)
