@@ -1,8 +1,13 @@
 from __future__ import annotations
 import hashlib, json, tempfile, unittest
 from pathlib import Path
-from scripts.world.bake_world_tiles import bake_world_dataset, geometry_anchor
-from scripts.world.validate_tile_manifest import validate_manifest
+try:
+    from scripts.world.bake_world_tiles import bake_world_dataset, geometry_anchor
+    from scripts.world.validate_tile_manifest import validate_manifest
+    BAKE_DEPENDENCIES_AVAILABLE = True
+except ImportError:
+    BAKE_DEPENDENCIES_AVAILABLE = False
+
 
 def sample_dataset():
     origin={"status":"resolved","anchor":"Gateway Arch ground-level midpoint",
@@ -19,7 +24,7 @@ def sample_dataset():
                 {"id":"landmark:1","kind":"landmark","geometry":{"type":"Point","coordinates":[-1,-1,0]},"provenance":provenance}
             ]}
 
-class WorldTileBakerTests(unittest.TestCase):
+@unittest.skipUnless(BAKE_DEPENDENCIES_AVAILABLE, "install requirements-research-overture.txt for geometry-baker tests")\nclass WorldTileBakerTests(unittest.TestCase):
     def test_anchor_methods_are_geometry_appropriate(self):
         _,_,polygon_method=geometry_anchor({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]})
         _,_,line_method=geometry_anchor({"type":"LineString","coordinates":[[0,0],[10,0]]})
