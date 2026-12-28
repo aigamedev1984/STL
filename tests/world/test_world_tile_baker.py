@@ -110,6 +110,20 @@ class WorldTileBakerTests(unittest.TestCase):
                     self.assertEqual(fragment["lod_geometries"]["lod0"],fragment["geometry"])
                     self.assertTrue(all(isinstance(geometry,dict) and geometry.get("type") for geometry in fragment["lod_geometries"].values()))
 
+    def test_bake_emits_verified_spatial_index_and_payload_metrics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            report=bake_world_dataset(sample_dataset(),snapshot_id="fixture-v1",release="fixture-1",tile_size_m=256,
+                output_dir=root,source_snapshots=source_snapshots(),coordinate_operations=coordinate_operations())
+            index=json.loads((root/"tile-spatial-index.json").read_text())
+            self.assertEqual(index["type"],"STLTileSpatialIndex")
+            self.assertEqual(len(index["tiles"]),report["tile_count"])
+            bake=json.loads((root/"bake-manifest.json").read_text())
+            paths={item["path"] for item in bake["outputs"]}
+            self.assertIn("tile-spatial-index.json",paths)
+            self.assertTrue(all(item["gzip_bytes"] <= item["raw_bytes"] for item in report["payload_metrics"]["tiles"]))
+            self.assertEqual(set(report["payload_metrics"]["lod_geometry_bytes"]),{"lod0","lod1","lod2","lod3"})
+
     def test_rejects_unresolved_origin_before_writing(self):
         data=sample_dataset(); data["local_origin"]["status"]="unresolved"
         with tempfile.TemporaryDirectory() as directory:
