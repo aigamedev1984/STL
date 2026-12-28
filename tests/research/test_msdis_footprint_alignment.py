@@ -204,11 +204,11 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
         self.assertEqual(result["parentRelations"][0]["tags"]["type"], "building")
 
     def test_query_osm_parent_relations_fails_closed_with_diagnostic(self):
-        with patch.object(qa, "fetch_overpass", side_effect=RuntimeError("Overpass unavailable")):
+        with patch.object(qa, "query_osm_api_parent_relations", return_value={"querySucceeded": False, "apiErrors": [{"wayId": 123, "error": "OSM API unavailable"}], "focusWaysReturned": {"123": {"version": 4}}, "parentRelations": [], "focusWayParentRelations": {"123": []}}), patch.object(qa, "fetch_overpass", side_effect=RuntimeError("Overpass unavailable")):
             result = qa.query_osm_parent_relations((123,), [{"type": "way", "id": 123, "version": 4, "timestamp": "2026-01-01T00:00:00Z", "tags": {"building": "yes"}}])
         self.assertFalse(result["querySucceeded"])
         self.assertEqual(result["focusWayIds"], [123])
-        self.assertIn("Overpass unavailable", result["error"])
+        self.assertIn("Overpass unavailable", result["overpassError"])
         self.assertEqual(result["focusWayParentRelations"]["123"], [])
         self.assertEqual(result["focusWaysReturned"]["123"]["version"], 4)
 
