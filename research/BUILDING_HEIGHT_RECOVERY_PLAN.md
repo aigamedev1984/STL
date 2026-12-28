@@ -69,3 +69,14 @@ Then bake a controlled downtown subset with explicit height-status classes. OGC 
 A building height can enter a production bake only when its source/method is documented, units and vertical reference are resolved, topology is valid, plausibility checks pass, uncertainty/confidence are assigned, and the applicable independent validation gate passes. Unknown heights remain unknown. Citywide acceptance additionally requires representative independent checks across dense downtown, residential districts, industrial areas, and complex landmarks.
 
 **Current disposition:** research-only. The 32.037% Overture coverage is a known limitation; the remaining 67.963% must be resolved through the hierarchy above or remain explicitly unknown. No percentage target justifies lowering the evidence standard.
+
+
+## Independent 2012 St. Louis LiDAR candidate
+
+A separate USGS 3DEP acquisition, `MO_STLOUIS_2012`, intersects the approved Arch/downtown AOI in the current USGS Lidar Point Cloud index. This is an independent acquisition from the 2017 St. Louis QL2 collection and is therefore a potentially valuable cross-epoch check for stable buildings. Secondary catalog metadata reports collection on 2012-01-29 through 2012-02-01 and approximately 2.10 points/m². However, the USGS index currently reports the vertical CRS as Unknown, while the secondary catalog reports NAVD88 / GEOID03 metres. This discrepancy must be resolved from original tile LAS headers and project metadata before comparing elevations.
+
+A newer `MO_Northern_SEMO_2021_D21` dataset was also investigated. Its DEM service description includes St. Louis County among a broad list of counties, but the current USGS 3DEP work-unit spatial index did not return that work unit as intersecting the Arch/downtown AOI. It is therefore not assumed to cover the independent City of St. Louis AOI.
+
+The next bounded experiment inventories all 99 2012 LAZ public headers using HTTP byte ranges only, projects the AOI into the USGS index horizontal CRS, and identifies candidate tiles by header bounds. It does not download point records. Only after header CRS, tile coverage, vertical metadata, and source terms are reconciled should a small set of candidate tiles be downloaded for classification and roof-surface inspection.
+
+The 2012 acquisition is older than the 2017 collection. It can provide an independent historical comparison, not current-day truth for buildings constructed, demolished, or modified after 2012. The 2012 and 2017 data must not be compared as if they were simultaneous observations.

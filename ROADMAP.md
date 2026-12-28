@@ -110,3 +110,7 @@ The downtown pilot found 40 CityWorks-only height attributes among 124 one-to-on
 
 ### CityWorks schema semantics remain unresolved
 The live ArcGIS schema confirms numeric types but supplies no height units or measurement definitions. Do not infer feet/metres from values. Continue independent validation research; keep CityWorks-derived heights out of production geometry until a defensible reference is established.
+
+
+### Independent LiDAR validation source
+Investigate the separate USGS `MO_STLOUIS_2012` acquisition as a historical, independent comparison dataset. Header-only inventory precedes any point-cloud download; vertical datum and source metadata must be reconciled first. Do not treat the Northern SEMO 2021 county-scale DEM service as City coverage without a positive AOI work-unit intersection.
