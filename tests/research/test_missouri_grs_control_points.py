@@ -12,6 +12,7 @@ from scripts.research.audit_missouri_grs_control_points import (
     _query_parameters,
     build_audit,
     fetch_control_points,
+    fetch_ngs_radial_records,
     fetch_ngs_records,
 )
 
@@ -132,6 +133,28 @@ class MissouriGRSControlPointTests(unittest.TestCase):
         records, errors = fetch_ngs_records(["AA8572"], request_json=fake_request)
         self.assertEqual(records, [])
         self.assertIn("JSON array", errors["AA8572"])
+
+    def test_ngs_radial_query_uses_meter_radius(self) -> None:
+        requested_urls: list[str] = []
+
+        def fake_request(url: str) -> list[dict]:
+            requested_urls.append(url)
+            return [{"pid": "AA8572", "posDatum": "NAD 83(2011)", "netAccHz": "1.44"}]
+
+        records = fetch_ngs_radial_records(38.62415, -90.1851111111, 5000, request_json=fake_request)
+        query = parse_qs(urlparse(requested_urls[0]).query)
+        self.assertEqual(query["lat"], ["38.6241500000"])
+        self.assertEqual(query["lon"], ["-90.1851111111"])
+        self.assertEqual(query["radius"], ["5000.0"])
+        self.assertEqual(query["units"], ["METER"])
+        self.assertEqual(records[0]["pid"], "AA8572")
+
+    def test_ngs_radial_query_rejects_unexpected_shape(self) -> None:
+        def fake_request(url: str) -> dict:
+            return {"unexpected": "object"}
+
+        with self.assertRaisesRegex(ControlAuditError, "radial API"):
+            fetch_ngs_radial_records(38.62415, -90.1851111111, 5000, request_json=fake_request)
 
     def test_wrong_output_crs_is_rejected(self) -> None:
         def fake_request(url: str) -> dict:
