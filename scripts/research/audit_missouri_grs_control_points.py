@@ -23,6 +23,7 @@ SERVICE_URL = "https://gis.mo.gov/arcgis/rest/services/MDA/controlPts/MapServer/
 QUERY_URL = SERVICE_URL + "/query"
 ITEMINFO_URL = SERVICE_URL + "/iteminfo"
 NGS_PID_API_URL = "https://geodesy.noaa.gov/api/nde/pid"
+NGS_RADIAL_API_URL = "https://geodesy.noaa.gov/api/nde/radial"
 SERVICE_ITEM_ID = "f35bff9f02984edeb46fe7a01e9d31b3"
 ATTRIBUTION = "Bruce L. Wilson, Missouri Department of Natural Resources-Missouri Land Survey Program"
 SOURCE_DESCRIPTION = (
@@ -178,6 +179,28 @@ def fetch_ngs_records(
     return records, errors
 
 
+def fetch_ngs_radial_records(
+    latitude: float,
+    longitude: float,
+    radius_m: float,
+    request_json: Callable[[str], Any] = _request_json,
+) -> list[dict[str, Any]]:
+    """Find additional NGS marks around the search locator, beyond the Missouri GRS layer."""
+    if not all(math.isfinite(value) for value in (latitude, longitude, radius_m)):
+        raise ValueError("NGS radial coordinates and radius must be finite")
+    if not -90 <= latitude <= 90 or not -180 <= longitude <= 180 or radius_m <= 0:
+        raise ValueError("NGS radial coordinates or radius are out of range")
+    url = NGS_RADIAL_API_URL + "?" + urlencode(
+        {"lat": f"{latitude:.10f}", "lon": f"{longitude:.10f}", "radius": f"{radius_m:.1f}", "units": "METER"}
+    )
+    payload = request_json(url)
+    if not isinstance(payload, list):
+        raise ControlAuditError("NGS radial API did not return the documented JSON array")
+    records = [record for record in payload if isinstance(record, dict) and record.get("pid")]
+    records.sort(key=lambda record: str(record.get("pid", "")))
+    return records
+
+
 def _normalize_features(
     raw_features: list[dict[str, Any]],
     center_x: float,
@@ -298,6 +321,8 @@ def build_audit(
     item_metadata: dict[str, Any] | None = None,
     ngs_records: list[dict[str, Any]] | None = None,
     ngs_status: dict[str, Any] | None = None,
+    ngs_radial_records: list[dict[str, Any]] | None = None,
+    ngs_radial_status: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     item_metadata = item_metadata or {}
     license_info = item_metadata.get("licenseInfo") or ""
@@ -305,6 +330,8 @@ def build_audit(
     service_metadata = service_metadata or {}
     ngs_records = ngs_records or []
     ngs_status = ngs_status or {"status": "not_queried"}
+    ngs_radial_records = ngs_radial_records or []
+    ngs_radial_status = ngs_radial_status or {"status": "not_queried"}
     ngs_by_pid = {
         str(record.get("pid", "")).upper(): record
         for record in ngs_records
@@ -328,6 +355,7 @@ def build_audit(
             "layer_url": SERVICE_URL,
             "iteminfo_url": ITEMINFO_URL,
             "ngs_pid_api_url": NGS_PID_API_URL,
+            "ngs_radial_api_url": NGS_RADIAL_API_URL,
             "service_item_id": SERVICE_ITEM_ID,
             "title": "Missouri Geographic Reference System Control Points",
             "description": SOURCE_DESCRIPTION,
@@ -393,6 +421,44 @@ def build_audit(
                 "vertical_datum",
             ),
         },
+        "ngs_radial_search": {
+            **ngs_radial_status,
+            "record_count": len(ngs_radial_records),
+            "position_datum_counts": _counts(ngs_radial_records, "posDatum"),
+            "horizontal_order_counts": _counts(ngs_radial_records, "posOrder"),
+            "records_with_network_accuracy": [
+                {
+                    "pid": record.get("pid"),
+                    "name": record.get("name"),
+                    "posDatum": record.get("posDatum"),
+                    "epoch": record.get("epoch"),
+                    "posOrder": record.get("posOrder"),
+                    "netAccHz": record.get("netAccHz"),
+                    "stability": record.get("stability"),
+                    "condition": record.get("condition"),
+                    "lastRecovered": record.get("lastRecovered"),
+                }
+                for record in ngs_radial_records
+                if record.get("netAccHz") not in (None, "", " ")
+            ],
+            "records_with_published_horizontal_order": [
+                {
+                    "pid": record.get("pid"),
+                    "name": record.get("name"),
+                    "posDatum": record.get("posDatum"),
+                    "epoch": record.get("epoch"),
+                    "posOrder": record.get("posOrder"),
+                    "posSource": record.get("posSource"),
+                    "netAccHz": record.get("netAccHz"),
+                    "stability": record.get("stability"),
+                    "condition": record.get("condition"),
+                    "lastRecovered": record.get("lastRecovered"),
+                }
+                for record in ngs_radial_records
+                if record.get("posOrder") not in (None, "", " ")
+            ],
+            "records": ngs_radial_records,
+        },
         "summary": {
             "feature_count": len(features),
             "missing_geometry_count": missing_geometry_count,
@@ -446,11 +512,38 @@ def run_audit(
     except ControlAuditError as exc:
         ngs_records = []
         ngs_status = {"status": "error", "error": str(exc), "matched_pid_count": 0}
+    ngs_radial_records: list[dict[str, Any]] = []
+    jc0188 = next((record for record in ngs_records if str(record.get("pid")) == "JC0188"), None)
+    if jc0188:
+        latitude = _finite_number(jc0188.get("lat"))
+        longitude = _finite_number(jc0188.get("lon"))
+    else:
+        latitude = longitude = None
+    if latitude is not None and longitude is not None:
+        try:
+            ngs_radial_records = fetch_ngs_radial_records(latitude, longitude, radius_m)
+            ngs_radial_status = {
+                "status": "success",
+                "center_pid": "JC0188",
+                "center_latitude": latitude,
+                "center_longitude": longitude,
+                "radius_m": radius_m,
+                "result_limit": 500,
+                "possibly_truncated": len(ngs_radial_records) >= 500,
+            }
+        except ControlAuditError as exc:
+            ngs_radial_status = {"status": "error", "error": str(exc)}
+    else:
+        ngs_radial_status = {
+            "status": "skipped",
+            "reason": "No published JC0188 latitude/longitude was available for the radial search.",
+        }
     retrieved_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     audit = build_audit(
         features, missing_geometry, center_x, center_y, radius_m, retrieved_at,
         service_metadata=service_metadata, item_metadata=item_metadata,
         ngs_records=ngs_records, ngs_status=ngs_status,
+        ngs_radial_records=ngs_radial_records, ngs_radial_status=ngs_radial_status,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "missouri-grs-control-points-arch-area.json"
