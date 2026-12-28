@@ -28,11 +28,11 @@ It writes artifacts/usgs-lidar-resource-inventory.json when explicitly refreshed
 
 ## Original LAZ header inspection
 
-The script at scripts/research/inspect_laz_header.py reads the LAS public header and any required EVLR metadata for every AOI-intersecting LAZ tile in the committed VPC snapshot, using HTTP byte ranges only. It identifies the Arch tile separately and checks LAS signature/version, compression, point count, WKT EPSG codes, file size, and coordinate bounds against the VPC metadata. It does not download or decompress point records. The first Arch-tile check passed; the current code extends the same checks to all four tiles. Run it against the versioned snapshot:
+The script at scripts/research/inspect_laz_header.py reads the LAS public header and any required EVLR metadata for every AOI-intersecting LAZ tile in the committed VPC snapshot, using HTTP byte ranges only. It identifies the Arch tile separately and checks LAS signature/version, compression, point count, WKT EPSG codes, file size, and coordinate bounds against the VPC metadata. It does not download or decompress point records. All four AOI tile headers have now passed the checks: point count, file size, projected bounds, compression, and WKT EPSG codes agree with the VPC catalog. The exact report is preserved in research/results/usgs-2017-aoi-laz-header-inspections.json. Run it against the versioned snapshot:
 
     python3 scripts/research/inspect_laz_header.py --input research/results/usgs-2017-arch-aoi-vpc-inventory.json
 
-It writes artifacts/usgs-lidar-header-inspection.json. The main-branch GitHub Actions workflow runs this check against the versioned snapshot and uploads the report with the WESM query output.
+It writes artifacts/usgs-lidar-header-inspection.json. The main-branch GitHub Actions workflow runs this check against the versioned snapshot and uploads the report with the WESM query output. The current verified report is also preserved as a small metadata-only research snapshot.
 
 ## Important interpretation limits
 
