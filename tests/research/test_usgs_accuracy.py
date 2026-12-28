@@ -11,6 +11,7 @@ from scripts.research.inspect_usgs_accuracy import (
     parse_dbf,
     parse_shp_points,
     parse_xlsx,
+    summarize_dem_samples,
 )
 
 
@@ -101,6 +102,34 @@ class UsgsAccuracyInspectionTests(unittest.TestCase):
         self.assertEqual(report["recordCount"], 1)
         self.assertEqual(report["points"][0]["x"], 745000.0)
         self.assertEqual(report["points"][0]["z"], 145.5)
+
+    def test_summarizes_dem_samples_against_surveyed_nva_heights(self):
+        checkpoints = [
+            {"id": "T201", "z": 100.0},
+            {"id": "T202", "z": 100.0},
+            {"id": "T203", "z": 100.0},
+        ]
+        samples = [
+            {"locationId": 1, "value": "100.100", "resolution": 1},
+            {"locationId": 2, "value": "99.800", "resolution": 1},
+            {"locationId": 3, "value": "100.050", "resolution": 1},
+        ]
+        report = summarize_dem_samples(checkpoints, samples)
+        self.assertEqual(report["validSampleCount"], 3)
+        self.assertAlmostEqual(report["statistics"]["meanBiasMeters"], -0.0166666667)
+        self.assertAlmostEqual(report["statistics"]["rmseMeters"], 0.1322875656)
+        self.assertAlmostEqual(report["statistics"]["percentile95AbsoluteMeters"], 0.2)
+        self.assertEqual(report["missingLocationIds"], [])
+
+    def test_dem_sample_summary_tracks_nodata_points(self):
+        checkpoints = [{"id": "T201", "z": 100.0}, {"id": "T202", "z": 101.0}]
+        samples = [
+            {"locationId": 1, "value": "100.1"},
+            {"locationId": 2, "value": "NoData"},
+        ]
+        report = summarize_dem_samples(checkpoints, samples)
+        self.assertEqual(report["validSampleCount"], 1)
+        self.assertEqual(report["missingLocationIds"], [2])
 
     def test_metadata_prefix_decodes_s3_query(self):
         value = metadata_prefix("https://example.gov/index.html?prefix=StagedProducts%2Ffoo%2Fbar")
