@@ -1,0 +1,84 @@
+# Architecture Baseline
+
+**Status:** Approved direction; implementation details remain subject to Stage 0/1 validation.
+
+## 1. Product boundaries
+The first release is a real-scale Saint Louis city explorer. Its core experience is free exploration by walking, flying, or orbiting; time-of-day changes; and a guided cinematic tour. Future systems may include vehicles, missions, or other gameplay, but those are not part of v1 and must not complicate the initial runtime.
+
+## 2. Target technology
+- Browser application: TypeScript, Vite, Three.js, WebGL 2.
+- 3D interchange/assets: glTF 2.0 / GLB where appropriate.
+- Geospatial preparation: Python-based reproducible pipeline, with geospatial libraries selected after maintenance/license/platform review.
+- Tests: unit tests for deterministic/domain logic; browser automation for interaction and loading; data-validation tests for geographic products.
+- Production: GitHub Pages. PR previews: Cloudflare Pages, pending a working end-to-end validation.
+
+The exact package versions, test runner, lint stack, and CI action versions are not yet selected. Pin versions and document upgrade policy during Stage 0 implementation.
+
+## 3. Coordinate and scale contract
+- One world unit equals one metre.
+- Local world origin: ground-level midpoint between the Gateway Arch legs.
+- Horizontal CRS proposal: EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, as the leading candidate because the 2017 St. Louis lidar survey report specifies NAD83(2011) / UTM 15N.
+- **Important unresolved source conflict:** the same 2017 lidar ImageServer exposes WKID/EPSG:26915 (NAD83 / UTM zone 15N), while its survey report says NAD83(2011). EPSG:26915 and EPSG:6344 are not interchangeable labels. Inspect original LAS/DEM metadata and control/check points before locking the project CRS or transforming coordinates.
+- Proposed engine axes: X east, Y up, Z north. Verify handedness and conversion at the geospatial-to-Three.js boundary.
+- Vertical reference: the 2017 lidar survey report specifies NAVD88 with GEOID12B. Preserve the geoid model and units, not just the NAVD88 label. Other sources may use GEOID03, ellipsoidal heights, or another realization; transform explicitly and record the operation.
+- Use double precision for geospatial coordinates in preprocessing and tile metadata. Use camera-relative/floating-origin techniques in the runtime to preserve GPU precision over city-scale travel.
+- Maintain explicit transforms between source CRS, project CRS, local-origin coordinates, and render coordinates. Never scatter coordinate conversion constants through gameplay code.
+- The local Arch origin is a translation in the project coordinate frame, not a substitute for the geodetic CRS.
+
+## 4. Layered architecture
+1. **Source data:** immutable or versioned downloads with metadata, license, checksum, retrieval date, and source URL.
+2. **Data preparation:** reprojection, cleaning, reconciliation, height derivation, terrain processing, topology/geometry validation, and provenance tracking.
+3. **World schema:** engine-neutral types and stable identifiers for terrain, buildings, roads, water, vegetation, landmarks, and metadata.
+4. **Bake/publish:** deterministic generation of validated, versioned spatial tiles and manifests.
+5. **World runtime:** engine-neutral tile catalog, streaming state, geographic queries, deterministic simulation clock, and domain systems.
+6. **Renderer adapter:** Three.js-specific scene objects, materials, lighting, LOD, culling, and GPU lifecycle.
+7. **Experience/UI:** controls, quality settings, tours, loading/error states, accessibility, and debug/report tools.
+
+The world schema and domain logic must not import Three.js. Renderer code consumes world data; it does not define geographic truth.
+
+## 5. Geographic content model
+- Buildings: stable ID, footprint, height, height source/method, confidence, roof/type attributes where available, provenance.
+- Roads: stable ID, centerline, class, width/source or estimate, connectivity and intersection metadata.
+- Terrain: elevation samples/mesh, source quality, vertical reference, tile bounds, no-data mask.
+- Water: shoreline and surface level with source/date metadata; river surface behavior must be handled separately from terrain.
+- Vegetation: observed inventories/canopy where available, separated from estimated procedural vegetation.
+- Landmarks: surveyed or authoritative dimensions where available, source references, and hand-authored/procedural asset metadata.
+- Tours: data-driven route/stops, camera intent, narration/caption metadata; no hard-coded route logic in the renderer.
+
+Missing values remain missing or explicitly estimated. A source confidence field must not imply more accuracy than the source supports.
+
+## 6. Streaming and tile format
+The tile format is deliberately undecided. Stage 1 must compare:
+- OGC 3D Tiles with glTF content and appropriate hierarchy/metadata.
+- A custom, small, documented format tailored to the initial content and browser runtime.
+
+Evaluate loading latency, transfer size, request count, parse/decode time, memory, draw calls, LOD behavior, authoring complexity, interoperability, tool maturity, and long-term maintenance. A hybrid may be justified only if its boundaries are clear and benchmarked.
+
+Tile dimensions are also open. Test at least 256 m and 512 m footprints and hierarchical subdivision where dense blocks require finer granularity. Compare dense downtown with less dense riverfront/park content. Do not force one tile size if evidence supports content-specific hierarchy.
+
+All tiles need explicit bounds, stable IDs, schema/version identifiers, dependencies, and integrity metadata. Runtime must handle absent, corrupt, stale, and incompatible tiles gracefully.
+
+## 7. Runtime and performance
+- Fixed-timestep domain simulation; render loop is presentation-only.
+- Async tile loading with cancellation, prioritization, bounded concurrency, and predictable eviction.
+- Explicit ownership and disposal for geometries, materials, textures, render targets, and other GPU resources.
+- Shared materials and instancing/batching where suitable; LOD and culling based on measured visual/performance tradeoffs.
+- Quality tiers (Low/Medium/High) are first-class configuration, not ad hoc runtime switches.
+- Floating origin/camera-relative rendering for precision.
+- Debug telemetry should include FPS/frame time, active/queued tiles, estimated CPU/GPU resource counts, draw calls, triangles, quality tier, and camera position.
+- Report tools should copy a compact diagnostic bundle: build/version, browser, quality, camera/location, FPS/frame time, and recent loading errors.
+
+## 8. Deployment and data hosting
+- GitHub Pages is the intended production host, but its storage/bandwidth constraints must be monitored.
+- Cloudflare Pages is the proposed PR-preview host; validate file-count/asset-size limits and account setup.
+- Do not assume browser fetches from GitHub Release assets will work reliably; verify CORS, caching, range requests, and content types before using any external data host.
+- Keep source datasets and large intermediate products outside normal application source history. Publish baked, versioned data separately when repository/site limits require it.
+- Deployment must be reproducible from a clean checkout and documented data artifacts.
+
+## 9. Security, reliability, and quality gates
+- Least-privilege CI permissions; pin third-party actions to reviewed immutable references.
+- Never expose deployment secrets to untrusted pull-request code.
+- Validate source archives, file sizes, schemas, coordinate bounds, geometry validity, and tile references before publishing.
+- Test offline/slow network behavior, corrupt/missing tiles, repeated streaming/eviction, long sessions, refresh, browser differences, and quality switching.
+- Browser automation is useful for deterministic behavior, but screenshot/performance results from virtualized CI are not a substitute for real hardware.
+- Every release records source versions, build inputs, data checksums, dependency versions, and known limitations.

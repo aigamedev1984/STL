@@ -1,0 +1,64 @@
+# Project Roadmap
+
+Each stage is delivered in a focused pull request. The assistant owns technical review, corrections, merging, and deployment. The promoter only performs browser/real-world verification that the assistant cannot reliably perform. A stage is not complete merely because it builds: its acceptance evidence and promoter-facing tests must pass.
+
+## Stage 0 — Engineering Foundation
+**Goal:** establish architecture, rules, decision register, quality gates, documentation, and research/experiment plan.  
+**Scope:** documentation and repository governance only; no city runtime or generated data.  
+**Gate:** approved documentation; unresolved choices clearly identified; reproducible Stage 1 experiment plan; no premature lock-in of tile format or tile dimensions.
+
+## Stage 1 — Downtown Feasibility Laboratory
+**Goal:** prove the hardest assumptions on a small, real downtown sample before building a city-scale pipeline.  
+**Sample:** a few contiguous blocks around the Gateway Arch/downtown, with actual source footprints/roads, available terrain/elevation, and a deliberately small landmark subset. The exact test polygon is selected after source coverage review. First-choice elevation source is the MSDIS/USGS 2017 MO St. Louis QL2 lidar collection (0.71 m nominal pulse spacing; 1 m bare-earth DEM; classified LAS 1.4), subject to confirming valid point-cloud tile coverage and resolving its metadata CRS conflict.  
+**Experiments:**
+- Compare OGC 3D Tiles/glTF and a custom documented tile format.
+- Compare 256 m, 512 m, and hierarchical tile layouts.
+- Measure compressed/uncompressed transfer, request count, parse/decode time, peak memory, GPU resource counts, draw calls, triangles, and frame times.
+- Validate the 2017 lidar's conflicting NAD83(2011)/UTM 15N survey-report statement and WKID 26915 ImageServer metadata against original LAS/DEM headers and control points; validate NAVD88/GEOID12B transformations and local-origin accuracy.
+- Compare building footprints/road centerlines to OSM/Overture and relevant municipal parcel/block data; derive candidate building heights from classified lidar/ground surfaces only where source classes and footprints support it, and compare selected landmarks against independent published dimensions.
+- Test loading under throttled network, missing/corrupt tile recovery, fast camera travel, repeated tile eviction/reload, quality switching, refresh, and extended sessions.
+- Capture fixed-camera screenshots for visual review.
+**Gate:** evidence-based tile/LOD/height strategy; measured data size and load performance; geographic accuracy report; reproducible build/bake; documented risks and tradeoffs. If evidence fails, revise architecture before expanding.
+
+## Stage 2 — Production Geospatial Pipeline
+**Goal:** reproducible acquisition, cleaning, transformation, validation, baking, versioning, and publication.  
+**Gate:** clean-environment bake is repeatable; source provenance/license records are complete; schema and geometry validation are automated; no unbounded generated data in source history.
+
+## Stage 3 — Ring 0 Geographic Foundation
+**Goal:** build the downtown/riverfront core with terrain, road network, building massing, water, and tile streaming.  
+**Coverage:** Gateway Arch and grounds, Old Courthouse, Old Cathedral, Busch Stadium, Laclede's Landing, riverfront, downtown bridges/elevated highways, Mississippi River, and a lower-detail Illinois bank.  
+**Gate:** geography/scale checks pass; streaming and recovery pass; performance budgets established from Stage 1 remain within limits.
+
+## Stage 4 — Landmark and Environmental Art
+**Goal:** replace generic massing for hero landmarks and develop coherent district art profiles, lighting, materials, vegetation, and street-level detail.  
+**Gate:** landmark dimensions and silhouettes checked; visual review at fixed viewpoints; no unverified asset provenance.
+
+## Stage 5 — Explorer Systems
+**Goal:** walking, flying, orbit camera, input/accessibility settings, day/time controls, guided cinematic tours, and data-driven tour stops.  
+**Gate:** all controls tested with plain-language promoter steps; camera transitions and movement robust at varied frame rates; domain logic remains renderer-independent.
+
+## Stage 6 — Production Release Foundation
+**Goal:** loading UX, quality presets, diagnostics/reporting, browser compatibility, deployment pipeline, performance profiling, accessibility, and recovery behavior.  
+**Gate:** release checklist, automated regression suite, reproducible deployment, tested diagnostics, known limitations disclosed.
+
+## Geographic expansion (after Ring 0)
+- **Ring 1:** Downtown West, Soulard, Lafayette Square, Midtown.
+- **Ring 2:** Central West End and Forest Park.
+- **Ring 3:** The Hill, Tower Grove, and south city.
+- **Ring 4:** north city.
+- **Ring 5 (stretch goal):** St. Louis County at intentionally lower detail and a separate performance/content budget.
+
+Ring boundaries must be explicit, documented polygons. Do not begin a new ring until the previous ring passes its quality and performance gate. New rings should primarily require new data and configuration, not ring-specific code.
+
+## Stage review protocol
+1. **Research audit:** verify primary sources, maintenance, licensing, alternatives, and current limits.
+2. **Architecture challenge:** identify hidden coupling, scale risks, failure modes, and future extension costs.
+3. **Experimental validation:** build the smallest test that can disprove a major assumption.
+4. **Failure testing:** test bad data, slow networks, missing assets, memory churn, and browser differences.
+5. **Release audit:** inspect diff, run checks, inspect visuals, update docs, and provide exact promoter test steps.
+
+## Status vocabulary
+- **Automated-verified:** a named automated test/check passed.
+- **Promoter-verified:** the project owner tested the deployed result and confirmed it.
+- **Unverified:** not tested or evidence insufficient.
+Never report an unverified item as complete.
