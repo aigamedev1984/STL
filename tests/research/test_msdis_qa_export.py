@@ -85,7 +85,8 @@ class MsdisQaExportTests(unittest.TestCase):
              patch.object(export, "_request_json", side_effect=[service, identify_metadata, export_metadata]) as request, \
              patch.object(export, "_download_bytes", return_value=(image_bytes, "image/tiff")):
             result = export.export_image_sample({
-                "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0}
+                "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0},
+                "centerImageCoordinate": {"easting": 356.0, "northing": 456.0},
             }, Path(temp_dir))
             image_path = Path(temp_dir) / "msdis-arch-qa-sample.tif"
             self.assertTrue(image_path.exists())
@@ -102,7 +103,8 @@ class MsdisQaExportTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as temp_dir:
                 with self.assertRaises(ValueError):
                     export.export_image_sample({
-                        "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0}
+                        "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0},
+                        "centerImageCoordinate": {"easting": 356.0, "northing": 456.0},
                     }, Path(temp_dir))
 
 
