@@ -381,9 +381,15 @@ def inspect_candidate(candidate: dict, aoi_bbox: dict) -> dict:
                 (item for item in result["pointCloudDirectoryFiles"] if item["name"].lower().endswith(".vpc")),
                 None,
             )
-            if vpc_file:
+            vpc_url = (
+                vpc_file["url"]
+                if vpc_file
+                else urljoin(point_cloud_link.rstrip("/") + "/", str(attributes.get("workunit") or "") + ".vpc")
+            )
+            if vpc_url and vpc_url.endswith(".vpc"):
+                result["vpcUrlSource"] = "directory listing" if vpc_file else "work-unit filename fallback, based on observed USGS directory convention"
                 try:
-                    result["vpcInventory"] = inspect_vpc(vpc_file["url"], aoi_bbox)
+                    result["vpcInventory"] = inspect_vpc(vpc_url, aoi_bbox)
                     if result["vpcInventory"]["intersectingTileCount"] == 0:
                         result["warnings"].append("The VPC catalog contains no tile footprint intersecting the provisional AOI.")
                 except (HTTPError, URLError, OSError, ValueError, TimeoutError) as error:
