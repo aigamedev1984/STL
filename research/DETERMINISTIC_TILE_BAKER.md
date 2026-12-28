@@ -42,3 +42,9 @@ The next payload contract separates canonical feature metadata from per-tile geo
 - The validator requires exactly one owner metadata record, exactly one owner-tile fragment, valid 3D fragment geometries, exact source feature ID agreement, and a complete non-overlapping 2D coverage partition reconstructed against the original source dataset.
 
 The validator is a contract gate, not yet integrated into `bake_world_tiles.py`. Existing production bake output remains schema 1.0 and complete-geometry owner-only until the next integration change. This staged separation prevents a partially implemented fragment scheme from silently changing current tile output.
+
+## Integrated fragment payload v1.1
+
+The owner-tile baker now emits payload schema 1.1.0. Semantic feature metadata appears exactly once in the canonical owner tile without the source geometry. Each intersected tile stores one deterministic geometry fragment record, `feature_id@tile_id`, with a reference to the canonical owner. Fragment-only tiles are valid. The baker validates every output package against the original source dataset before writing the final bake manifest/report.
+
+Candidate tile coverage uses half-open ranges to avoid creating zero-measure neighbors at maximum boundaries. Point components in MultiPoint features are grouped by their own deterministic half-open tile, avoiding duplicate seam points. Line/polygon fragments may share zero-measure seam contacts; the partition validator rejects gaps and positive-dimensional overlap. Features spanning more than 10,000 candidate tiles are rejected for review rather than causing unbounded bake work.

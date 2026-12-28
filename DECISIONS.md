@@ -171,3 +171,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** separate canonical feature metadata from geometry fragments. Feature metadata is emitted only in the canonical owner tile; each intersected tile stores a deterministic fragment record referencing that owner.
 **Rationale:** allow geometry to be streamed by tile without duplicating semantic feature records or losing global feature identity.
 **Status:** contract validator and tests added. Production baker integration remains a separate gated change.
+
+
+### T-019 — Integrate fragment payloads into deterministic baking
+**Decision:** migrate tile payloads to v1.1.0 with one canonical metadata owner and per-tile geometry fragments, while preserving stable feature identity and source-backed partition validation.
+**Rationale:** allow roads and buildings to stream only the geometry intersecting requested tiles without duplicating semantic records.
+**Status:** implementation and integration tests added; merge gated on full spatial CI.

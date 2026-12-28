@@ -274,6 +274,7 @@ jobs:
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_world_tile_baker -v
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_geometry_clipping -v
           /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_tile_fragment_contract -v
+          /tmp/stl-overture-venv/bin/python -m unittest tests.world.test_world_tile_baker -v
 
       - name: Compare OSM and Overture building polygon geometry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-osm-geometry]')

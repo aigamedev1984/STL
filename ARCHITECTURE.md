@@ -139,3 +139,10 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Fragment-only tiles may have zero owned metadata features. Point features remain in their half-open owner tile; line/polygon seam contacts are permitted only at zero-measure boundaries.
 - Contract validator checks source ID equality, single ownership, fragment identity, 3D validity, owner-fragment presence, and complete/non-overlapping 2D reconstruction against the source dataset.
 - **Integration gate:** the current baker still emits v1.0 complete geometries in owner tiles. Do not mix v1.1 payloads until the baker, tile manifest, bake manifest, and integration tests are updated together.
+
+## 19. Integrated fragment tile baking
+- The world tile baker emits payload schema 1.1.0: owner-only non-geometric metadata plus deterministic per-tile geometry fragments.
+- Fragment IDs are `feature_id@tile_id`; each fragment references the canonical owner tile. Fragment-only tiles are supported.
+- Candidate ranges use half-open bounds; MultiPoint components are grouped by their individual deterministic tile to avoid duplicated seam points.
+- The baker validates payload hashes, exactly-one metadata ownership, owner-fragment presence, 3D geometry, and source-backed coverage/no-overlap before producing a bake manifest.
+- Features exceeding 10,000 candidate tiles fail closed for manual review.
