@@ -104,3 +104,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Use a globally aligned EPSG:6344 metre grid with explicit tile size and half-open bounds [minE,minN,maxE,maxN). Tile indices use mathematical floor, including negative coordinates.
 - Each source feature has exactly one canonical owner selected from a versioned deterministic representative-point method. Cross-tile geometry fragments may be referenced in neighboring payloads, but never acquire a second owner.
 - The manifest binds a pinned source snapshot, canonical sorted feature-ID-set hash, deterministic tile IDs/bounds, payload paths/checksums, and exact owner membership. Tile size and payload format remain benchmark decisions.
+
+
+## 13. Geometry coordinate transformation
+- Source geometries are transformed in preprocessing using vectorized pyproj operations; supported 3D geometry nesting is preserved and all output positions remain local [east,north,up] metres.
+- The resolved origin must declare horizontal EPSG:6344, an explicit vertical CRS, finite coordinates, and evidence references. Both the schema validator and transformation API enforce these gates.
+- Vertical values are only offset after exact source/origin vertical CRS equality. No implicit geoid/datum transformation is performed.
