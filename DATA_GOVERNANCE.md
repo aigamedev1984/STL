@@ -15,6 +15,7 @@ Each acquired dataset must have a manifest entry containing:
 - Processing pipeline version and parameters.
 - Output products derived from the source.
 - Known accuracy, completeness, and quality limitations.
+- For conflated sources, feature-level source records and confidence where provided.
 
 ## Processing rules
 - Preserve an immutable reference to original source archives where licensing and storage permit.
@@ -24,6 +25,14 @@ Each acquired dataset must have a manifest entry containing:
 - Validate geometry, coordinate ranges, topology where relevant, and expected coverage.
 - Reject or quarantine malformed data rather than silently dropping it.
 - Maintain a clear separation between observed/source-derived features and procedural/estimated content.
+- Never infer coordinate systems, units, height datums, or accuracy from numeric values alone; verify source metadata and headers.
+
+## Source-specific licensing gates
+- USGS 3DEP products are identified by USGS as public domain and available free of charge without use restrictions. Retain source citation, project identifiers, and provenance.
+- OpenStreetMap and the Overture Buildings theme are ODbL. Preserve attribution and review share-alike obligations for redistributed source-derived databases and derivatives.
+- City Assessor Mapping Division terms state that information may not be sold or redistributed without written permission. Do not publish its source data or derived geometry/attributes unless written permission or a clearly applicable redistribution license is obtained.
+- The City's general public-dataset terms disclaim completeness and accuracy. Do not interpret portal availability as a blanket license for every linked service or dataset.
+- If a source's license, terms, or permitted use are unclear, quarantine it from public build outputs until resolved. Internal QA use also requires checking the applicable terms.
 
 ## Publishing rules
 - Check license obligations before any source or derived output is published.

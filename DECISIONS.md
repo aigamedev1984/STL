@@ -36,12 +36,12 @@ This register separates promoter-approved product decisions from technical hypot
 ## Technical decisions still open
 
 ### T-001 — Horizontal CRS
-**Leading candidate:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, because the 2017 St. Louis lidar survey report specifies NAD83(2011).  
-**Critical unresolved conflict:** the corresponding MSDIS ImageServer exposes WKID/EPSG:26915 (NAD83 / UTM zone 15N). These datum realizations must not be silently treated as identical. Inspect original LAS/DEM headers, metadata, and independent control/check points before locking the project CRS. See RESEARCH_AUDIT.md.  
+**Leading candidate:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, because the 2017 St. Louis lidar survey report and ImageServer descriptive text specify NAD83(2011).  
+**Critical unresolved conflict:** the same MSDIS ImageServer REST properties expose WKID/EPSG:26915 (NAD83 / UTM zone 15N). These datum realizations must not be silently treated as identical. USGS says the EPSG code is encoded in original LAS/LAZ and source DEM headers and exposes per-work-unit CRS/geoid fields in WESM. Retrieve the exact downtown work-unit metadata, inspect source headers, and compare independent control/check points before locking the project CRS. See RESEARCH_AUDIT.md.  
 **Validation required:** source CRS coverage, transformation accuracy, coordinate bounds, and consistent conversion to local-origin coordinates.
 
 ### T-002 — Vertical datum
-**Current candidate:** NAVD88 with the source-specific geoid model preserved. The 2017 St. Louis lidar survey report specifies NAVD88/GEOID12B; the older 2012 collection is catalogued with NAVD88/Geoid03.  
+**Current candidate:** NAVD88 with the source-specific geoid model preserved. The 2017 St. Louis lidar survey report and ImageServer description specify NAVD88/GEOID12B; the older 2012 collection is catalogued with NAVD88/Geoid03.  
 **Validation required:** inspect vertical CRS metadata for every elevation/height source. Never combine ellipsoidal and orthometric heights, or different geoid models, without an explicit documented transformation.
 
 ### T-003 — Spatial tile representation
@@ -57,7 +57,7 @@ This register separates promoter-approved product decisions from technical hypot
 **Validation required:** actual USGS coverage, quality level, vertical accuracy, source resolution, shoreline behavior, file size, and visual inspection.
 
 ### T-006 — Building height strategy
-**Priority order to test:** reliable lidar-derived heights; authoritative explicit height; floor-count-derived estimate; building-type/neighborhood estimate.  
+**Candidate priority:** lidar-derived measurement with verified source classes/ground model; Overture/OSM source-tagged heights with feature-level provenance and verified units; local assessor attributes only if units, method, accuracy, and redistribution rights are verified; floor-count-derived estimates; building-type/neighborhood estimates.  
 **Validation required:** compare against known surveyed/published heights and lidar where available; carry provenance and confidence per building.
 
 ### T-007 — Preview hosting
@@ -67,6 +67,11 @@ This register separates promoter-approved product decisions from technical hypot
 ### T-008 — Automated test stack
 **Candidates:** a maintained TypeScript unit-test runner and Playwright for browser automation.  
 **Validation required:** maintenance, license, browser support, deterministic CI, setup complexity, and report artifacts.
+
+### T-009 — City Assessor building layer
+**Finding:** the public Assessor Buildings layer exposes polygon geometry and BLDGHEIGHT/EAVEHEIGHT/ROOFFORM/BASEELEV fields, but the REST schema does not specify units, measurement method, or accuracy; it also reports HasZ=false. The City's Mapping Division terms prohibit sale/redistribution without written permission.
+**Decision:** do not include this layer or derivatives in public runtime data unless written permission or an applicable redistribution license is obtained. Internal QA use is also subject to the applicable terms.
+**Status:** Excluded from public build pending permission and technical metadata.
 
 ## Decision policy
 A technical choice is not locked merely because it appears in this register. Mark it **Approved** only after its validation criteria are met and the rationale/alternatives are recorded. Keep a dated change history for reversals.

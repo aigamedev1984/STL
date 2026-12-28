@@ -6,7 +6,9 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Completed assistant review and merged Stage 0 PR #1 using squash merge.
 - Corrected the operating model: the assistant owns all coding, repository operations, pull request review/merging, and deployment; the promoter's role is limited to browser/real-world verification.
 - Clarified that the 2017 lidar horizontal CRS remains unresolved pending original source metadata and control-point validation.
-- Updated project status to Stage 1 source validation; no city runtime or data baking has started.
+- Extended Stage 1 source research: identified USGS WESM/LAS-header metadata as the authoritative path to resolve the lidar CRS conflict; identified a public City Assessor building layer and its redistribution restriction; documented Overture building-height provenance and ODbL obligations.
+- Updated Stage 1 gates to prevent publishing City Assessor-derived data without permission and to require project-specific lidar work-unit coverage/CRS validation.
+- No application code, city geometry, raw datasets, or 3D assets added.
 
 ## 2026-12-27
 - Initialized the previously empty GitHub repository with a minimal README bootstrap commit on the main branch.
