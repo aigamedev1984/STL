@@ -3,6 +3,8 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Fixed the shared imagery dependency condition to include both [refresh-ngs-control-imagery] and [refresh-osm-relations], so the NGS image exports and official OSM API relation audit receive .venv-imagery. Added regression tests for both opt-in tokens.
+- Replaced the outdated Kumi Overpass fallback endpoint with the current Private.coffee endpoint.
 - Added provenance-stamped union-coverage, 5 km NGS control, Gateway Arch mathematical-reference, and MSDIS overlay QA summaries. Added opt-in exports of 256 m orthophoto samples around four high-accuracy NGS control candidates.
 - Optimized the focused OSM parent-relation audit after all Overpass endpoints returned HTTP 504: query only relation metadata/member references (no geometry), shorten the timeout, and reuse current way metadata from the existing AOI query.
 - Added a focused Overpass audit of explicit parent relations for the six OSM ways involved in the nested residential/tower and Hilton East/West Tower comparisons. Relation membership, tags, roles, versions, and timestamps are recorded separately from geometric containment; query failure is reported without aborting imagery QA.
