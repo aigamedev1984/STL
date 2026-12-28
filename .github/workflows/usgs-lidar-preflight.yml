@@ -67,6 +67,13 @@ jobs:
             --aoi research/aois/arch-downtown-preflight.geojson \
             --output artifacts/usgs-lidar-header-inspection.json
 
+      - name: Install Poppler text extraction utility
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          pdftotext -v
+
       - name: Inspect USGS accuracy report and independent checkpoints
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
