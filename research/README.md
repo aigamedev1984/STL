@@ -388,3 +388,18 @@ For the Hilton West Tower, the named hotel parent polygon alone covers 77.97% of
 
 
 The 2026-12-28 NGS imagery refresh exported the three Missouri candidates AA8572, AA8573, and AA8574 successfully at approximately 0.15 m/pixel. The Illinois candidate DF7917 was not exported: the Missouri ImageServer returned no high-resolution primary imagery catalog item at any of its four corners or center. This is a geographic source-coverage limitation, not an exporter defect. DF7917 remains an NGS research candidate only; do not treat it as an imagery checkpoint or repeatedly retry it against the Missouri-only service. The three Missouri images are temporary CI artifacts and still require visual inspection before any monument is accepted.
+
+
+## Research-only Gateway Arch parametric mesh
+
+The module `scripts/research/generate_gateway_arch_mesh.py` generates a deterministic, engine-neutral triangular mesh from the pinned NPS/Osserman mathematical design reference. It uses only the Python standard library and emits JSON in metres with X east, Y up, and Z north. The curve is swept with an equilateral triangular cross-section; cross-sectional area follows the published linear apex-to-base taper, and one section vertex points toward the arch opening.
+
+Generate the default 142-segment research mesh from the repository root:
+
+    python3 scripts/research/generate_gateway_arch_mesh.py --output artifacts/gateway-arch-parametric-mesh.json
+
+Run its regression suite:
+
+    python3 -m unittest tests.research.test_gateway_arch_mesh -v
+
+The output is deliberately not a runtime asset. It is a continuous exterior design approximation, not an as-built survey reconstruction: the actual Arch is a segmented double-wall structure, and the published 630 ft nominal overall dimensions are not forced onto this centroid-curve sweep. Ground anchoring, exact cross-section orientation, skin thickness, and construction details still need authoritative engineering/survey validation. Do not use this model to claim positional accuracy or to replace independently validated landmark geometry.
