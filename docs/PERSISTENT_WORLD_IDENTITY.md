@@ -15,7 +15,7 @@ Contract: STLWorldIdentityRegistry schema 1.0.0.
 
 ## Registry structure
 
-Each entry includes identity_id, entity_type, canonical_source, source_aliases, lifecycle status, successor_identity_ids, created_in, and last_seen_in. The registry itself has a schema version and release ID. Entries remain in the registry when not present in a partial refresh.
+Each entry includes identity_id, entity_type, canonical_source, source_aliases, lifecycle status, successor_identity_ids, created_in, and last_seen_in. The registry also contains feature_bindings mapping the current normalized source feature ID to its persistent identity ID. This is a package-local join only; saves must store identity_id, never feature_id. The registry itself has a schema version and release ID. Entries remain in the registry when not present in a partial refresh.
 
 ## Build and validate
 

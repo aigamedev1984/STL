@@ -18,6 +18,17 @@ class PersistentIdentityTests(unittest.TestCase):
         f=feature("building","way/999",[{"provider":"OpenStreetMap","dataset":"buildings","source_id":"way/123","license":"ODbL-1.0"}])
         b=build_identity_registry([f],release_id="b",previous_registry=a)
         self.assertEqual(a["entries"][0]["identity_id"],b["entries"][0]["identity_id"]); self.assertEqual(len(b["entries"][0]["source_aliases"]),2)
+    def test_feature_bindings_resolve_source_features_to_persistent_ids(self):
+        registry = build_identity_registry([feature()], release_id="snapshot-a")
+        self.assertEqual(registry["feature_bindings"], [{
+            "feature_id": "osm:way:123",
+            "identity_id": registry["entries"][0]["identity_id"],
+        }])
+
+    def test_duplicate_feature_ids_fail(self):
+        with self.assertRaisesRegex(IdentityError, "duplicate current feature id"):
+            build_identity_registry([feature(), feature(source_id="way/456")], release_id="snapshot-a")
+
     def test_partial_refresh_does_not_retire_missing_entities(self):
         a=build_identity_registry([feature(),feature(source_id="way/456")],release_id="a"); b=build_identity_registry([feature()],release_id="partial",previous_registry=a)
         self.assertEqual(len(b["entries"]),2); self.assertTrue(all(e["status"]=="active" for e in b["entries"]))
@@ -33,6 +44,12 @@ class PersistentIdentityTests(unittest.TestCase):
     def test_invalid_identity_fails(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["identity_id"]="mesh-index:42"
         with self.assertRaisesRegex(IdentityError,"valid STL identity"): validate_identity_registry(a)
+    def test_binding_to_unknown_identity_fails_validation(self):
+        registry = build_identity_registry([feature()], release_id="snapshot-a")
+        registry["feature_bindings"][0]["identity_id"] = "stl:building:00000000-0000-5000-8000-000000000000"
+        with self.assertRaisesRegex(IdentityError, "unknown identity"):
+            validate_identity_registry(registry)
+
     def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"
         with self.assertRaisesRegex(IdentityError,"requires explicit"): validate_identity_registry(a)
