@@ -64,18 +64,20 @@ def validate(root):
         if has_connectors:
             connector_ids_expected={c["connector_id"] for feature in r["features"] for c in (feature.get("connectors") or [])}
             connector_ids_actual={feature.get("id") for feature in connectors.get("features",[])}
-            if connectors.get("type")!="STLPreviewConnectorLayer" or connectors.get("schema_version")!="0.1.0" or connectors.get("source",{}).get("release")!=release or connector_ids_actual!=connector_ids_expected: raise ValidationError("Connector preview does not exactly cover source connector IDs")
+            if connectors.get("type")!="STLPreviewConnectorLayer" or connectors.get("schema_version")!="0.1.0" or connectors.get("source",{}).get("release")!=release or connectors.get("feature_count")!=len(connectors.get("features",[])) or connector_ids_actual!=connector_ids_expected: raise ValidationError("Connector preview does not exactly cover source connector IDs")
             if len(connector_ids_actual)!=len(connectors.get("features",[])): raise ValidationError("Connector preview contains duplicate IDs")
             if len(connector_bytes)!=assets["connectors"].get("uncompressed_bytes") or sha(connector_bytes)!=assets["connectors"].get("uncompressed_sha256"): raise ValidationError("Connector preview decompressed size/checksum mismatch")
             connector_identity_ids={entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}
             for feature in connectors["features"]:
                 if feature.get("identity_id") not in connector_identity_ids: raise ValidationError("Connector preview references an unknown persistent identity")
+                spread=feature.get("max_reference_spread_m"); refs=feature.get("reference_count")
+                if isinstance(spread,bool) or not isinstance(spread,(int,float)) or not math.isfinite(spread) or spread<0 or isinstance(refs,bool) or not isinstance(refs,int) or refs<1 or len(feature.get("observations",[]))!=refs: raise ValidationError("Connector reference diagnostics are invalid")
                 point=feature.get("geometry")
                 if feature.get("position_status")=="consistent_source_references":
                     coords=point.get("coordinates") if isinstance(point,dict) else None
                     if not isinstance(coords,list) or len(coords)!=2 or any(isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) for value in coords): raise ValidationError("Consistent connector requires finite 2D coordinates")
                 elif feature.get("position_status")=="quarantined_reference_spread":
-                    if point is not None: raise ValidationError("Quarantined connector cannot expose geometry")
+                    if point is not None or spread<=connectors.get("spread_tolerance_m",0.05): raise ValidationError("Quarantined connector must exceed tolerance and cannot expose geometry")
                 else: raise ValidationError("Unsupported connector position status")
         if assets["identities"].get("compression")=="gzip" and (len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256")): raise ValidationError("Identity registry decompressed size/checksum mismatch")
         elif (root/"world-identities.json").is_file() and (root/"world-identities.json").read_bytes()!=payload["identities"]: raise ValidationError("Legacy stable identity registry does not match packaged registry")

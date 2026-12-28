@@ -51,18 +51,20 @@ def package(build_dir, output_dir, release):
     if actual_bindings!=expected_bindings: raise PackageError("identity feature bindings do not exactly cover building, road, and connector features")
     graph_report=validate_semantic_graph(semantic_graph,identities)
     if semantic_graph.get("release_id")!=release: raise PackageError("semantic graph release does not match map source release")
-    if connectors.get("type")!="STLPreviewConnectorLayer" or connectors.get("schema_version")!="0.1.0" or connectors.get("source",{}).get("release")!=release: raise PackageError("connector preview schema or release mismatch")
+    if connectors.get("type")!="STLPreviewConnectorLayer" or connectors.get("schema_version")!="0.1.0" or connectors.get("source",{}).get("release")!=release or connectors.get("feature_count")!=len(connectors.get("features",[])): raise PackageError("connector preview schema, count, or release mismatch")
     connector_features=connectors.get("features",[])
     connector_feature_ids=[feature.get("id") for feature in connector_features]
     if len(connector_feature_ids)!=len(set(connector_feature_ids)) or set(connector_feature_ids)!=connector_ids: raise PackageError("connector preview features do not exactly cover source connector IDs")
     connector_identity_ids={entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}
     for feature in connector_features:
         if feature.get("identity_id") not in connector_identity_ids: raise PackageError("connector preview references an unknown persistent identity")
+        spread=feature.get("max_reference_spread_m"); refs=feature.get("reference_count")
+        if isinstance(spread,bool) or not isinstance(spread,(int,float)) or not math.isfinite(spread) or spread<0 or isinstance(refs,bool) or not isinstance(refs,int) or refs<1 or len(feature.get("observations",[]))!=refs: raise PackageError("connector reference diagnostics are invalid")
         if feature.get("position_status")=="consistent_source_references":
             point=feature.get("geometry",{}).get("coordinates") if isinstance(feature.get("geometry"),dict) else None
-            if not isinstance(point,list) or len(point)!=2 or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in point): raise PackageError("consistent connector needs finite 2D coordinates")
+            if spread>connectors.get("spread_tolerance_m",0.05) or not isinstance(point,list) or len(point)!=2 or any(isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) for value in point): raise PackageError("consistent connector needs finite 2D coordinates within spread tolerance")
         elif feature.get("position_status")=="quarantined_reference_spread":
-            if feature.get("geometry") is not None: raise PackageError("quarantined connector cannot expose a usable position")
+            if feature.get("geometry") is not None or spread<=connectors.get("spread_tolerance_m",0.05): raise PackageError("quarantined connector must exceed tolerance and cannot expose a usable position")
         else: raise PackageError("connector position status is unsupported")
     identity_by_feature={b["feature_id"]:b["identity_id"] for b in identities["feature_bindings"]}
     expected_edges={(identity_by_feature["road:"+feature["id"]],identity_by_feature["connector:"+c["connector_id"]]) for feature in roads.get("features",[]) for c in (feature.get("connectors") or [])}
