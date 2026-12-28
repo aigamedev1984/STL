@@ -169,8 +169,8 @@ def create_report(aoi_path: Path, tile_numbers=TILE_NUMBERS) -> dict:
         except (HTTPError, URLError, TimeoutError, ValueError, OSError) as error:
             return number, None, str(error)
 
-    # Bounded parallel I/O, with map() retaining deterministic tile ordering.
-    with ThreadPoolExecutor(max_workers=8, thread_name_prefix="lidar-header") as executor:
+    # Low concurrency respects the USGS archive rate limit; map() retains deterministic tile ordering.
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="lidar-header") as executor:
         for number, item, error in executor.map(inspect_one, tile_numbers):
             if error is not None:
                 failures.append({"tileNumber": number, "error": error})
