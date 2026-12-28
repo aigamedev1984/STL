@@ -27,8 +27,8 @@ class GeometryClippingTests(unittest.TestCase):
         line={"type":"LineString","coordinates":[[0,0,10],[10,0,30]]}
         left=clip_geometry_to_tile(line,[0,-1,5,1])
         right=clip_geometry_to_tile(line,[5,-1,10,1])
-        self.assertEqual(left["coordinates"][-1],[5.0,0.0,20.0])
-        self.assertEqual(right["coordinates"][0],[5.0,0.0,20.0])
+        self.assertEqual(tuple(left["coordinates"][-1]),(5.0,0.0,20.0))
+        self.assertEqual(tuple(right["coordinates"][0]),(5.0,0.0,20.0))
         self.assertEqual(validate_fragment_partition(line,[left,right])["coverage_error"],0.0)
 
     def test_boundary_only_contacts_are_not_fragments(self):

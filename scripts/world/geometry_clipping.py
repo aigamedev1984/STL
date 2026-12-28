@@ -70,13 +70,16 @@ def clip_geometry_to_tile(geometry_json: dict[str, Any], bounds: list[float]) ->
         return None
     if any(not part.has_z for part in parts):
         raise GeometryClipError("clipping produced a fragment without interpolated Z values")
-    parts = sorted((part.normalize() for part in parts), key=lambda part: (part.bounds, part.wkb_hex))
+    # Do not call GEOS normalize() on 3D geometries: ring reordering can leave
+    # interpolated Z values attached to the wrong XY vertices. Keep each clipped
+    # part's coordinate order and sort only whole parts for deterministic output.
+    parts = sorted(parts, key=lambda part: (part.bounds, part.wkb_hex))
     if dimension == 2:
-        result = parts[0] if len(parts) == 1 else MultiPolygon(parts).normalize()
+        result = parts[0] if len(parts) == 1 else MultiPolygon(parts)
     elif dimension == 1:
-        result = parts[0] if len(parts) == 1 else MultiLineString(parts).normalize()
+        result = parts[0] if len(parts) == 1 else MultiLineString(parts)
     else:
-        result = parts[0] if len(parts) == 1 else MultiPoint(parts).normalize()
+        result = parts[0] if len(parts) == 1 else MultiPoint(parts)
     return mapping(result)
 
 
