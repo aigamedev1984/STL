@@ -67,6 +67,7 @@ These rules apply to every contributor, automated agent, pull request, and futur
 ## Overture data access discipline
 - Pin the exact Overture data release and schema version for every bake or research query; never let a production bake silently follow `latest`.
 - Use the official Overture Python client with its STAC spatial index for AOI extraction. Convert `StacIndexWarning` to an error so an index failure cannot trigger a scan of the global dataset.
+- Refresh the pinned Arch/downtown Overture AOI artifact only on explicit main-branch commits titled with `[refresh-overture]`. The artifact includes per-feature geometry serialized as GeoJSON or WKB hex for temporary visual QA; keep it in CI artifacts only, never source history. Preserve ODbL attribution and assess share-alike obligations before redistributing any geometry-derived database or overlay.
 - Query only the approved AOI, record the collection license/schema/source provenance, and preserve the release identifier with every derived output.
 - Read GeoParquet bbox members by name (`xmin`, `ymin`, `xmax`, `ymax`); do not rely on positional struct order across releases.
 
