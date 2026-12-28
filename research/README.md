@@ -52,3 +52,18 @@ Run it against the committed VPC source snapshot:
     python3 scripts/research/inspect_usgs_accuracy.py --snapshot research/results/usgs-2017-arch-aoi-vpc-inventory.json
 
 It writes `artifacts/usgs-lidar-accuracy-inspection.json`. The main-branch workflow runs this inspection and uploads the report; accuracy values must be reviewed before the source data-bake gate can pass.
+
+
+### Official 2017 vertical-accuracy results
+
+The extracted USGS Accuracy Report states these project-wide derived DEM results:
+
+| Result | Count | RMSEz | 95% confidence | 95th percentile |
+|---|---:|---:|---:|---:|
+| Overall | 60 | 0.040 m | 0.078 m | 0.079 m |
+| NVA | 35 | 0.037 m | 0.072 m | 0.079 m |
+| VVA | 25 | 0.044 m | 0.086 m | 0.080 m |
+
+The report's limits are NVA RMSEz <=0.10 m, NVA 95% confidence <=0.196 m, and VVA 95th percentile <=0.294 m. The reported results meet those limits. The separate unclassified swath NVA table reports 35 checkpoints, RMSEz 0.033 m and 95% confidence 0.064 m. The calibration-control table reports 20 points, RMSEz 0.020 m and 95% confidence 0.035 m.
+
+These statistics cover the 2017 St. Louis City/County project (about 626 square miles); they are not a per-tile or per-building guarantee. The report includes visual horizontal checks on selected features but no numeric horizontal accuracy statistic. The extra Z311 workbook row and the narrative/table calibration count discrepancy are documented in RESEARCH_AUDIT.md.
