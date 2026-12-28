@@ -252,3 +252,12 @@ The NGS NCAT LLH API is now queried for these candidates to transform their coor
 ### NCAT transformation note
 
 The first NCAT request transformed JC0188 from NAD83(1986) to NAD83(2011), with local transformation errors 0.0228 m latitude and 0.0191 m longitude. The mark itself remains only ±3 m horizontal accuracy. Direct `NAD83(1997)` input for JC1598/JC1590 returned N/A. NGS Technical Report NOS NGS 63 identifies Missouri's HARN realization as NAD83(1997:MO), and NCAT says to use NAD83(HARN) for state-specific HARN realizations. The query now maps Missouri NAD83(1997:MO) to NCAT's HARN label for a corrected run; the first N/A outputs are not used. Sources: https://www.ngs.noaa.gov/PUBS_LIB/NOAA_TR_NOS_NGS_63.pdf and https://geodesy.noaa.gov/NCAT/.
+
+
+## Overlap-resolved LiDAR roof-candidate result
+
+The corrected live run 52291011691 completed on four checksum-verified 2017 LAZ tiles (108.543 MiB). It analyzed 451 footprints, resolved 42,289 duplicate point-to-footprint matches, and retained 1,222,983 unique class-1 first-return candidates. 889,439 (72.727%) received an interpolated ground reference within 15 m. Of 167 footprints with at least 20 referenced candidates, 108 (64.67%) had p95 candidate height within 5 m of an explicit Overture height and 137 (82.04%) within 10 m; median difference +1.906 m, with very large outliers. For the Gateway Arch, 31/32 parts had support; 21/31 were within 5 m, four parts had near-ground candidates despite tall source heights, and one had no support. This is not a roof classifier or authoritative height source. LAS class 1 is unclassified, Overture heights are mixed-source, and the ground surface is derived from the same acquisition. See `research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json`.
+
+## NGS NCAT transformations
+
+The corrected NCAT run transformed JC0188 from NAD83(1986) and JC1598/JC1590 from Missouri NAD83(1997:MO) HARN to NAD83(2011)/UTM15N (EPSG:6344). Transformation local errors are JC0188 2.28 cm latitude / 1.91 cm longitude, JC1598 0.09 cm / 0.33 cm, and JC1590 0.11 cm / 0.36 cm. These are datum-transformation errors only. JC0188's source position remains ±3 m; the spire marks are third-order with no numeric class/accuracy in the datasheets. See `research/results/ngs-control-ncat-summary.json`.
