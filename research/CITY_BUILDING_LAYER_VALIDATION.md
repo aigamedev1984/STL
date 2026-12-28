@@ -122,3 +122,7 @@ Additional field-quality observations:
 For the 46 high-IoU (>=0.80) matched pairs with positive height values in both sources, City raw-height / Overture metre ratio: p10 3.179, median 5.585, p90 10.992, range 0.381–32.528. The wide spread rules out a safe universal unit conversion. This ratio is only a diagnostic; Overture's mixed source lineage means it is not independent truth.
 
 Two aggregate-only JSON reports are committed under `research/results/`. They contain no City feature IDs, addresses, raw feature records, or source geometries. Source run, artifact, and checksums are recorded in `research/results/cityworks-pilot-provenance.json`.
+
+
+## Next metadata inspection gate
+The aggregate report now preserves the layer's public schema metadata (layer description, copyright text, geometry type, spatial reference, field aliases, field types, lengths, and coded domains) alongside the aggregate feature profile. This may clarify whether the service documents units or measurement definitions. If it does not, those semantics remain unknown and must not be inferred from numeric distributions or visual plausibility.

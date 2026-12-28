@@ -357,3 +357,6 @@ The live matcher compared 167 Existing CityWorks polygons to 437 pinned Overture
 
 ### CityWorks aggregate research result committed (2026-12-28)
 The bounded CityWorks sample contains 167 Existing polygons, of which 158 have BLDGHEIGHT. Of 124 one-to-one CityWorks/Overture footprint matches, 78 have height attributes in both sources, 40 are CityWorks-only, 2 are Overture-only, and 4 have neither. The union has height attributes for 120/124 matched buildings (96.8%), compared with 80/124 (64.5%) from Overture alone. CityWorks therefore contributes 40 candidate height attributes in this matched subset, but the values remain unverified. CityWorks is a subset (43 unmatched existing City polygons; 313 unmatched Overture parents), not a footprint replacement. EAVEHEIGHT is zero on 149/165 non-null records. Units, measurement reference, vertical datum, accuracy, and lineage remain unresolved; no City values are production eligible. Aggregate-only reports are committed in research/results/.
+
+
+CityWorks aggregate output now captures the public ArcGIS layer and field schema metadata (descriptions, copyright text, aliases, types, domains, geometry type, and spatial reference) to test whether the service itself documents units and measurement semantics. No source feature records are included.
