@@ -565,3 +565,12 @@ To resolve the nested residential/tower and Hilton parent/part topology, scripts
 The first live relation-audit attempt (workflow run 52323448100 / run #212, commit 0b4ec36fa8b1174427fe57feb5158294ea8b9d35) completed the orthophoto and provenance steps but the focused Overpass request returned HTTP 504 from all configured endpoints. The audit correctly recorded querySucceeded=false and did not fail the imagery pipeline.
 
 The follow-up changes the focused query to return relation metadata and member references only (no member geometry), with a 30-second Overpass timeout. It reuses the already-fetched current OSM way versions/tags from the main AOI query rather than fetching the six ways again. The report still distinguishes explicit relation membership from geometric containment and retains fail-soft behavior. The next opt-in live refresh will determine whether this smaller request can retrieve the parent relations reliably.
+
+
+### Overpass endpoint failover update — 2026-12-28
+
+The live refresh after the compact relation-query change (workflow 52324579894 / run #216) failed before the focused relation query: the main AOI Overpass footprint request received HTTP 504 from both configured endpoints. This was an upstream availability failure, not a missing-feature result.
+
+The second configured endpoint had been overpass.kumi.systems, which has been moved/rebranded to Private.coffee. The endpoint list now uses the current canonical https://overpass.private.coffee/api/interpreter alongside https://overpass-api.de/api/interpreter. The OSM wiki's public-instance list and the operator's service page identify the Private.coffee endpoint as a global Overpass instance. Sources: https://wiki.openstreetmap.org/wiki/Overpass_API and https://overpass.private.coffee/ .
+
+This is a best-effort public QA failover, not a service-level guarantee. If both endpoints remain unavailable, retain the last successful dated QA artifact, report the refresh failure explicitly, and evaluate a reproducible regional OSM extract or self-hosted Overpass option before increasing retry volume. Do not silently substitute stale data for current OSM.
