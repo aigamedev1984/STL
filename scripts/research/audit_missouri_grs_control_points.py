@@ -256,7 +256,7 @@ def extract_ngs_photo_urls(html_text: str, expected_pid: str) -> list[str]:
     parser.feed(html_text)
     urls: set[str] = set()
     for raw_href in parser.hrefs:
-        href = re.sub(r"\\s+", "", raw_href)
+        href = re.sub(r"\s+", "", raw_href)
         if "get_image.prl" not in href or "PROCESSING=get_image" not in href:
             continue
         absolute_url = urljoin("https://geodesy.noaa.gov", href)
