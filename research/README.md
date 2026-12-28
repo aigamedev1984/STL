@@ -210,3 +210,8 @@ For the Gateway Arch, 31/32 parts had at least 20 ground-referenced returns; 20/
 #### Overlapping footprint assignment correction
 
 The first live run recorded 42,289 duplicate point-to-footprint matches because some candidate returns fell inside multiple selected polygons. PR #44 corrects this by assigning each return once to the smallest containing footprint; equal-area ties use the stable analysis-footprint order. The production extraction path uses NumPy vectorized lexicographic sorting rather than Python object sorting, keeping the 1,000,000-point chunk workflow practical. Raw match counts, duplicate matches, and the number of multiply-matched points remain separate diagnostics. A new checksum-verified live run is required before comparing corrected candidate-height distributions; the first-run summary remains the historical baseline.
+
+
+#### Extraction integration regression guard
+
+The overlap-resolution helper is covered by list and NumPy-vectorized tests. A full synthetic-LAS integration test now also exercises `extract_footprint_returns` with a small ground grid and one building footprint, confirming that the overlap state and footprint-area lookup are initialized, candidate points are counted uniquely, and ground references are produced. This test runs in the isolated pinned spatial-dependency CI environment; the standard-library-only suite skips it when those dependencies are not installed. PR #46 passed all 11 roof-extraction tests. The corrected live run must still complete before its measurements are accepted.
