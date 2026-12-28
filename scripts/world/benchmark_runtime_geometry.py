@@ -120,6 +120,59 @@ def _glb(records:list[dict[str,Any]])->bytes:
     total=12+8+len(json_chunk)+8+len(bin_chunk)
     return b"glTF"+struct.pack("<II",2,total)+struct.pack("<I4s",len(json_chunk),b"JSON")+json_chunk+struct.pack("<I4s",len(bin_chunk),b"BIN\x00")+bin_chunk
 
+def validate_glb(payload:bytes)->dict[str,int]:
+    if len(payload)<20 or payload[:4]!=b"glTF": raise BenchmarkError("GLB magic/header is invalid")
+    version,total=struct.unpack_from("<II",payload,4)
+    if version!=2 or total!=len(payload): raise BenchmarkError("GLB version or total byte length is invalid")
+    json_length,chunk_type=struct.unpack_from("<I4s",payload,12)
+    if chunk_type!=b"JSON" or json_length%4 or 20+json_length+8>len(payload): raise BenchmarkError("GLB JSON chunk is invalid")
+    try: document=json.loads(payload[20:20+json_length].decode("utf-8").rstrip(" "))
+    except (UnicodeDecodeError,json.JSONDecodeError) as exc: raise BenchmarkError(f"GLB JSON chunk cannot be decoded: {exc}") from exc
+    bin_header=20+json_length
+    bin_length,bin_type=struct.unpack_from("<I4s",payload,bin_header)
+    if bin_type!=b"BIN\x00" or bin_header+8+bin_length!=len(payload): raise BenchmarkError("GLB binary chunk is invalid")
+    buffers=document.get("buffers",[])
+    if len(buffers)!=1 or buffers[0].get("byteLength",0)>bin_length: raise BenchmarkError("GLB buffer declaration is invalid")
+    for view in document.get("bufferViews",[]):
+        offset=view.get("byteOffset",0); length=view.get("byteLength")
+        if not isinstance(offset,int) or not isinstance(length,int) or offset<0 or length<0 or offset+length>buffers[0]["byteLength"]:
+            raise BenchmarkError("GLB buffer view exceeds its declared buffer")
+    accessors=document.get("accessors",[])
+    for accessor in accessors:
+        view=accessor.get("bufferView")
+        if not isinstance(view,int) or view<0 or view>=len(document.get("bufferViews",[])):
+            raise BenchmarkError("GLB accessor references an invalid buffer view")
+    nodes=document.get("nodes",[]); meshes=document.get("meshes",[])
+    for node in nodes:
+        mesh=node.get("mesh")
+        extras=node.get("extras",{})
+        if not isinstance(mesh,int) or mesh<0 or mesh>=len(meshes): raise BenchmarkError("GLB node references an invalid mesh")
+        if not isinstance(extras.get("feature_id"),str) or not isinstance(extras.get("persistent_identity_id"),str):
+            raise BenchmarkError("GLB node is missing stable feature/identity metadata")
+    return {"node_count":len(nodes),"mesh_count":len(meshes),"buffer_bytes":bin_length}
+
+def validate_tileset(root:Path,tileset:dict[str,Any])->dict[str,int]:
+    if not isinstance(tileset,dict) or tileset.get("asset",{}).get("version")!="1.1":
+        raise BenchmarkError("3D Tiles candidate must declare tileset version 1.1")
+    tile_root=tileset.get("root",{})
+    if not isinstance(tile_root.get("boundingVolume",{}).get("box"),list) or len(tile_root["boundingVolume"]["box"])!=12:
+        raise BenchmarkError("3D Tiles root must have a 12-number box bounding volume")
+    children=tile_root.get("children")
+    if not isinstance(children,list) or not children: raise BenchmarkError("3D Tiles root has no child content")
+    seen=set()
+    for child in children:
+        box=child.get("boundingVolume",{}).get("box")
+        uri=child.get("content",{}).get("uri")
+        if not isinstance(box,list) or len(box)!=12 or any(not isinstance(v,(int,float)) or not math.isfinite(v) for v in box):
+            raise BenchmarkError("3D Tiles child has an invalid box bounding volume")
+        if not isinstance(uri,str) or uri in seen or Path(uri).is_absolute() or ".." in Path(uri).parts:
+            raise BenchmarkError("3D Tiles child has an unsafe or duplicate content URI")
+        seen.add(uri)
+        content=root/uri
+        if not content.is_file(): raise BenchmarkError(f"3D Tiles content is missing: {uri}")
+        validate_glb(content.read_bytes())
+    return {"tile_count":len(children)}
+
 def _bounds(records):
     values=[p for r in records for p in zip(r["positions"][0::3],r["positions"][1::3],r["positions"][2::3])]
     if not values: raise BenchmarkError("Cannot calculate empty tile bounds")
@@ -160,6 +213,7 @@ def benchmark(data_dir:Path,output_dir:Path,tile_size:float=256.0)->dict[str,Any
     if not records: raise BenchmarkError("No geometry records available")
     output_dir.mkdir(parents=True,exist_ok=True)
     single=_glb(records)
+    validate_glb(single)
     (output_dir/"downtown-single.glb").write_bytes(single)
     semantic_bytes=(json.dumps({"type":"STLWorldSemanticIndex","schema_version":"1.0.0",
         "source_snapshots":{"buildings":buildings.get("source"),"roads":roads.get("source")},
