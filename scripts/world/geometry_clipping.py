@@ -8,8 +8,8 @@ from __future__ import annotations
 from typing import Any
 
 from shapely import force_2d
-from shapely.geometry import GeometryCollection, MultiLineString, MultiPoint, MultiPolygon, box, mapping, shape
-from shapely.ops import unary_union
+from shapely.geometry import GeometryCollection, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon, box, mapping, shape
+from shapely.ops import triangulate, unary_union
 
 
 class GeometryClipError(ValueError):
@@ -31,6 +31,51 @@ def _parts_of_dimension(geometry: Any, dimension: int) -> list[Any]:
     if dimension == 0 and geometry.geom_type in {"Point", "MultiPoint"}:
         return list(geometry.geoms) if geometry.geom_type == "MultiPoint" else [geometry]
     return []
+
+
+def _restore_polygon_z(clipped_polygon: Any, source_polygon: Any) -> Any:
+    """Rebuild clipped polygon Z from source-vertex triangulation.
+
+    GEOS intersection can attach incorrect Z values to polygon cut vertices.
+    Triangulating the original 2D footprint and interpolating from its 3D
+    vertices avoids trusting those generated Z values.
+    """
+    source_vertices: dict[tuple[float, float], float] = {}
+    for ring in [source_polygon.exterior, *source_polygon.interiors]:
+        for coordinate in ring.coords:
+            source_vertices[(float(coordinate[0]), float(coordinate[1]))] = float(coordinate[2])
+    source_2d = force_2d(source_polygon)
+    triangles = []
+    for triangle in triangulate(source_2d):
+        if source_2d.covers(triangle):
+            coords = list(triangle.exterior.coords)[:3]
+            if all((float(x), float(y)) in source_vertices for x, y in coords):
+                triangles.append((triangle, [(float(x), float(y), source_vertices[(float(x), float(y))]) for x, y in coords]))
+    if not triangles:
+        raise GeometryClipError("unable to triangulate source polygon for reliable Z interpolation")
+
+    def z_at(x: float, y: float) -> float:
+        key = (float(x), float(y))
+        if key in source_vertices:
+            return source_vertices[key]
+        point = Point(x, y)
+        for triangle, vertices in triangles:
+            if not triangle.covers(point):
+                continue
+            (x1, y1, z1), (x2, y2, z2), (x3, y3, z3) = vertices
+            denominator = (y2-y3)*(x1-x3) + (x3-x2)*(y1-y3)
+            if abs(denominator) < 1e-15:
+                continue
+            w1 = ((y2-y3)*(x-x3) + (x3-x2)*(y-y3)) / denominator
+            w2 = ((y3-y1)*(x-x3) + (x1-x3)*(y-y3)) / denominator
+            w3 = 1.0 - w1 - w2
+            return w1*z1 + w2*z2 + w3*z3
+        raise GeometryClipError(f"unable to interpolate source polygon Z at ({x}, {y})")
+
+    def ring_with_z(ring: Any) -> list[tuple[float, float, float]]:
+        return [(float(c[0]), float(c[1]), z_at(float(c[0]), float(c[1]))) for c in ring.coords]
+
+    return Polygon(ring_with_z(clipped_polygon.exterior), [ring_with_z(ring) for ring in clipped_polygon.interiors])
 
 
 def clip_geometry_to_tile(geometry_json: dict[str, Any], bounds: list[float]) -> dict[str, Any] | None:
@@ -66,6 +111,14 @@ def clip_geometry_to_tile(geometry_json: dict[str, Any], bounds: list[float]) ->
         parts = [part for part in parts if part.length > 0]
     elif dimension == 2:
         parts = [part for part in parts if part.area > 0]
+        source_polygons = list(source.geoms) if source.geom_type == "MultiPolygon" else [source]
+        restored = []
+        for part in parts:
+            candidates = [poly for poly in source_polygons if force_2d(poly).intersects(force_2d(part))]
+            if len(candidates) != 1:
+                raise GeometryClipError("clipped polygon cannot be matched to exactly one source polygon")
+            restored.append(_restore_polygon_z(part, candidates[0]))
+        parts = restored
     if not parts:
         return None
     if any(not part.has_z for part in parts):
