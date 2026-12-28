@@ -30,8 +30,8 @@ def _prepare_levels(levels: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or not math.isfinite(tolerance) or tolerance < 0:
             raise TileLODSelectionError(f"{lod_id}.tolerance_m must be finite and non-negative")
         tolerance = float(tolerance)
-        if tolerance < previous:
-            raise TileLODSelectionError("LOD tolerances must be ordered from finest to coarsest")
+        if (index == 0 and tolerance != 0.0) or (index > 0 and tolerance <= previous):
+            raise TileLODSelectionError("LOD tolerances must start at zero and increase strictly from finest to coarsest")
         prepared.append({"lod_id": lod_id, "tolerance_m": tolerance})
         seen.add(lod_id)
         previous = tolerance
@@ -63,6 +63,8 @@ def select_tile_lod(
     if previous_lod_id is not None and (not isinstance(previous_lod_id, str) or previous_lod_id not in {item["lod_id"] for item in levels}):
         raise TileLODSelectionError("previous_lod_id must identify a declared LOD")
 
+    if not float(viewport).is_integer():
+        raise TileLODSelectionError("viewport_height_px must be an integer")
     pixels_per_metre = viewport / (2.0 * distance * math.tan(math.radians(fov) / 2.0))
     errors = [item["tolerance_m"] * pixels_per_metre for item in levels]
     acceptable = [index for index, error in enumerate(errors) if error <= max_error]

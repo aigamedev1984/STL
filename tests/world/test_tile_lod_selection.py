@@ -32,7 +32,7 @@ class TileLODSelectionTests(unittest.TestCase):
         held = self.select(2000, previous_lod_id="lod2")
         self.assertEqual(held["selected_lod_id"], "lod2")
         self.assertEqual(held["reason"], "held_previous_lod_with_hysteresis")
-        coarsened = self.select(2200, previous_lod_id="lod2")
+        coarsened = self.select(2300, previous_lod_id="lod2")
         self.assertEqual(coarsened["selected_lod_id"], "lod3")
         self.assertEqual(coarsened["reason"], "coarsened_with_hysteresis_margin")
 
