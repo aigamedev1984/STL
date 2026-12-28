@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Transform and export a small georeferenced MSDIS Arch-area QA image.
+"""Transform and export a small georeferenced MSDIS downtown QA image.
 
 Project EPSG:6344 coordinates are first converted to NAD83(2011) geographic
 coordinates with a verified inverse UTM operation, then transformed to
