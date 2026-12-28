@@ -1,0 +1,44 @@
+{
+  "type": "FeatureCollection",
+  "name": "arch-downtown-preflight",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Gateway Arch and adjacent downtown provisional preflight AOI",
+        "status": "provisional",
+        "purpose": "Query USGS 3DEP lidar work-unit coverage and CRS metadata only; not an approved final bake boundary.",
+        "center_reference": "Approximate Gateway Arch ground-level midpoint",
+        "center_lon": -90.1848,
+        "center_lat": 38.6247
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -90.196,
+              38.615
+            ],
+            [
+              -90.1735,
+              38.615
+            ],
+            [
+              -90.1735,
+              38.634
+            ],
+            [
+              -90.196,
+              38.634
+            ],
+            [
+              -90.196,
+              38.615
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
