@@ -8,6 +8,7 @@ a later, bounded pilot. This is research-only; no heights are derived here.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import sys
 from datetime import datetime, timezone
@@ -121,13 +122,13 @@ def project_aoi_bounds(aoi_path: Path, source_epsg: int = 4326, target_epsg: int
 
 def inspect_tile_header(tile_number: int) -> dict:
     url = tile_url(tile_number)
-    first = fetch_range(url, 0, 16_384)
+    first = fetch_range(url, 0, 16_384, timeout_seconds=25)
     header = parse_las_header(first["data"])
     # LAS VLRs can extend beyond the first 16 KiB. Re-read a larger header
     # window only when the parser reports a truncated VLR.
     if any("outside the retrieved byte range" in item or "exceeds the retrieved byte range" in item
            for item in header.get("warnings", [])):
-        first = fetch_range(url, 0, HEADER_RANGE_BYTES)
+        first = fetch_range(url, 0, HEADER_RANGE_BYTES, timeout_seconds=25)
         header = parse_las_header(first["data"])
     content_range = str(first.get("contentRange") or "")
     total_bytes = None
@@ -159,13 +160,22 @@ def create_report(aoi_path: Path, tile_numbers=TILE_NUMBERS) -> dict:
     aoi_bounds = project_aoi_bounds(aoi_path)
     inspections = []
     failures = []
-    for number in tile_numbers:
+
+    def inspect_one(number: int) -> tuple[int, dict | None, str | None]:
         try:
             item = inspect_tile_header(number)
             item["aoiBoundsCandidate"] = bounds_intersect(item["bounds"], aoi_bounds)
-            inspections.append(item)
+            return number, item, None
         except (HTTPError, URLError, TimeoutError, ValueError, OSError) as error:
-            failures.append({"tileNumber": number, "error": str(error)})
+            return number, None, str(error)
+
+    # Bounded parallel I/O, with map() retaining deterministic tile ordering.
+    with ThreadPoolExecutor(max_workers=8, thread_name_prefix="lidar-header") as executor:
+        for number, item, error in executor.map(inspect_one, tile_numbers):
+            if error is not None:
+                failures.append({"tileNumber": number, "error": error})
+            else:
+                inspections.append(item)
 
     candidates = [item for item in inspections if item["aoiBoundsCandidate"]]
     candidate_ids = {item["tileNumber"] for item in candidates}
