@@ -24,7 +24,17 @@ Each edge has a deterministic ID derived from relationship type and its two pers
 
     python scripts/world/build_preview_semantic_graph.py --roads artifacts/map-build/roads-preview.json --identities artifacts/map-build/world-identities.json --output artifacts/map-build/semantic-graph.json --release-id 2026-12-16.0
 
-The preview graph builder derives only road_uses_connector edges from Overture connector references. Each edge records the road source ID, method, and connector position fraction. The lower-level graph builder still accepts a reviewed relationship JSON array. The downtown graph now includes the road_uses_connector relationship only. In the pinned Overture release, all 2,986 road features expose connector references: 10,280 references resolve to 5,182 unique connector identities. The graph preserves each source road-to-connector link and its normalized position along the road. Connector nodes are network topology anchors, not claims that every connector is a street intersection. Building/block membership, entrances, pedestrian access, block adjacency, and physical intersection classification remain unpopulated until independent evidence is available.
+The preview graph builder derives only road_uses_connector edges from Overture connector references. Each edge records the road source ID, method, and connector position fraction. The lower-level graph builder still accepts a reviewed relationship JSON array. The downtown graph now includes the road_uses_connector relationship only. In the pinned Overture release, all 2,986 road features expose connector references: 10,280 references resolve to 5,182 unique connector identities. The graph preserves each source road-to-connector link and its normalized position along the road. Connector nodes are network topology anchors, not claims that every connector is a street intersection.
+
+### Aggregate topology QA snapshot
+
+The deterministic `scripts/world/analyze_road_connector_topology.py` refresh step reports:
+
+- Connector degree (number of road features referencing a connector): 869 degree-1, 3,692 degree-2, 475 degree-3, 129 degree-4, 16 degree-5, and 1 degree-6.
+- Connector positions: 2,986 at road start, 4,308 interior, and 2,986 at road end.
+- Connected components formed by shared connector IDs: 14 total; largest component 2,970 road features, next component 4, and 12 singleton road features.
+
+This is a useful integrity/coverage diagnostic. It does not establish navigable routes, physical intersections, legal access, one-way direction, turn permissions, pedestrian connectivity, or grade-separated crossing behavior. Those require additional source semantics and validation. Building/block membership, entrances, pedestrian access, block adjacency, and physical intersection classification remain unpopulated until independent evidence is available.
 
 ## Runtime/save policy
 
