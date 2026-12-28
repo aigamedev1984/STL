@@ -277,21 +277,42 @@ def interpolate_ground(
 
 
 def resolve_overlapping_footprint_matches(
-    point_indices: list[int],
-    footprint_indices: list[int],
+    point_indices,
+    footprint_indices,
     footprint_areas: list[float],
-) -> tuple[list[int], list[int], int, int]:
+):
     """Assign each point to one deterministic, most-specific footprint.
 
     If a point falls inside multiple selected polygons, choose the smallest
-    footprint area. Ties are resolved by the stable footprint index (the
-    footprint list is sorted by analysis ID before extraction). This avoids
-    counting one LiDAR return multiple times in overlapping building parts.
+    footprint area. Ties are resolved by stable footprint index. NumPy arrays
+    use a vectorized lexicographic sort to keep million-point chunks bounded;
+    plain lists use a dependency-free path for standard-library tests.
     """
     if len(point_indices) != len(footprint_indices):
         raise ValueError("Point and footprint match arrays must have equal lengths.")
-    if not point_indices:
+    if len(point_indices) == 0:
         return [], [], 0, 0
+
+    if hasattr(point_indices, "dtype") and hasattr(footprint_indices, "dtype"):
+        import numpy as np
+
+        point_array = np.asarray(point_indices, dtype=np.int64)
+        footprint_array = np.asarray(footprint_indices, dtype=np.int64)
+        areas = np.asarray(footprint_areas, dtype=np.float64)
+        order = np.lexsort((footprint_array, areas[footprint_array], point_array))
+        ordered_points = point_array[order]
+        group_starts_mask = np.empty(len(order), dtype=bool)
+        group_starts_mask[0] = True
+        group_starts_mask[1:] = ordered_points[1:] != ordered_points[:-1]
+        selected_order = order[group_starts_mask]
+        group_starts = np.flatnonzero(group_starts_mask)
+        group_sizes = np.diff(np.append(group_starts, len(order)))
+        return (
+            point_array[selected_order],
+            footprint_array[selected_order],
+            int(len(order) - len(selected_order)),
+            int(np.count_nonzero(group_sizes > 1)),
+        )
 
     matches = sorted(
         (
@@ -321,7 +342,6 @@ def resolve_overlapping_footprint_matches(
     if matches_for_point > 1:
         overlapping_points += 1
     return assigned_points, assigned_footprints, duplicate_matches, overlapping_points
-
 
 def extract_footprint_returns(
     tile_paths: list[Path],
@@ -390,8 +410,8 @@ def extract_footprint_returns(
                     duplicate_matches,
                     overlapping_points,
                 ) = resolve_overlapping_footprint_matches(
-                    raw_point_indices.tolist(),
-                    raw_footprint_indices.tolist(),
+                    raw_point_indices,
+                    raw_footprint_indices,
                     footprint_areas,
                 )
                 duplicate_point_matches += duplicate_matches
