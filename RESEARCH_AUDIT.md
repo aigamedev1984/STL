@@ -532,3 +532,13 @@ Both unmatched objects are therefore not explained by OSM edits newer than the p
 - way 1419494410 version 1: building:part=yes, height=122.5, min_height=82.5, roof:height=40, roof:shape=skillion.
 
 The low-return observations are not due to outdated Overture source versions. The parts' non-zero vertical offsets and overlapping plan projections make a generic ground-footprint roof estimator inappropriate for this landmark. The Gateway Arch remains excluded from generic building-height derivation and must be treated as a bespoke hero landmark with its own validated geometry pipeline.
+
+
+### Nearest same-collection geometry candidates — 2026-12-28
+
+The first live nearest-candidate refresh (workflow 52320821687 / run #204, commit 4980844aac950be7a014559d8d6fd047bf05a262; artifact 18059398850, SHA-256 993ae92b3e87e414ed04916416fbdd1e44fec27500ab7f7d6f71ac43e18561bc) produced these results:
+
+- **OSM parent way 1349287640:** best Overture parent candidate is feature a7597c4d-d632-4c88-86df-239dd7c99a22, sourced from OSM way 313319770@12, with Overture height 87 m. The geometries have IoU 0.614812 and intersection area 1,236.880 m²; the Overture candidate area is 61.48% of the OSM polygon. Their centroids are 4.674 m apart and Hausdorff distance is 18.889 m. This is substantial partial overlap, not an exact duplicate. The candidate's 87 m height conflicts semantically with the unmatched OSM polygon's building=residential / two-level tags. It may be an overlapping/merged footprint or a distinct neighboring structure; do not reconcile automatically.
+- **OSM building-part way 481119267:** the nearest Overture building_part feature is 772f59a4-512f-3d45-958d-4217b30e561e, sourced from OSM way 307094662@3. It has no intersection with the missing part geometry and is 51.225 m away; centroid distance is 86.020 m and Hausdorff distance is 89.317 m. There is no same-collection Overture part candidate representing the Hilton West Tower part.
+
+The 4 m WGS84-to-EPSG:26915 operation estimate makes small separations unsuitable as accuracy claims. IoU and area overlap are more useful for screening, but these are still source-geometry diagnostics, not independent survey validation. The next refinement compares each unmatched OSM object against both Overture collections and includes current OSM tags/versions for candidate source records. This is necessary because an OSM building part may be represented by an Overture parent building feature even when absent from the building_part collection.
