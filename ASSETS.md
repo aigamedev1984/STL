@@ -7,9 +7,9 @@
 |---|---|---|
 | OpenStreetMap | Roads, building footprints, water, land use, and other suitable vectors | Coverage, tag completeness, extraction date, ODbL attribution/share-alike implications |
 | Overture Maps | Secondary building/transport/place geometry and reconciliation | Release version, schema, coverage, license/terms, stable identifiers |
-| USGS 3DEP | Terrain, elevation, lidar point clouds/derived surfaces | Product/quality level, point density, horizontal/vertical CRS, accuracy, coverage, download terms |
-| City of St. Louis open data | Municipal features and supplemental context | Dataset owner, update date, schema, accuracy, license, geographic scope |
-| St. Louis County open data | Supplemental county coverage and later expansion | Dataset owner, update date, schema, accuracy, license, geographic scope |
+| USGS 3DEP / MSDIS | Terrain, elevation, lidar point clouds/derived surfaces | 2017 St. Louis QL2 collection discovered: 0.71 m nominal pulse spacing, 1 m bare-earth DEM, classified LAS 1.4; verify downtown point-cloud coverage, CRS metadata conflict, vertical geoid, checkpoint report, and product terms |
+| City of St. Louis open data | Municipal features and supplemental context | Public download page lists current parcels, blocks, and strategic land use; inspect schema and license; do not assume building footprints/heights are included |
+| St. Louis County open data | Supplemental county coverage and later expansion | County Geospatial Data Center provides an all-data catalog and REST services; inspect each dataset's schema, accuracy, license, and geographic scope |
 
 Municipal tree inventories must not be described as a complete canopy surface. Keep observed tree points/inventories distinct from canopy products and estimated procedural vegetation.
 
@@ -42,4 +42,4 @@ Store method, source, confidence, and whether the value is measured or estimated
 - No downloaded data.
 - No third-party 3D models or textures.
 - No generated city tiles.
-- No verified source coverage or licensing audit yet.
+- Preliminary source/coverage desk audit recorded in RESEARCH_AUDIT.md; exact AOI intersections, source-file metadata, and licensing checks remain unverified.
