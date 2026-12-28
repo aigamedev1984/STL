@@ -46,6 +46,56 @@
       "median": 5.585040129394594,
       "p90": 10.991506173420277,
       "max": 32.527778305267525
+    },
+    "heightScaleDiagnosticsByMinimumIoU": {
+      "0.80": {
+        "minimumIntersectionOverUnion": 0.8,
+        "pairCount": 46,
+        "cityRawUnitsPerOvertureMetre": {
+          "count": 46,
+          "min": 0.3809935705714286,
+          "p10": 3.1786127372037534,
+          "median": 5.585040129394594,
+          "p90": 10.991506173420277,
+          "max": 32.527778305267525
+        }
+      },
+      "0.85": {
+        "minimumIntersectionOverUnion": 0.85,
+        "pairCount": 33,
+        "cityRawUnitsPerOvertureMetre": {
+          "count": 33,
+          "min": 0.3809935705714286,
+          "p10": 3.1473188410644664,
+          "median": 5.601158410855825,
+          "p90": 9.078026649820284,
+          "max": 32.527778305267525
+        }
+      },
+      "0.90": {
+        "minimumIntersectionOverUnion": 0.9,
+        "pairCount": 21,
+        "cityRawUnitsPerOvertureMetre": {
+          "count": 21,
+          "min": 0.3809935705714286,
+          "p10": 3.230769230769231,
+          "median": 5.669824243780168,
+          "p90": 12.823544056445188,
+          "max": 32.527778305267525
+        }
+      },
+      "0.95": {
+        "minimumIntersectionOverUnion": 0.95,
+        "pairCount": 3,
+        "cityRawUnitsPerOvertureMetre": {
+          "count": 3,
+          "min": 4.809119265089153,
+          "p10": 4.981260260827356,
+          "median": 5.669824243780168,
+          "p90": 5.752272144098391,
+          "max": 5.772884119177946
+        }
+      }
     }
   },
   "interpretation": {

@@ -140,3 +140,18 @@ Field schema:
 - Construction and demolition dates are date fields.
 
 This confirms the service's schema is technically queryable but does not resolve the semantics required for measured 3D geometry. No unit conversion or height reference can be inferred from field types, field names, distributions, or plausible-looking values. CityWorks remains a candidate enrichment source only.
+
+## Strict geometry-overlap sensitivity — 2026-12-28
+
+The matcher now repeats the aggregate height-scale diagnostic at stricter polygon IoU thresholds. This tests whether the earlier spread is mainly caused by weak footprint correspondence.
+
+| Minimum IoU | Paired heights | Median City raw units / Overture metre | p10–p90 | Full range |
+|---:|---:|---:|---:|---:|
+| 0.80 | 46 | 5.585 | 3.179–10.992 | 0.381–32.528 |
+| 0.85 | 33 | 5.601 | 3.147–9.078 | 0.381–32.528 |
+| 0.90 | 21 | 5.670 | 3.231–12.824 | 0.381–32.528 |
+| 0.95 | 3 | 5.670 | 4.981–5.752 | 4.809–5.773 |
+
+The median remains near 5.6 as the geometry threshold tightens, so the scale discrepancy is not explained solely by loose polygon overlap. However, the highest-overlap sample contains only three pairs, and Overture heights are not independent ground truth. This result does **not** identify CityWorks units, establish a conversion factor, or validate the City measurements.
+
+The CityWorks layer remains aggregate-only and research-only. The 40 City-only height attributes are candidates for a later independent comparison against LiDAR roof-minus-ground evidence; they are not yet accepted building heights. No source records, feature identifiers, addresses, or City geometries are committed.
