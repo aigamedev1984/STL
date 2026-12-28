@@ -162,7 +162,12 @@ def build_overlay(overture_path: Path, sample_path: Path, output_path: Path) -> 
             counts["featuresIntersectingSample"] += 1
             height_m = _numeric(feature.get("heightMeters"))
             floors = _numeric(feature.get("numFloors"))
-            low_rise = (height_m is not None and height_m <= 20.0) or (floors is not None and floors <= 5.0)
+            if height_m is not None and floors is not None:
+                low_rise = 2.5 <= height_m <= 20.0 and floors <= 5.0
+            elif height_m is not None:
+                low_rise = 2.5 <= height_m <= 20.0
+            else:
+                low_rise = floors is not None and 1.0 <= floors <= 5.0
             color = (255, 224, 0) if low_rise else (0, 220, 255)
             polygons = draw_geometry(draw, clipped, world_values, width, height, color, line_width=2)
             if polygons:
@@ -215,7 +220,7 @@ def build_overlay(overture_path: Path, sample_path: Path, output_path: Path) -> 
         "geometryFormats": geometry_formats,
         "sourceDatasetFeatureCounts": source_datasets,
         "overlayLegend": {
-            "yellow": "Candidate low-rise parent footprints (height <= 20 m or floor count <= 5)",
+            "yellow": "Candidate low-rise parent footprints (height 2.5–20 m and <= 5 floors when both values exist; otherwise the available value is used)",
             "cyan": "Other parent building footprints",
             "lineWidthPixels": 2,
         },
