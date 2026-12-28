@@ -42,6 +42,7 @@ def fetch_range(url: str, start: int, length: int) -> dict:
         data = response.read(length)
         return {
             "status": response.status,
+            "rangeHonored": response.status == 206,
             "contentRange": response.headers.get("Content-Range"),
             "contentLength": response.headers.get("Content-Length"),
             "bytesRead": len(data),
@@ -236,6 +237,7 @@ def inspect_tile(tile: dict) -> dict:
     range_metadata = {
         "headerRange": {
             "status": first_range["status"],
+            "rangeHonored": first_range["rangeHonored"],
             "contentRange": first_range["contentRange"],
             "bytesRead": first_range["bytesRead"],
         }
@@ -246,16 +248,22 @@ def inspect_tile(tile: dict) -> dict:
     evlr_warnings = []
     evlr_start = header["startOfFirstEvlr"]
     evlr_count = header["evlrCount"]
-    if evlr_start and evlr_count:
-        evlr_range = fetch_range(url, evlr_start, EVLR_RANGE_BYTES)
-        evlr_records, evlr_wkt, evlr_warnings = parse_evlrs(
-            evlr_range["data"], evlr_count
-        )
-        range_metadata["evlrRange"] = {
-            "status": evlr_range["status"],
-            "contentRange": evlr_range["contentRange"],
-            "bytesRead": evlr_range["bytesRead"],
-        }
+    expected_size = (tile.get("availability") or {}).get("contentLength")
+    if evlr_start and evlr_count and not header.get("wkt"):
+        evlr_length = EVLR_RANGE_BYTES
+        if str(expected_size or "").isdigit():
+            evlr_length = min(evlr_length, max(0, int(expected_size) - evlr_start))
+        if evlr_length > 0:
+            evlr_range = fetch_range(url, evlr_start, evlr_length)
+            evlr_records, evlr_wkt, evlr_warnings = parse_evlrs(
+                evlr_range["data"], evlr_count
+            )
+            range_metadata["evlrRange"] = {
+                "status": evlr_range["status"],
+                "rangeHonored": evlr_range["rangeHonored"],
+                "contentRange": evlr_range["contentRange"],
+                "bytesRead": evlr_range["bytesRead"],
+            }
 
     wkt = header.get("wkt") or evlr_wkt
     epsg_codes = epsg_codes_from_wkt(wkt or "")
@@ -274,7 +282,6 @@ def inspect_tile(tile: dict) -> dict:
         bounds_match = all(delta <= 0.05 for delta in comparisons)
 
     point_count_match = header["pointCount"] == tile.get("pointCount")
-    expected_size = (tile.get("availability") or {}).get("contentLength")
     return {
         "tile": {
             "id": tile.get("id"),
