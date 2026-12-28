@@ -201,12 +201,68 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
         self.assertEqual(result["focusWayParentRelations"]["481119267"][0]["relationId"], 901)
         self.assertEqual(result["parentRelations"][0]["tags"]["type"], "building")
 
+    def test_parse_osm_api_relation_xml_preserves_members_and_roles(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <osm version="0.6" generator="test">
+          <relation id="900" version="2" timestamp="2025-02-26T05:37:17Z">
+            <member type="way" ref="1349287640" role="outline"/>
+            <member type="way" ref="313319770" role="part"/>
+            <tag k="type" v="building"/>
+            <tag k="name" v="Tower Complex"/>
+          </relation>
+        </osm>"""
+        result = qa.parse_osm_api_relation_xml(xml)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["id"], 900)
+        self.assertEqual(result[0]["tags"]["type"], "building")
+        self.assertEqual(result[0]["members"][0]["role"], "outline")
+        self.assertEqual(result[0]["members"][1]["role"], "part")
+
+    def test_query_osm_api_parent_relations_uses_live_way_membership(self):
+        xml_by_way = {
+            123: """<osm><relation id="900" version="2" timestamp="2025-02-26T05:37:17Z">
+              <member type="way" ref="123" role="outline"/>
+              <member type="way" ref="456" role="part"/>
+              <tag k="type" v="building"/>
+            </relation></osm>""",
+            456: """<osm><relation id="900" version="2" timestamp="2025-02-26T05:37:17Z">
+              <member type="way" ref="123" role="outline"/>
+              <member type="way" ref="456" role="part"/>
+              <tag k="type" v="building"/>
+            </relation></osm>""",
+        }
+        with patch.object(qa, "fetch_osm_way_relations", side_effect=lambda way_id: xml_by_way[way_id]), patch.object(qa.time, "sleep"):
+            result = qa.query_osm_api_parent_relations((123, 456), [
+                {"type": "way", "id": 123, "version": 1, "timestamp": "2025-01-01T00:00:00Z", "tags": {"building": "yes"}},
+                {"type": "way", "id": 456, "version": 1, "timestamp": "2025-01-01T00:00:00Z", "tags": {"building:part": "yes"}},
+            ])
+        self.assertTrue(result["querySucceeded"])
+        self.assertEqual(result["queryMethod"], "osm_api")
+        self.assertEqual(result["relationCount"], 1)
+        self.assertEqual(result["focusWayParentRelations"]["123"][0]["memberRole"], "outline")
+        self.assertEqual(result["focusWayParentRelations"]["456"][0]["memberRole"], "part")
+
+    def test_query_osm_parent_relations_falls_back_to_overpass_after_api_failure(self):
+        payload = {
+            "osm3s": {"timestamp_osm_base": "2026-12-28T15:00:00Z"},
+            "elements": [
+                {"type": "way", "id": 123, "version": 1, "timestamp": "2025-01-01T00:00:00Z", "tags": {"building": "yes"}},
+                {"type": "relation", "id": 901, "version": 1, "timestamp": "2025-01-01T00:00:00Z",
+                 "tags": {"type": "building"}, "members": [{"type": "way", "ref": 123, "role": "outline"}]},
+            ],
+        }
+        with patch.object(qa, "query_osm_api_parent_relations", return_value={"querySucceeded": False, "apiErrors": [{"wayId": 123, "error": "API unavailable"}]}), patch.object(qa, "fetch_overpass", return_value=(payload, "https://overpass.test/api")):
+            result = qa.query_osm_parent_relations((123,))
+        self.assertTrue(result["querySucceeded"])
+        self.assertEqual(result["queryMethod"], "overpass_fallback")
+        self.assertEqual(result["focusWayParentRelations"]["123"][0]["memberRole"], "outline")
+
     def test_query_osm_parent_relations_fails_closed_with_diagnostic(self):
-        with patch.object(qa, "fetch_overpass", side_effect=RuntimeError("Overpass unavailable")):
+        with patch.object(qa, "query_osm_api_parent_relations", return_value={"querySucceeded": False, "apiErrors": [{"wayId": 123, "error": "OSM API unavailable"}]}), patch.object(qa, "fetch_overpass", side_effect=RuntimeError("Overpass unavailable")):
             result = qa.query_osm_parent_relations((123,))
         self.assertFalse(result["querySucceeded"])
         self.assertEqual(result["focusWayIds"], [123])
-        self.assertIn("Overpass unavailable", result["error"])
+        self.assertIn("Overpass unavailable", result["overpassError"])
         self.assertEqual(result["focusWayParentRelations"]["123"], [])
 
     def test_project_uses_shapely_transform_with_xy_callback(self):
