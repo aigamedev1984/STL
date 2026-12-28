@@ -171,14 +171,19 @@ def query_ncat_project_corner(name: str, easting: float, northing: float, transf
     }
 
 
-def transform_sample_bbox() -> dict:
+def transform_sample_bbox(
+    center_easting: float = DEFAULT_CENTER_EASTING,
+    center_northing: float = DEFAULT_CENTER_NORTHING,
+    center_label: str = DEFAULT_CENTER_LABEL,
+    sample_size_meters: float = SAMPLE_SIZE_METERS,
+) -> dict:
     transformer, operation = _verified_project_to_geographic_transform()
-    corners = project_sample_corners()
+    corners = project_sample_corners(center_easting, center_northing, sample_size_meters)
     transformed = [
         query_ncat_project_corner(name, easting, northing, transformer)
         for name, (easting, northing) in corners.items()
     ]
-    center_transform = query_ncat_project_corner("CENTER", CENTER_EASTING, CENTER_NORTHING, transformer)
+    center_transform = query_ncat_project_corner("CENTER", center_easting, center_northing, transformer)
     all_transforms = transformed + [center_transform]
     eastings = [item["imageCoordinateEPSG26915"]["easting"] for item in transformed]
     northings = [item["imageCoordinateEPSG26915"]["northing"] for item in transformed]
@@ -192,16 +197,17 @@ def transform_sample_bbox() -> dict:
     ]
     bbox_width = bbox[2] - bbox[0]
     bbox_height = bbox[3] - bbox[1]
-    if abs(bbox_width - SAMPLE_SIZE_METERS) > 1.0 or abs(bbox_height - SAMPLE_SIZE_METERS) > 1.0:
+    if abs(bbox_width - sample_size_meters) > 1.0 or abs(bbox_height - sample_size_meters) > 1.0:
         raise ValueError("NCAT-transformed sample bbox dimensions are unexpectedly distorted.")
     return {
         "projectCenter": {
-            "easting": CENTER_EASTING,
-            "northing": CENTER_NORTHING,
+            "easting": center_easting,
+            "northing": center_northing,
             "crs": PROJECT_CRS,
-            "reference": "NGS JC0188 Arch subway headwall mark; used only as a QA sample center, not the approved world origin.",
+            "label": center_label,
+            "reference": "Locator only; not the approved game world origin or an accuracy control for this image export.",
         },
-        "sampleSizeMeters": SAMPLE_SIZE_METERS,
+        "sampleSizeMeters": sample_size_meters,
         "projectBbox": {
             "crs": PROJECT_CRS,
             "xmin": corners["SW"][0],
@@ -229,7 +235,6 @@ def transform_sample_bbox() -> dict:
         "maximumReportedNcatHorizontalErrorMeters": max(local_errors),
         "transformedBboxDimensionsMeters": {"width": bbox_width, "height": bbox_height},
     }
-
 
 def identify_mosaic_catalog_items(point_name: str, point_coordinate: dict) -> dict:
     geometry = {
