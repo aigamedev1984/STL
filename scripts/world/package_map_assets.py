@@ -12,7 +12,7 @@ except ModuleNotFoundError:
     from semantic_graph import validate_semantic_graph
 
 LIMIT = 75 * 1024 * 1024
-PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview|world-identities|semantic-graph)\.[0-9a-f]{16}\.(json|json\.gz|bin\.gz)$")]
+PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview|world-identities|semantic-graph|connectors-preview)\.[0-9a-f]{16}\.(json|json\.gz|bin\.gz)$")]
 
 class PackageError(ValueError): pass
 
@@ -32,9 +32,9 @@ def write_asset(root, stem, suffix, payload, schema):
 
 def package(build_dir, output_dir, release):
     bp=build_dir/"buildings-preview.json"; rp=build_dir/"roads-preview.json"
-    tp=build_dir/"terrain-preview.json"; dp=build_dir/"terrain-preview.bin.gz"; ip=build_dir/"world-identities.json"; sp=build_dir/"semantic-graph.json"
-    bb=bp.read_bytes(); rb=rp.read_bytes(); db=dp.read_bytes(); ib=ip.read_bytes(); sb=sp.read_bytes(); identity_gzip=gzip.compress(ib,compresslevel=9,mtime=0); semantic_gzip=gzip.compress(sb,compresslevel=9,mtime=0)
-    buildings=load(bp); roads=load(rp); terrain=load(tp); identities=load(ip); semantic_graph=load(sp)
+    tp=build_dir/"terrain-preview.json"; dp=build_dir/"terrain-preview.bin.gz"; ip=build_dir/"world-identities.json"; sp=build_dir/"semantic-graph.json"; cp=build_dir/"connectors-preview.json"
+    bb=bp.read_bytes(); rb=rp.read_bytes(); db=dp.read_bytes(); ib=ip.read_bytes(); sb=sp.read_bytes(); identity_gzip=gzip.compress(ib,compresslevel=9,mtime=0); semantic_gzip=gzip.compress(sb,compresslevel=9,mtime=0); cb=cp.read_bytes(); connector_gzip=gzip.compress(cb,compresslevel=9,mtime=0)
+    buildings=load(bp); roads=load(rp); terrain=load(tp); identities=load(ip); semantic_graph=load(sp); connectors=load(cp)
     validate_identity_registry(identities)
     if identities.get("release_id")!=release: raise PackageError("identity registry release does not match map source release")
     for layer,kind,label in ((buildings,"STLPreviewBuildingLayer","buildings"),(roads,"STLPreviewRoadLayer","roads"),(terrain,"STLPreviewTerrainGrid","terrain")):
@@ -51,6 +51,18 @@ def package(build_dir, output_dir, release):
     if actual_bindings!=expected_bindings: raise PackageError("identity feature bindings do not exactly cover building, road, and connector features")
     graph_report=validate_semantic_graph(semantic_graph,identities)
     if semantic_graph.get("release_id")!=release: raise PackageError("semantic graph release does not match map source release")
+    if connectors.get("type")!="STLPreviewConnectorLayer" or connectors.get("schema_version")!="0.1.0" or connectors.get("source",{}).get("release")!=release: raise PackageError("connector preview schema or release mismatch")
+    connector_features=connectors.get("features",[])
+    connector_feature_ids=[feature.get("id") for feature in connector_features]
+    if len(connector_feature_ids)!=len(set(connector_feature_ids)) or set(connector_feature_ids)!=connector_ids: raise PackageError("connector preview features do not exactly cover source connector IDs")
+    for feature in connector_features:
+        if feature.get("identity_id") not in {entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}: raise PackageError("connector preview references an unknown persistent identity")
+        if feature.get("position_status")=="consistent_source_references":
+            point=feature.get("geometry",{}).get("coordinates") if isinstance(feature.get("geometry"),dict) else None
+            if not isinstance(point,list) or len(point)!=2 or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in point): raise PackageError("consistent connector needs finite 2D coordinates")
+        elif feature.get("position_status")=="quarantined_reference_spread":
+            if feature.get("geometry") is not None: raise PackageError("quarantined connector cannot expose a usable position")
+        else: raise PackageError("connector position status is unsupported")
     identity_by_feature={b["feature_id"]:b["identity_id"] for b in identities["feature_bindings"]}
     expected_edges={(identity_by_feature["road:"+feature["id"]],identity_by_feature["connector:"+c["connector_id"]]) for feature in roads.get("features",[]) for c in (feature.get("connectors") or [])}
     actual_edges={(edge["from_identity_id"],edge["to_identity_id"]) for edge in semantic_graph["edges"] if edge["relationship"]=="road_uses_connector"}
@@ -77,6 +89,7 @@ def package(build_dir, output_dir, release):
       "terrain_data":write_asset(output_dir,"terrain-preview","bin.gz",db,terrain.get("schema_version","unknown")),
       "identities":{**write_asset(output_dir,"world-identities","json.gz",identity_gzip,identities.get("schema_version","unknown")),"compression":"gzip","uncompressed_bytes":len(ib),"uncompressed_sha256":sha(ib)},
       "semantic_graph":{**write_asset(output_dir,"semantic-graph","json.gz",semantic_gzip,semantic_graph.get("schema_version","unknown")),"compression":"gzip","uncompressed_bytes":len(sb),"uncompressed_sha256":sha(sb)},
+      "connectors":{**write_asset(output_dir,"connectors-preview","json.gz",connector_gzip,connectors.get("schema_version","unknown")),"compression":"gzip","uncompressed_bytes":len(cb),"uncompressed_sha256":sha(cb)},
     }
     total=sum(x["bytes"] for x in assets.values())
     if total>100*1024*1024: raise PackageError("Combined map assets exceed the 100 MiB repository gate; tile the data before publishing")
@@ -93,7 +106,7 @@ def package(build_dir, output_dir, release):
       "summary":{"building_features":buildings["feature_count"],"building_height_tagged":buildings.get("height_tagged_count",0),
         "building_height_unknown":buildings.get("height_unknown_count",0),"building_height_quarantined":buildings.get("height_quarantined_count",0),
         "road_features":roads["feature_count"],"terrain_width":terrain["width"],"terrain_height":terrain["height"],
-        "terrain_valid_pixels":terrain.get("valid_pixel_count"),"terrain_nodata_pixels":terrain.get("no_data_count"),"persistent_identities":len(identities["entries"]),"identity_feature_bindings":len(identities.get("feature_bindings",[])),"semantic_nodes":graph_report["node_count"],"semantic_edges":graph_report["edge_count"],"road_connector_edges":graph_report.get("road_uses_connector_count",0),"asset_bytes":total},
+        "terrain_valid_pixels":terrain.get("valid_pixel_count"),"terrain_nodata_pixels":terrain.get("no_data_count"),"persistent_identities":len(identities["entries"]),"identity_feature_bindings":len(identities.get("feature_bindings",[])),"semantic_nodes":graph_report["node_count"],"semantic_edges":graph_report["edge_count"],"road_connector_edges":graph_report.get("road_uses_connector_count",0),"connector_position_count":sum(f.get("position_status")=="consistent_source_references" for f in connector_features),"connector_quarantined_count":sum(f.get("position_status")!="consistent_source_references" for f in connector_features),"asset_bytes":total},
       "limitations":["Downtown preview only; not a production citywide map dataset.","The HAER site locator is not a surveyed Arch leg-midpoint origin.",
         "Overture height tags are unvalidated display values; unknown heights remain unextruded.",
         "Road centerlines and cartographic widths are not a validated routable graph or surveyed pavement edges.",

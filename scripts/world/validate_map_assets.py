@@ -18,8 +18,8 @@ def validate(root):
     if m.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Wrong project CRS")
     if m.get("preview_frame",{}).get("production_origin_resolved") is not False: raise ValidationError("Preview cannot claim production origin resolution")
     assets=m.get("assets",{}); required={"buildings","roads","terrain_header","terrain_data","identities"}
-    if set(assets) not in (required,required|{"semantic_graph"}): raise ValidationError("Manifest must contain building, road, terrain, and identity assets, plus semantic graph for current packages")
-    has_semantic_graph="semantic_graph" in assets
+    if set(assets) not in (required,required|{"semantic_graph"},required|{"semantic_graph","connectors"}): raise ValidationError("Manifest must contain building, road, terrain, identity assets, and optional current semantic/connector assets")
+    has_semantic_graph="semantic_graph" in assets; has_connectors="connectors" in assets
     payload={}
     for key,item in assets.items():
         name=item.get("file")
@@ -29,6 +29,7 @@ def validate(root):
         if len(data)!=item.get("bytes") or sha(data)!=item.get("sha256"): raise ValidationError(f"{key} checksum/size mismatch")
         payload[key]=data
     try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"]); identities_bytes=gzip.decompress(payload["identities"]) if assets["identities"].get("compression")=="gzip" else payload["identities"]; identities=json.loads(identities_bytes); semantic_bytes=gzip.decompress(payload["semantic_graph"]) if has_semantic_graph and assets["semantic_graph"].get("compression")=="gzip" else payload.get("semantic_graph"); semantic_graph=json.loads(semantic_bytes) if semantic_bytes is not None else None
+        connector_bytes=gzip.decompress(payload["connectors"]) if has_connectors and assets["connectors"].get("compression")=="gzip" else payload.get("connectors"); connectors=json.loads(connector_bytes) if connector_bytes is not None else None
     except json.JSONDecodeError as e: raise ValidationError(f"Invalid layer JSON: {e}") from e
     for layer,kind in ((b,"STLPreviewBuildingLayer"),(r,"STLPreviewRoadLayer")):
         if layer.get("type")!=kind or not layer.get("features") or layer.get("feature_count")!=len(layer["features"]):
@@ -60,6 +61,21 @@ def validate(root):
             expected_edges={(identity_by_feature["road:"+feature["id"]],identity_by_feature["connector:"+c["connector_id"]]) for feature in r["features"] for c in (feature.get("connectors") or [])}
             actual_edges={(edge["from_identity_id"],edge["to_identity_id"]) for edge in semantic_graph["edges"] if edge["relationship"]=="road_uses_connector"}
             if actual_edges!=expected_edges: raise ValidationError("Semantic road-to-connector edges do not match source connector references")
+        if has_connectors:
+            connector_ids_expected={c["connector_id"] for feature in r["features"] for c in (feature.get("connectors") or [])}
+            connector_ids_actual={feature.get("id") for feature in connectors.get("features",[])}
+            if connectors.get("type")!="STLPreviewConnectorLayer" or connectors.get("schema_version")!="0.1.0" or connectors.get("source",{}).get("release")!=release or connector_ids_actual!=connector_ids_expected: raise ValidationError("Connector preview does not exactly cover source connector IDs")
+            if len(connector_ids_actual)!=len(connectors.get("features",[])): raise ValidationError("Connector preview contains duplicate IDs")
+            if len(connector_bytes)!=assets["connectors"].get("uncompressed_bytes") or sha(connector_bytes)!=assets["connectors"].get("uncompressed_sha256"): raise ValidationError("Connector preview decompressed size/checksum mismatch")
+            for feature in connectors["features"]:
+                if feature.get("identity_id") not in {entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}: raise ValidationError("Connector preview references an unknown persistent identity")
+                point=feature.get("geometry")
+                if feature.get("position_status")=="consistent_source_references":
+                    coords=point.get("coordinates") if isinstance(point,dict) else None
+                    if not isinstance(coords,list) or len(coords)!=2 or any(isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) for value in coords): raise ValidationError("Consistent connector requires finite 2D coordinates")
+                elif feature.get("position_status")=="quarantined_reference_spread":
+                    if point is not None: raise ValidationError("Quarantined connector cannot expose geometry")
+                else: raise ValidationError("Unsupported connector position status")
         if assets["identities"].get("compression")=="gzip" and (len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256")): raise ValidationError("Identity registry decompressed size/checksum mismatch")
         elif (root/"world-identities.json").is_file() and (root/"world-identities.json").read_bytes()!=payload["identities"]: raise ValidationError("Legacy stable identity registry does not match packaged registry")
     compressed=payload["terrain_data"]
@@ -77,7 +93,7 @@ def validate(root):
     if nodata!=t.get("no_data_count") or valid!=t.get("valid_pixel_count") or valid==0: raise ValidationError("Terrain valid/NoData counts mismatch")
     if t.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Terrain CRS mismatch")
     return {"building_features":len(b["features"]),"road_features":len(r["features"]),"terrain_width":w,"terrain_height":h,
-      "terrain_valid_pixels":valid,"terrain_nodata_pixels":nodata,"asset_bytes":sum(x["bytes"] for x in assets.values()),"persistent_identities":identity_report["entry_count"],"identity_feature_bindings":len(actual_bindings),"semantic_nodes":graph_report["node_count"],"semantic_edges":graph_report["edge_count"],"road_connector_edges":graph_report.get("road_uses_connector_count",0),"source_release":release}
+      "terrain_valid_pixels":valid,"terrain_nodata_pixels":nodata,"asset_bytes":sum(x["bytes"] for x in assets.values()),"persistent_identities":identity_report["entry_count"],"identity_feature_bindings":len(actual_bindings),"semantic_nodes":graph_report["node_count"],"semantic_edges":graph_report["edge_count"],"road_connector_edges":graph_report.get("road_uses_connector_count",0),"connector_position_count":sum(feature.get("position_status")=="consistent_source_references" for feature in connectors.get("features",[])) if has_connectors else 0,"connector_quarantined_count":sum(feature.get("position_status")!="consistent_source_references" for feature in connectors.get("features",[])) if has_connectors else 0,"source_release":release}
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("--root",default="public/data"); a=p.parse_args()
     print(json.dumps(validate(Path(a.root)),indent=2)); return 0
