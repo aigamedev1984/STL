@@ -47,7 +47,7 @@ JC0188 is a separate vertical-control candidate: its NGS datasheet gives an orth
 
 CSL-28 is a state-only first-order horizontal mark: GPS observations and a Missouri DNR adjustment in 2003, NAD 1983, with a described monument in a concrete drop inlet at Carr Street and First Street. Its sheet does not publish a numeric accuracy estimate and it has no NGS PID record. It remains a candidate pending current recovery and a more complete survey report. CSL-15 is explicitly marked destroyed and is excluded.
 
-The automated audit downloads the relevant Missouri GRS sheets, NGS datasheets, and NGS local-accuracy reports to a short-lived artifact. No PDF or station dataset is committed to production.
+The automated audit downloads the relevant Missouri GRS sheets, NGS datasheets, NGS local-accuracy reports, and station-photo indexes to a short-lived artifact. No PDF or station dataset is committed to production.
 
 ## Acceptance criteria before any point is used
 
