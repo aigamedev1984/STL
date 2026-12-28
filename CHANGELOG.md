@@ -72,3 +72,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Added a NOAA NGS Data Explorer radial-search inventory for published survey-control marks near the Gateway Arch. The opt-in report preserves position/vertical datum, source, and order metadata and is explicitly limited to candidate-control discovery pending datasheet and physical-mark validation.
+
+
+- Recorded the first NOAA NGS Arch-area control inventory: 26 marks within 2.5 km, but only two with ADJUSTED horizontal positions (both NAD 83(1997), position order 3). The nearest marks are mostly handheld-GPS or map-scaled positions and are not accepted as precise horizontal controls. Original datasheet review and datum transformation remain required.

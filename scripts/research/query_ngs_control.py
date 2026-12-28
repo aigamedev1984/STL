@@ -17,6 +17,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 API_URL = "https://geodesy.noaa.gov/api/nde/radial"
+PID_API_URL = "https://geodesy.noaa.gov/api/nde/pid"
+MAX_RESULTS = 500
 ARCH_AREA_CENTER = {"latitude": 38.6246128, "longitude": -90.1849746704}
 DEFAULT_RADIUS_METERS = 2500
 FIELDS = (
@@ -80,6 +82,24 @@ def normalize_records(records: list[dict]) -> list[dict]:
     return sorted(normalized, key=lambda item: item["pid"])
 
 
+def pid_query_url(pids: list[str]) -> str:
+    clean_pids = sorted({pid.strip().upper() for pid in pids if pid and pid.strip()})
+    if not clean_pids:
+        raise ValueError("At least one NGS PID is required.")
+    return PID_API_URL + "?" + urlencode({"pid": ",".join(clean_pids)})
+
+
+def query_pid_details(pids: list[str], timeout: int = 45) -> object:
+    request = Request(
+        pid_query_url(pids),
+        headers={"User-Agent": "STL-3D-Explorer-Research/1.0 (open geospatial QA)"},
+    )
+    with urlopen(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError("NGS PID API returned HTTP {}".format(response.status))
+        return json.loads(response.read().decode("utf-8"))
+
+
 def build_report(payload: object, latitude: float, longitude: float, radius_meters: int) -> dict:
     records = normalize_records(records_from_payload(payload))
     return {
@@ -94,6 +114,7 @@ def build_report(payload: object, latitude: float, longitude: float, radius_mete
             "centerDescription": "Gateway Arch Overture bounding-box midpoint; search center only, not the approved world origin.",
         },
         "recordCount": len(records),
+        "mayBeTruncatedAtApiLimit": len(records) >= MAX_RESULTS,
         "recordsWithValidPosition": sum(1 for item in records if item["hasValidPosition"]),
         "positionDatumCounts": dict(sorted(Counter(
             item["posDatum"] or "Unknown" for item in records
@@ -141,9 +162,13 @@ def main() -> int:
         parser.error("--radius-meters must be positive")
     payload = query_ngs(args.latitude, args.longitude, args.radius_meters)
     report = build_report(payload, args.latitude, args.longitude, args.radius_meters)
+    pids = [item["pid"] for item in report["records"]]
+    pid_details = records_from_payload(query_pid_details(pids)) if pids else []
+    report["pidDetailRecordCount"] = len(pid_details)
+    report["pidDetails"] = pid_details
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(json.dumps({key: value for key, value in report.items() if key != "records"}, indent=2))
+    print(json.dumps({key: value for key, value in report.items() if key not in ("records", "pidDetails")}, indent=2))
     print("NGS control inventory written to {}".format(args.output))
     return 0
 

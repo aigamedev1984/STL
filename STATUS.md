@@ -53,7 +53,8 @@
 - [x] Preserve source terms, accuracy, checkpoint, and LAS-header evidence in versioned research summaries and workflow artifacts.
 
 ### Remaining Stage 1 gates
-- [ ] Inventory NOAA NGS survey-control marks within 2.5 km of the Arch-area search center, inspect original datasheets, and determine whether any marks can support independent horizontal/geometric checks. The query tool and opt-in workflow are merged in PR #48; the live inventory is queued. The search center is only a query center, not the approved world origin.
+- [x] Query NOAA NGS for published survey-control marks within 2.5 km of the Arch-area search center. 26 records returned with valid positions. Only two have ADJUSTED horizontal positions (JC1598, ST LOUIS COURTHOUSE, 394.5 m away; JC1590, ST LOUIS BOHEMIAN CHURCH, 2,228.3 m away), both NAD 83(1997), position order 3. The other 24 are HD_HELD1 (4), HD_HELD2 (8), or SCALED (12), and are not suitable as precise horizontal controls. See `research/results/ngs-control-arch-area-summary.json`.
+- [ ] Retrieve and review original NGS datasheets for the two adjusted marks; verify recovery/condition, full position accuracy, datum realization/epoch, and any transformation into EPSG:6344 before considering them for independent QA.
 - [ ] Perform independent horizontal/geometric checks. The 2017 accuracy report provides only qualitative visual checks on selected points, not a numeric horizontal accuracy statistic.
 - [x] Run the pinned Overture 2026-12-16.0 AOI query and review local height/floor/roof coverage, source distribution, geometry counts, part relationships, and ODbL provenance.
 - [x] Inspect all Overture features flagged for extreme height/floor/roof values and preserve bbox/source metadata. The 192 m OSM-tagged feature is spatially matched to the Gateway Arch (32 linked building parts); its 63-floor tag is rejected. A 0.027 m Microsoft ML height is rejected; one conflicting roof-height value is quarantined.

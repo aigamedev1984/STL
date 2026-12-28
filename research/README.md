@@ -226,3 +226,10 @@ Run locally with:
     python3 scripts/research/query_ngs_control.py --radius-meters 2500 --output artifacts/ngs-control-arch-area.json
 
 The result is a candidate-control inventory only. Review original NGS datasheets and datum/epoch compatibility before using a mark. A radial result does not prove that the mark was recovered, visible, or used in the 2017 lidar survey, and it does not by itself establish horizontal accuracy. API documentation: https://geodesy.noaa.gov/web_services/data-explorer.shtml.
+
+
+### NGS control inventory snapshot
+
+The 2,500 m radial query returned 26 marks. Only two have ADJUSTED horizontal positions: JC1598 (ST LOUIS COURTHOUSE, 394.5 m from the search center) and JC1590 (ST LOUIS BOHEMIAN CHURCH, 2,228.3 m), both NAD 83(1997), position order 3. The nearest mark JC0188 (A 311) is HD_HELD1; JC0191 is SCALED. NGS describes ADJUSTED as least-squares adjusted, HD_HELD1 as differential handheld GPS (estimated ±3 m), HD_HELD2 as autonomous handheld GPS (estimated ±10 m), and SCALED as map-derived. The other 24 records are not accepted as precise horizontal controls. The two adjusted marks require original datasheet review and a documented NAD 83(1997)-to-NAD83(2011) transformation. See `research/results/ngs-control-arch-area-summary.json`.
+
+The query tool now also retrieves full PID API records for the returned PIDs so datasheet-quality attributes can be triaged. This opt-in refresh is still candidate discovery; it does not itself validate the lidar or establish horizontal accuracy.

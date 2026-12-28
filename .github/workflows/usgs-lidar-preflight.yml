@@ -34,6 +34,7 @@ on:
       - "tests/research/test_usgs_lidar_points.py"
       - "scripts/research/query_ngs_control.py"
       - "tests/research/test_ngs_control.py"
+      - "research/results/ngs-control-arch-area-summary.json"
       - "STATUS.md"
   pull_request:
     paths:
@@ -63,6 +64,7 @@ on:
       - "tests/research/test_usgs_lidar_points.py"
       - "scripts/research/query_ngs_control.py"
       - "tests/research/test_ngs_control.py"
+      - "research/results/ngs-control-arch-area-summary.json"
       - "STATUS.md"
       - "ROADMAP.md"
       - "RESEARCH_AUDIT.md"
@@ -94,6 +96,9 @@ jobs:
 
       - name: Validate committed roof candidate summary JSON
         run: python3 -m json.tool research/results/usgs-2017-footprint-roof-candidate-summary.json > /dev/null
+
+      - name: Validate committed NGS control inventory summary JSON
+        run: python3 -m json.tool research/results/ngs-control-arch-area-summary.json > /dev/null
 
       - name: Query lidar work-unit coverage and metadata
         run: |

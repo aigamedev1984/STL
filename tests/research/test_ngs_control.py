@@ -1,6 +1,6 @@
 import unittest
 
-from scripts.research.query_ngs_control import build_report, normalize_records, records_from_payload
+from scripts.research.query_ngs_control import build_report, normalize_records, pid_query_url, records_from_payload
 
 
 class NgsControlInventoryTests(unittest.TestCase):
@@ -26,6 +26,17 @@ class NgsControlInventoryTests(unittest.TestCase):
         self.assertEqual([item["pid"] for item in records], ["AB1234", "CD5678"])
         self.assertFalse(records[0]["hasValidPosition"])
         self.assertTrue(records[1]["hasValidPosition"])
+
+    def test_pid_query_url_sorts_and_deduplicates_identifiers(self):
+        url = pid_query_url(["jc0191", "JC0188", "JC0191"])
+        self.assertIn("pid=JC0188%2CJC0191", url)
+        with self.assertRaises(ValueError):
+            pid_query_url([])
+
+    def test_report_flags_possible_api_truncation_at_limit(self):
+        records = [{"pid": "P{:05d}".format(i), "lat": "38.6", "lon": "-90.2"} for i in range(500)]
+        report = build_report(records, 38.6, -90.2, 2500)
+        self.assertTrue(report["mayBeTruncatedAtApiLimit"])
 
     def test_report_labels_search_center_as_not_world_origin(self):
         report = build_report(
