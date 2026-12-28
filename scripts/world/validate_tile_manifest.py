@@ -95,7 +95,7 @@ def validate_manifest(manifest: Any, payload_root: Path | None = None) -> dict[s
         _safe_payload_path(tile.get("payload"),f"{label}.payload")
         if not isinstance(tile.get("payload_sha256"),str) or not SHA256_RE.fullmatch(tile["payload_sha256"]): _fail(f"{label}.payload_sha256 must be a lowercase SHA-256 digest")
         owned=tile.get("owned_feature_ids")
-        if not isinstance(owned,list) or not owned or any(not isinstance(v,str) or not v.strip() for v in owned): _fail(f"{label}.owned_feature_ids must be a non-empty array of strings")
+        if not isinstance(owned,list) or any(not isinstance(v,str) or not v.strip() for v in owned): _fail(f"{label}.owned_feature_ids must be an array of strings")
         if len(owned)!=len(set(owned)): _fail(f"{label}.owned_feature_ids contains duplicates")
         if owned!=sorted(owned): _fail(f"{label}.owned_feature_ids must be sorted")
         for fid in owned:

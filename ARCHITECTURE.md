@@ -132,3 +132,10 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Geometry clipping is isolated from feature ownership. The research primitive clips valid 3D geometries to tile rectangles and preserves interpolated Z values; it does not change canonical feature ownership.
 - Fragment partition QA checks source coverage and rejects positive-dimensional overlaps. Boundary-only contacts are not emitted as fragments.
 - The primitive is not yet wired into tile payloads. Runtime fragment references, neighbor indexing, and final seam contract remain gated until integration and adversarial tests pass.
+
+## 18. Tile fragment payload contract
+- Payload v1.1 separates one canonical owner metadata record from geometry fragments emitted into every intersected tile.
+- Fragment IDs are deterministic (`feature_id@tile_id`); each fragment references the canonical owner tile.
+- Fragment-only tiles may have zero owned metadata features. Point features remain in their half-open owner tile; line/polygon seam contacts are permitted only at zero-measure boundaries.
+- Contract validator checks source ID equality, single ownership, fragment identity, 3D validity, owner-fragment presence, and complete/non-overlapping 2D reconstruction against the source dataset.
+- **Integration gate:** the current baker still emits v1.0 complete geometries in owner tiles. Do not mix v1.1 payloads until the baker, tile manifest, bake manifest, and integration tests are updated together.
