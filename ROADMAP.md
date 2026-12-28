@@ -91,3 +91,6 @@ The pinned AOI has 63.6% explicit parent floor-count coverage versus 32.0% expli
 
 ### Floor-count fallback decision — rejected for the current downtown sample
 The pinned Overture refresh produced 49 valid OSM-only paired samples. The overall leave-one-out MAE was 7.02 m, p90 absolute error 14.62 m, and only 48.98% of predictions were within 5 m. Commercial, residential, and unspecified subtype models also failed the conservative screening gate. The audit now emits zero floor-count height candidates unless leave-one-out MAE is at most 3 m, p90 error at most 6 m, and at least 80% of predictions are within 5 m. These are screening thresholds, not production acceptance criteria. The current downtown floor-count fallback is rejected; unknown heights remain unknown.
+
+
+The machine-readable floor-height audit summary is committed at research/results/floor-height-calibration-summary.json. The pinned source refresh is required to match its input SHA-256, 49 paired samples, leave-one-out metrics, failed quality gates, and zero emitted candidates; any drift triggers review rather than silently updating the height model.

@@ -323,3 +323,10 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Check subtype models; commercial, residential, and unspecified groups also fail conservative screening.
 - [x] Add a hard quality gate so poor models emit zero candidate heights.
 - **Decision:** do not use floor-count estimates to fill the downtown height gap. The 193 floor-only features remain unknown until supported by LiDAR/independent authoritative sources. See research/FLOOR_COUNT_HEIGHT_CALIBRATION.md.
+
+
+### Committed floor-height audit summary and quality gate
+- [x] Preserve the pinned input hash, workflow/artifact provenance, coverage, overall and subtype leave-one-out metrics in research/results/floor-height-calibration-summary.json.
+- [x] Add source-input SHA-256 to generated audit reports.
+- [x] Verify the next pinned Overture refresh against the committed summary; fail closed if the input hash, calibration sample, error metrics, or zero-candidate decision changes.
+- **Decision remains:** no floor-count height fallback for the current downtown AOI.

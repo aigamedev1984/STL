@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "provider": "Overture Maps Foundation",
+    "release": "2026-12-16.0",
+    "workflowRunId": 52355147573,
+    "artifactId": 18073478931,
+    "sourceCommit": "4da21c3d027eec8cb4578e91e190bac4d360128c",
+    "inputFile": "overture-buildings-aoi.json",
+    "artifactInputSha256": "5e21fa60a426cbaf0f44e752ad93c11898bedeea899af4eb46a136c36615fa48",
+    "featureDataSha256": "c6b23e79bb45e916a6b96cafd3249aa5618e1946070e811f6237db84da44fac1"
+  },
+  "rawParentCoverage": {
+    "parentCount": 437,
+    "explicitHeightCount": 140,
+    "explicitHeightCoveragePercent": 32.037,
+    "explicitFloorCount": 278,
+    "explicitFloorCoveragePercent": 63.616
+  },
+  "selection": {
+    "parentFeatureCount": 437,
+    "buildingPartFeatureCount": 66,
+    "parentRecordsReplacedByParts": 21,
+    "selectedFeatureCount": 482,
+    "selectedOsmOnlyFeatureCount": 369
+  },
+  "coverage": {
+    "selectedWithExplicitHeightCount": 68,
+    "selectedWithFloorCount": 245,
+    "pairedCalibrationCount": 49,
+    "floorOnlyCandidatePoolCount": 193
+  },
+  "overallModel": {
+    "sampleCount": 49,
+    "medianMetersPerFloor": 3.9419354838709677,
+    "p10MetersPerFloor": 3.3444444444444446,
+    "p90MetersPerFloor": 4.800000000000001,
+    "medianAbsoluteDeviationMetersPerFloor": 0.2723502304147467,
+    "minimumMetersPerFloor": 2.5,
+    "maximumMetersPerFloor": 5.833333333333333
+  },
+  "overallLeaveOneOut": {
+    "sampleCount": 49,
+    "meanBiasMeters": 1.031256113471781,
+    "meanAbsoluteErrorMeters": 7.0210580166377365,
+    "medianAbsoluteErrorMeters": 5.50645161290322,
+    "p90AbsoluteErrorMeters": 14.615014662756597,
+    "within3MetersPercent": 36.734693877551024,
+    "within5MetersPercent": 48.97959183673469,
+    "within10MetersPercent": 73.46938775510205
+  },
+  "subtypeLeaveOneOut": {
+    "commercial": {
+      "sampleCount": 12,
+      "meanBiasMeters": -1.8333333333333333,
+      "meanAbsoluteErrorMeters": 8.333333333333334,
+      "medianAbsoluteErrorMeters": 7,
+      "p90AbsoluteErrorMeters": 16.04545454545454,
+      "within3MetersPercent": 33.333333333333336,
+      "within5MetersPercent": 33.333333333333336,
+      "within10MetersPercent": 58.333333333333336
+    },
+    "residential": {
+      "sampleCount": 10,
+      "meanBiasMeters": 5.308823529411761,
+      "meanAbsoluteErrorMeters": 8.611176470588232,
+      "medianAbsoluteErrorMeters": 3.6000000000000014,
+      "p90AbsoluteErrorMeters": 23.19999999999999,
+      "within3MetersPercent": 40,
+      "within5MetersPercent": 60,
+      "within10MetersPercent": 70
+    },
+    "unspecified": {
+      "sampleCount": 22,
+      "meanBiasMeters": 0.3227272727272725,
+      "meanAbsoluteErrorMeters": 5.959090909090909,
+      "medianAbsoluteErrorMeters": 5.5,
+      "p90AbsoluteErrorMeters": 12,
+      "within3MetersPercent": 31.818181818181817,
+      "within5MetersPercent": 50,
+      "within10MetersPercent": 77.27272727272727
+    }
+  },
+  "excludedReasonCounts": {
+    "gateway_arch_dedicated_landmark": 32,
+    "height_outside_2_to_150_meters": 2,
+    "height_to_floor_ratio_outside_2_to_8": 1,
+    "missing_or_invalid_floor_count": 124,
+    "source_lineage_not_osm_only": 81
+  },
+  "qualityGate": {
+    "thresholds": {
+      "maxMeanAbsoluteErrorMeters": 3,
+      "maxP90AbsoluteErrorMeters": 6,
+      "minimumWithin5MetersPercent": 80
+    },
+    "overallModelPass": false,
+    "subtypeModelPass": {
+      "commercial": false,
+      "residential": false,
+      "unspecified": false
+    },
+    "candidateGenerationEnabled": false,
+    "floorOnlyRejectedByQualityGateCount": 193,
+    "candidateEstimateCount": 0
+  },
+  "decision": "reject_floor_count_fallback_for_current_downtown_AOI",
+  "notes": [
+    "The initial report artifact was generated before the hard quality gate was added; its provisional candidates were never accepted.",
+    "The quality-gate result is calculated from the same pinned AOI input and the committed leave-one-out implementation.",
+    "OSM/Overture lineage is not independent validation; height semantics and vertical reference points are not fully verified.",
+    "All 193 floor-only features remain unknown. No floor-count estimate is inserted into production geometry.",
+    "The stable feature-data hash canonicalizes the pinned release and featureAudit records sorted by feature ID; it intentionally excludes the generatedAt timestamp so identical source records remain verifiable across refresh runs."
+  ]
+}

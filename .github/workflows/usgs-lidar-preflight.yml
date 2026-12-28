@@ -29,6 +29,8 @@ on:
       - "scripts/research/analyze_floor_height_calibration.py"
       - "tests/research/test_floor_height_calibration.py"
       - "research/FLOOR_COUNT_HEIGHT_CALIBRATION.md"
+      - "research/results/floor-height-calibration-summary.json"
+      - "tests/research/test_floor_height_calibration_summary.py"
       - "scripts/research/export_overture_geojson.py"
       - "tests/research/test_overture_geojson_export.py"
       - "scripts/research/compare_osm_overture_buildings.py"
@@ -91,6 +93,8 @@ on:
       - "scripts/research/analyze_floor_height_calibration.py"
       - "tests/research/test_floor_height_calibration.py"
       - "research/FLOOR_COUNT_HEIGHT_CALIBRATION.md"
+      - "research/results/floor-height-calibration-summary.json"
+      - "tests/research/test_floor_height_calibration_summary.py"
       - "scripts/research/export_overture_geojson.py"
       - "tests/research/test_overture_geojson_export.py"
       - "requirements-research-overture.txt"
@@ -262,6 +266,26 @@ jobs:
           .venv-imagery/bin/python scripts/research/analyze_floor_height_calibration.py \
             --input artifacts/overture-buildings-aoi.json \
             --output artifacts/floor-height-calibration.json
+          .venv-imagery/bin/python - <<'PY'
+          import json, math
+          from pathlib import Path
+          actual = json.loads(Path("artifacts/floor-height-calibration.json").read_text())
+          expected = json.loads(Path("research/results/floor-height-calibration-summary.json").read_text())
+          assert actual["release"] == expected["source"]["release"]
+          assert actual["sourceFeatureDataSha256"] == expected["source"]["featureDataSha256"]
+          assert actual["coverage"]["pairedCalibrationCount"] == expected["coverage"]["pairedCalibrationCount"]
+          assert actual["coverage"]["floorOnlyCandidatePoolCount"] == expected["coverage"]["floorOnlyCandidatePoolCount"]
+          assert actual["coverage"]["floorOnlyRejectedByQualityGateCount"] == expected["qualityGate"]["floorOnlyRejectedByQualityGateCount"]
+          assert actual["coverage"]["floorOnlyWithModelCount"] == expected["qualityGate"]["candidateEstimateCount"]
+          assert actual["calibration"]["qualityGate"]["candidateGenerationEnabled"] == expected["qualityGate"]["candidateGenerationEnabled"]
+          for key in ("meanAbsoluteErrorMeters", "p90AbsoluteErrorMeters", "within5MetersPercent"):
+              assert math.isclose(actual["calibration"]["overallLeaveOneOut"][key], expected["overallLeaveOneOut"][key], rel_tol=0, abs_tol=1e-9)
+          for subtype, metrics in expected["subtypeLeaveOneOut"].items():
+              actual_metrics = actual["calibration"]["subtypeLeaveOneOut"][subtype]
+              for key in ("meanAbsoluteErrorMeters", "p90AbsoluteErrorMeters", "within5MetersPercent"):
+                  assert math.isclose(actual_metrics[key], metrics[key], rel_tol=0, abs_tol=1e-9)
+          print("Floor-height audit matches committed pinned-source summary; no floor-count candidates are production eligible.")
+          PY
 
       - name: Compare raw OSM building objects with pinned Overture source records
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-osm-compare]')
