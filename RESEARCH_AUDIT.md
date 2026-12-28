@@ -119,6 +119,8 @@ Save the exact AOI polygon and source query parameters in the experiment manifes
 - [USGS 3DEP spatial metadata/WESM](https://www.usgs.gov/3d-elevation-program/3dep-spatial-metadata)
 - [USGS LidarExplorer](https://apps.nationalmap.gov/lidar-explorer/)
 - [City of St. Louis public datasets](https://dynamic.stlouis-mo.gov/opendata/downloads.cfm)
+- [City mapping and graphics division](https://www.stlouis-mo.gov/government/departments/planning/mapping-graphics/)
+- [City open data dataset catalog](https://www.stlouis-mo.gov/data/index.cfm)
 - [St. Louis County Geospatial Data Center](https://gis.stlouiscountymo.gov/)
 - [OpenStreetMap attribution and ODbL](https://www.openstreetmap.org/copyright/attribution-guide)
 - [Overture Maps data repository](https://github.com/OvertureMaps/data)
