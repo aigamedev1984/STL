@@ -46,3 +46,5 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Isolated the research dependency validation in a dedicated virtual environment after the runner's global Python environment reported an unrelated system package inconsistency.
 
 - Confirmed clean installation of the pinned LAZ research stack (laspy 2.7.0, lazrs 0.8.2, pyproj 3.8.0), successful `pip check`, package imports, and 43 passing tests; queued the full four-tile point inventory rerun.
+
+- Added `STATUS.md` to the source-refresh workflow push path filter so a documented refresh request can trigger the opt-in LAZ point inventory.
