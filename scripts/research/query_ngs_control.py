@@ -14,6 +14,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 API_URL = "https://geodesy.noaa.gov/api/nde/radial"
@@ -100,6 +101,75 @@ def query_pid_details(pids: list[str], timeout: int = 45) -> object:
         return json.loads(response.read().decode("utf-8"))
 
 
+def datasheet_url(pid: str) -> str:
+    clean_pid = pid.strip().upper()
+    if not clean_pid:
+        raise ValueError("An NGS PID is required.")
+    return "https://www.ngs.noaa.gov/cgi-bin/ds_mark.prl?" + urlencode({"PidBox": clean_pid})
+
+
+def fetch_datasheet(pid: str, timeout: int = 45) -> dict:
+    url = datasheet_url(pid)
+    request = Request(
+        url,
+        headers={"User-Agent": "STL-3D-Explorer-Research/1.0 (open geospatial QA)"},
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            body = response.read().decode("utf-8", errors="replace")
+            return {
+                "pid": pid,
+                "url": url,
+                "httpStatus": response.status,
+                "contentType": response.headers.get("Content-Type"),
+                "body": body,
+            }
+    except HTTPError as error:
+        return {
+            "pid": pid,
+            "url": url,
+            "httpStatus": error.code,
+            "error": str(error),
+            "body": error.read().decode("utf-8", errors="replace"),
+        }
+    except Exception as error:
+        return {"pid": pid, "url": url, "error": "{}: {}".format(type(error).__name__, error)}
+
+
+def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius = 6371008.8
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    delta_phi = phi2 - phi1
+    delta_lambda = math.radians(lon2 - lon1)
+    a = math.sin(delta_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(delta_lambda / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(a))
+
+
+def select_datasheet_pids(
+    pid_details: list[dict], latitude: float, longitude: float
+) -> list[str]:
+    """Fetch all adjusted-position datasheets plus the nearest HD_HELD1 mark."""
+    adjusted = {
+        item.get("pid") for item in pid_details
+        if clean_value(item.get("posSource")) == "ADJUSTED" and clean_value(item.get("pid"))
+    }
+    detail_by_pid = {item.get("pid"): item for item in pid_details}
+    held1 = []
+    for pid, detail in detail_by_pid.items():
+        if clean_value(detail.get("posSource")) != "HD_HELD1":
+            continue
+        try:
+            mark_lat = float(detail.get("lat"))
+            mark_lon = float(detail.get("lon"))
+        except (TypeError, ValueError):
+            continue
+        distance = haversine_distance_meters(latitude, longitude, mark_lat, mark_lon)
+        held1.append((distance, pid))
+    if held1:
+        adjusted.add(min(held1)[1])
+    return sorted(adjusted)
+
+
 def build_report(payload: object, latitude: float, longitude: float, radius_meters: int) -> dict:
     records = normalize_records(records_from_payload(payload))
     return {
@@ -166,9 +236,13 @@ def main() -> int:
     pid_details = records_from_payload(query_pid_details(pids)) if pids else []
     report["pidDetailRecordCount"] = len(pid_details)
     report["pidDetails"] = pid_details
+    datasheet_pids = select_datasheet_pids(pid_details, args.latitude, args.longitude)
+    report["datasheetPids"] = datasheet_pids
+    report["datasheets"] = [fetch_datasheet(pid) for pid in datasheet_pids]
+    report["datasheetFetchCount"] = len(report["datasheets"])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(json.dumps({key: value for key, value in report.items() if key not in ("records", "pidDetails")}, indent=2))
+    print(json.dumps({key: value for key, value in report.items() if key not in ("records", "pidDetails", "datasheets")}, indent=2))
     print("NGS control inventory written to {}".format(args.output))
     return 0
 

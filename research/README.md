@@ -233,3 +233,10 @@ The result is a candidate-control inventory only. Review original NGS datasheets
 The 2,500 m radial query returned 26 marks. Only two have ADJUSTED horizontal positions: JC1598 (ST LOUIS COURTHOUSE, 394.5 m from the search center) and JC1590 (ST LOUIS BOHEMIAN CHURCH, 2,228.3 m), both NAD 83(1997), position order 3. The nearest mark JC0188 (A 311) is HD_HELD1; JC0191 is SCALED. NGS describes ADJUSTED as least-squares adjusted, HD_HELD1 as differential handheld GPS (estimated ±3 m), HD_HELD2 as autonomous handheld GPS (estimated ±10 m), and SCALED as map-derived. The other 24 records are not accepted as precise horizontal controls. The two adjusted marks require original datasheet review and a documented NAD 83(1997)-to-NAD83(2011) transformation. See `research/results/ngs-control-arch-area-summary.json`.
 
 The query tool now also retrieves full PID API records for the returned PIDs so datasheet-quality attributes can be triaged. This opt-in refresh is still candidate discovery; it does not itself validate the lidar or establish horizontal accuracy.
+
+
+### NGS PID details and datasheet follow-up
+
+The detailed PID API response confirms that the only two adjusted horizontal-position candidates are structure spires, not ground benchmarks: JC1598 (ST LOUIS COURTHOUSE) and JC1590 (ST LOUIS BOHEMIAN CHURCH). Both are marked GOOD, last recovered in 2016 and 2012, and use NAD 83(1997), position order 3. The PID response has no network horizontal accuracy or orthometric-height values for either. The closest HD_HELD1 ground mark, JC0188 (A 311), is a bench disk in structure footings, last recovered in 2026; it has NAVD 88 vertical order 1, class 1. The nearby SCALED JC0191 is marked MARK NOT FOUND. See `research/results/ngs-control-pid-details-summary.json`.
+
+The NGS inventory refresh now fetches original datasheet pages for the two adjusted spires and the nearest HD_HELD1 benchmark. The raw pages are retained only in the workflow artifact for inspection; no mark is accepted for accuracy QA until the datasheet, datum transformation, and physical identification are reviewed.
