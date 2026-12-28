@@ -154,3 +154,14 @@ Run only when explicitly refreshing this source comparison:
 The script writes `artifacts/osm-overture-building-comparison.json`. It is triggered by the main-branch commit-title token `[refresh-osm-compare]`; normal PR checks run its standard-library unit tests without querying Overpass.
 
 **Interpretation limits:** the first comparison is object-ID coverage, not a polygon geometry/accuracy comparison. Overpass reflects current OSM state, while Overture is pinned to a historical release; version mismatches are expected and must be reported rather than treated automatically as errors. OSM nodes are excluded because this comparison is intended to assess footprint ways/relations. Both sources are ODbL; preserve attribution and assess share-alike obligations before publishing derivatives.
+
+
+#### Measured OSM/Overture source-ID result
+
+The first successful comparison used Overpass snapshot time `2026-12-28T03:22:52Z` and Overture release `2026-12-16.0` for the same bbox. Raw OSM returned 434 building ways/relations and 67 building-part ways/relations. Overture returned 437 parent buildings and 66 building parts.
+
+All 433 Overture parent-building OSM source IDs were found in current OSM (100% of Overture OSM source IDs); this covers 433/434 raw OSM building objects (99.77%). All 66 Overture building-part source IDs were found in current OSM; this covers 66/67 raw OSM building-part objects (98.507%). One raw parent way (`way:1349287640`) and one raw part way (`way:481119267`) are not represented in Overture's OSM source records. No Overture OSM source IDs were missing from current OSM.
+
+Three parent OSM source versions differ from the pinned Overture release: Gateway Arch relation 12813920 (Overture v11, current OSM v12), way 108706999 (v31 vs v33), and way 625474290 (v3 vs v4). All 66 building-part source versions match. The exact IDs and provenance are in `research/results/osm-overture-2026-12-16-source-id-comparison-summary.json`.
+
+**Decision:** source-ID coverage is high enough to proceed to polygon geometry comparison, but it does not prove geometry agreement. Next measure polygon validity, intersection-over-union, area difference, and centroid offset for matched parent/part geometries, and inspect the two raw OSM objects absent from Overture source records. Preserve the ODbL provenance and pinned Overture release.
