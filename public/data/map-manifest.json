@@ -8,14 +8,14 @@
       "sha256": "9d0d2d9aa683bad8f69a9b89f53a875d046041c2d677681cc82ed6daaa3276d7"
     },
     "identities": {
-      "bytes": 366316,
+      "bytes": 881084,
       "compression": "gzip",
-      "file": "world-identities.39b3784e9fc43aa5.json.gz",
+      "file": "world-identities.c21eb568ae1b193e.json.gz",
       "media_type": "application/gzip",
-      "schema_version": "1.1.0",
-      "sha256": "39b3784e9fc43aa57cb37a119fab0f5c30642406c55645c34219aa22a75016b9",
-      "uncompressed_bytes": 3518098,
-      "uncompressed_sha256": "21f913a45ca59d850e58c4b8d26f8f9edd4d0f8bf58ed04edcdc3f74cd36787f"
+      "schema_version": "1.2.0",
+      "sha256": "c21eb568ae1b193e14df95851f7db5fafd14af1d2b7b495504203538f481d9dc",
+      "uncompressed_bytes": 8119783,
+      "uncompressed_sha256": "1fbafadfba4abe996fca2ecc12863b42a2d7316de939150c1aa2183ef7b76bec"
     },
     "roads": {
       "bytes": 5509394,
@@ -23,6 +23,16 @@
       "media_type": "application/json",
       "schema_version": "0.1.0",
       "sha256": "454906977271a9987a8a47bfc26797fde2ae3be96cc8ea0c176fe51d359a65a0"
+    },
+    "semantic_graph": {
+      "bytes": 1196221,
+      "compression": "gzip",
+      "file": "semantic-graph.7cec5acfb91eeeae.json.gz",
+      "media_type": "application/gzip",
+      "schema_version": "1.1.0",
+      "sha256": "7cec5acfb91eeeae4bdd6455987492fb50a322c855d44271a5d82bf7014f37d3",
+      "uncompressed_bytes": 7097086,
+      "uncompressed_sha256": "621e52b6031eab0430247ae39efb1c1c8cdc1825a75268059125649736feacdd"
     },
     "terrain_data": {
       "bytes": 648625,
@@ -48,7 +58,7 @@
     "units": "metres"
   },
   "dataset": "stl-arch-downtown-preview",
-  "generated_at": "2026-12-28T22:45:33.464598+00:00",
+  "generated_at": "2026-12-28T23:00:26.066262+00:00",
   "limitations": [
     "Downtown preview only; not a production citywide map dataset.",
     "The HAER site locator is not a surveyed Arch leg-midpoint origin.",
@@ -105,14 +115,17 @@
     }
   },
   "summary": {
-    "asset_bytes": 7285299,
+    "asset_bytes": 8996288,
     "building_features": 437,
     "building_height_quarantined": 2,
     "building_height_tagged": 138,
     "building_height_unknown": 297,
-    "identity_feature_bindings": 3423,
-    "persistent_identities": 3423,
+    "identity_feature_bindings": 8605,
+    "persistent_identities": 8605,
+    "road_connector_edges": 10280,
     "road_features": 2986,
+    "semantic_edges": 10280,
+    "semantic_nodes": 8605,
     "terrain_height": 544,
     "terrain_nodata_pixels": 38386,
     "terrain_valid_pixels": 240142,
