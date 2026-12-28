@@ -37,6 +37,7 @@ on:
       - "research/results/ngs-control-arch-area-summary.json"
       - "research/results/ngs-control-pid-details-summary.json"
       - "research/results/ngs-control-datasheet-summary.json"
+      - "research/results/ngs-control-ncat-summary.json"
       - "STATUS.md"
   pull_request:
     paths:
@@ -69,6 +70,7 @@ on:
       - "research/results/ngs-control-arch-area-summary.json"
       - "research/results/ngs-control-pid-details-summary.json"
       - "research/results/ngs-control-datasheet-summary.json"
+      - "research/results/ngs-control-ncat-summary.json"
       - "STATUS.md"
       - "ROADMAP.md"
       - "RESEARCH_AUDIT.md"
@@ -109,6 +111,9 @@ jobs:
 
       - name: Validate committed NGS datasheet summary JSON
         run: python3 -m json.tool research/results/ngs-control-datasheet-summary.json > /dev/null
+
+      - name: Validate committed NGS NCAT transformation summary JSON
+        run: python3 -m json.tool research/results/ngs-control-ncat-summary.json > /dev/null
 
       - name: Query lidar work-unit coverage and metadata
         run: |
