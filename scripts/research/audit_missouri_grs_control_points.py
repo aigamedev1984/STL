@@ -16,10 +16,11 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlparse
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 SERVICE_URL = "https://gis.mo.gov/arcgis/rest/services/MDA/controlPts/MapServer/0"
@@ -237,6 +238,35 @@ def _download_bytes(url: str, timeout: float = 15.0, max_bytes: int = 10_000_000
     return content, content_type
 
 
+class _LinkParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.hrefs.append(href)
+
+
+def extract_ngs_photo_urls(html_text: str, expected_pid: str) -> list[str]:
+    """Extract only NGS image-download links for the requested six-character PID."""
+    parser = _LinkParser()
+    parser.feed(html_text)
+    urls: set[str] = set()
+    for raw_href in parser.hrefs:
+        href = re.sub(r"\\s+", "", raw_href)
+        if "get_image.prl" not in href or "PROCESSING=get_image" not in href:
+            continue
+        absolute_url = urljoin("https://geodesy.noaa.gov", href)
+        query = parse_qs(urlparse(absolute_url).query)
+        if query.get("PID", [""])[0].upper() != expected_pid.upper():
+            continue
+        urls.add(absolute_url)
+    return sorted(urls)
+
+
 def download_station_documents(
     features: list[dict[str, Any]],
     ngs_records: list[dict[str, Any]],
@@ -302,6 +332,14 @@ def download_station_documents(
                 extension = ".txt"
             elif content_type == "text/html":
                 extension = ".html"
+            elif content_type in ("image/jpeg", "image/pjpeg"):
+                extension = ".jpg"
+            elif content_type == "image/png":
+                extension = ".png"
+            elif content_type == "image/tiff":
+                extension = ".tif"
+            elif content_type == "image/webp":
+                extension = ".webp"
             else:
                 extension = ".bin"
             filename = (
@@ -325,9 +363,28 @@ def download_station_documents(
     ordered_documents = sorted(documents.items())
     if not ordered_documents:
         return []
-    with ThreadPoolExecutor(max_workers=min(6, len(ordered_documents))) as executor:
-        results = list(executor.map(download_one, ordered_documents))
-    return results
+    def download_many(items: list[tuple[str, dict[str, str]]]) -> list[dict[str, Any]]:
+        if not items:
+            return []
+        with ThreadPoolExecutor(max_workers=min(6, len(items))) as executor:
+            return list(executor.map(download_one, items))
+
+    results = download_many(ordered_documents)
+    photo_documents: dict[str, dict[str, str]] = {}
+    for result in results:
+        if result.get("source") != "noaa_ngs_photo_list" or result.get("status") != "downloaded":
+            continue
+        photo_path = output_dir / str(result["file"])
+        try:
+            html_text = photo_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for photo_url in extract_ngs_photo_urls(html_text, str(result["pid"])):
+            photo_documents.setdefault(
+                photo_url, {"pid": str(result["pid"]), "source": "noaa_ngs_photo"}
+            )
+    photo_results = download_many(sorted(photo_documents.items()))
+    return results + photo_results
 
 
 def _normalize_features(
