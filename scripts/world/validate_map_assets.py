@@ -67,8 +67,9 @@ def validate(root):
             if connectors.get("type")!="STLPreviewConnectorLayer" or connectors.get("schema_version")!="0.1.0" or connectors.get("source",{}).get("release")!=release or connector_ids_actual!=connector_ids_expected: raise ValidationError("Connector preview does not exactly cover source connector IDs")
             if len(connector_ids_actual)!=len(connectors.get("features",[])): raise ValidationError("Connector preview contains duplicate IDs")
             if len(connector_bytes)!=assets["connectors"].get("uncompressed_bytes") or sha(connector_bytes)!=assets["connectors"].get("uncompressed_sha256"): raise ValidationError("Connector preview decompressed size/checksum mismatch")
+            connector_identity_ids={entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}
             for feature in connectors["features"]:
-                if feature.get("identity_id") not in {entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}: raise ValidationError("Connector preview references an unknown persistent identity")
+                if feature.get("identity_id") not in connector_identity_ids: raise ValidationError("Connector preview references an unknown persistent identity")
                 point=feature.get("geometry")
                 if feature.get("position_status")=="consistent_source_references":
                     coords=point.get("coordinates") if isinstance(point,dict) else None

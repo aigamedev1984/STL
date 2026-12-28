@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Package generated downtown map layers as immutable, checksummed GitHub assets."""
 from __future__ import annotations
-import argparse, gzip, hashlib, json, re
+import argparse, gzip, hashlib, json, math, re
 from datetime import datetime, timezone
 from pathlib import Path
 try:
@@ -55,8 +55,9 @@ def package(build_dir, output_dir, release):
     connector_features=connectors.get("features",[])
     connector_feature_ids=[feature.get("id") for feature in connector_features]
     if len(connector_feature_ids)!=len(set(connector_feature_ids)) or set(connector_feature_ids)!=connector_ids: raise PackageError("connector preview features do not exactly cover source connector IDs")
+    connector_identity_ids={entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}
     for feature in connector_features:
-        if feature.get("identity_id") not in {entry["identity_id"] for entry in identities["entries"] if entry["entity_type"]=="connector"}: raise PackageError("connector preview references an unknown persistent identity")
+        if feature.get("identity_id") not in connector_identity_ids: raise PackageError("connector preview references an unknown persistent identity")
         if feature.get("position_status")=="consistent_source_references":
             point=feature.get("geometry",{}).get("coordinates") if isinstance(feature.get("geometry"),dict) else None
             if not isinstance(point,list) or len(point)!=2 or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in point): raise PackageError("consistent connector needs finite 2D coordinates")
