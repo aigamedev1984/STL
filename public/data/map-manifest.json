@@ -7,6 +7,13 @@
       "schema_version": "0.1.0",
       "sha256": "9d0d2d9aa683bad8f69a9b89f53a875d046041c2d677681cc82ed6daaa3276d7"
     },
+    "identities": {
+      "bytes": 3518098,
+      "file": "world-identities.21f913a45ca59d85.json",
+      "media_type": "application/json",
+      "schema_version": "1.1.0",
+      "sha256": "21f913a45ca59d850e58c4b8d26f8f9edd4d0f8bf58ed04edcdc3f74cd36787f"
+    },
     "roads": {
       "bytes": 5509394,
       "file": "roads-preview.454906977271a998.json",
@@ -38,7 +45,7 @@
     "units": "metres"
   },
   "dataset": "stl-arch-downtown-preview",
-  "generated_at": "2026-12-28T21:54:41.075367+00:00",
+  "generated_at": "2026-12-28T22:30:48.668857+00:00",
   "limitations": [
     "Downtown preview only; not a production citywide map dataset.",
     "The HAER site locator is not a surveyed Arch leg-midpoint origin.",
@@ -95,11 +102,13 @@
     }
   },
   "summary": {
-    "asset_bytes": 6918983,
+    "asset_bytes": 10437081,
     "building_features": 437,
     "building_height_quarantined": 2,
     "building_height_tagged": 138,
     "building_height_unknown": 297,
+    "identity_feature_bindings": 3423,
+    "persistent_identities": 3423,
     "road_features": 2986,
     "terrain_height": 544,
     "terrain_nodata_pixels": 38386,
