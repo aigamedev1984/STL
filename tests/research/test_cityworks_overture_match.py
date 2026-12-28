@@ -1,7 +1,8 @@
 import unittest
 
 try:
-    from shapely import transform as shapely_transform\nfrom shapely.geometry import Polygon, mapping
+    from shapely import transform as shapely_transform
+    from shapely.geometry import Polygon, mapping
     from scripts.research.match_cityworks_overture import compare_features, esri_polygon
     SPATIAL_DEPS_AVAILABLE = True
 except ImportError:
@@ -32,7 +33,8 @@ class CityWorksOvertureMatchTests(unittest.TestCase):
         geo=shapely_transform(projected,to_geo.transform,interleaved=False)
         overture=[{"geometry":mapping(geo),"properties":{"height_m":30.0}}]
         out=compare_features(city,overture)
-        self.assertEqual(out["matching"]["oneToOneMatches"],1)\n        self.assertEqual(out["matching"]["oneToOneCityFeaturesWithHeightCount"],1)\n        self.assertEqual(out["matching"]["oneToOneOvertureFeaturesWithHeightCount"],1)
+        self.assertEqual(out["matching"]["oneToOneMatches"],1)
+        self.assertEqual(out["matching"]["oneToOneCityFeaturesWithHeightCount"],1)\n        self.assertEqual(out["matching"]["oneToOneOvertureFeaturesWithHeightCount"],1)
         self.assertAlmostEqual(out["matching"]["heightScaleRatioCityRawUnitsPerOvertureMetre"]["median"],100/30,places=4)
         self.assertFalse(out["interpretation"]["productionEligible"])
 
