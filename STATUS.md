@@ -12,7 +12,7 @@
 - Stack direction: TypeScript + Vite + Three.js + WebGL 2; Python geospatial data pipeline; glTF/GLB for suitable 3D assets.
 - World scale: 1 unit = 1 metre.
 - Origin: ground-level midpoint between the Gateway Arch legs.
-- Horizontal projection proposal: EPSG:26915 (NAD83 / UTM zone 15N); datum transformation and vertical reference validation remain required.
+- Horizontal CRS leading candidate: EPSG:6344 (NAD83(2011) / UTM zone 15N), pending resolution of a conflict with the 2017 lidar ImageServer's exposed WKID 26915. Vertical candidate: NAVD88/GEOID12B for the 2017 lidar source; preserve geoid model per dataset.
 - Art direction: clean stylized realism.
 - Production hosting: GitHub Pages. Pull-request preview hosting: Cloudflare Pages, subject to confirming free-tier limits and deployment behavior.
 - Data priorities: OpenStreetMap primary for suitable vectors; Overture Maps secondary; USGS 3DEP terrain/elevation/lidar; Saint Louis City and County open data as supplements.
@@ -31,7 +31,9 @@
 - [x] Record approved baseline and unresolved technical decisions.
 - [x] Define stage roadmap and verification labels.
 - [ ] Review Stage 0 pull request and merge it (project owner action).
-- [ ] Perform Stage 0 research/architecture audit before Stage 1 experiments.
+- [x] Perform preliminary Stage 0 research/architecture audit and record source/CRS findings in RESEARCH_AUDIT.md.
+- [ ] Resolve 2017 lidar CRS metadata conflict from original source files and control points.
+- [ ] Complete source-license and exact AOI coverage checks before Stage 1 data baking.
 
 ## Verification ledger
 | Area | State | Evidence |
@@ -45,11 +47,11 @@
 | Visual quality | Unverified | No rendered scene exists |
 
 ## Current blockers / risks
-- Need validate current data availability, coverage, coordinate systems, vertical datums, and redistribution terms.
+- 2017 St. Louis QL2 lidar is discoverable, but exact downtown tile availability and its conflicting advertised CRS metadata must be resolved from original source files. Source-by-source license and redistribution review remains required.
 - Need benchmark OGC 3D Tiles against a smaller custom tile format before selecting the runtime format.
 - Need test tile dimensions and LOD strategy against dense downtown blocks and open riverfront/park areas.
 - Cloudflare Pages preview deployment and limits must be validated; do not assume account configuration.
 - No real-GPU benchmark environment has been established.
 
 ## Next action
-Complete the Stage 0 review. After merge, carry out the Stage 0 research and experiment design, then proceed to Stage 1 only when its data and test plan are reproducible.
+Complete the Stage 0 review and merge. Resolve the 2017 lidar source CRS discrepancy and confirm exact downtown AOI coverage, source terms, and reproducible extraction before Stage 1 baking.
