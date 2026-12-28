@@ -139,7 +139,7 @@ jobs:
         run: python3 -m unittest tests.research.test_msdis_qa_export -v
 
       - name: Validate isolated projection research dependencies
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]'))
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]')))
         run: |
           python3 -m venv .venv-projection
           .venv-projection/bin/pip install -r requirements-research-projection.txt
