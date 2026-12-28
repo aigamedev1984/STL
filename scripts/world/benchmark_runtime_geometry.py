@@ -156,13 +156,15 @@ def benchmark(data_dir:Path,output_dir:Path,tile_size:float=256.0)->dict[str,Any
             record={"feature_id":feature_id,"identity_id":identity_id,"entity_type":kind,"positions":positions,"indices":indices,"mode":mode}
             records.append(record)
             semantic.append({"feature_id":feature_id,"identity_id":identity_id,"entity_type":kind,
-                "name":feature.get("name"),"road_class":feature.get("road_class"),"height_status":feature.get("height_status"),
-                "height_m":feature.get("height_m"),"subtype":feature.get("subtype")})
+                "properties":{key:value for key,value in feature.items() if key not in {"id","geometry"}}})
     if not records: raise BenchmarkError("No geometry records available")
     output_dir.mkdir(parents=True,exist_ok=True)
     single=_glb(records)
     (output_dir/"downtown-single.glb").write_bytes(single)
-    semantic_bytes=(json.dumps({"type":"STLWorldSemanticIndex","schema_version":"1.0.0","features":semantic},sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode()
+    semantic_bytes=(json.dumps({"type":"STLWorldSemanticIndex","schema_version":"1.0.0",
+        "source_snapshots":{"buildings":buildings.get("source"),"roads":roads.get("source")},
+        "coordinate_reference":{"horizontal":"EPSG:6344","units":"metres","axis_order":["east","north"]},
+        "features":semantic},sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode()
     (output_dir/"world-semantics.json").write_bytes(semantic_bytes)
     tiles={}
     for record in records: tiles.setdefault(_tile_key(record,tile_size),[]).append(record)
@@ -178,16 +180,26 @@ def benchmark(data_dir:Path,output_dir:Path,tile_size:float=256.0)->dict[str,Any
     (output_dir/"tileset.json").write_bytes(tileset_bytes)
     json_inputs=[(data_dir/assets["buildings"]["file"]).read_bytes(),(data_dir/assets["roads"]["file"]).read_bytes()]
     json_raw=sum(map(len,json_inputs)); json_gzip=sum(len(gzip.compress(data,compresslevel=9,mtime=0)) for data in json_inputs)
+    semantic_gzip=len(gzip.compress(semantic_bytes,compresslevel=9,mtime=0))
     single_gzip=len(gzip.compress(single,compresslevel=9,mtime=0))
+    single_package_raw=len(single)+len(semantic_bytes)
+    single_package_gzip=single_gzip+semantic_gzip
     tiled_total=tile_bytes+len(tileset_bytes)+len(semantic_bytes)
+    tiled_gzip=sum(len(gzip.compress((output_dir/child["content"]["uri"]).read_bytes(),compresslevel=9,mtime=0)) for child in children)+len(gzip.compress(tileset_bytes,compresslevel=9,mtime=0))+semantic_gzip
     report={"type":"STLRuntimeGeometryBenchmark","schema_version":"1.0.0","tile_size_metres":tile_size,
         "feature_count":len(records),"building_count":sum(r["entity_type"]=="building" for r in records),
         "road_count":sum(r["entity_type"]=="road" for r in records),"tile_count":len(children),
         "semantic_feature_count":len(semantic),"sizes_bytes":{
             "source_json_raw":json_raw,"source_json_gzip":json_gzip,
             "single_glb_raw":len(single),"single_glb_gzip":single_gzip,
+            "single_package_raw_including_semantics":single_package_raw,"single_package_gzip_including_semantics":single_package_gzip,
             "tiled_glb_raw_total":tile_bytes,"tileset_json":len(tileset_bytes),
-            "semantic_json":len(semantic_bytes),"tiled_package_total":tiled_total},
+            "semantic_json":len(semantic_bytes),"semantic_json_gzip":semantic_gzip,
+            "tiled_package_total":tiled_total,"tiled_package_gzip_total":tiled_gzip},
+        "relative_to_source_json_percent":{"single_package_raw":round((single_package_raw/json_raw-1)*100,2),
+            "single_package_gzip":round((single_package_gzip/json_gzip-1)*100,2),
+            "tiled_package_raw":round((tiled_total/json_raw-1)*100,2),
+            "tiled_package_gzip":round((tiled_gzip/json_gzip-1)*100,2)},
         "limitations":["Benchmark geometry is generated from preview footprints and cartographic road ribbons; it is not production geometry.",
             "Explicit building heights remain unvalidated display tags; unknown heights are represented as footprint outlines.",
             "Terrain remains a separate raster-grid asset and is not included in GLB size totals.",
