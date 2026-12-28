@@ -117,9 +117,10 @@ The 2024-02-23 MSDIS overlays were successfully exported and inspected: Arch sam
 The Gateway Arch has a separate NPS/Osserman mathematical design reference in `research/results/gateway-arch-design-reference-summary.json`: 630 ft overall height/width, equilateral triangular section tapering from 54 ft at base to 17 ft at apex, flattened/weighted-catenary centroid curve, linear area taper, and 142 construction sections. Use a dedicated research-only landmark pipeline; this is not an as-built survey and is not approved runtime geometry.
 
 Next execution sequence:
-1. Export and inspect the four NGS control-point orthophoto samples; determine whether monuments/recovery ties are identifiable and document limitations.
-2. Retry the focused OSM parent-relation query against available Overpass endpoints and settle topology only from explicit relation membership.
-3. Build a research-only Arch parametric mesh and test envelope, symmetry, section taper/orientation, and topology.
-4. Continue independent horizontal/geometric QA and building-height validation, then benchmark OGC 3D Tiles/glTF against a custom documented tile index and 256 m / 512 m / hierarchical tiles. Measure browser streaming, memory, rendering, failure recovery, and Cloudflare Pages preview deployment.
+1. Fix and rerun the four NGS control-point orthophoto sample export. Workflow run 52325361708 completed the 5 km inventory but failed at the image step because the projection venv was not installed for the [refresh-ngs-control-imagery] token. PR #98 adds that token to the isolated projection dependency setup and updates the Overpass failover endpoint. No NGS sample images were produced by the failed run.
+2. Inspect the four 256 m NGS control samples; determine whether the monument/recovery ties are identifiable and document limitations. Network accuracy is not a guarantee of photo-identification accuracy.
+3. Retry the focused OSM parent-relation query against the current global Overpass endpoints and settle topology only from explicit relation membership.
+4. Build a research-only Arch parametric mesh from the NPS/Osserman mathematical reference and test envelope, symmetry, section taper/orientation, and topology. This is a design baseline, not an as-built model.
+5. Continue independent horizontal/geometric QA and building-height validation, then benchmark OGC 3D Tiles/glTF against a custom documented tile index and 256 m / 512 m / hierarchical tiles. Measure browser streaming, memory, rendering, failure recovery, and deployment behavior.
 
 Do not begin production city-data baking or runtime integration until source, accuracy, format, performance, and deployment gates are documented.
