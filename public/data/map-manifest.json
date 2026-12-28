@@ -58,7 +58,7 @@
     "units": "metres"
   },
   "dataset": "stl-arch-downtown-preview",
-  "generated_at": "2026-12-28T23:00:26.066262+00:00",
+  "generated_at": "2026-12-28T23:05:22.317575+00:00",
   "limitations": [
     "Downtown preview only; not a production citywide map dataset.",
     "The HAER site locator is not a surveyed Arch leg-midpoint origin.",
