@@ -12,8 +12,12 @@ import argparse
 import json
 import math
 import sys
+import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -427,6 +431,96 @@ def _osm_object_diagnostic(element: dict, transformer, overture_candidates: list
 FOCUS_OSM_WAY_IDS = (
     1349287640, 313319770, 481119267, 108704211, 307094662, 481119266,
 )
+OSM_API_BASE_URL = "https://api.openstreetmap.org/api/0.6"
+OSM_API_USER_AGENT = "STL-3D-Explorer-Research/1.0 (OSM parent-relation audit; https://github.com/aigamedev1984/STL)"
+
+
+def fetch_osm_way_relations(way_id: int) -> str:
+    url = "{}/way/{}/relations".format(OSM_API_BASE_URL, way_id)
+    request = Request(
+        url,
+        headers={"User-Agent": OSM_API_USER_AGENT, "Accept": "application/xml"},
+    )
+    with urlopen(request, timeout=30) as response:
+        return response.read().decode("utf-8")
+
+
+def parse_osm_api_relation_xml(xml_text: str) -> list[dict]:
+    root = ET.fromstring(xml_text)
+    relations = []
+    for relation in root.findall("relation"):
+        members = []
+        for member in relation.findall("member"):
+            try:
+                ref = int(member.attrib.get("ref", ""))
+            except ValueError:
+                continue
+            members.append({
+                "type": member.attrib.get("type"),
+                "ref": ref,
+                "role": member.attrib.get("role", ""),
+            })
+        tags = {
+            tag.attrib["k"]: tag.attrib.get("v", "")
+            for tag in relation.findall("tag")
+            if "k" in tag.attrib
+        }
+        try:
+            relation_id = int(relation.attrib.get("id", ""))
+        except ValueError:
+            continue
+        try:
+            version = int(relation.attrib.get("version", ""))
+        except ValueError:
+            version = None
+        relations.append({
+            "type": "relation",
+            "id": relation_id,
+            "version": version,
+            "timestamp": relation.attrib.get("timestamp"),
+            "tags": tags,
+            "members": members,
+        })
+    return relations
+
+
+def query_osm_api_parent_relations(
+    way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS,
+    osm_elements: list[dict] | None = None,
+) -> dict:
+    relations_by_id = {}
+    errors = []
+    request_count = 0
+    for way_id in way_ids:
+        request_count += 1
+        try:
+            xml_text = fetch_osm_way_relations(way_id)
+            for relation in parse_osm_api_relation_xml(xml_text):
+                relations_by_id[relation["id"]] = relation
+        except (HTTPError, URLError, TimeoutError, ValueError, ET.ParseError) as error:
+            errors.append({
+                "wayId": way_id,
+                "error": "{}: {}".format(type(error).__name__, error),
+            })
+        if way_id != way_ids[-1]:
+            time.sleep(1.0)
+
+    focus_ways = [
+        element for element in (osm_elements or [])
+        if element.get("type") == "way" and element.get("id") in way_ids
+    ]
+    payload = {"elements": focus_ways + list(relations_by_id.values())}
+    result = summarize_osm_parent_relations(
+        payload, "{}/way/{id}/relations".format(OSM_API_BASE_URL), way_ids
+    )
+    result.update({
+        "queryMethod": "osm_api",
+        "queryTimestamp": datetime.now(timezone.utc).isoformat(),
+        "apiRequestCount": request_count,
+        "apiErrors": errors,
+        "querySucceeded": not errors,
+    })
+    return result
 
 
 def build_osm_parent_relation_query(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> str:
@@ -496,19 +590,33 @@ def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[
     }
 
 
-def query_osm_parent_relations(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> dict:
+def query_osm_parent_relations(
+    way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS,
+    osm_elements: list[dict] | None = None,
+) -> dict:
+    api_result = query_osm_api_parent_relations(way_ids, osm_elements)
+    if api_result["querySucceeded"]:
+        return api_result
+
     query = build_osm_parent_relation_query(way_ids)
     try:
         payload, endpoint = fetch_overpass(query)
-    except Exception as error:
+    except Exception as overpass_error:
         return {
             "querySucceeded": False,
+            "queryMethod": "osm_api_and_overpass_failed",
             "focusWayIds": list(way_ids),
-            "error": "{}: {}".format(type(error).__name__, error),
-            "parentRelations": [],
-            "focusWayParentRelations": {str(way_id): [] for way_id in way_ids},
+            "osmApiErrors": api_result.get("apiErrors", []),
+            "overpassError": "{}: {}".format(type(overpass_error).__name__, overpass_error),
+            "parentRelations": api_result.get("parentRelations", []),
+            "focusWayParentRelations": api_result.get(
+                "focusWayParentRelations", {str(way_id): [] for way_id in way_ids}
+            ),
         }
-    return summarize_osm_parent_relations(payload, endpoint, way_ids)
+    result = summarize_osm_parent_relations(payload, endpoint, way_ids)
+    result["queryMethod"] = "overpass_fallback"
+    result["osmApiErrors"] = api_result.get("apiErrors", [])
+    return result
 
 
 def summarize_source_provenance(
@@ -720,7 +828,7 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
     source_provenance_audit = summarize_source_provenance(
         osm_elements, overture_records, overture_part_records, transformer
     )
-    source_provenance_audit["focusedOsmParentRelationAudit"] = query_osm_parent_relations()
+    source_provenance_audit["focusedOsmParentRelationAudit"] = query_osm_parent_relations(osm_elements=osm_elements)
     reports = []
     for sample_name, report_path, image_path, world_path in sample_args:
         sample = _load_sample(report_path, image_path, world_path)
