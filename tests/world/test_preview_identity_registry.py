@@ -1,0 +1,45 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from scripts.world.build_preview_identity_registry import build,normalized_features
+
+def layer(kind,features):
+    return {"source":{"release":"r1"},"features":features}
+def feature(fid,sources):
+    return {"id":fid,"sources":sources}
+class PreviewIdentityBuildTests(unittest.TestCase):
+    def test_builds_canonical_and_unique_upstream_aliases(self):
+        buildings=layer("building",[
+            feature("b1",[{"dataset":"OpenStreetMap","record_id":"w123@4"}]),
+            feature("b2",[{"dataset":"OpenStreetMap","record_id":"w456@2"}]),
+            feature("b3",[]),
+        ])
+        roads=layer("road",[
+            feature("r1",[{"provider":"osm","record_id":"w900@1"}]),
+            feature("r2",[{"provider":"osm","record_id":"w900@1"}]),
+            feature("r3",[{"provider":"tomtom","record_id":"tt3","license":"ODbL-1.0"}]),
+        ])
+        features,stats=normalized_features(buildings,roads)
+        self.assertEqual(len(features),6)
+        self.assertEqual(stats["unique_upstream_alias_count"],3)
+        self.assertEqual(stats["ambiguous_upstream_alias_count"],1)
+        self.assertEqual(features[0]["provenance"][1]["source_id"],"w123")
+        self.assertFalse(any(p["source_id"]=="w900" for f in features for p in f["provenance"]))
+    def test_build_uses_prior_registry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); build_dir=root/"build"; build_dir.mkdir()
+            b=layer("building",[feature("b1",[])])
+            r=layer("road",[feature("r1",[])])
+            (build_dir/"buildings-preview.json").write_text(json.dumps(b))
+            (build_dir/"roads-preview.json").write_text(json.dumps(r))
+            first=build(build_dir,root/"one.json","r1")
+            second=build(build_dir,root/"two.json","r1",root/"one.json")
+            self.assertEqual(first["entries"],second["entries"])
+    def test_rejects_mismatched_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); build_dir=root/"build"; build_dir.mkdir()
+            (build_dir/"buildings-preview.json").write_text(json.dumps(layer("building",[feature("b1",[])])))
+            (build_dir/"roads-preview.json").write_text(json.dumps({"source":{"release":"other"},"features":[feature("r1",[])]}))
+            with self.assertRaisesRegex(ValueError,"match the requested"): build(build_dir,root/"out.json","r1")
+if __name__=="__main__": unittest.main()

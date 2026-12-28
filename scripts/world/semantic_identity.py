@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse, copy, json, re, unicodedata, uuid
 from pathlib import Path
 from typing import Any
-SCHEMA_VERSION="1.0.0"
+SCHEMA_VERSION="1.1.0"
 REGISTRY_ID="stl:saint-louis"
 IDENTITY_NAMESPACE=uuid.UUID("ef30f2c0-7f6a-5e95-9a65-8b2f80f2d941")
 ENTITY_TYPES={"building","road","block","entrance","intersection","water","vegetation","landmark","terrain"}
@@ -17,7 +17,7 @@ def _text(value:Any,label:str)->str:
     return unicodedata.normalize("NFC",value.strip())
 def source_alias(source:dict[str,Any])->dict[str,str]:
     if not isinstance(source,dict): raise IdentityError("source provenance must be an object")
-    return {"provider":_text(source.get("provider"),"source.provider").casefold(),"dataset":_text(source.get("dataset"),"source.dataset").casefold(),"source_id":_text(source.get("source_id"),"source.source_id")}
+    return {"provider":_text(source.get("provider"),"source.provider").casefold(),"dataset":_text(source.get("dataset"),"source.dataset").casefold(),"source_id":_text(source.get("source_id"),"source.source_id"),"license":_text(source.get("license"),"source.license")}
 def alias_key(alias:dict[str,str])->tuple[str,str,str]:
     a=source_alias(alias); return a["provider"],a["dataset"],a["source_id"]
 def _identity_id(entity_type:str,canonical:dict[str,str])->str:
@@ -39,6 +39,7 @@ def validate_identity_registry(registry:Any)->dict[str,int]:
         if kind not in ENTITY_TYPES: raise IdentityError(f"{label}.entity_type is unsupported")
         counts[kind]+=1; canonical=source_alias(e.get("canonical_source")); source_aliases=e.get("source_aliases")
         if not isinstance(source_aliases,list) or not source_aliases: raise IdentityError(f"{label}.source_aliases must be a non-empty array")
+        if alias_key(canonical) not in {alias_key(a) for a in source_aliases}: raise IdentityError(f"{label}.canonical_source must appear in source_aliases")
         for key in {alias_key(canonical),*(alias_key(a) for a in source_aliases)}:
             old=aliases.get(key)
             if old is not None and old!=iid: raise IdentityError(f"source alias maps to multiple identities: {'|'.join(key)}")
@@ -91,7 +92,8 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
         if kind not in ENTITY_TYPES: raise IdentityError(f"features[{i}].kind is unsupported for persistent identity")
         provenance=f.get("provenance")
         if not isinstance(provenance,list) or not provenance: raise IdentityError(f"features[{i}].provenance must contain source records")
-        aliases=sorted({alias_key(s) for s in provenance})
+        alias_details={alias_key(s):source_alias(s) for s in provenance}
+        aliases=sorted(alias_details)
         for key in aliases:
             if key in seen: raise IdentityError(f"current source alias appears on multiple features: {'|'.join(key)}")
             seen[key]=i
@@ -104,9 +106,9 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
             e["source_aliases"]=[merged[k] for k in sorted(merged)]; e["last_seen_in"]=release
             if e["status"]!="active": raise IdentityError(f"retired or superseded identity reappeared: {iid}; explicit reactivation review required")
         else:
-            canonical=dict(zip(("provider","dataset","source_id"),aliases[0])); iid=_identity_id(kind,canonical)
+            canonical=alias_details[aliases[0]]; iid=_identity_id(kind,canonical)
             if iid in entries: raise IdentityError(f"deterministic identity collision: {iid}")
-            e={"identity_id":iid,"entity_type":kind,"canonical_source":canonical,"source_aliases":[dict(zip(("provider","dataset","source_id"),k)) for k in aliases],"status":"active","successor_identity_ids":[],"created_in":release,"last_seen_in":release}
+            e={"identity_id":iid,"entity_type":kind,"canonical_source":canonical,"source_aliases":[alias_details[k] for k in aliases],"status":"active","successor_identity_ids":[],"created_in":release,"last_seen_in":release}
             entries[iid]=e
         for key in aliases: alias_to_id[key]=iid
         feature_bindings.append({"feature_id":feature_id,"identity_id":iid})
