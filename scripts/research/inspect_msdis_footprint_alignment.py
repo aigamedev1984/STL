@@ -436,27 +436,27 @@ def build_osm_parent_relation_query(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS
         raise ValueError("OSM relation audit way IDs must be unique.")
     ids = ",".join(str(value) for value in way_ids)
     return (
-        "[out:json][timeout:60];"
+        "[out:json][timeout:30];"
         "way(id:{})->.focusWays;"
         "rel(bw.focusWays)->.parentRelations;"
-        "(.focusWays;.parentRelations;);"
-        "out meta geom;"
+        ".parentRelations out meta;"
     ).format(ids)
 
 
-def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> dict:
+def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS, focus_way_records: list[dict] | None = None) -> dict:
     elements = payload.get("elements") or []
     ways = {}
-    relations = []
-    memberships = {str(way_id): [] for way_id in way_ids}
-    for element in elements:
+    for element in focus_way_records or []:
         if element.get("type") == "way" and element.get("id") in way_ids:
             ways[str(element["id"])] = {
                 "version": element.get("version"),
                 "timestamp": element.get("timestamp"),
                 "tags": _selected_osm_tags(element.get("tags") or {}),
             }
-        elif element.get("type") == "relation":
+    relations = []
+    memberships = {str(way_id): [] for way_id in way_ids}
+    for element in elements:
+        if element.get("type") == "relation":
             members = []
             for member in element.get("members") or []:
                 record = {
@@ -496,7 +496,7 @@ def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[
     }
 
 
-def query_osm_parent_relations(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> dict:
+def query_osm_parent_relations(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS, focus_way_records: list[dict] | None = None) -> dict:
     query = build_osm_parent_relation_query(way_ids)
     try:
         payload, endpoint = fetch_overpass(query)
@@ -504,11 +504,20 @@ def query_osm_parent_relations(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> 
         return {
             "querySucceeded": False,
             "focusWayIds": list(way_ids),
+            "focusWaysReturned": {
+                str(item.get("id")): {
+                    "version": item.get("version"),
+                    "timestamp": item.get("timestamp"),
+                    "tags": _selected_osm_tags(item.get("tags") or {}),
+                }
+                for item in (focus_way_records or [])
+                if item.get("type") == "way" and item.get("id") in way_ids
+            },
             "error": "{}: {}".format(type(error).__name__, error),
             "parentRelations": [],
             "focusWayParentRelations": {str(way_id): [] for way_id in way_ids},
         }
-    return summarize_osm_parent_relations(payload, endpoint, way_ids)
+    return summarize_osm_parent_relations(payload, endpoint, way_ids, focus_way_records)
 
 
 def summarize_source_provenance(
@@ -720,7 +729,9 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
     source_provenance_audit = summarize_source_provenance(
         osm_elements, overture_records, overture_part_records, transformer
     )
-    source_provenance_audit["focusedOsmParentRelationAudit"] = query_osm_parent_relations()
+    source_provenance_audit["focusedOsmParentRelationAudit"] = query_osm_parent_relations(
+        FOCUS_OSM_WAY_IDS, osm_elements
+    )
     reports = []
     for sample_name, report_path, image_path, world_path in sample_args:
         sample = _load_sample(report_path, image_path, world_path)
