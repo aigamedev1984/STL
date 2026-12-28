@@ -21,13 +21,14 @@ class PersistentIdentityTests(unittest.TestCase):
     def test_feature_bindings_resolve_source_features_to_persistent_ids(self):
         registry = build_identity_registry([feature()], release_id="snapshot-a")
         self.assertEqual(registry["feature_bindings"], [{
-            "feature_id": "osm:way:123",
+            "feature_id": "osm:way/123",
             "identity_id": registry["entries"][0]["identity_id"],
         }])
 
     def test_duplicate_feature_ids_fail(self):
+        duplicate = feature(source_id="way/456"); duplicate["id"] = feature()["id"]
         with self.assertRaisesRegex(IdentityError, "duplicate current feature id"):
-            build_identity_registry([feature(), feature(source_id="way/456")], release_id="snapshot-a")
+            build_identity_registry([feature(), duplicate], release_id="snapshot-a")
 
     def test_partial_refresh_does_not_retire_missing_entities(self):
         a=build_identity_registry([feature(),feature(source_id="way/456")],release_id="a"); b=build_identity_registry([feature()],release_id="partial",previous_registry=a)
