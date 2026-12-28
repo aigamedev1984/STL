@@ -88,3 +88,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 - Completed the corrected overlap-resolved LiDAR roof-candidate experiment across all four 2017 tiles. Unique candidates: 1,222,983; ground-referenced: 889,439 (72.727%); 108/167 eligible footprints within 5 m of mixed-source Overture heights. Four Arch parts still produced near-ground candidates; all results remain research-only. Committed compact results and checksums.
 - Completed NGS NCAT transformations for JC0188, JC1598, and JC1590 into NAD83(2011)/UTM15N using the Missouri HARN mapping. Transformation errors are recorded separately from source coordinate accuracy.
+
+
+- Added a targeted NGS control point-cloud inspector that uses NCAT-transformed coordinates, verifies LAZ checksums/headers/CRS, and reports nearby return/z summaries plus the JC0188 NAVD 88 benchmark comparison. The current four-tile inventory covers JC0188 and JC1598; JC1590 is outside the current tile bounds and is explicitly reported as uncovered.

@@ -261,3 +261,10 @@ The corrected live run 52291011691 completed on four checksum-verified 2017 LAZ 
 ## NGS NCAT transformations
 
 The corrected NCAT run transformed JC0188 from NAD83(1986) and JC1598/JC1590 from Missouri NAD83(1997:MO) HARN to NAD83(2011)/UTM15N (EPSG:6344). Transformation local errors are JC0188 2.28 cm latitude / 1.91 cm longitude, JC1598 0.09 cm / 0.33 cm, and JC1590 0.11 cm / 0.36 cm. These are datum-transformation errors only. JC0188's source position remains ±3 m; the spire marks are third-order with no numeric class/accuracy in the datasheets. See `research/results/ngs-control-ncat-summary.json`.
+
+
+## Targeted NGS control LiDAR inspection
+
+Run `python3 scripts/research/inspect_ngs_control_lidar.py --output artifacts/ngs-control-lidar-inspection.json` in an environment with the pinned `requirements-research-lidar.txt` dependencies. It selects only validated 2017 LAZ tiles intersecting a 20 m radius around transformed NGS marks, verifies checksums/headers/CRS, and reports return classes, z ranges, nearest/highest points, and (for JC0188) residual counts against the NAVD 88 height 136.310 m. The tool does not write raw point records.
+
+The existing four-tile Arch/downtown inventory covers JC0188 and JC1598. JC1590 lies about 53 m west of the nearest tile boundary and is reported as uncovered; do not infer anything from missing points. Acquiring the adjacent USGS tile is a separate task if the church spire is later needed.

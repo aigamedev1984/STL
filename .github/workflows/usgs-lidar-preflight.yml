@@ -32,6 +32,9 @@ on:
       - "scripts/research/inspect_usgs_lidar_points.py"
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
+      - "scripts/research/inspect_ngs_control_lidar.py"
+      - "tests/research/test_ngs_control_lidar.py"
+      - "research/results/ngs-control-ncat-summary.json"
       - "scripts/research/query_ngs_control.py"
       - "tests/research/test_ngs_control.py"
       - "research/results/ngs-control-arch-area-summary.json"
@@ -65,6 +68,9 @@ on:
       - "scripts/research/inspect_usgs_lidar_points.py"
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
+      - "scripts/research/inspect_ngs_control_lidar.py"
+      - "tests/research/test_ngs_control_lidar.py"
+      - "research/results/ngs-control-ncat-summary.json"
       - "scripts/research/query_ngs_control.py"
       - "tests/research/test_ngs_control.py"
       - "research/results/ngs-control-arch-area-summary.json"
@@ -191,6 +197,7 @@ jobs:
           /tmp/stl-lidar-venv/bin/python -m pip install --disable-pip-version-check -r requirements-research-lidar.txt
           /tmp/stl-lidar-venv/bin/python -m pip check
           /tmp/stl-lidar-venv/bin/python -c "import importlib.metadata as metadata; import laspy, lazrs, numpy, pyproj; print('laspy', laspy.__version__, 'lazrs', metadata.version('lazrs'), 'numpy', numpy.__version__, 'pyproj', pyproj.__version__)"
+          /tmp/stl-lidar-venv/bin/python -m unittest discover -s tests/research -p "test_ngs_control_lidar.py" -v
 
       - name: Download and inspect approved USGS LAZ point tiles
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-points]')
@@ -199,6 +206,13 @@ jobs:
           python3 scripts/research/inspect_usgs_lidar_points.py \
             --inventory research/results/usgs-2017-arch-aoi-vpc-inventory.json \
             --output artifacts/usgs-2017-lidar-point-inventory.json
+
+      - name: Inspect NGS control points in approved 2017 LAZ tiles
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-ngs-control-lidar]')
+        run: |
+          python3 -m pip install --disable-pip-version-check -r requirements-research-lidar.txt
+          python3 scripts/research/inspect_ngs_control_lidar.py \
+            --output artifacts/ngs-control-lidar-inspection.json
 
       - name: Inspect USGS metadata terms and source inventory
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-headers]')
