@@ -80,8 +80,8 @@ class LazHeaderInspectionTests(unittest.TestCase):
         tiles = select_all_tiles(snapshot)
         self.assertEqual(len(tiles), 4)
         self.assertEqual(
-            [tile["id"].rsplit("_", 1)[-1] for tile in tiles],
-            ["4277", "4277", "4278", "4278"],
+            [tile["id"].rsplit("_", 2)[-2:] for tile in tiles],
+            [["7433", "4277"], ["7433", "4278"], ["7448", "4277"], ["7448", "4278"]],
         )
 
     def test_tile_validation_requires_all_source_checks(self):
