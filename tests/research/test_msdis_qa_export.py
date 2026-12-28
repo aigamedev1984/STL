@@ -62,41 +62,84 @@ class MsdisQaExportTests(unittest.TestCase):
         self.assertEqual(result["imageBbox"], {"crs": "EPSG:26915", "xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0})
         self.assertAlmostEqual(result["maximumReportedNcatLatitudeErrorMeters"], 0.01)
 
-    def test_export_image_sample_downloads_geotiff_and_records_checksum(self):
+    def test_export_image_sample_downloads_rgb_jpeg_and_writes_georeferencing(self):
         service = {
             "spatialReference": {"wkid": 26915, "latestWkid": 26915},
             "maxImageWidth": 4096,
             "maxImageHeight": 4096,
             "pixelSizeX": 0.15,
             "pixelSizeY": 0.15,
+            "bandCount": 4,
+            "defaultMosaicMethod": "NorthWest",
+            "mosaicOperator": "First",
         }
-        identify_metadata = {"catalogItems": {"fields": [{"name": "Name"}], "features": [{"attributes": {"Name": "stlouis_city_2024.tif", "ProductName": "2024 Missouri"}}]}}
+        identify_metadata = {
+            "catalogItems": {
+                "fields": [{"name": "OBJECTID"}, {"name": "Category"}, {"name": "Name"}],
+                "features": [{
+                    "attributes": {
+                        "OBJECTID": 52749,
+                        "Category": 1,
+                        "Name": "7440_42788",
+                        "LowPS": 0.15,
+                        "HighPS": 0.15,
+                    }
+                }],
+            },
+            "value": "88,99,82,154",
+        }
         export_metadata = {
-            "href": "https://example.test/qa.tif",
+            "href": "https://example.test/qa.jpg",
             "width": 3414,
             "height": 3414,
-            "extent": {"spatialReference": {"wkid": 26915}},
-            "pixelSize": {"x": 0.15, "y": 0.15},
+            "extent": {
+                "xmin": 100.0,
+                "ymin": 200.0,
+                "xmax": 612.0,
+                "ymax": 712.0,
+                "spatialReference": {"wkid": 26915},
+            },
+            "pixelSize": {"x": 512.0 / 3414, "y": 512.0 / 3414},
             "spatialReference": {"wkid": 26915},
-            "bandCount": 4,
         }
-        image_bytes = b"II*\x00synthetic-geotiff"
+        image_bytes = b"\xff\xd8\xffsynthetic-jpeg"
+        bbox_result = {
+            "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0},
+            "centerImageCoordinate": {"easting": 356.0, "northing": 456.0},
+            "corners": [
+                {"name": "SW", "imageCoordinateEPSG26915": {"easting": 100.0, "northing": 200.0}},
+                {"name": "SE", "imageCoordinateEPSG26915": {"easting": 612.0, "northing": 200.0}},
+                {"name": "NE", "imageCoordinateEPSG26915": {"easting": 612.0, "northing": 712.0}},
+                {"name": "NW", "imageCoordinateEPSG26915": {"easting": 100.0, "northing": 712.0}},
+            ],
+        }
         with tempfile.TemporaryDirectory() as temp_dir, \
-             patch.object(export, "_request_json", side_effect=[service, identify_metadata, export_metadata]) as request, \
-             patch.object(export, "_download_bytes", return_value=(image_bytes, "image/tiff")):
-            result = export.export_image_sample({
-                "imageBbox": {"xmin": 100.0, "ymin": 200.0, "xmax": 612.0, "ymax": 712.0},
-                "centerImageCoordinate": {"easting": 356.0, "northing": 456.0},
-            }, Path(temp_dir))
-            image_path = Path(temp_dir) / "msdis-arch-qa-sample.tif"
+             patch.object(export, "_request_json", side_effect=[service] + [identify_metadata] * 5 + [export_metadata]) as request, \
+             patch.object(export, "_download_bytes", return_value=(image_bytes, "image/jpeg")), \
+             patch.object(export, "_epsg26915_wkt", return_value="WKT_TEST"):
+            result = export.export_image_sample(bbox_result, Path(temp_dir))
+            image_path = Path(temp_dir) / "msdis-arch-qa-sample.jpg"
+            world_path = Path(temp_dir) / "msdis-arch-qa-sample.jgw"
+            projection_path = Path(temp_dir) / "msdis-arch-qa-sample.prj"
             self.assertTrue(image_path.exists())
+            self.assertTrue(world_path.exists())
+            self.assertTrue(projection_path.exists())
             self.assertEqual(image_path.read_bytes(), image_bytes)
+            self.assertIn("WKT_TEST", projection_path.read_text(encoding="utf-8"))
+            world_values = [float(value) for value in world_path.read_text(encoding="ascii").splitlines()]
+            self.assertAlmostEqual(world_values[0], 512.0 / 3414)
+            self.assertAlmostEqual(world_values[4], 100.0 + (512.0 / 3414) / 2)
         self.assertEqual(result["image"]["sha256"], hashlib.sha256(image_bytes).hexdigest())
         self.assertEqual(result["exportRequest"]["bboxSR"], "26915")
         self.assertEqual(result["exportRequest"]["imageSR"], "26915")
-        self.assertEqual(result["exportRequest"]["format"], "tiff")
-        self.assertEqual(request.call_count, 3)
-        self.assertEqual(result["mosaicCatalogIdentificationAtArchLocator"]["items"][0]["attributes"]["Name"], "stlouis_city_2024.tif")
+        self.assertEqual(result["exportRequest"]["format"], "jpg")
+        self.assertEqual(request.call_count, 7)
+        self.assertEqual(len(result["mosaicCatalogCoverageChecks"]), 5)
+        self.assertEqual(
+            result["mosaicCatalogCoverageChecks"][0]["primaryHighResolutionCandidates"][0]["Name"],
+            "7440_42788",
+        )
+        self.assertEqual(result["image"]["georeferencing"]["projectionFile"], projection_path.name)
 
     def test_export_rejects_unexpected_service_spatial_reference(self):
         with patch.object(export, "_request_json", return_value={"spatialReference": {"wkid": 4326}}):
