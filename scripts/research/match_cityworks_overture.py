@@ -1,6 +1,6 @@
 """Aggregate-only spatial comparison of CityWorks polygons with Overture parents."""
 from __future__ import annotations
-import argparse, json, math
+import argparse, json, math, statistics
 from collections import Counter
 from pathlib import Path
 
@@ -46,7 +46,7 @@ def numeric_summary(values):
     def q(p):
         x=(len(v)-1)*p; lo=math.floor(x); hi=math.ceil(x)
         return v[lo] if lo==hi else v[lo]+(v[hi]-v[lo])*(x-lo)
-    return {"count":len(v),"min":v[0],"median":v[len(v)//2],"p90":q(.9),"max":v[-1]}
+    return {"count":len(v),"min":v[0],"median":statistics.median(v),"p90":q(.9),"max":v[-1]}
 
 
 def fetch_city_features(max_features=5000,page_size=500):
@@ -105,6 +105,7 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
         candidates[ci]=hits
     reverse=Counter(oi for hits in candidates.values() for oi,_ in hits)
     one_to_one=[]; ambiguous_city=0; unmatched_city=0
+    candidate_overture={oi for hits in candidates.values() for oi,_ in hits}
     for ci,hits in candidates.items():
         if not hits:
             unmatched_city+=1
@@ -124,7 +125,8 @@ def compare_features(city_records,overture_features,minimum_iou=0.5,height_iou=0
         "cityExistingPolygonCount":len(city_items),"overtureParentPolygonCount":len(overture_geoms),
         "oneToOneMatches":len(one_to_one),"ambiguousCityPolygons":ambiguous_city,
         "unmatchedCityPolygons":unmatched_city,"overturePolygonsInOneToOneMatches":len(matched_overture),
-        "unmatchedOverturePolygons":len(overture_geoms)-len(matched_overture),
+        "overturePolygonsWithAnyCandidate":len(candidate_overture),
+        "overturePolygonsWithoutAnyCandidate":len(overture_geoms)-len(candidate_overture),
         "oneToOneIoU":numeric_summary(ious),"heightScaleRatioCityRawUnitsPerOvertureMetre":numeric_summary(ratios),
         "heightScaleDiagnosticPairCount":len(ratios)},
       "interpretation":{"geometryMatchingIsIndependentAccuracyValidation":False,
