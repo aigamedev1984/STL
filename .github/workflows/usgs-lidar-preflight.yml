@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/usgs-lidar-preflight.yml"
       - "research/aois/arch-downtown-preflight.geojson"
+      - "research/results/usgs-2017-arch-aoi-vpc-inventory.json"
       - "scripts/research/query_usgs_lidar.py"
       - "tests/research/test_usgs_lidar_preflight.py"
       - "scripts/research/inspect_usgs_lidar_resources.py"
@@ -52,18 +53,11 @@ jobs:
             --aoi research/aois/arch-downtown-preflight.geojson \
             --output artifacts/usgs-lidar-preflight.json
 
-      - name: Inspect linked USGS metadata and point-cloud directories
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          python3 scripts/research/inspect_usgs_lidar_resources.py \
-            --input artifacts/usgs-lidar-preflight.json \
-            --output artifacts/usgs-lidar-resource-inventory.json
-
       - name: Inspect the original LAZ header for the Gateway Arch tile
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           python3 scripts/research/inspect_laz_header.py \
-            --input artifacts/usgs-lidar-resource-inventory.json \
+            --input research/results/usgs-2017-arch-aoi-vpc-inventory.json \
             --aoi research/aois/arch-downtown-preflight.geojson \
             --output artifacts/usgs-lidar-header-inspection.json
 
