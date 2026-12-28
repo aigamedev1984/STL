@@ -1,0 +1,65 @@
+{
+  "snapshotDate": "2026-12-28",
+  "source": {
+    "provider": "U.S. Geological Survey 3D Elevation Program",
+    "project": "MO_Saint_Louis_Lidar_2017_B17",
+    "workUnit": "MO_StLouis_2017",
+    "tileDate": "2017-08-08",
+    "horizontalCRS": "EPSG:6344",
+    "verticalCRS": "EPSG:5703",
+    "verticalDatum": "NAVD88 height using GEOID12B",
+    "lasVersion": "1.4",
+    "pointFormat": 6,
+    "tileCount": 4
+  },
+  "inventory": {
+    "pointCount": 24282616,
+    "downloadedBytes": 113815815,
+    "downloadedMiB": 108.543,
+    "chunkSize": 1000000,
+    "rawSourceRetention": "Temporary download only; source LAZ files deleted after inspection; no point records committed."
+  },
+  "classificationCounts": {
+    "1": {"name": "Unclassified", "count": 15356933, "percent": 63.242},
+    "2": {"name": "Ground", "count": 7513101, "percent": 30.940},
+    "7": {"name": "Low point (noise)", "count": 14323, "percent": 0.059},
+    "9": {"name": "Water", "count": 522116, "percent": 2.150},
+    "10": {"name": "Rail", "count": 9455, "percent": 0.039},
+    "17": {"name": "Bridge deck", "count": 866688, "percent": 3.569}
+  },
+  "keyFindings": {
+    "buildingClass6PointCount": 0,
+    "buildingClass6PresentInAnyTile": false,
+    "groundClass2PointCount": 7513101,
+    "groundClass2Percent": 30.940,
+    "unclassifiedClass1PointCount": 15356933,
+    "unclassifiedClass1Percent": 63.242,
+    "bridgeDeckClass17PointCount": 866688,
+    "bridgeDeckClass17Percent": 3.569,
+    "interpretation": "The four tiles contain no LAS class 6 (building) points. Class 1 is unclassified and cannot be treated as buildings without footprint-constrained filtering and QA. Class 17 is bridge deck, not building; preserve it as a separate transportation-surface class. Ground class 2 is present in every tile."
+  },
+  "tiles": [
+    {"id":"7433_4277","pointCount":9446247,"headerBoundsDensityPointsPerSquareMetre":4.198,"groundClass2Count":3126659,"groundPercent":33.099,"buildingClass6Count":0,"class17BridgeDeckCount":562579,"downloadBytes":43187994,"sha256":"e20f01474993be53753c978798af7af2e120fc7c1f4130f3ed3f07750aeddb3a","maxBoundDifferenceFromVPCm":0.0000000001},
+    {"id":"7433_4278","pointCount":8790049,"headerBoundsDensityPointsPerSquareMetre":3.907,"groundClass2Count":2341995,"groundPercent":26.644,"buildingClass6Count":0,"class17BridgeDeckCount":23260,"downloadBytes":41096947,"sha256":"5dd182b1845e3ea638bfe829c3f61e2a35c04c24b7d56275e35c2f8a4b0302ed","maxBoundDifferenceFromVPCm":0.0},
+    {"id":"7448_4277","pointCount":3945466,"headerBoundsDensityPointsPerSquareMetre":2.698,"groundClass2Count":1335849,"groundPercent":33.858,"buildingClass6Count":0,"class17BridgeDeckCount":131272,"downloadBytes":19285469,"sha256":"a8a90ba761b8fa6313385b508ee9b43b898b71d4076aef7d7b7f338c93d5245f","maxBoundDifferenceFromVPCm":0.0},
+    {"id":"7448_4278","pointCount":2100854,"headerBoundsDensityPointsPerSquareMetre":1.500,"groundClass2Count":708598,"groundPercent":33.729,"buildingClass6Count":0,"class17BridgeDeckCount":149577,"downloadBytes":10245405,"sha256":"19e56d8c6d68f3090e6981008b438823c897ee10045349fb598cafa6e6e77b88","maxBoundDifferenceFromVPCm":0.0}
+  ],
+  "validation": {
+    "allFourDownloadsHttp200": true,
+    "allFourByteCountsMatchVPC": true,
+    "allFourSHA256Computed": true,
+    "allFourLASHeadersMatchVPCBoundsWithinCm": true,
+    "allFourUseExpectedCRS": true,
+    "pointCountDecodedMatchesVPC": true,
+    "unitTests": 43,
+    "sourceArtifactRunId": 52208246101,
+    "sourceArtifactId": 18015742952,
+    "sourceArtifactSha256": "b76339aa4c2fb0b86b04043ec62c16df824556b273a20b7e6fc8222544db1ca8"
+  },
+  "processingVersions": {
+    "laspy": "2.7.0",
+    "lazrs": "0.8.2",
+    "pyproj": "3.8.0"
+  },
+  "nextDecision": "Do not rely on class 6 for building extraction. Test Overture/OSM-footprint-constrained analysis of class 1 returns above class 2 ground, while excluding water, rail, bridge decks, noise, and overlap duplicates. Validate selected roofs/landmarks and compare with source-tagged heights before adopting this method."
+}

@@ -121,3 +121,22 @@ The isolated research dependencies are `laspy[lazrs]==2.7.0`, `lazrs==0.8.2`, an
 The lazrs pin is 0.8.2 because laspy 2.7.0 constrains lazrs to `>=0.8.0,<0.9.0`. Pull-request CI installs these dependencies, runs `pip check`, and verifies imports before the source-processing workflow is enabled.
 
 The dependency validation step runs in a fresh virtual environment so system-level Python package issues on the hosted runner cannot contaminate the project dependency check.
+
+
+### Four-tile LAZ point inventory — measured result
+
+The opt-in main-branch run decoded all four approved 2017 tiles in one-million-point chunks: 24,282,616 points from 113,815,815 bytes (108.543 MiB). Each download matched the VPC byte count; SHA-256 was recorded; decoded point counts matched the VPC; and all six LAS header bounds matched the VPC within 5 cm. The original LAS 1.4 point-format-6 CRS remained EPSG:6344 horizontal and EPSG:5703 vertical (NAVD88/GEOID12B). Raw LAZ files were held in a temporary directory and deleted after processing; no point records were committed.
+
+Combined ASPRS class counts:
+- Class 1 (unclassified): 15,356,933 (63.242%).
+- Class 2 (ground): 7,513,101 (30.940%).
+- Class 7 (low-point noise): 14,323 (0.059%).
+- Class 9 (water): 522,116 (2.150%).
+- Class 10 (rail): 9,455 (0.039%).
+- Class 17 (bridge deck): 866,688 (3.569%).
+
+No class 6 (building) points occur in any of the four tiles. Class 17 is bridge deck under the ASPRS LAS 1.4 classification table; it must not be mistaken for buildings. Class 1 is unclassified and may contain a mixture of above-ground objects and vegetation; it cannot be treated as building geometry without footprint-constrained filtering and QA. Ground class 2 is present in all four tiles. The tile-level counts, densities, checksums, and validation flags are preserved in `research/results/usgs-2017-lidar-point-inventory-summary.json`.
+
+**Processing decision:** do not rely on LAS class 6 for building extraction in this AOI. Next test OSM/Overture footprint-constrained class 1 returns above the class 2 ground surface, excluding water, rail, bridge decks, low-point noise, and overlap duplicates. Compare derived roof elevations and shapes against explicitly tagged Overture/OSM heights and selected landmark checks. Do not call these derived heights authoritative until that validation passes.
+
+The research inspector reports the actual installed package versions at runtime; the prior artifact's reader-version label was a hard-coded typo and did not reflect the pinned requirements. The pinned stack is laspy 2.7.0, lazrs 0.8.2, and pyproj 3.8.0. No browser-runtime dependencies were added.

@@ -278,3 +278,14 @@ The compatible package versions installed successfully in CI, but the initial `p
 The corrected research dependency set (`laspy 2.7.0`, `lazrs 0.8.2`, `pyproj 3.8.0`) installed successfully in a clean virtual environment; `pip check` found no broken requirements and the package import/version check passed. The PR suite also passed all 43 tests. The four-tile point inventory has not yet been run; this follow-up merge triggers the live source processing.
 
 The first corrected refresh request did not start because the workflow's push path filter did not include the documentation-only trigger commit. The filter now includes `STATUS.md`; the next merge title token will start the opt-in LAZ point inventory.
+
+
+### Four-tile LAZ point inventory — classification result
+
+The first full point-record inspection completed successfully on 2026-12-28. All 24,282,616 records across the four AOI-intersecting 2017 LAZ tiles were decoded in bounded one-million-point chunks. Downloaded bytes matched the VPC inventory; SHA-256 checksums were recorded; point counts and projected header bounds matched the independently captured VPC metadata; and the original compound CRS remained EPSG:6344 + EPSG:5703/GEOID12B.
+
+The inventory contains 15,356,933 class 1 unclassified points (63.242%), 7,513,101 class 2 ground points (30.940%), 522,116 class 9 water points (2.150%), 866,688 class 17 bridge-deck points (3.569%), 14,323 class 7 low-point/noise points (0.059%), and 9,455 class 10 rail points (0.039%). No class 6 building points occur in any of the four tiles. Under the ASPRS LAS 1.4 classification table, class 17 means bridge deck, not building; class 1 means unclassified. These codes are not interchangeable.
+
+This does not invalidate the point cloud for building analysis, but it changes the extraction strategy. The next experiment must use validated OSM/Overture footprints to constrain class 1 returns, compare their elevations to a class 2 ground surface, and exclude water, rail, bridge-deck, noise, and overlap points. Roof extraction must be tested on selected known buildings and checked against explicit source heights before it is trusted. The 2017 point cloud remains useful for terrain and transportation structures, but the four-tile inventory alone does not establish complete building geometry.
+
+The compact per-tile result, densities, checksums, and validation provenance are committed in `research/results/usgs-2017-lidar-point-inventory-summary.json`. The full point inventory remains a temporary GitHub Actions artifact; raw LAZ data and point records are not retained in the repository.

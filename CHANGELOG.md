@@ -48,3 +48,5 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Confirmed clean installation of the pinned LAZ research stack (laspy 2.7.0, lazrs 0.8.2, pyproj 3.8.0), successful `pip check`, package imports, and 43 passing tests; queued the full four-tile point inventory rerun.
 
 - Added `STATUS.md` to the source-refresh workflow push path filter so a documented refresh request can trigger the opt-in LAZ point inventory.
+
+- Completed the first four-tile USGS LAZ point inventory (24.28M points; 108.54 MiB). All downloads, checksums, decoded point counts, CRS and VPC/header bounds validated. The AOI contains no class 6 building points; class 17 is bridge deck and 63.24% of returns are unclassified. Added a provenance-recorded compact summary and corrected the inspector to report actual package versions and LAS class names. The next building-height experiment will constrain unclassified returns by validated OSM/Overture footprints.
