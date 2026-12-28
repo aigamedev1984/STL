@@ -94,3 +94,7 @@ The pinned Overture refresh produced 49 valid OSM-only paired samples. The overa
 
 
 The machine-readable floor-height audit summary is committed at research/results/floor-height-calibration-summary.json. The pinned source refresh is required to match its input SHA-256, 49 paired samples, leave-one-out metrics, failed quality gates, and zero emitted candidates; any drift triggers review rather than silently updating the height model.
+
+
+### City building-height source investigation
+A CityWorks BUILDINGS polygon layer (CITYWORKS/CW_PRINT, layer 3) advertises BLDGHEIGHT, EAVEHEIGHT, ROOFFORM, BASEELEV, and roof-direction fields. It may offer a local alternative to the failed floor-count fallback, but the City Mapping and Graphics terms prohibit redistribution without written permission. Units, vertical reference, measurement method, accuracy, and source lineage are undocumented in the layer metadata. The Assessor Buildings layer exposes the same fields, so independence is not established. **Next gate:** obtain written permission for retention, derivative geometry, and public browser-game distribution, plus the data dictionary and lineage. Do not ingest features until that gate passes. See research/CITY_BUILDING_LAYER_VALIDATION.md.
