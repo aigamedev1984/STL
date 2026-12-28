@@ -12,7 +12,7 @@ Investigate whether Missouri's Geographic Reference System (GRS) provides nearby
 - Layer: [Control Points (ID 0)](https://gis.mo.gov/arcgis/rest/services/MDA/controlPts/MapServer/0)
 - Item metadata: [Layer item information](https://gis.mo.gov/arcgis/rest/services/MDA/controlPts/MapServer/0/iteminfo)
 - Program: [Missouri Department of Agriculture — Geographic Reference System](https://agriculture.mo.gov/weights/landsurvey/GrsMap.php)
-- Independent cross-reference: [NOAA National Geodetic Survey Data Explorer PID API](https://www.ngs.noaa.gov/web_services/data-explorer.shtml).
+- Independent cross-reference: [NOAA National Geodetic Survey Data Explorer PID API](https://www.ngs.noaa.gov/web_services/data-explorer.shtml) and its [field metadata](https://geodesy.noaa.gov/api/nde/meta).
 - Program contact: Land Survey Program, `landsurv@mda.mo.gov`, (573) 368-2300.
 
 The service describes the GRS as a network of accurately positioned horizontal and vertical control monuments and attributes the layer to Bruce L. Wilson, Missouri Department of Natural Resources–Missouri Land Survey Program. Its layer spatial reference is EPSG:26915. Published fields include station identifiers and names, horizontal and vertical order labels, GPS visibility, monument condition, monument/report dates, elevation text, establishment agency, and a station-details URL.
