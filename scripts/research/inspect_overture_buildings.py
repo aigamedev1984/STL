@@ -173,6 +173,7 @@ def summarize_records(records: list[dict], feature_type: str, schema_fields: lis
             examples.append(
                 {
                     "id": feature_id,
+                    "buildingId": record.get("building_id"),
                     "heightMeters": height,
                     "numFloors": num_floors,
                     "roofShape": record.get("roof_shape"),
@@ -268,15 +269,23 @@ def inspect_release(release: str, bbox: tuple[float, float, float, float]) -> di
 
         records, schema_fields = query_feature_type(feature_type, release, bbox)
         feature_results[feature_type] = summarize_records(records, feature_type, schema_fields)
+        if feature_type == "building":
+            building_records = records
+        else:
+            building_part_records = records
 
     building_ids = {
-        example.get("id")
-        for example in feature_results["building"].get("examples", [])
-        if example.get("id")
+        record.get("id")
+        for record in building_records
+        if record.get("id") is not None
     }
-    feature_results["building_part"]["sampleParentIdsInBuildingExamples"] = sum(
-        1 for example in feature_results["building_part"].get("examples", [])
-        if example.get("building_id") in building_ids
+    feature_results["building_part"]["parentBuildingPresentInSameAoiQueryCount"] = sum(
+        1 for record in building_part_records
+        if record.get("building_id") in building_ids
+    )
+    feature_results["building_part"]["parentBuildingOutsideSameAoiQueryCount"] = sum(
+        1 for record in building_part_records
+        if record.get("building_id") not in building_ids
     )
 
     return {
