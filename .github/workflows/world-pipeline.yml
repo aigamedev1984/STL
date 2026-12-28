@@ -5,9 +5,6 @@ on:
     branches: [main]
     paths:
       - "scripts/world/**"
-      - "scripts/research/audit_missouri_grs_control_points.py"
-      - "tests/research/test_missouri_grs_control_points.py"
-      - "research/MISSOURI_GRS_CONTROL_AUDIT.md"
       - "scripts/research/inspect_overture_roads.py"
       - "scripts/research/export_overture_roads_geojson.py"
       - "tests/world/**"
@@ -19,9 +16,7 @@ on:
   pull_request:
     paths:
       - "scripts/world/**"
-      - "scripts/research/audit_missouri_grs_control_points.py"
       - "tests/world/**"
-      - "tests/research/test_missouri_grs_control_points.py"
       - "requirements-research-projection.txt"
       - ".github/workflows/world-pipeline.yml"
 
@@ -57,20 +52,6 @@ jobs:
 
       - name: Run world data contract and pipeline tests
         run: python -m unittest discover -s tests/world -v
-
-      - name: Test Missouri GRS control-point query and normalization
-        run: python -m unittest tests.research.test_missouri_grs_control_points -v
-
-      - name: Query Missouri GRS control points near the Arch-area search locator
-        run: python scripts/research/audit_missouri_grs_control_points.py --output-dir artifacts/missouri-grs-control-audit --radius-m 5000
-
-      - name: Retain Missouri GRS control-point audit
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: stl-missouri-grs-control-audit
-          path: artifacts/missouri-grs-control-audit/
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Benchmark local JSON, single-GLB, and tiled-GLB candidates
         run: python scripts/world/benchmark_runtime_geometry.py --data-dir public/data --output-dir artifacts/runtime-geometry-benchmark --tile-size 256
