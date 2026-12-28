@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None, query_fn: Callable[[], dict] | None = No
         query_fn = query_osm_api_parent_relations
     report = query_fn()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({
         "output": str(args.output),
         "querySucceeded": report.get("querySucceeded"),
