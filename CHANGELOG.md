@@ -3,7 +3,7 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
-- Added a provisional Arch/downtown AOI and a standard-library USGS 3DEP work-unit preflight tool with unit tests and pinned GitHub Actions workflow; live query and 7 unit tests passed. The VPC inventory identified four AOI-intersecting LAZ tiles (24.28M points, 108.54 MiB total; all four HTTP 200), including the Arch tile 7448_4278. A range-only LAS header inspector is added; it reads no point records. The successful four-tile VPC inventory is preserved as a compact, provenance-recorded snapshot because repeated live VPC requests are rate-limited.
+- Added a provisional Arch/downtown AOI and a standard-library USGS 3DEP work-unit preflight tool with unit tests and pinned GitHub Actions workflow; live query and 7 unit tests passed. The VPC inventory identified four AOI-intersecting LAZ tiles (24.28M points, 108.54 MiB total; all four HTTP 200), including the Arch tile 7448_4278. The original Arch-tile LAS header was verified by HTTP Range: LAS 1.4, compressed point format 6, WKT EPSG:6344 + EPSG:5703/GEOID12B, point count and projected bounds match VPC exactly. A follow-up extends byte-range header checks to all four AOI tiles. The four-tile VPC inventory and Arch header result are preserved as provenance-recorded snapshots.
 - Merged Stage 1 source-validation research PR #2 (squash commit 92e2f159320986b98a1870fce4227c27a615825a).
 - Completed assistant review and merged Stage 0 PR #1 using squash merge.
 - Corrected the operating model: the assistant owns all coding, repository operations, pull request review/merging, and deployment; the promoter's role is limited to browser/real-world verification.

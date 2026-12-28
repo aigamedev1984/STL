@@ -308,6 +308,15 @@ def inspect_tile(tile: dict) -> dict:
         bounds_match = all(delta <= 0.05 for delta in comparisons)
 
     point_count_match = header["pointCount"] == tile.get("pointCount")
+    content_range = str(first_range.get("contentRange") or "")
+    range_total = None
+    if "/" in content_range and content_range.rsplit("/", 1)[1].isdigit():
+        range_total = int(content_range.rsplit("/", 1)[1])
+    file_size_match = (
+        range_total == int(expected_size)
+        if range_total is not None and str(expected_size or "").isdigit()
+        else None
+    )
     return {
         "tile": {
             "id": tile.get("id"),
@@ -330,6 +339,8 @@ def inspect_tile(tile: dict) -> dict:
         "validation": {
             "lasSignatureValid": header["fileSignature"] == "LASF",
             "compressedLas": header["compressed"],
+            "headerRangeHonored": first_range["rangeHonored"],
+            "fileSizeMatchesVPC": file_size_match,
             "pointCountMatchesVPC": point_count_match,
             "projectedBoundsMatchVPCWithin5cm": bounds_match,
             "horizontalEPSG6344InHeaderWkt": "6344" in epsg_codes,
@@ -339,15 +350,75 @@ def inspect_tile(tile: dict) -> dict:
     }
 
 
+def select_all_tiles(resource_report: dict) -> list[dict]:
+    tiles_by_id = {}
+    for inspection in resource_report.get("candidateResourceInspections", []):
+        vpc = inspection.get("vpcInventory") or {}
+        for tile in vpc.get("intersectingTiles", []):
+            if tile.get("dataUrl") and tile.get("id"):
+                tiles_by_id[tile["id"]] = tile
+    if not tiles_by_id:
+        raise ValueError("The VPC snapshot contains no intersecting LAZ assets.")
+    return [tiles_by_id[key] for key in sorted(tiles_by_id)]
+
+
+def tile_validation_passed(inspection: dict) -> bool:
+    required = (
+        "lasSignatureValid",
+        "compressedLas",
+        "headerRangeHonored",
+        "fileSizeMatchesVPC",
+        "pointCountMatchesVPC",
+        "projectedBoundsMatchVPCWithin5cm",
+        "horizontalEPSG6344InHeaderWkt",
+        "verticalEPSG5703InHeaderWkt",
+    )
+    validation = inspection.get("validation") or {}
+    return all(validation.get(key) is True for key in required)
+
+
 def create_report(resource_report: dict, aoi_path: Path) -> dict:
-    tile, arch_reference = select_arch_tile(resource_report, aoi_path)
-    inspection = inspect_tile(tile)
+    arch_tile, arch_reference = select_arch_tile(resource_report, aoi_path)
+    tiles = select_all_tiles(resource_report)
+    inspections = []
+    for tile in tiles:
+        try:
+            inspections.append(inspect_tile(tile))
+        except Exception as error:
+            inspections.append(
+                {
+                    "tile": {"id": tile.get("id"), "dataUrl": tile.get("dataUrl")},
+                    "error": str(error),
+                    "validation": {},
+                }
+            )
+
+    arch_inspection = next(
+        (item for item in inspections if item.get("tile", {}).get("id") == arch_tile.get("id")),
+        None,
+    )
+    validated_count = sum(1 for item in inspections if tile_validation_passed(item))
+    total_points = sum(int(tile.get("pointCount") or 0) for tile in tiles)
+    total_bytes = sum(
+        int((tile.get("availability") or {}).get("contentLength") or 0)
+        for tile in tiles
+    )
+
     return {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "source": "USGS 3DEP 2017 St. Louis LAZ point cloud",
         "inspectionMethod": "HTTP byte-range reads only; no point records downloaded or decompressed",
         "archReference": arch_reference,
-        "inspection": inspection,
+        "archTileId": arch_tile.get("id"),
+        "tileCount": len(tiles),
+        "validatedTileCount": validated_count,
+        "allTileHeadersValid": validated_count == len(tiles),
+        "summary": {
+            "totalVPCPointCount": total_points,
+            "totalSourceFileBytes": total_bytes,
+        },
+        "inspection": arch_inspection,
+        "tileInspections": inspections,
     }
 
 

@@ -1,0 +1,143 @@
+{
+  "archReference": {
+    "latitude": 38.624523,
+    "longitude": -90.184914,
+    "source": "research/aois/arch-downtown-preflight.geojson properties"
+  },
+  "generatedAt": "2026-12-28T00:46:40.907136+00:00",
+  "inspection": {
+    "evlrWktFound": false,
+    "evlrs": [],
+    "header": {
+      "bounds": {
+        "maxX": 745818.946,
+        "maxY": 4280246,
+        "maxZ": 327.945,
+        "minX": 744885.001,
+        "minY": 4278746.003,
+        "minZ": 115.185
+      },
+      "compressed": true,
+      "evlrCount": 0,
+      "extendedPointCount": 2100854,
+      "fileSignature": "LASF",
+      "globalEncoding": 17,
+      "globalEncodingWktFlag": true,
+      "headerSize": 375,
+      "legacyPointCount": 0,
+      "offsets": [
+        0,
+        4279496,
+        0
+      ],
+      "pointCount": 2100854,
+      "pointDataOffset": 3479,
+      "pointFormat": 6,
+      "pointRecordLength": 30,
+      "scales": [
+        0.001,
+        0.001,
+        0.001
+      ],
+      "startOfFirstEvlr": 0,
+      "version": "1.4",
+      "vlrCount": 5,
+      "vlrs": [
+        {
+          "description": "OGC COORDINATE SYSTEM WKT",
+          "recordId": 2112,
+          "recordLength": 934,
+          "userId": "LASF_Projection"
+        },
+        {
+          "description": "OGC WKT Coordinate System",
+          "recordId": 7,
+          "recordLength": 980,
+          "userId": "LASF_Spec"
+        },
+        {
+          "description": "NIIRS10 Timestamp",
+          "recordId": 4,
+          "recordLength": 10,
+          "userId": "NIIRS10"
+        },
+        {
+          "description": "NIIRS10 Tile Index",
+          "recordId": 1,
+          "recordLength": 26,
+          "userId": "NIIRS10"
+        },
+        {
+          "description": "by laszip of LAStools (171030)",
+          "recordId": 22204,
+          "recordLength": 40,
+          "userId": "laszip encoded"
+        }
+      ]
+    },
+    "rangeRequests": {
+      "headerRange": {
+        "bytesRead": 1048576,
+        "contentRange": "bytes 0-1048575/10245405",
+        "rangeHonored": true,
+        "status": 206
+      }
+    },
+    "tile": {
+      "dataUrl": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4278.laz",
+      "expectedFileSizeBytes": 10245405,
+      "id": "USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4278",
+      "vpcPointCount": 2100854,
+      "vpcProjectedBbox": [
+        744885.001,
+        4278746.003,
+        115.185,
+        745818.946,
+        4280246,
+        327.945
+      ],
+      "vpcWktEpsgCodes": [
+        "1116",
+        "5103",
+        "5703",
+        "6318",
+        "6344",
+        "7019",
+        "8901",
+        "9001",
+        "9122"
+      ]
+    },
+    "validation": {
+      "compressedLas": true,
+      "horizontalEPSG6344InHeaderWkt": true,
+      "lasSignatureValid": true,
+      "pointCountMatchesVPC": true,
+      "projectedBoundsMatchVPCWithin5cm": true,
+      "verticalEPSG5703InHeaderWkt": true
+    },
+    "vlrWktFound": true,
+    "warnings": [],
+    "wktEpsgCodes": [
+      "1116",
+      "5103",
+      "5703",
+      "6318",
+      "6344",
+      "7019",
+      "8901",
+      "9001",
+      "9122"
+    ],
+    "wktPreview": "COMPD_CS[\"NAD83(2011) / UTM zone 15N + NAVD88 height - US Geoid Model of 2012 B\",\nPROJCS[\"NAD83(2011) / UTM zone 15N\",GEOGCS[\"NAD83(2011)\",DATUM[\"NAD83 (National Spatial Reference System 2011)\",SPHEROID[\"GRS 1980\",6378137,298.257222101,AUTHORITY[\"EPSG\",\"7019\"]],AUTHORITY[\"EPSG\",\"1116\"]],PRIMEM[\"Greenwich\",0,AUTHORITY[\"EPSG\",\"8901\"]],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"6318\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-93],PARAMETER[\"scale_factor\",0.9996],UNIT[\"Meter\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"X\",EAST],AXIS[\"Y\",NORTH],AUTHORITY[\"EPSG\",\"6344\"]],\nVERT_CS[\"NAVD88 height - US Geoid Model of 2012 B\",VERT_DATUM[\"North American Vertical Datum 1988\",2005,AUTHORITY[\"EPSG\",\"5103\"]],UNIT[\"Meter\",1, AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Up\",UP],AUTHORITY[\"EPSG\",\"5703\"]]\n]\r\n"
+  },
+  "inspectionMethod": "HTTP byte-range reads only; no point records downloaded or decompressed",
+  "source": "USGS 3DEP 2017 St. Louis LAZ point cloud",
+  "provenance": {
+    "workflowRunId": 52197323769,
+    "workflowCommit": "9c9c4e7146a6b822c9fae585a48d555043c4fae5",
+    "artifactId": 18009548983,
+    "artifactSha256": "140506fd653c8cc6cd2a0416b6f50708021c67865ad0c18f885b9cacd7af7c54",
+    "note": "Original LAS 1.4 header metadata read using HTTP Range bytes 0-1048575; no point records downloaded or decompressed."
+  }
+}
