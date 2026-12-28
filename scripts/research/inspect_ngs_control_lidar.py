@@ -129,7 +129,14 @@ def summarize_control_samples(control: dict, samples: dict[str, list]) -> dict:
     import numpy as np
 
     if not samples["x"]:
-        return {"pid": control["pid"], "status": "no_point_returns_in_selected_tiles"}
+        return {
+            "pid": control["pid"],
+            "designation": control["designation"],
+            "eastingMeters": control["eastingMeters"],
+            "northingMeters": control["northingMeters"],
+            "status": "no_point_returns_in_selected_tiles",
+            "selectedTiles": samples["tileIds"],
+        }
     x = np.concatenate(samples["x"])
     y = np.concatenate(samples["y"])
     z = np.concatenate(samples["z"])
@@ -153,12 +160,17 @@ def summarize_control_samples(control: dict, samples: dict[str, list]) -> dict:
         nearest_global = int(local_indices[nearest_index])
         highest_local = int(np.argmax(zs))
         highest_global = int(local_indices[highest_local])
+        first_global = None
+        if np.any(first):
+            first_indices = local_indices[first]
+            first_global = int(first_indices[int(np.argmax(z[first_indices]))])
         entry = {
             "radiusMeters": radius,
             "pointCount": int(np.count_nonzero(mask)),
             "firstReturnCount": int(np.count_nonzero(first)),
             "classificationCounts": class_counts,
             "allReturnZMeters": _z_stats(zs),
+            "firstReturnZMeters": _z_stats(zs[first]),
             "class1ZMeters": _z_stats(zs[cls == 1]),
             "class2ZMeters": _z_stats(zs[cls == 2]),
             "nearestPoint": {
@@ -177,6 +189,16 @@ def summarize_control_samples(control: dict, samples: dict[str, list]) -> dict:
                 "classification": int(classification[highest_global]),
                 "returnNumber": int(return_number[highest_global]),
             },
+            "highestFirstReturnPoint": (
+                {
+                    "distanceMeters": round(float(distance[first_global]), 3),
+                    "dxMeters": round(float(dx[first_global]), 3),
+                    "dyMeters": round(float(dy[first_global]), 3),
+                    "zMeters": round(float(z[first_global]), 3),
+                    "classification": int(classification[first_global]),
+                }
+                if first_global is not None else None
+            ),
         }
         height = control.get("orthometricHeightMeters")
         if height is not None:
@@ -318,8 +340,6 @@ def inspect_controls(
                 "sourceDatum": control.get("sourceDatum"),
                 "targetDatum": control.get("targetDatum"),
                 "status": "no_intersecting_tile_in_current_approved_inventory",
-                "eastingMeters": control["eastingMeters"],
-                "northingMeters": control["northingMeters"],
                 "searchRadiusMeters": max_radius,
                 "note": "The mark is outside the current four-tile Arch/downtown AOI inventory; query the adjacent USGS tile before attempting point-cloud identification.",
             })
