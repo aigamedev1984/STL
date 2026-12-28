@@ -440,6 +440,7 @@ jobs:
         run: |
           python3 -m unittest tests.research.test_city_buildings -v
           .venv-imagery/bin/python -m unittest tests.research.test_cityworks_overture_match -v
+          .venv-imagery/bin/python scripts/research/match_cityworks_overture.py --help > /dev/null
 
       - name: Upload research reports and temporary QA imagery
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
