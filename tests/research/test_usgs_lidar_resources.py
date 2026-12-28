@@ -38,6 +38,24 @@ class UsgsResourceInventoryTests(unittest.TestCase):
         self.assertEqual(details["spatialReferenceMetadata"]["horizdn"], "NAD83(2011)")
         self.assertEqual(details["attributeLabels"], ["Tile_ID"])
 
+    def test_extracts_access_and_use_constraints_from_fgdc_metadata(self):
+        xml = b"""<metadata>
+        <idinfo>
+          <citation><citeinfo><title>2017 LiDAR</title><origin>Survey Provider</origin><pubdate>2017</pubdate></citeinfo></citation>
+          <descript><abstract>Elevation data.</abstract><purpose>Mapping.</purpose></descript>
+        </idinfo>
+        <accconst>None</accconst>
+        <useconst>Public domain; attribution recommended.</useconst>
+        <distinfo><distliab>No warranty.</distliab></distinfo>
+        <metainfo><metstdn>FGDC CSDGM</metstdn><metstdv>FGDC-STD-001-1998</metstdv></metainfo>
+        </metadata>"""
+        details = extract_metadata_details(xml)
+        access = details["accessAndUseMetadata"]
+        self.assertEqual(access["accessConstraints"], ["None"])
+        self.assertEqual(access["useConstraints"], ["Public domain; attribution recommended."])
+        self.assertEqual(access["distributionLiability"], ["No warranty."])
+        self.assertEqual(access["metadataStandardName"], ["FGDC CSDGM"])
+
     def test_extracts_bbox_from_nested_geojson_geometry(self):
         geometry = {
             "type": "Polygon",
