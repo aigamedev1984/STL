@@ -49,6 +49,20 @@ def validate_identity_registry(registry:Any)->dict[str,int]:
         if e["status"] in {"merged","split"} and not successors: raise IdentityError(f"{label}.{e['status']} requires explicit successor_identity_ids")
         if iid in successors or len(successors)!=len(set(successors)): raise IdentityError(f"{label}.successor_identity_ids contains self-reference or duplicates")
         _text(e.get("created_in"),f"{label}.created_in"); _text(e.get("last_seen_in"),f"{label}.last_seen_in")
+    bindings = registry.get("feature_bindings", [])
+    if not isinstance(bindings, list):
+        raise IdentityError("feature_bindings must be an array")
+    bound_features: set[str] = set()
+    for index, binding in enumerate(bindings):
+        if not isinstance(binding, dict):
+            raise IdentityError(f"feature_bindings[{index}] must be an object")
+        feature_id = _text(binding.get("feature_id"), f"feature_bindings[{index}].feature_id")
+        identity_id = _text(binding.get("identity_id"), f"feature_bindings[{index}].identity_id")
+        if feature_id in bound_features:
+            raise IdentityError(f"duplicate feature binding: {feature_id}")
+        if identity_id not in ids:
+            raise IdentityError(f"feature binding references unknown identity: {identity_id}")
+        bound_features.add(feature_id)
     for e in entries:
         for successor in e.get("successor_identity_ids",[]):
             if successor not in ids: raise IdentityError(f"successor identity does not exist: {successor}")
@@ -66,8 +80,13 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
             if old is not None and old!=e["identity_id"]: raise IdentityError(f"previous registry has conflicting source alias: {'|'.join(key)}")
             alias_to_id[key]=e["identity_id"]
     seen={}
+    seen_feature_ids=set()
+    feature_bindings=[]
     for i,f in enumerate(features):
         if not isinstance(f,dict): raise IdentityError(f"features[{i}] must be an object")
+        feature_id=_text(f.get("id"),f"features[{i}].id")
+        if feature_id in seen_feature_ids: raise IdentityError(f"duplicate current feature id: {feature_id}")
+        seen_feature_ids.add(feature_id)
         kind=f.get("kind")
         if kind not in ENTITY_TYPES: raise IdentityError(f"features[{i}].kind is unsupported for persistent identity")
         provenance=f.get("provenance")
@@ -90,7 +109,8 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
             e={"identity_id":iid,"entity_type":kind,"canonical_source":canonical,"source_aliases":[dict(zip(("provider","dataset","source_id"),k)) for k in aliases],"status":"active","successor_identity_ids":[],"created_in":release,"last_seen_in":release}
             entries[iid]=e
         for key in aliases: alias_to_id[key]=iid
-    result={"type":"STLWorldIdentityRegistry","schema_version":SCHEMA_VERSION,"registry_id":REGISTRY_ID,"release_id":release,"identity_policy":{"identity_namespace":str(IDENTITY_NAMESPACE),"stable_key":"entity_type + canonical_source(provider,dataset,source_id)","geometry_independent":True,"source_id_changes":"preserve only through an explicitly recorded source alias or reviewed migration","missing_from_partial_refresh":"retain existing identity; never auto-retire","merge_split":"requires explicit reviewed successor mapping"},"entries":sorted(entries.values(),key=lambda e:e["identity_id"])}
+        feature_bindings.append({"feature_id":feature_id,"identity_id":iid})
+    result={"type":"STLWorldIdentityRegistry","schema_version":SCHEMA_VERSION,"registry_id":REGISTRY_ID,"release_id":release,"identity_policy":{"identity_namespace":str(IDENTITY_NAMESPACE),"stable_key":"entity_type + canonical_source(provider,dataset,source_id)","geometry_independent":True,"source_id_changes":"preserve only through an explicitly recorded source alias or reviewed migration","missing_from_partial_refresh":"retain existing identity; never auto-retire","merge_split":"requires explicit reviewed successor mapping"},"entries":sorted(entries.values(),key=lambda e:e["identity_id"]),"feature_bindings":sorted(feature_bindings,key=lambda b:b["feature_id"])}
     validate_identity_registry(result); return result
 def main()->int:
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("features",type=Path); p.add_argument("output",type=Path); p.add_argument("--release-id",required=True); p.add_argument("--previous",type=Path); a=p.parse_args()
