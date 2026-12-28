@@ -52,17 +52,88 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
                             "geometry": geometry,
                             "sources": [{"dataset": "OpenStreetMap", "record_id": "w123@1"}],
                         }],
-                    }
+                    },
+                    "building_part": {
+                        "featureCount": 1,
+                        "featureAudit": [{
+                            "id": "part-1",
+                            "buildingId": "arch-parent",
+                            "geometry": geometry,
+                            "heightMeters": 20.0,
+                            "minHeightMeters": 10.0,
+                            "sources": [{"dataset": "OpenStreetMap", "record_id": "w456@2"}],
+                        }],
+                    },
                 },
             }
             path.write_text(json.dumps(report), encoding="utf-8")
-            records, metadata = qa._load_overture_records(path, qa.OVERTURE_RELEASE)
+            records, parts, metadata = qa._load_overture_records(path, qa.OVERTURE_RELEASE)
             self.assertEqual(len(records), 1)
+            self.assertEqual(len(parts), 1)
             self.assertAlmostEqual(records[0]["geometry"].area, 1.0)
+            self.assertEqual(parts[0]["buildingId"], "arch-parent")
             self.assertEqual(metadata["schemaVersion"], qa.OVERTURE_SCHEMA_VERSION)
+            self.assertEqual(metadata["buildingPartFeatureCount"], 1)
             self.assertEqual(qa._source_osm_keys(records[0]), {"way:123"})
             with self.assertRaises(ValueError):
                 qa._load_overture_records(path, "different-release")
+
+    def test_source_provenance_audit_reports_unmatched_osm_and_arch_part_tags(self):
+        class IdentityTransformer:
+            def transform(self, x, y):
+                return x, y
+
+        square = box(0, 0, 1, 1)
+        parent_records = [{
+            "id": "parent-feature",
+            "geometry": square,
+            "sources": [{"dataset": "OpenStreetMap", "record_id": "w100@1"}],
+            "heightMeters": 12.0,
+        }]
+        part_records = [{
+            "id": "arch-part",
+            "buildingId": "a185e8da-ec77-4bbb-bb7e-55b882691d51",
+            "geometry": square,
+            "sources": [{"dataset": "OpenStreetMap", "record_id": "w200@2", "update_time": "2025-08-03T00:00:00Z"}],
+            "heightMeters": 82.5,
+            "minHeightMeters": 41.25,
+            "roofHeightMeters": None,
+            "roofShape": "skillion",
+        }, {
+            "id": "ml-only",
+            "geometry": square,
+            "sources": [{"dataset": "Microsoft ML Buildings", "record_id": "ml-1"}],
+        }]
+        def way(object_id, tags, version):
+            return {
+                "type": "way",
+                "id": object_id,
+                "version": version,
+                "timestamp": "2026-12-20T00:00:00Z",
+                "tags": tags,
+                "geometry": [
+                    {"lon": 0.1, "lat": 0.1}, {"lon": 0.9, "lat": 0.1},
+                    {"lon": 0.9, "lat": 0.9}, {"lon": 0.1, "lat": 0.9},
+                    {"lon": 0.1, "lat": 0.1},
+                ],
+            }
+        osm = [
+            way(100, {"building": "yes"}, 2),
+            way(101, {"building": "commercial", "name": "Unmatched Parent"}, 4),
+            way(200, {"building:part": "yes", "height": "82.5", "min_height": "41.25"}, 3),
+            way(201, {"building:part": "yes", "name": "Unmatched Part"}, 1),
+        ]
+        result = qa.summarize_source_provenance(osm, parent_records, part_records, IdentityTransformer())
+        self.assertEqual(result["rawOsmBuildingObjectCount"], 2)
+        self.assertEqual(result["rawOsmBuildingPartObjectCount"], 2)
+        self.assertEqual([x["objectKey"] for x in result["osmParentObjectsMissingFromOvertureSourceRecords"]], ["way:101"])
+        self.assertEqual([x["objectKey"] for x in result["osmBuildingPartsMissingFromOvertureSourceRecords"]], ["way:201"])
+        self.assertEqual(result["overtureFeaturesWithoutOsmSource"][0]["featureId"], "ml-only")
+        arch_part = result["gatewayArchBuildingPartSourceAudit"][0]
+        self.assertEqual(arch_part["featureId"], "arch-part")
+        self.assertEqual(arch_part["sources"][0]["currentOsmVersion"], 3)
+        self.assertEqual(arch_part["sources"][0]["currentOsmTags"]["min_height"], "41.25")
+        self.assertAlmostEqual(result["osmParentObjectsMissingFromOvertureSourceRecords"][0]["projectedGeometryEPSG26915"]["areaSquareMeters"], 0.64)
 
     def test_project_uses_shapely_transform_with_xy_callback(self):
         class FakeTransformer:
