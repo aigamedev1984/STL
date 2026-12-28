@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import time
@@ -16,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 
 SERVICE_URL = "https://gis.mo.gov/arcgis/rest/services/MDA/controlPts/MapServer/0"
@@ -210,6 +211,92 @@ def fetch_ngs_radial_records(
     return records
 
 
+def _download_bytes(url: str, timeout: float = 30.0, max_bytes: int = 10_000_000) -> tuple[bytes, str]:
+    request = Request(
+        url,
+        headers={
+            "Accept": "application/pdf,text/plain,application/octet-stream,*/*",
+            "User-Agent": "STL-OpenGeodata-Research/1.0 (non-commercial QA)",
+        },
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            content = response.read(max_bytes + 1)
+            content_type = response.headers.get_content_type()
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise ControlAuditError(f"Station document request failed for {url}: {exc}") from exc
+    if len(content) > max_bytes:
+        raise ControlAuditError(f"Station document exceeded {max_bytes} bytes: {url}")
+    return content, content_type
+
+
+def download_station_documents(
+    features: list[dict[str, Any]],
+    ngs_records: list[dict[str, Any]],
+    radial_records: list[dict[str, Any]],
+    output_dir: Path,
+    fetch_bytes: Callable[[str], tuple[bytes, str]] = _download_bytes,
+) -> list[dict[str, Any]]:
+    """Download only nearby candidate station sheets into the ephemeral CI artifact."""
+    documents: dict[str, dict[str, str]] = {}
+    for feature in features:
+        pid = str(feature.get("pid") or "").strip().upper()
+        if feature.get("horizontal_order") in ("1", "NET") or pid == "JC0188":
+            url = feature.get("station_details_url")
+            if isinstance(url, str) and url.strip():
+                documents.setdefault(url, {"pid": pid, "source": "missouri_grs"})
+    ngs_candidates = []
+    for record in [*ngs_records, *radial_records]:
+        pid = str(record.get("pid") or "").strip().upper()
+        has_horizontal_order = bool(str(record.get("posOrder") or "").strip())
+        has_network_accuracy = bool(str(record.get("netAccHz") or "").strip())
+        if pid == "JC0188" or has_horizontal_order or has_network_accuracy:
+            if pid and len(pid) == 6:
+                ngs_candidates.append(pid)
+    for pid in sorted(set(ngs_candidates)):
+        url = f"https://geodesy.noaa.gov/cgi-bin/ds_mark.prl?PidBox={pid}.pdf"
+        documents.setdefault(url, {"pid": pid, "source": "noaa_ngs"})
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    results: list[dict[str, Any]] = []
+    allowed_hosts = {"agriculture.mo.gov", "www.ngs.noaa.gov", "geodesy.noaa.gov"}
+    for url, metadata in sorted(documents.items()):
+        parsed = urlparse(url)
+        result = {"url": url, **metadata, "status": "not_downloaded"}
+        if parsed.scheme not in ("http", "https") or parsed.hostname not in allowed_hosts:
+            result.update({"status": "rejected_url", "error": "Unapproved station document host"})
+            results.append(result)
+            continue
+        try:
+            content, content_type = fetch_bytes(url)
+            if content.startswith(b"%PDF-"):
+                extension = ".pdf"
+            elif content_type == "text/plain":
+                extension = ".txt"
+            elif content_type == "text/html":
+                extension = ".html"
+            else:
+                extension = ".bin"
+            filename = (
+                f"{metadata['source']}-{metadata['pid']}-"
+                f"{hashlib.sha256(url.encode('utf-8')).hexdigest()[:8]}{extension}"
+            )
+            (output_dir / filename).write_bytes(content)
+            result.update(
+                {
+                    "status": "downloaded",
+                    "file": filename,
+                    "content_type": content_type,
+                    "bytes": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                }
+            )
+        except ControlAuditError as exc:
+            result.update({"status": "download_failed", "error": str(exc)})
+        results.append(result)
+    return results
+
+
 def _normalize_features(
     raw_features: list[dict[str, Any]],
     center_x: float,
@@ -335,6 +422,7 @@ def build_audit(
     ngs_status: dict[str, Any] | None = None,
     ngs_radial_records: list[dict[str, Any]] | None = None,
     ngs_radial_status: dict[str, Any] | None = None,
+    station_documents: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     item_metadata = item_metadata or {}
     license_info = item_metadata.get("licenseInfo") or ""
@@ -344,6 +432,7 @@ def build_audit(
     ngs_status = ngs_status or {"status": "not_queried"}
     ngs_radial_records = ngs_radial_records or []
     ngs_radial_status = ngs_radial_status or {"status": "not_queried"}
+    station_documents = station_documents or []
     ngs_by_pid = {
         str(record.get("pid", "")).upper(): record
         for record in ngs_records
@@ -433,6 +522,7 @@ def build_audit(
                 "vertical_datum",
             ),
         },
+        "station_document_downloads": station_documents,
         "ngs_radial_search": {
             **ngs_radial_status,
             "record_count": len(ngs_radial_records),
@@ -550,12 +640,16 @@ def run_audit(
             "status": "skipped",
             "reason": "No published JC0188 latitude/longitude was available for the radial search.",
         }
+    station_documents = download_station_documents(
+        features, ngs_records, ngs_radial_records, output_dir / "station-documents"
+    )
     retrieved_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     audit = build_audit(
         features, missing_geometry, center_x, center_y, radius_m, retrieved_at,
         service_metadata=service_metadata, item_metadata=item_metadata,
         ngs_records=ngs_records, ngs_status=ngs_status,
         ngs_radial_records=ngs_radial_records, ngs_radial_status=ngs_radial_status,
+        station_documents=station_documents,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "missouri-grs-control-points-arch-area.json"
