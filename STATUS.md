@@ -3,7 +3,20 @@
 **Last updated:** 2026-12-28  
 **Current stage:** Stage 1 — Downtown Feasibility Laboratory  
 **Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source CRS, vertical accuracy, independent NVA sampling, 3DEP program terms, pinned Overture AOI, four-tile LAZ inventory, OSM source reconciliation, and OSM/Overture geometry preservation. The corrected footprint-constrained roof-candidate experiment is complete but remains research-only because class-1 returns are unclassified and height outliers persist. The targeted NGS control-point LiDAR inspection also completed successfully: it found nearby returns around the Arch headwall and Old Courthouse dome, but neither mark qualifies as a direct independent accuracy checkpoint. Independent horizontal/geometric validation, robust building-height validation, tile-format/performance experiments, and deployment validation remain.  
-**Implementation state:** Stage 1 research/framework code now includes the engine-neutral world schema and coordinate-transform contract, deterministic fragment-based tile baker, spatial index, independent LOD resources, byte-budget cache policy, request scheduler, screen-space LOD selector, and same-input packaging comparison. These components are automated-tested. No browser game runtime, production Saint Louis geometry, or production city bake has been implemented.
+**Implementation state:** Stage 1 now includes the automated-tested engine-neutral world schema, coordinate transforms, deterministic fragment-based tile baker, spatial index, independent LOD resources, byte-budget cache, request scheduler, screen-space LOD selector, and package-size comparisons. The first browser runtime vertical slice is implemented and its strict TypeScript/Vite production build and unit tests pass in GitHub Actions. It renders the parametric Gateway Arch design-reference mesh, a local ground plane, camera movement/look controls, time-of-day lighting, and FPS/position telemetry. It is not yet promoter/browser-verified, deployed, georeferenced to a resolved Arch origin, or connected to real city tiles. Production Saint Louis geometry and production city bake remain unimplemented.
+
+## Browser runtime — first vertical slice
+
+<badge status="prototype" /> **Automated-verified; browser verification pending.**
+
+- Vite + TypeScript + Three.js WebGL runtime scaffold is in the repository.
+- The first scene renders a parametric Gateway Arch exterior design-reference mesh in metre units, with a local ground plane and grid.
+- WASD movement, Q/E vertical movement, Shift speed boost, drag-to-look, time-of-day slider, and live FPS/camera-position readouts are implemented.
+- The Arch mesh follows published design parameters and is explicitly not an as-built survey reconstruction. Its placement is a local prototype; the exact geodetic Arch origin has not been resolved or applied.
+- Strict TypeScript build, Vite production build, and deterministic Arch/clock unit tests passed in GitHub Actions run 52374695732.
+- No real city buildings, roads, terrain, tile streaming, save state, or production deployment are connected yet. Do not use this prototype to claim geographic coverage or performance targets.
+
+**Next acceptance gate:** merge the runtime foundation, deploy a preview, and have the promoter verify the visual scene, controls, time-of-day lighting, and browser compatibility. Then connect the first validated downtown data tile through the existing engine-neutral tile contracts.
 
 ## Approved product baseline
 - Browser-based, accurately scaled 3D Saint Louis explorer.
