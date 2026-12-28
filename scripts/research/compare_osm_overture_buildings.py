@@ -25,7 +25,8 @@ else:
 
 OVERPASS_ENDPOINTS = (
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
+    # Kumi's global instance moved to Private.coffee; use its current canonical endpoint.
+    "https://overpass.private.coffee/api/interpreter",
 )
 USER_AGENT = "STL-3D-Explorer-Research/1.0 (OSM and Overture source reconciliation)"
 RECORD_ID_PATTERN = re.compile(r"^([nwr])(\d+)(?:@(\d+))?$")
