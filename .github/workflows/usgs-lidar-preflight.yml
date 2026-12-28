@@ -206,7 +206,7 @@ jobs:
       - name: Inspect targeted 2012 AOI and adjacent tile headers
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-2012-aoi-tiles]')
         run: |
-          python3 scripts/research/inspect_usgs_2012_lidar.py \
+          .venv-projection/bin/python scripts/research/inspect_usgs_2012_lidar.py \
             --tile-numbers 54 55 \
             --output artifacts/usgs-2012-lidar-aoi-tile-inspection.json
 
