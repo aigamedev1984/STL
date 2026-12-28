@@ -76,6 +76,10 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: python -m pip install -r requirements-research-overture.txt
 
+      - name: Prepare geographic preview data directories
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: mkdir -p artifacts public/data
+
       - name: Acquire pinned downtown building snapshot
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: python scripts/research/inspect_overture_buildings.py --release 2026-12-16.0 --output artifacts/overture-buildings-aoi.json
