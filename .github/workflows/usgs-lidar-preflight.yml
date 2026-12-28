@@ -346,9 +346,10 @@ jobs:
             --output artifacts/usgs-lidar-accuracy-inspection.json
 
       - name: Upload research reports and temporary QA imagery
+        if: always() && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: stl-stage1-research-artifacts-${{ github.sha }}
           path: artifacts/**
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
