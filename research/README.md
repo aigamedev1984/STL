@@ -382,3 +382,6 @@ The first live parent-relation request returned HTTP 504 from all Overpass endpo
 
 
 The first four-control imagery refresh did not produce images because the workflow skipped creation of its isolated projection environment for the new [refresh-ngs-control-imagery] token. The workflow now installs the same pinned projection dependency for both MSDIS and NGS-control imagery refreshes. The rerun will export 256 m samples around the four selected NGS marks.
+
+
+For the Hilton West Tower, the named hotel parent polygon alone covers 77.97% of the part's plan; the 99.998% union adds a separate parking parent polygon. The union therefore establishes planimetric coverage, not a correct tower part or height. The hotel parent's 8.2349 m height cannot replace the West Tower's 69 m building_part semantics.
