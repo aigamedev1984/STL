@@ -36,8 +36,8 @@ This register separates promoter-approved product decisions from technical hypot
 ## Technical decisions still open
 
 ### T-001 — Horizontal CRS
-**Leading candidate:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, because the 2017 St. Louis lidar survey report specifies NAD83(2011).  
-**Critical unresolved conflict:** the corresponding MSDIS ImageServer exposes WKID/EPSG:26915 (NAD83 / UTM zone 15N). These datum realizations must not be silently treated as identical. Inspect original LAS/DEM headers, metadata, and independent control/check points before locking the project CRS. See RESEARCH_AUDIT.md.  
+**Leading candidate:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, because the 2017 St. Louis lidar survey report and ImageServer descriptive text specify NAD83(2011).  
+**Critical unresolved conflict:** the same MSDIS ImageServer REST properties expose WKID/EPSG:26915 (NAD83 / UTM zone 15N). These datum realizations must not be silently treated as identical. USGS says the EPSG code is encoded in original LAS/LAZ and source DEM headers and exposes per-work-unit CRS/geoid fields in WESM. Retrieve the exact downtown work-unit metadata, inspect source headers, and compare independent control/check points before locking the project CRS. See RESEARCH_AUDIT.md.  
 **Validation required:** source CRS coverage, transformation accuracy, coordinate bounds, and consistent conversion to local-origin coordinates.
 
 ### T-002 — Vertical datum
