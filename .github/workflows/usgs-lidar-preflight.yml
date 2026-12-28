@@ -145,7 +145,7 @@ jobs:
         run: python3 -m unittest tests.research.test_msdis_qa_export -v
 
       - name: Validate isolated projection research dependencies
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]')))
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]'))
         run: |
           python3 -m venv .venv-projection
           .venv-projection/bin/pip install -r requirements-research-projection.txt
@@ -153,7 +153,7 @@ jobs:
           .venv-projection/bin/python -c "from pyproj.transformer import TransformerGroup; from pyproj import CRS; g=TransformerGroup(CRS.from_epsg(6344), CRS.from_epsg(6318), always_xy=True); assert g.best_available and g.transformers; print(g.transformers[0].description, g.transformers[0].accuracy)"
 
       - name: Validate isolated orthophoto overlay dependencies and tests
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-osm-relations]')))
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-osm-relations]') || contains(github.event.head_commit.message, '[refresh-ngs-control-imagery]')))
         run: |
           python3 -m venv .venv-imagery
           .venv-imagery/bin/python -m pip install --disable-pip-version-check -r requirements-research-imagery.txt
