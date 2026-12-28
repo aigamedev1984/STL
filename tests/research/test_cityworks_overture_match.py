@@ -41,10 +41,9 @@ class CityWorksOvertureMatchTests(unittest.TestCase):
 
     def test_ambiguous_overlapping_city_features_are_not_forced_into_one_to_one(self):
         from pyproj import Transformer
-        from shapely.ops import transform
         to_geo=Transformer.from_crs("EPSG:6344","EPSG:4326",always_xy=True)
         projected=Polygon([(741000,4278000),(741000,4278010),(741001,4278010),(741001,4278000),(741000,4278000)])
-        geo=transform(to_geo.transform,projected)
+        geo=shapely_transform(projected,to_geo.transform,interleaved=False)
         feature={"geometry":mapping(geo),"properties":{"height_m":30.0}}
         city=[]
         for h in (90.0,100.0):
