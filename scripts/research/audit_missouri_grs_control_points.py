@@ -624,6 +624,16 @@ def build_audit(
             ),
         },
         "station_document_downloads": station_documents,
+        "ngs_accuracy_metadata": {
+            "netAccHz_units": "cm",
+            "confidence": "95% (FGDC)",
+            "definition": (
+                "The NGS API describes netAccHz as 2-sigma horizontal network accuracy in two "
+                "dimensions. Full NGS datasheets and local-accuracy reports label the corresponding "
+                "FGDC values as centimetres at 95% confidence."
+            ),
+            "unit_evidence": "Downloaded NGS station datasheets and local-accuracy reports",
+        },
         "ngs_radial_search": {
             **ngs_radial_status,
             "record_count": len(ngs_radial_records),
@@ -638,6 +648,8 @@ def build_audit(
                     "epoch": record.get("epoch"),
                     "posOrder": record.get("posOrder"),
                     "netAccHz": record.get("netAccHz"),
+                    "netAccHz_units": "cm",
+                    "netAccHz_confidence": "95% (FGDC)",
                     "stability": record.get("stability"),
                     "condition": record.get("condition"),
                     "lastRecovered": record.get("lastRecovered"),
