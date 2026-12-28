@@ -729,7 +729,9 @@ def inspect_samples(sample_args: list[tuple[str, Path, Path, Path]], release: st
     source_provenance_audit = summarize_source_provenance(
         osm_elements, overture_records, overture_part_records, transformer
     )
-    source_provenance_audit["focusedOsmParentRelationAudit"] = query_osm_parent_relations()
+    source_provenance_audit["focusedOsmParentRelationAudit"] = query_osm_parent_relations(
+        FOCUS_OSM_WAY_IDS, osm_elements
+    )
     reports = []
     for sample_name, report_path, image_path, world_path in sample_args:
         sample = _load_sample(report_path, image_path, world_path)
