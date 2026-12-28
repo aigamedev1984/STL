@@ -7,6 +7,12 @@ from scripts.research.query_osm_parent_relations import main
 
 
 class OSMParentRelationCliTests(unittest.TestCase):
+    def test_cli_import_fallback_is_present_for_direct_execution(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        source = (repository_root / "scripts" / "research" / "query_osm_parent_relations.py").read_text(encoding="utf-8")
+        self.assertIn("from inspect_msdis_footprint_alignment import query_osm_api_parent_relations", source)
+        self.assertIn("except ModuleNotFoundError as exc", source)
+
     def test_writes_successful_api_report(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "nested" / "relations.json"
