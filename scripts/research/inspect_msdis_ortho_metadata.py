@@ -24,6 +24,7 @@ DEFAULT_URL = (
 EXPECTED_BYTES = 130_758_820
 MAX_DOWNLOAD_BYTES = 200_000_000
 MAX_METADATA_MEMBER_BYTES = 20_000_000
+TEXT_SUFFIXES = (".xml", ".xml.gz", ".txt", ".txt.gz", ".html", ".json", ".csv", ".prj", ".met", ".md")
 USER_AGENT = "STL-3D-Explorer-Research/1.0 (open geospatial QA)"
 CITY_TERMS = (
     "stlouis city",
@@ -102,25 +103,48 @@ def _is_city_metadata(member_name: str, xml_bytes: bytes) -> bool:
 def inspect_archive(archive_path: Path) -> dict:
     records = []
     city_named_members = []
+    archive_inventory = []
+    city_text_matches = []
+    text_members_scanned = 0
     xml_members_scanned = 0
     with zipfile.ZipFile(archive_path, "r") as archive:
         for info in archive.infolist():
             member_lower = info.filename.lower()
+            archive_inventory.append({
+                "name": info.filename,
+                "bytes": info.file_size,
+                "compressedBytes": info.compress_size,
+            })
             if "stlouis" in member_lower or "st louis" in member_lower:
                 city_named_members.append({
                     "name": info.filename,
                     "bytes": info.file_size,
                     "compressedBytes": info.compress_size,
                 })
+            if not member_lower.endswith(TEXT_SUFFIXES):
+                continue
+            if info.file_size > MAX_METADATA_MEMBER_BYTES:
+                continue
+            text_members_scanned += 1
+            raw = archive.read(info)
+            if member_lower.endswith((".xml.gz", ".txt.gz")):
+                raw = gzip.decompress(raw)
+            decoded = raw.decode("utf-8", errors="replace")
+            decoded_lower = decoded.lower()
+            matched_terms = [term for term in CITY_TERMS if term in decoded_lower]
+            if matched_terms:
+                first_match = min(decoded_lower.find(term) for term in matched_terms)
+                snippet_start = max(0, first_match - 300)
+                snippet_end = min(len(decoded), first_match + 1200)
+                city_text_matches.append({
+                    "member": info.filename,
+                    "matchedTerms": matched_terms,
+                    "snippet": decoded[snippet_start:snippet_end],
+                })
             if not member_lower.endswith((".xml", ".xml.gz")):
                 continue
             xml_members_scanned += 1
-            if info.file_size > MAX_METADATA_MEMBER_BYTES:
-                continue
-            raw = archive.read(info)
-            if member_lower.endswith(".xml.gz"):
-                raw = gzip.decompress(raw)
-            if not _is_city_metadata(info.filename, raw):
+            if not matched_terms and not any(term in member_lower.replace("_", " ").replace("-", " ") for term in CITY_TERMS):
                 continue
             try:
                 records.append(summarize_xml(raw, info.filename))
@@ -128,15 +152,18 @@ def inspect_archive(archive_path: Path) -> dict:
                 records.append({
                     "member": info.filename,
                     "parseError": str(error),
-                    "matchedCityText": True,
+                    "matchedCityText": bool(matched_terms),
                 })
     return {
-        "metadataMembersScanned": xml_members_scanned,
+        "archiveMemberCount": len(archive_inventory),
+        "archiveMemberInventory": archive_inventory[:1000],
+        "textMembersScanned": text_members_scanned,
+        "xmlMembersScanned": xml_members_scanned,
         "cityNamedArchiveMembers": city_named_members,
+        "cityTextMatches": city_text_matches,
         "cityMetadataRecords": records,
         "cityMetadataRecordCount": len(records),
     }
-
 
 def download_archive(url: str, destination: Path, expected_bytes: int = EXPECTED_BYTES) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -200,7 +227,10 @@ def inspect_msdis_metadata(
     output_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({
         "download": download,
-        "metadataMembersScanned": archive_summary["metadataMembersScanned"],
+        "archiveMemberCount": archive_summary["archiveMemberCount"],
+        "textMembersScanned": archive_summary["textMembersScanned"],
+        "xmlMembersScanned": archive_summary["xmlMembersScanned"],
+        "cityTextMatchCount": len(archive_summary["cityTextMatches"]),
         "cityNamedArchiveMemberCount": len(archive_summary["cityNamedArchiveMembers"]),
         "cityMetadataRecordCount": archive_summary["cityMetadataRecordCount"],
         "output": str(output_path),
