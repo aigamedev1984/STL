@@ -84,3 +84,11 @@ A technical choice is not locked merely because it appears in this register. Mar
 - The Gateway Arch is matched to OSM relation `r12813920@11`, 192 m height, approximately 74.4 m × 187.6 m bbox, and 32 linked parts. Ignore its 63-floor tag.
 - Reject the 0.027 m Microsoft ML height and quarantine the 13 m roof-height / 8.5 m parent-height conflict.
 - Full evidence: `research/results/overture-2026-12-16-arch-downtown-summary.json` and the associated 30-day workflow artifact.
+
+
+## Coordinate reference system — evidence-based lock (2026-12-28)
+- Project horizontal CRS: EPSG:6344, NAD83(2011) / UTM zone 15N, metres.
+- 2017 lidar vertical reference: EPSG:5703 / NAVD88 height with GEOID12B.
+- Evidence: all four original LAZ LAS 1.4 headers, VPC snapshot, checkpoint PRJ metadata, and ImageServer sample responses (Esri WKID 102384).
+- The ImageServer REST service metadata advertises WKID 26915; this remains a recorded service metadata inconsistency. Never relabel the original data from that field.
+- Exact project-origin coordinates at the Gateway Arch ground-level midpoint remain to be independently established during lidar/geometric QA.
