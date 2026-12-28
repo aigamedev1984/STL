@@ -59,6 +59,12 @@ on:
       - "scripts/research/inspect_usgs_lidar_points.py"
       - "requirements-research-lidar.txt"
       - "tests/research/test_usgs_lidar_points.py"
+      - "STATUS.md"
+      - "ROADMAP.md"
+      - "RESEARCH_AUDIT.md"
+      - "CHANGELOG.md"
+      - "research/README.md"
+      - "research/results/usgs-2017-footprint-roof-candidate-summary.json"
 
 permissions:
   contents: read
@@ -80,6 +86,9 @@ jobs:
 
       - name: Run standard-library unit tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Validate committed roof candidate summary JSON
+        run: python3 -m json.tool research/results/usgs-2017-footprint-roof-candidate-summary.json > /dev/null
 
       - name: Query lidar work-unit coverage and metadata
         run: |
