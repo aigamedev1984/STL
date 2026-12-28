@@ -12,6 +12,7 @@ on:
       - "scripts/world/build_preview_roads.py"
       - "scripts/world/build_preview_identity_registry.py"
       - "scripts/world/build_preview_semantic_graph.py"
+      - "scripts/world/build_preview_connectors.py"
       - "scripts/world/analyze_road_connector_topology.py"
       - "scripts/world/build_preview_connectors.py"
       - "scripts/world/semantic_graph.py"
@@ -87,6 +88,8 @@ jobs:
         run: python scripts/world/build_preview_semantic_graph.py --roads artifacts/map-build/roads-preview.json --identities artifacts/map-build/world-identities.json --output artifacts/map-build/semantic-graph.json --release-id "$OVERTURE_RELEASE"
       - name: Build connector point layer from source road references
         run: python scripts/world/build_preview_connectors.py --roads artifacts/map-build/roads-preview.json --identities artifacts/map-build/world-identities.json --output artifacts/map-build/connectors-preview.json --spread-tolerance 0.05
+      - name: Build connector point layer from source road references
+        run: python scripts/world/build_preview_connectors.py --roads artifacts/map-build/roads-preview.json --identities artifacts/map-build/world-identities.json --output artifacts/map-build/connectors-preview.json --spread-tolerance 0.05
       - name: Analyze road connector topology
         run: python scripts/world/analyze_road_connector_topology.py --roads artifacts/map-build/roads-preview.json --graph artifacts/map-build/semantic-graph.json --output artifacts/map-build/road-topology-qa.json
       - name: Acquire and build bounded 2017 bare-earth terrain
@@ -96,7 +99,7 @@ jobs:
       - name: Validate generated local map package
         run: python scripts/world/validate_map_assets.py --root public/data
       - name: Run geographic pipeline unit tests
-        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_identity_registry tests.world.test_semantic_identity tests.world.test_preview_semantic_graph tests.world.test_semantic_graph tests.world.test_road_connector_topology tests.world.test_preview_connectors tests.world.test_preview_terrain tests.world.test_map_asset_package tests.research.test_overture_roads -v
+        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_identity_registry tests.world.test_semantic_identity tests.world.test_preview_semantic_graph tests.world.test_semantic_graph tests.world.test_road_connector_topology tests.world.test_preview_connectors tests.world.test_preview_connectors tests.world.test_preview_terrain tests.world.test_map_asset_package tests.research.test_overture_roads -v
       - name: Commit generated map assets to STL
         run: |
           git config user.name "github-actions[bot]"
