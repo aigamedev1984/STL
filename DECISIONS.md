@@ -158,3 +158,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** bind the deterministic owner-tile bake to explicit source snapshot/license/checksum and coordinate-operation/version records; emit a canonical build identity and verify output bytes.
 **Rationale:** the tile package must be reproducible and auditable from the source records and transformation decisions that created it.
 **Status:** implementation and regression tests added; geometry clipping, LOD, and runtime streaming remain future work.
+
+
+### T-017 — Geometry clipping and seam validation primitive
+**Decision:** isolate 3D geometry clipping from canonical feature ownership. Clip geometry to tile rectangles with interpolated Z, discard lower-dimensional boundary-only contacts, and require partition QA to prove complete source coverage with no positive-dimensional overlaps.
+**Rationale:** geometry fragments must meet exactly at tile seams without gaps, duplicate surface area, or lost vertical coordinates.
+**Status:** research primitive and tests added; tile payload integration and runtime neighbor references remain open.

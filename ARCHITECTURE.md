@@ -127,3 +127,8 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - The geometry baker requires explicit source snapshot/license/checksum and coordinate-operation/version records; it does not infer provenance.
 - It emits and validates a content-addressed STLBakeManifest against actual tile payload and tile-manifest bytes before reporting a build ID.
 - Changes to source snapshots, origin evidence, operations, settings, or outputs are detectable through build identity and checksums.
+
+## 17. Geometry clipping boundary
+- Geometry clipping is isolated from feature ownership. The research primitive clips valid 3D geometries to tile rectangles and preserves interpolated Z values; it does not change canonical feature ownership.
+- Fragment partition QA checks source coverage and rejects positive-dimensional overlaps. Boundary-only contacts are not emitted as fragments.
+- The primitive is not yet wired into tile payloads. Runtime fragment references, neighbor indexing, and final seam contract remain gated until integration and adversarial tests pass.
