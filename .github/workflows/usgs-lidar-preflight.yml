@@ -21,6 +21,8 @@ on:
       - "tests/research/test_usgs_lidar_preflight.py"
       - "scripts/research/inspect_usgs_lidar_resources.py"
       - "scripts/research/inspect_overture_buildings.py"
+      - "scripts/research/export_overture_geojson.py"
+      - "tests/research/test_overture_geojson_export.py"
       - "scripts/research/compare_osm_overture_buildings.py"
       - "tests/research/test_overpass_endpoint_config.py"
       - "scripts/research/compare_overture_osm_geometry.py"
@@ -73,6 +75,8 @@ on:
       - "tests/research/test_usgs_lidar_preflight.py"
       - "scripts/research/inspect_usgs_lidar_resources.py"
       - "scripts/research/inspect_overture_buildings.py"
+      - "scripts/research/export_overture_geojson.py"
+      - "tests/research/test_overture_geojson_export.py"
       - "requirements-research-overture.txt"
       - "tests/research/test_usgs_lidar_resources.py"
       - "tests/research/test_overture_buildings.py"
@@ -234,6 +238,10 @@ jobs:
           .venv-imagery/bin/python scripts/research/inspect_overture_buildings.py \
             --release 2026-12-16.0 \
             --output artifacts/overture-buildings-aoi.json
+          .venv-imagery/bin/python scripts/research/export_overture_geojson.py \
+            --input artifacts/overture-buildings-aoi.json \
+            --output artifacts/overture-arch-downtown-buildings.geojson \
+            --manifest artifacts/overture-arch-downtown-buildings.manifest.json
 
       - name: Compare raw OSM building objects with pinned Overture source records
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-osm-compare]')
@@ -251,6 +259,8 @@ jobs:
           /tmp/stl-overture-venv/bin/python -m pip check
           /tmp/stl-overture-venv/bin/python -c "import overturemaps, shapely, pyproj; print('Overture spatial stack', shapely.__version__, pyproj.__version__)"
           /tmp/stl-overture-venv/bin/python -m unittest discover -s tests/research -p "test_overture_osm_geometry.py" -v
+          /tmp/stl-overture-venv/bin/python -m unittest tests.research.test_overture_geojson_export -v
+          /tmp/stl-overture-venv/bin/python -m unittest tests.research.test_overture_geojson_export -v
 
       - name: Compare OSM and Overture building polygon geometry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-osm-geometry]')
