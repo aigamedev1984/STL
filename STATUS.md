@@ -53,7 +53,7 @@
 - [x] Preserve source terms, accuracy, checkpoint, and LAS-header evidence in versioned research summaries and workflow artifacts.
 
 ### Remaining Stage 1 gates
-- [ ] Inventory NOAA NGS survey-control marks within 2.5 km of the Arch-area search center, inspect original datasheets, and determine whether any marks can support independent horizontal/geometric checks. The search center is only a query center, not the approved world origin.
+- [ ] Inventory NOAA NGS survey-control marks within 2.5 km of the Arch-area search center, inspect original datasheets, and determine whether any marks can support independent horizontal/geometric checks. The query tool and opt-in workflow are merged in PR #48; the live inventory is queued. The search center is only a query center, not the approved world origin.
 - [ ] Perform independent horizontal/geometric checks. The 2017 accuracy report provides only qualitative visual checks on selected points, not a numeric horizontal accuracy statistic.
 - [x] Run the pinned Overture 2026-12-16.0 AOI query and review local height/floor/roof coverage, source distribution, geometry counts, part relationships, and ODbL provenance.
 - [x] Inspect all Overture features flagged for extreme height/floor/roof values and preserve bbox/source metadata. The 192 m OSM-tagged feature is spatially matched to the Gateway Arch (32 linked building parts); its 63-floor tag is rejected. A 0.027 m Microsoft ML height is rejected; one conflicting roof-height value is quarantined.
