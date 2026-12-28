@@ -488,6 +488,7 @@ def query_osm_api_parent_relations(
     way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS,
     osm_elements: list[dict] | None = None,
 ) -> dict:
+    build_osm_parent_relation_query(way_ids)
     relations_by_id = {}
     errors = []
     request_count = 0
