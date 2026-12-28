@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create persistent STL gameplay identities for the local downtown preview layers."""
 from __future__ import annotations
-import argparse,gzip,json
+import argparse,gzip,hashlib,json
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -43,7 +43,7 @@ def normalized_features(buildings:dict[str,Any],roads:dict[str,Any])->tuple[list
                 provenance.append(alias); unique_aliases+=1
         result.append({"id":item["id"],"kind":item["kind"],"provenance":provenance})
     return result,{"feature_count":len(result),"unique_upstream_alias_count":unique_aliases,"ambiguous_upstream_alias_count":sum(1 for count in counts.values() if count>1)}
-def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None)->dict[str,Any]:
+def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None,previous_sha256:str|None=None)->dict[str,Any]:
     buildings=json.loads((build_dir/"buildings-preview.json").read_text(encoding="utf-8"))
     roads=json.loads((build_dir/"roads-preview.json").read_text(encoding="utf-8"))
     if buildings.get("source",{}).get("release")!=release_id or roads.get("source",{}).get("release")!=release_id:
@@ -51,6 +51,7 @@ def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None
     features,stats=normalized_features(buildings,roads)
     if previous_path and previous_path.exists():
         previous_bytes=previous_path.read_bytes()
+        if previous_sha256 and hashlib.sha256(previous_bytes).hexdigest()!=previous_sha256: raise ValueError("previous identity asset checksum does not match the committed manifest")
         if previous_path.name.endswith(".gz"): previous_bytes=gzip.decompress(previous_bytes)
         previous=json.loads(previous_bytes)
     else: previous=None
@@ -62,6 +63,6 @@ def build(build_dir:Path,output:Path,release_id:str,previous_path:Path|None=None
     return registry
 def main()->int:
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("--build-dir",default="artifacts/map-build"); p.add_argument("--previous",type=Path); p.add_argument("--output",default="artifacts/map-build/world-identities.json"); p.add_argument("--release-id",required=True); a=p.parse_args()
-    registry=build(Path(a.build_dir),Path(a.output),a.release_id,a.previous)
+    registry=build(Path(a.build_dir),Path(a.output),a.release_id,a.previous,a.previous_sha256)
     print(json.dumps({"identity_count":len(registry["entries"]),**registry.get("build_summary",{})},indent=2)); return 0
 if __name__=="__main__": raise SystemExit(main())

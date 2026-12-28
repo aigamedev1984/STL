@@ -71,14 +71,14 @@ jobs:
       - name: Generate persistent gameplay identities for local features
         shell: bash
         run: |
-          PREVIOUS_IDENTITY=""
+          PREVIOUS_ARGS=()
           if [ -f public/data/map-manifest.json ]; then
-            PREVIOUS_FILE="$(python -c 'import json; m=json.load(open("public/data/map-manifest.json")); print(m.get("assets",{}).get("identities",{}).get("file",""))')"
-            if [ -n "$PREVIOUS_FILE" ] && [ -f "public/data/$PREVIOUS_FILE" ]; then
-              PREVIOUS_IDENTITY="--previous public/data/$PREVIOUS_FILE"
+            read -r PREVIOUS_FILE PREVIOUS_SHA < <(python -c 'import json; m=json.load(open("public/data/map-manifest.json")); a=m.get("assets",{}).get("identities",{}); print(a.get("file",""), a.get("sha256",""))')
+            if [ -n "$PREVIOUS_FILE" ] && [ -n "$PREVIOUS_SHA" ] && [ -f "public/data/$PREVIOUS_FILE" ]; then
+              PREVIOUS_ARGS=(--previous "public/data/$PREVIOUS_FILE" --previous-sha256 "$PREVIOUS_SHA")
             fi
           fi
-          python scripts/world/build_preview_identity_registry.py --build-dir artifacts/map-build $PREVIOUS_IDENTITY --output artifacts/map-build/world-identities.json --release-id "$OVERTURE_RELEASE"
+          python scripts/world/build_preview_identity_registry.py --build-dir artifacts/map-build "${PREVIOUS_ARGS[@]}" --output artifacts/map-build/world-identities.json --release-id "$OVERTURE_RELEASE"
       - name: Acquire and build bounded 2017 bare-earth terrain
         run: python scripts/world/build_preview_terrain.py --aoi research/aois/arch-downtown-preflight.geojson --width 512 --height 544 --header-output artifacts/map-build/terrain-preview.json --data-output artifacts/map-build/terrain-preview.bin.gz
       - name: Package immutable local map assets
