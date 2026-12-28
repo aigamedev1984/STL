@@ -17,11 +17,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from scripts.research.inspect_overture_buildings import (
-    AOI,
-    OVERTURE_RELEASE,
-    query_feature_type,
-)
+if __package__:
+    from .inspect_overture_buildings import AOI, OVERTURE_RELEASE, query_feature_type
+else:
+    # Direct script execution places scripts/research on sys.path, not the repo root.
+    from inspect_overture_buildings import AOI, OVERTURE_RELEASE, query_feature_type
 
 OVERPASS_ENDPOINTS = (
     "https://overpass-api.de/api/interpreter",
