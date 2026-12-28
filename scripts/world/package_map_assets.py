@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 LIMIT = 75 * 1024 * 1024
-PATTERNS = [re.compile(r"^(buildings|roads|terrain-preview)\.[0-9a-f]{16}\.(json|bin\.gz)$")]
+PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview)\.[0-9a-f]{16}\.(json|bin\.gz)$")]
 
 class PackageError(ValueError): pass
 

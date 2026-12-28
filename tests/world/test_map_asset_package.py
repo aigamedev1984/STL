@@ -1,0 +1,80 @@
+import gzip
+import json
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+from scripts.world.package_map_assets import package
+from scripts.world.validate_map_assets import validate, ValidationError
+
+
+class LocalMapPackageTests(unittest.TestCase):
+    def make_inputs(self, root):
+        build = root / "build"
+        output = root / "public" / "data"
+        build.mkdir()
+        buildings = {
+            "type": "STLPreviewBuildingLayer", "schema_version": "0.1.0", "feature_count": 1,
+            "height_tagged_count": 0, "height_unknown_count": 1, "height_quarantined_count": 0,
+            "preview_frame": {"anchor": {"name": "temporary anchor"}},
+            "source": {"provider": "Overture Maps Foundation", "release": "2026-12-16.0",
+                       "schema_version": "v2.1.0", "license": "ODbL-1.0",
+                       "license_url": "https://opendatacommons.org/licenses/odbl/1-0/"},
+            "features": [{"id": "building-1"}],
+        }
+        roads = {
+            "type": "STLPreviewRoadLayer", "schema_version": "0.1.0", "feature_count": 1,
+            "source": {"provider": "Overture Maps Foundation", "release": "2026-12-16.0",
+                       "license": "ODbL-1.0", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/"},
+            "features": [{"id": "road-1"}],
+        }
+        raw = struct.pack("<4f", 0.0, 1.0, 2.0, float("nan"))
+        compressed = gzip.compress(raw, compresslevel=9, mtime=0)
+        terrain = {
+            "type": "STLPreviewTerrainGrid", "schema_version": "0.1.0", "width": 2, "height": 2,
+            "data_bytes": len(raw), "data_sha256": __import__("hashlib").sha256(raw).hexdigest(),
+            "data_gzip_sha256": __import__("hashlib").sha256(compressed).hexdigest(),
+            "no_data_count": 1, "valid_pixel_count": 3,
+            "coordinate_reference": {"horizontal": "EPSG:6344"},
+            "source": {"provider": "USGS 3DEP", "acquisition_year": 2017},
+        }
+        for name, value in (("buildings-preview.json", buildings), ("roads-preview.json", roads),
+                            ("terrain-preview.json", terrain)):
+            (build / name).write_text(json.dumps(value), encoding="utf-8")
+        (build / "terrain-preview.bin.gz").write_bytes(compressed)
+        return build, output
+
+    def test_packages_immutable_assets_and_validates_checksums(self):
+        with tempfile.TemporaryDirectory() as temp:
+            build, output = self.make_inputs(Path(temp))
+            manifest = package(build, output, "2026-12-16.0")
+            result = validate(output)
+            self.assertEqual(result["building_features"], 1)
+            self.assertEqual(result["road_features"], 1)
+            self.assertEqual(result["terrain_nodata_pixels"], 1)
+            self.assertEqual(set(manifest["assets"]), {"buildings", "roads", "terrain_header", "terrain_data"})
+            self.assertTrue(all(len(item["sha256"]) == 64 for item in manifest["assets"].values()))
+
+    def test_validator_rejects_tampered_asset(self):
+        with tempfile.TemporaryDirectory() as temp:
+            build, output = self.make_inputs(Path(temp))
+            manifest = package(build, output, "2026-12-16.0")
+            target = output / manifest["assets"]["buildings"]["file"]
+            target.write_bytes(target.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValidationError, "checksum/size mismatch"):
+                validate(output)
+
+    def test_package_rejects_empty_layers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            build, output = self.make_inputs(Path(temp))
+            path = build / "buildings-preview.json"
+            value = json.loads(path.read_text())
+            value["features"] = []
+            value["feature_count"] = 0
+            path.write_text(json.dumps(value))
+            with self.assertRaisesRegex(ValueError, "empty"):
+                package(build, output, "2026-12-16.0")
+
+
+if __name__ == "__main__":
+    unittest.main()

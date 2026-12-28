@@ -14,7 +14,7 @@ import {
 } from "three";
 import { createGatewayArchGeometry } from "./world/gatewayArchGeometry";
 import { worldLightingAt } from "./world/WorldClock";
-import { createBuildingPreview, type PreviewBuildingLayer } from "./world/buildingPreview";
+import { createBuildingPreview } from "./world/buildingPreview";
 import { createRoadPreview } from "./world/roadPreview";
 import { createTerrainPreview } from "./world/terrainPreview";
 import { loadLocalMapAssets } from "./world/mapAssets";
