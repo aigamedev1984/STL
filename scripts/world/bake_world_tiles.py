@@ -25,7 +25,7 @@ from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS, generate_geometry_lod
 from scripts.world.validate_tile_fragments import validate_tile_fragments
 from scripts.world.tile_spatial_index import build_tile_spatial_index
 
-PIPELINE_VERSION = "stl-json-owner-baker-0.2.0"
+PIPELINE_VERSION = "stl-json-owner-baker-0.3.0"
 ANCHOR_VERSION = "1.0.0"
 
 
@@ -186,21 +186,59 @@ def bake_world_dataset(
     tile_records = []
     payload_records = []
     payload_metrics = []
+    lod_resource_records = []
+    lod_resource_metrics = []
     output_dir.mkdir(parents=True, exist_ok=True)
     for tile_id in sorted(grouped):
         _, x_text, y_text = tile_id.split("/")
         tx, ty = int(x_text), int(y_text)
         fragments = sorted(grouped[tile_id], key=lambda item: item["feature_id"])
         members = sorted(owner_metadata.get(tile_id, []), key=lambda item: item["id"])
+        lod_resource_descriptors = {}
+        for level in DEFAULT_LOD_LEVELS:
+            lod_id = level["lod_id"]
+            resource_fragments = [
+                {"fragment_id": fragment["fragment_id"], "feature_id": fragment["feature_id"],
+                 "geometry": fragment["lod_geometries"][lod_id]}
+                for fragment in fragments if lod_id in fragment.get("lod_geometries", {})
+            ]
+            resource_payload = {
+                "type": "STLTileLODResource",
+                "schema_version": "1.0.0",
+                "tile_id": tile_id,
+                "lod_id": lod_id,
+                "source_snapshot": {"snapshot_id": snapshot_id, "release": release},
+                "fragments": resource_fragments,
+            }
+            resource_bytes = canonical_bytes(resource_payload)
+            resource_path = f"lod/{tx}_{ty}_{lod_id}.json"
+            resource_file = output_dir / resource_path
+            resource_file.parent.mkdir(parents=True, exist_ok=True)
+            resource_file.write_bytes(resource_bytes)
+            resource_digest = hashlib.sha256(resource_bytes).hexdigest()
+            descriptor = {"path": resource_path, "sha256": resource_digest, "byte_count": len(resource_bytes)}
+            lod_resource_descriptors[lod_id] = descriptor
+            lod_resource_records.append(descriptor)
+            lod_resource_metrics.append({
+                "tile_id": tile_id, "lod_id": lod_id, "path": resource_path,
+                "raw_bytes": len(resource_bytes),
+                "gzip_bytes": len(gzip.compress(resource_bytes, compresslevel=9, mtime=0)),
+                "fragment_count": len(resource_fragments),
+            })
+        payload_fragments = [
+            {key: value for key, value in fragment.items() if key != "lod_geometries"}
+            for fragment in fragments
+        ]
         payload = {
             "type": "STLTilePayload",
-            "schema_version": "1.1.0",
+            "schema_version": "1.2.0",
             "tile_id": tile_id,
             "coordinate_reference": {"horizontal": "EPSG:6344", "vertical": dataset["coordinate_reference"].get("vertical", "source-defined"), "axis_order": ["east", "north", "up"], "linear_unit": "metre"},
             "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
             "lod_levels": [{"lod_id": item["lod_id"], "tolerance_m": item["tolerance_m"]} for item in DEFAULT_LOD_LEVELS],
             "features": members,
-            "fragments": fragments,
+            "fragments": payload_fragments,
+            "lod_resources": lod_resource_descriptors,
         }
         payload_bytes = canonical_bytes(payload)
         relative_path = f"tiles/{tx}_{ty}.json"
@@ -244,7 +282,7 @@ def bake_world_dataset(
     manifest_path = output_dir / "tile-manifest.json"
     manifest_path.write_bytes(canonical_bytes(manifest) + b"\n")
     manifest_digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-    outputs = sorted(payload_records + [
+    outputs = sorted(payload_records + lod_resource_records + [
         {"path": "tile-manifest.json", "sha256": manifest_digest, "byte_count": manifest_path.stat().st_size},
         {"path": "tile-spatial-index.json", "sha256": spatial_index_digest, "byte_count": len(spatial_index_bytes)},
     ], key=lambda item: item["path"])
@@ -266,6 +304,8 @@ def bake_world_dataset(
             "lod_levels": [{"lod_id": item["lod_id"], "tolerance_m": item["tolerance_m"]} for item in DEFAULT_LOD_LEVELS],
             "anchor_method_version": ANCHOR_VERSION,
             "payload_encoding": "canonical-json-utf8",
+            "lod_resource_schema_version": "1.0.0",
+            "lod_resource_encoding": "one-resource-per-tile-per-lod",
         },
     }
     bake_manifest = {
@@ -294,8 +334,12 @@ def bake_world_dataset(
             "tiles": sorted(payload_metrics, key=lambda item: item["tile_id"]),
             "total_raw_bytes": sum(item["raw_bytes"] for item in payload_metrics),
             "total_gzip_bytes": sum(item["gzip_bytes"] for item in payload_metrics),
-            "lod_geometry_bytes": {lod_id: sum(len(canonical_bytes(fragment["lod_geometries"][lod_id])) for fragments in grouped.values() for fragment in fragments if lod_id in fragment.get("lod_geometries", {})) for lod_id in [item["lod_id"] for item in DEFAULT_LOD_LEVELS]},
-            "note": "LOD geometry byte counts are uncompressed canonical JSON sums, not separately encoded network resources.",
+            "lod_resources": sorted(lod_resource_metrics, key=lambda item: (item["tile_id"], item["lod_id"])),
+            "lod_resource_total_raw_bytes": sum(item["raw_bytes"] for item in lod_resource_metrics),
+            "lod_resource_total_gzip_bytes": sum(item["gzip_bytes"] for item in lod_resource_metrics),
+            "combined_resource_total_raw_bytes": sum(item["raw_bytes"] for item in payload_metrics) + sum(item["raw_bytes"] for item in lod_resource_metrics),
+            "combined_resource_total_gzip_bytes": sum(item["gzip_bytes"] for item in payload_metrics) + sum(item["gzip_bytes"] for item in lod_resource_metrics),
+            "note": "Tile payloads and independently addressable LOD resources are measured separately. Gzip sizes are deterministic local estimates, not HTTP transfer measurements.",
         },
         "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
         "anchor_method_version": ANCHOR_VERSION,
