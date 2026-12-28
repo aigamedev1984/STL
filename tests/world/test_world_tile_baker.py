@@ -24,7 +24,8 @@ def sample_dataset():
                 {"id":"landmark:1","kind":"landmark","geometry":{"type":"Point","coordinates":[-1,-1,0]},"provenance":provenance}
             ]}
 
-@unittest.skipUnless(BAKE_DEPENDENCIES_AVAILABLE, "install requirements-research-overture.txt for geometry-baker tests")\nclass WorldTileBakerTests(unittest.TestCase):
+@unittest.skipUnless(BAKE_DEPENDENCIES_AVAILABLE, "install requirements-research-overture.txt for geometry-baker tests")
+class WorldTileBakerTests(unittest.TestCase):
     def test_anchor_methods_are_geometry_appropriate(self):
         _,_,polygon_method=geometry_anchor({"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]})
         _,_,line_method=geometry_anchor({"type":"LineString","coordinates":[[0,0],[10,0]]})
