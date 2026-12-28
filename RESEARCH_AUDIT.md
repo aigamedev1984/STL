@@ -187,3 +187,13 @@ Save the exact AOI polygon and source query parameters in the experiment manifes
 The 2017 bare-earth DEM ImageServer exposes the ArcGIS ImageServer `getSamples` operation (Image capability), a 1 m cell size, 32-bit floating-point pixels, and native service WKID 26915. Its service description says the delivered source data is NAD83(2011)/UTM Zone 15N, NAVD88 GEOID12B. The original LAS headers and checkpoint PRJ files confirm the intended input horizontal CRS is EPSG:6344.
 
 The current research tool adds an independent sample of the 35 NVA checkpoint XY locations, supplied as EPSG:6344 multipoint geometry. It requests both nearest-neighbor and bilinear samples at 1 m pixel size and computes DEM-minus-surveyed-Z bias, RMSE, MAE, and 95th-percentile absolute residual. The service's handling of EPSG:6344 input versus native WKID 26915 will be validated from its response; no datum transformation is assumed. This is an independent service-based cross-check, not a replacement for the official accuracy report, and it does not sample VVA checkpoints against a bare-earth DEM.
+
+
+The independent 1 m DEM sample cross-check completed for all 35 NVA checkpoints: 35/35 returned valid samples, with no NoData points. Nearest-neighbor and bilinear requests returned identical elevations. Residual is DEM minus surveyed checkpoint Z:
+- Mean bias: -0.018872 m.
+- RMSE: 0.043492 m.
+- Mean absolute error: 0.033573 m.
+- 95th-percentile absolute residual: 0.084463 m.
+- Maximum absolute residual: 0.089469 m.
+
+The independent RMSE is 0.0065 m higher than the report's 0.037 m NVA RMSE, but remains well below the 0.10 m NVA RMSE limit. It is a separate service-based sample, not a replacement for the official report. The sample responses return Esri WKID 102384, which Esri identifies as NAD_1983_2011_UTM_Zone_15N (equivalent to EPSG:6344); the ImageServer REST metadata itself continues to advertise WKID 26915. This returned CRS is consistent with the original LAS and checkpoint source CRS.
