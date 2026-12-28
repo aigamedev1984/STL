@@ -22,11 +22,11 @@
       "sha256": "ba6440a1f7da193e96964cf1db7ac9b1baf79d43aaa13b776fb20102949a4c43"
     },
     "terrain_header": {
-      "bytes": 3471,
-      "file": "terrain-preview.ef398c6c38dc50fb.json",
+      "bytes": 3563,
+      "file": "terrain-preview.ce4b89f810288e4f.json",
       "media_type": "application/json",
       "schema_version": "0.1.0",
-      "sha256": "ef398c6c38dc50fbd812678a8d5546d915ed2b548dd5efec325f8156811f747b"
+      "sha256": "ce4b89f810288e4ffa5a6ce5a61e59bf22ba236987e5ef9a74f6095f2fe9c451"
     }
   },
   "coordinate_reference": {
@@ -38,7 +38,7 @@
     "units": "metres"
   },
   "dataset": "stl-arch-downtown-preview",
-  "generated_at": "2026-12-28T21:50:20.359242+00:00",
+  "generated_at": "2026-12-28T21:54:41.075367+00:00",
   "limitations": [
     "Downtown preview only; not a production citywide map dataset.",
     "The HAER site locator is not a surveyed Arch leg-midpoint origin.",
@@ -95,7 +95,7 @@
     }
   },
   "summary": {
-    "asset_bytes": 6918891,
+    "asset_bytes": 6918983,
     "building_features": 437,
     "building_height_quarantined": 2,
     "building_height_tagged": 138,

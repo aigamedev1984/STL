@@ -32,8 +32,10 @@
   ],
   "no_data_count": 38386,
   "no_data_policy": "zero-valued ImageServer cells are accepted only when explicitly tagged by the returned GeoTIFF NoData mask; masked cells remain NaN and are omitted from terrain triangles.",
-  "origin_east": 744072.8453974609,
-  "origin_north": 4279951.022417279,
+  "origin_east": -995.454277679557,
+  "origin_east_absolute": 744072.8453974609,
+  "origin_north": 1080.4640152966604,
+  "origin_north_absolute": 4279951.022417279,
   "preview_frame": {
     "anchor": {
       "latitude": 38.624523,
