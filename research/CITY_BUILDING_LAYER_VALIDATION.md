@@ -56,3 +56,23 @@ The Assessor Building Sections dataset remains separately excluded pending writt
 Proceed with the owner-authorized bounded noncommercial research pilot. The query tool emits aggregate statistics only and leaves production eligibility false. A positive data profile does not establish measurement accuracy or rights to redistribute source records. Do not include City source records or source geometries in public runtime packages. Stop if City guidance or applicable terms prohibit the limited evaluation.
 
 Unknown heights remain unknown until units, semantics, provenance, and independent validation pass. The failed floor-count fallback remains rejected.
+
+## First bounded live sample — 2026-12-28
+
+The first live query completed successfully against the existing Arch/downtown bounding box, with a 5,000-feature safety cap. It returned 177 polygon features, all with geometry (3,047 vertices across 193 rings). The layer marked 167 as `Existing` and 10 as `Demolition`.
+
+Aggregate attribute profile:
+
+| Field | Present | Aggregate observation |
+|---|---:|---|
+| BLDGHEIGHT | 165 / 177 | Median 70.017; p90 225.113; maximum 398.519 (raw source units unknown) |
+| EAVEHEIGHT | 165 / 177 | Median and p90 are both zero; maximum 245.519. Treat as suspect until semantics and zero-value meaning are established. |
+| BASEELEV | 165 / 177 | Median 456.443; range 397.993–473.219 (raw units and vertical reference unknown) |
+| ROOFFORM | 165 / 177 | 149 Flat, 11 Gable, 5 Hip |
+| Boundary_T | 177 / 177 | 167 Existing, 10 Demolition |
+
+This suggests a potentially useful height attribute for a subset, but it is not a 93% citywide coverage result: the denominator is the 177 records returned by this layer, not the 437 Overture parent buildings in the same broad AOI. The layer has materially fewer records than Overture, so geometry matching is required to establish which buildings it represents and how many are unmatched. The height values are not converted or accepted because units, reference point, measurement method, accuracy, vertical datum, and source lineage remain unknown. The numeric pattern (including BASEELEV near 456 and BLDGHEIGHT near 70) may be consistent with customary units, but this is not proof and no unit assumption is permitted.
+
+The first report is aggregate-only. It contains no feature IDs, addresses, raw feature records, or source geometries. Artifact: GitHub Actions run 52359675951, artifact 18077826045 (30-day retention). Its SHA-256 is `ad25b0761584af91d9258fca57ef8c05aa10da0202447962ecc3d1379552cb9a`.
+
+**Current result:** promising candidate for geometry-matched height enrichment, not an approved production height source. Next: spatially match the 177 CityWorks footprints to the pinned Overture snapshot, quantify one-to-one/ambiguous/unmatched matches, and compare candidate height scales only as a diagnostic. Do not treat agreement with Overture as independent validation where source lineage overlaps.
