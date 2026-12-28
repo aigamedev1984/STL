@@ -1,0 +1,44 @@
+name: Missouri GRS control-point audit
+
+on:
+  pull_request:
+    paths:
+      - "scripts/research/audit_missouri_grs_control_points.py"
+      - "tests/research/test_missouri_grs_control_points.py"
+      - "research/MISSOURI_GRS_CONTROL_AUDIT.md"
+      - ".github/workflows/missouri-grs-control-audit.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: missouri-grs-control-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit-missouri-grs-control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Test control-point acquisition, normalization, and source safeguards
+        run: python -m unittest tests.research.test_missouri_grs_control_points -v
+
+      - name: Query Missouri GRS and NOAA NGS control points and retrieve candidate station sheets
+        run: python scripts/research/audit_missouri_grs_control_points.py --output-dir artifacts/missouri-grs-control-audit --radius-m 5000
+
+      - name: Retain raw source data and candidate station sheets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stl-missouri-grs-control-audit
+          path: artifacts/missouri-grs-control-audit/
+          if-no-files-found: error
+          retention-days: 14
