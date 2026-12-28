@@ -143,6 +143,18 @@ def _valid_pid(value: Any) -> str | None:
     return pid if re.fullmatch(r"[A-Z0-9]{6}", pid) else None
 
 
+def _haversine_distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    earth_radius_m = 6_371_008.8
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    delta_phi = math.radians(lat2 - lat1)
+    delta_lambda = math.radians(lon2 - lon1)
+    term = (
+        math.sin(delta_phi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(delta_lambda / 2) ** 2
+    )
+    return 2 * earth_radius_m * math.asin(math.sqrt(term))
+
+
 def _finite_number(value: Any) -> float | None:
     if isinstance(value, bool) or value is None:
         return None
@@ -673,6 +685,7 @@ def run_audit(
     center_x: float = SEARCH_CENTER_X,
     center_y: float = SEARCH_CENTER_Y,
     radius_m: float = 5000.0,
+    ngs_radial_radius_m: float = 10000.0,
 ) -> dict[str, Any]:
     service_metadata = _request_json(SERVICE_URL + "?f=pjson")
     item_metadata = _request_json(ITEMINFO_URL + "?f=json")
@@ -711,13 +724,26 @@ def run_audit(
         latitude = longitude = None
     if latitude is not None and longitude is not None:
         try:
-            ngs_radial_records = fetch_ngs_radial_records(latitude, longitude, radius_m)
+            ngs_radial_records = fetch_ngs_radial_records(
+                latitude, longitude, ngs_radial_radius_m
+            )
+            for record in ngs_radial_records:
+                record_lat = _finite_number(record.get("lat"))
+                record_lon = _finite_number(record.get("lon"))
+                if record_lat is not None and record_lon is not None:
+                    record["distance_from_search_center_m"] = round(
+                        _haversine_distance_m(latitude, longitude, record_lat, record_lon), 2
+                    )
             ngs_radial_status = {
                 "status": "success",
                 "center_pid": "JC0188",
                 "center_latitude": latitude,
                 "center_longitude": longitude,
-                "radius_m": radius_m,
+                "radius_m": ngs_radial_radius_m,
+                "within_5km_count": sum(
+                    1 for record in ngs_radial_records
+                    if record.get("distance_from_search_center_m", float("inf")) <= 5000
+                ),
                 "result_limit": 500,
                 "possibly_truncated": len(ngs_radial_records) >= 500,
             }
@@ -764,8 +790,11 @@ def main() -> int:
     parser.add_argument("--center-x", type=float, default=SEARCH_CENTER_X)
     parser.add_argument("--center-y", type=float, default=SEARCH_CENTER_Y)
     parser.add_argument("--radius-m", type=float, default=5000.0)
+    parser.add_argument("--ngs-radial-radius-m", type=float, default=10000.0)
     args = parser.parse_args()
-    result = run_audit(args.output_dir, args.center_x, args.center_y, args.radius_m)
+    result = run_audit(
+        args.output_dir, args.center_x, args.center_y, args.radius_m, args.ngs_radial_radius_m
+    )
     print(json.dumps(result["summary"], indent=2, sort_keys=True))
     return 0
 
