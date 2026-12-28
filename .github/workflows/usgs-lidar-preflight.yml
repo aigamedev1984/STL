@@ -60,7 +60,7 @@ jobs:
             --output artifacts/usgs-lidar-preflight.json
 
       - name: Inspect original LAS headers for all AOI-intersecting tiles
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]') && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]') && contains(github.event.head_commit.message, '[refresh-lidar-headers]')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-headers]')
         run: |
           python3 scripts/research/inspect_laz_header.py \
             --input research/results/usgs-2017-arch-aoi-vpc-inventory.json \
@@ -68,14 +68,14 @@ jobs:
             --output artifacts/usgs-lidar-header-inspection.json
 
       - name: Install Poppler text extraction utility
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]')
         run: |
           sudo apt-get update
           sudo apt-get install -y poppler-utils
           pdftotext -v
 
       - name: Inspect USGS accuracy report and independent checkpoints
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-lidar-accuracy]')
         run: |
           python3 scripts/research/inspect_usgs_accuracy.py \
             --snapshot research/results/usgs-2017-arch-aoi-vpc-inventory.json \
