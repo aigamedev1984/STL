@@ -371,3 +371,11 @@ The overlay research now also queries explicit parent relations for the six OSM 
 
 
 The first live parent-relation request returned HTTP 504 from all Overpass endpoints. The follow-up reduces the query to relation metadata/member references only (no geometry) and reuses way tags/versions from the existing AOI response. Failure remains explicitly reported without blocking the orthophoto QA.
+
+
+### NGS controls, union coverage, imagery overlays, and Gateway Arch reference (2026-12-28)
+
+- `results/osm-overture-unmatched-source-audit-2026-12-28.json`: union coverage for the two unmatched OSM objects. The Hilton West Tower part has no matching Overture BuildingPart, but its plan area is almost fully covered by parent-building polygons; parent height must not be transferred.
+- `results/ngs-control-5km-summary.json`: 61 valid NGS marks and selected modern NAD83(2011) high-accuracy candidates. Network accuracy is not the same as orthophoto point-identification accuracy.
+- `results/msdis-footprint-overlay-qa-2026-12-28.json`: 2024 MSDIS Arch/courthouse overlay counts and hashes. The overlays are qualitative; a 4 m coordinate-operation estimate and lack of local control prevent positional accuracy claims. The focused Overpass relation query failed with HTTP 504.
+- `results/gateway-arch-design-reference-summary.json`: NPS/Osserman mathematical design baseline for a dedicated research-only Arch model.
