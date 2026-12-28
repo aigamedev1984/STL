@@ -36,12 +36,13 @@ This register separates promoter-approved product decisions from technical hypot
 ## Technical decisions still open
 
 ### T-001 — Horizontal CRS
-**Current proposal:** EPSG:26915 (NAD83 / UTM zone 15N), metre units.  
+**Leading candidate:** EPSG:6344 (NAD83(2011) / UTM zone 15N), metre units, because the 2017 St. Louis lidar survey report specifies NAD83(2011).  
+**Critical unresolved conflict:** the corresponding MSDIS ImageServer exposes WKID/EPSG:26915 (NAD83 / UTM zone 15N). These datum realizations must not be silently treated as identical. Inspect original LAS/DEM headers, metadata, and independent control/check points before locking the project CRS. See RESEARCH_AUDIT.md.  
 **Validation required:** source CRS coverage, transformation accuracy, coordinate bounds, and consistent conversion to local-origin coordinates.
 
 ### T-002 — Vertical datum
-**Current candidate:** NAVD88 where compatible data and reliable transformations exist.  
-**Validation required:** inspect vertical CRS metadata for every elevation/height source. Never combine ellipsoidal and orthometric heights without an explicit transformation.
+**Current candidate:** NAVD88 with the source-specific geoid model preserved. The 2017 St. Louis lidar survey report specifies NAVD88/GEOID12B; the older 2012 collection is catalogued with NAVD88/Geoid03.  
+**Validation required:** inspect vertical CRS metadata for every elevation/height source. Never combine ellipsoidal and orthometric heights, or different geoid models, without an explicit documented transformation.
 
 ### T-003 — Spatial tile representation
 **Candidates:** OGC 3D Tiles with glTF content; custom lightweight versioned tiles; potentially a clearly bounded hybrid.  
