@@ -3,6 +3,7 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- The corrected live run (52316074906) passed the Shapely 2.2 vectorized transformation but then stopped on a stale Overture geometry decoder reference after the artifact had already been decoded. Replaced that call with the validated in-memory geometry and added a regression test for source-layer construction; rerun after merge.
 - Merged PR #78: replaced the deprecated Shapely 2.2 transform adapter with shapely.transform(..., interleaved=False); the new coordinate-projection regression test and full PR CI passed. The corrected live imagery overlay rerun is pending.
 - The first live [refresh-msdis-imagery] run (52315336318) successfully refreshed the pinned Overture geometry artifact and exported both georeferenced MSDIS samples, but the overlay stopped before producing images because Shapely 2.2 changed/deprecated the legacy shapely.ops.transform path. Replaced it with the supported vectorized shapely.transform(..., interleaved=False) API and added a regression test; rerun after merge.
 - Merged PR #76: the overlay pipeline validates image checksums, pixel size, world-file transform and extent; validates pinned Overture release/schema/AOI; and renders temporary current-OSM/Overture overlays for both downtown samples. PR CI passed the standard tests, isolated dependency checks, and synthetic geospatial overlay tests. The live overlay output is pending the explicit [refresh-msdis-imagery] main-branch run.
