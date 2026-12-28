@@ -192,12 +192,15 @@ class MissouriGRSControlPointTests(unittest.TestCase):
             results = download_station_documents(
                 features, ngs_records, radial_records, Path(directory), fetch_bytes=fake_download
             )
-            self.assertEqual(len(results), 7)
+            self.assertEqual(len(results), 10)
             self.assertTrue(all(item["status"] == "downloaded" for item in results))
-            self.assertEqual(len(requested), 7)
-            self.assertEqual(len(list(Path(directory).iterdir())), 7)
+            self.assertEqual(len(requested), 10)
+            self.assertEqual(len(list(Path(directory).iterdir())), 10)
             self.assertEqual(
                 sum(item["source"] == "noaa_ngs_local_accuracy" for item in results), 3
+            )
+            self.assertEqual(
+                sum(item["source"] == "noaa_ngs_photo_list" for item in results), 3
             )
 
     def test_wrong_output_crs_is_rejected(self) -> None:
