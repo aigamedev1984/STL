@@ -28,7 +28,7 @@ def epsg_codes_from_wkt(wkt: str) -> list[str]:
     return sorted(set(EPSG_PATTERN.findall(wkt or "")))
 
 
-def fetch_range(url: str, start: int, length: int, timeout_seconds: int = 60) -> dict:
+def fetch_range(url: str, start: int, length: int, timeout_seconds: int = 60, max_attempts: int = 4) -> dict:
     end = start + length - 1
     request = Request(
         url,
@@ -40,7 +40,10 @@ def fetch_range(url: str, start: int, length: int, timeout_seconds: int = 60) ->
         method="GET",
     )
 
-    for attempt in range(4):
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
+
+    for attempt in range(max_attempts):
         try:
             with urlopen(request, timeout=timeout_seconds) as response:
                 data = response.read(length)
@@ -60,7 +63,7 @@ def fetch_range(url: str, start: int, length: int, timeout_seconds: int = 60) ->
                     "data": data,
                 }
         except HTTPError as error:
-            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == max_attempts - 1:
                 raise
             retry_after = error.headers.get("Retry-After")
             try:
