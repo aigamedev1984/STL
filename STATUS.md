@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-28  
 **Current stage:** Stage 1 — Downtown Feasibility Laboratory  
 **Overall state:** Stage 0 is complete. Stage 1 has verified the 2017 USGS lidar source CRS, vertical accuracy, independent NVA sampling, 3DEP program terms, pinned Overture AOI, four-tile LAZ inventory, OSM source reconciliation, and OSM/Overture geometry preservation. The corrected footprint-constrained roof-candidate experiment is complete but remains research-only because class-1 returns are unclassified and height outliers persist. The targeted NGS control-point LiDAR inspection also completed successfully: it found nearby returns around the Arch headwall and Old Courthouse dome, but neither mark qualifies as a direct independent accuracy checkpoint. Independent horizontal/geometric validation, robust building-height validation, tile-format/performance experiments, and deployment validation remain.  
-**Implementation state:** No game runtime, city geometry, or production baking pipeline has been implemented. Only research tooling and project documentation exist.
+**Implementation state:** The first engine-neutral world dataset contract and standard-library validator are now implemented in research/framework code. No game runtime, city geometry, or production baking pipeline has been implemented.
 
 ## Approved product baseline
 - Browser-based, accurately scaled 3D Saint Louis explorer.
@@ -138,3 +138,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - **Recovery order:** validated LiDAR roof-minus-ground measurement; independently sourced authoritative height with verified units/method/redistribution rights; validated OSM/Overture source-tagged height; locally calibrated floor-count estimate; finally a visibly labelled low-confidence contextual estimate where appropriate. Parent/part topology must be resolved before transferring or inheriting values.
 - **Important exclusions:** Gateway Arch remains a dedicated landmark model; do not use its 63-floor tag. City Assessor height fields remain excluded from public data pending written permission and missing technical metadata. Do not validate a LiDAR-derived height against the same LiDAR surface used to derive it.
 - **Sequencing:** finish and validate the engine-neutral world schema, coordinate transforms, tile ownership/streaming contracts, and build/bake framework before citywide massing production. Height recovery continues as a separate Stage 1 research workstream. A controlled GLB/tile benchmark can proceed only with identical, explicitly classified geometry across candidates; no runtime integration or accuracy claim is authorized yet.
+
+
+## Engine-neutral world schema foundation
+- [x] Define versioned dataset envelope and local [east, north, up] metre coordinate contract, independent of Three.js.
+- [x] Preserve EPSG:6344 as horizontal project CRS; do not guess the Gateway Arch ground-level origin coordinates. Dataset validation permits only an explicit unresolved origin until evidence-backed coordinates are established.
+- [x] Require stable unique feature IDs, geometry, provenance/license records, and explicit building-height method/confidence/review state.
+- [x] Add standard-library validator and regression tests for finite coordinates, polygon closure, provenance, duplicate IDs, origin evidence, and height-confidence rules.
+- **Automated validation:** pending PR CI. This is a schema foundation, not a completed world pipeline or runtime.

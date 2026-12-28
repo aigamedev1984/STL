@@ -115,3 +115,10 @@ A technical choice is not locked merely because it appears in this register. Mar
 - **Reconciliation rule:** preserve per-feature OSM/Overture source IDs, versions, timestamps, tags, geometry, and vertical attributes. Do not deduplicate overlapping polygons by centroid or area overlap alone. Distinguish parent building, podium, tower, and building_part semantics; use explicit relations/part tags and independent geometry evidence before merging.
 - **Height rule:** never transfer a parent-building height to a child tower/part or infer that a broad parent footprint represents every vertical component. Missing Overture parts may be supplied by OSM only with the correct ODbL attribution and downstream database-license review.
 - **Scope:** this governs data acquisition/conflation and does not lock the final runtime schema or tile format.
+
+
+## T-010 — Engine-neutral world dataset contract
+**Decision:** use a versioned, renderer-independent dataset envelope with local [east, north, up] metre coordinates, stable feature IDs, provenance, and explicit building-height quality metadata. Keep source CRS and per-source vertical reference in provenance.  
+**Rationale:** geographic truth must not depend on Three.js, and missing height values must remain explicit rather than becoming fabricated geometry.  
+**Origin gate:** the Gateway Arch ground-level midpoint is the approved anchor, but exact EPSG:6344 coordinates/elevation are unresolved. No placeholder coordinates may be used.  
+**Status:** contract v1.0.0 implemented with a standard-library validator; topology, transformation, tile, and runtime contracts remain open.

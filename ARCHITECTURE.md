@@ -81,3 +81,12 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Test offline/slow network behavior, corrupt/missing tiles, repeated streaming/eviction, long sessions, refresh, browser differences, and quality switching.
 - Browser automation is useful for deterministic behavior, but screenshot/performance results from virtualized CI are not a substitute for real hardware.
 - Every release records source versions, build inputs, data checksums, dependency versions, and known limitations.
+
+
+## 10. Engine-neutral world dataset contract
+- The versioned world dataset contract is independent of Three.js and browser runtime.
+- Internal geometry positions use local metre tuples in [east, north, up] order. The renderer adapter is responsible for axis/handedness conversion.
+- Horizontal project CRS remains EPSG:6344. Vertical reference is per-source and must not be assumed globally.
+- The Gateway Arch ground-level midpoint remains the approved origin anchor, but its exact projected coordinates/elevation are unresolved. Do not invent them; datasets must declare origin status as unresolved until evidence is available.
+- Every feature has a stable ID, kind, 3D geometry, and provenance records. Building heights are explicit measured/source-tagged/estimated/unknown values with method, confidence, review state, and method version where applicable.
+- Initial validator is standard-library-only and enforces structural/domain invariants. Topology, source transformation, tile ownership, and runtime streaming remain subsequent contracts.
