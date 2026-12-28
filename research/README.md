@@ -379,3 +379,6 @@ The first live parent-relation request returned HTTP 504 from all Overpass endpo
 - `results/ngs-control-5km-summary.json`: 61 valid NGS marks and selected modern NAD83(2011) high-accuracy candidates. Network accuracy is not the same as orthophoto point-identification accuracy.
 - `results/msdis-footprint-overlay-qa-2026-12-28.json`: 2024 MSDIS Arch/courthouse overlay counts and hashes. The overlays are qualitative; a 4 m coordinate-operation estimate and lack of local control prevent positional accuracy claims. The focused Overpass relation query failed with HTTP 504.
 - `results/gateway-arch-design-reference-summary.json`: NPS/Osserman mathematical design baseline for a dedicated research-only Arch model.
+
+
+The official OSM API relation audit now runs as a standalone [refresh-osm-relations] workflow step and falls back to Overpass only if the official API fails. Both it and the four NGS sample exports use the shared .venv-imagery environment. The workflow condition now explicitly installs that environment for [refresh-ngs-control-imagery] and [refresh-osm-relations]; regression tests guard both tokens.
