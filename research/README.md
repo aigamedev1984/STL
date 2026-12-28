@@ -403,3 +403,19 @@ Run its regression suite:
     python3 -m unittest tests.research.test_gateway_arch_mesh -v
 
 The output is deliberately not a runtime asset. It is a continuous exterior design approximation, not an as-built survey reconstruction: the actual Arch is a segmented double-wall structure, and the published 630 ft nominal overall dimensions are not forced onto this centroid-curve sweep. Ground anchoring, exact cross-section orientation, skin thickness, and construction details still need authoritative engineering/survey validation. Do not use this model to claim positional accuracy or to replace independently validated landmark geometry.
+
+## Spatial tile package benchmark harness
+
+`scripts/research/benchmark_tile_packages.py` validates and measures pre-baked candidate packages without choosing a runtime format. Each candidate directory contains a `benchmark-manifest.json` with the same immutable `source_snapshot_sha256`, complete `expected_feature_ids`, tile IDs/bounds/relative payload paths/feature ownership, and identical named camera-window AABB scenarios.
+
+Run one candidate:
+
+    python3 scripts/research/benchmark_tile_packages.py --manifest path/to/benchmark-manifest.json --output artifacts/tile-package-report.json
+
+Compare two reports:
+
+    python3 scripts/research/benchmark_tile_packages.py --compare artifacts/ogc-report.json artifacts/custom-report.json
+
+The harness records tile count, raw and deterministic gzip payload sizes, largest tile, and estimated request counts/bytes for each scenario. It rejects missing/extra/duplicate feature ownership, unsafe/missing payload paths, invalid bounds, mismatched source snapshots, and mismatched scenario sets.
+
+**Scope limits:** this is package inventory and an axis-aligned request estimate only. It does not create GLB files, validate glTF or 3D Tiles conformance, measure browser frusta, network latency, parsing, GPU memory, frame times, or runtime streaming. These remain separate acceptance gates; no format or tile dimension is selected by this harness.
