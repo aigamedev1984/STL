@@ -146,3 +146,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Require stable unique feature IDs, geometry, provenance/license records, and explicit building-height method/confidence/review state.
 - [x] Add standard-library validator and regression tests for finite coordinates, polygon closure, provenance, duplicate IDs, origin evidence, and height-confidence rules.
 - **Automated validation:** pending PR CI. This is a schema foundation, not a completed world pipeline or runtime.
+
+
+## Coordinate transformation framework (2026-12-28)
+- [x] Add an isolated, renderer-independent source-to-project/local-coordinate transform using pinned pyproj 3.8.0.
+- [x] Enforce EPSG:6344 metre output, explicit axis ordering, finite inputs/outputs, evidence-backed resolved origin, and matching vertical CRS metadata.
+- [x] Record transformation operation, accuracy metadata, source/target CRS, and dependency version in deterministic reports.
+- [x] Add regression tests and execute them in the isolated projection dependency environment during PR CI.
+- **Limit:** no vertical datum conversion is implemented; mismatched vertical references are rejected. The actual Gateway Arch origin remains unresolved, so no production dataset can yet be transformed into local coordinates.

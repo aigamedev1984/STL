@@ -11,6 +11,7 @@ on:
       - ".github/workflows/usgs-lidar-preflight.yml"
       - "scripts/world/**"
       - "tests/world/**"
+      - "research/COORDINATE_TRANSFORMS.md"
       - "research/WORLD_DATASET_SCHEMA.md"
       - "research/aois/arch-downtown-preflight.geojson"
       - "research/results/usgs-2017-arch-aoi-vpc-inventory.json"
@@ -74,6 +75,7 @@ on:
       - ".github/workflows/usgs-lidar-preflight.yml"
       - "scripts/world/**"
       - "tests/world/**"
+      - "research/COORDINATE_TRANSFORMS.md"
       - "research/WORLD_DATASET_SCHEMA.md"
       - "research/aois/arch-downtown-preflight.geojson"
       - "research/results/usgs-2017-arch-aoi-vpc-inventory.json"
@@ -171,6 +173,7 @@ jobs:
           .venv-projection/bin/pip install -r requirements-research-projection.txt
           .venv-projection/bin/pip check
           .venv-projection/bin/python -c "from pyproj.transformer import TransformerGroup; from pyproj import CRS; g=TransformerGroup(CRS.from_epsg(6344), CRS.from_epsg(6318), always_xy=True); assert g.best_available and g.transformers; print(g.transformers[0].description, g.transformers[0].accuracy)"
+          .venv-projection/bin/python -m unittest tests.world.test_coordinate_transform -v
 
       - name: Validate isolated orthophoto overlay dependencies and tests
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-msdis-imagery]') || contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-osm-relations]')))
