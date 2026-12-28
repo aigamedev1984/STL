@@ -649,6 +649,7 @@ def build_audit(
                 {
                     "pid": record.get("pid"),
                     "name": record.get("name"),
+                    "distance_from_search_center_m": record.get("distance_from_search_center_m"),
                     "posDatum": record.get("posDatum"),
                     "epoch": record.get("epoch"),
                     "posOrder": record.get("posOrder"),
