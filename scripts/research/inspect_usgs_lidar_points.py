@@ -17,6 +17,7 @@ import tempfile
 import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from importlib.metadata import version as package_version
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -25,6 +26,14 @@ USER_AGENT = "STL-3D-Explorer-Research/1.0"
 DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 POINT_CHUNK_SIZE = 1_000_000
 RETRYABLE_HTTP = {429, 500, 502, 503, 504}
+CLASSIFICATION_NAMES = {
+    1: "Unclassified",
+    2: "Ground",
+    7: "Low point (noise)",
+    9: "Water",
+    10: "Rail",
+    17: "Bridge deck",
+}
 
 
 def download_tile(url: str, destination: Path, expected_bytes: int) -> dict:
@@ -290,9 +299,18 @@ def inspect_inventory(inventory_path: Path, output_path: Path, chunk_size: int) 
         "totalDownloadedBytes": total_bytes,
         "totalDownloadedMiB": round(total_bytes / (1024 * 1024), 3),
         "combinedClassificationCounts": _counter_dict(combined_classes),
+        "classificationNames": {
+            code: CLASSIFICATION_NAMES.get(int(code), "User-defined or reserved")
+            for code in _counter_dict(combined_classes)
+        },
         "tiles": tile_results,
         "method": {
-            "reader": "laspy 2.7.0 with lazrs 0.9.0",
+            "reader": "laspy {} with lazrs {}".format(package_version("laspy"), package_version("lazrs")),
+            "versions": {
+                "laspy": package_version("laspy"),
+                "lazrs": package_version("lazrs"),
+                "pyproj": package_version("pyproj"),
+            },
             "chunkSize": chunk_size,
             "sourceData": "Four LAZ tiles downloaded to a temporary directory and deleted after inspection.",
             "output": "Aggregate metadata only; no source point records or LAZ files are retained.",
