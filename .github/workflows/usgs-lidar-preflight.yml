@@ -192,6 +192,13 @@ jobs:
             --radius-meters 2500 \
             --output artifacts/ngs-control-arch-area.json
 
+      - name: Inventory extended NGS control marks within 5 km
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-ngs-control]')
+        run: |
+          python3 scripts/research/query_ngs_control.py \
+            --radius-meters 5000 \
+            --output artifacts/ngs-control-5km.json
+
       - name: Inspect pinned Overture building data in the Arch/downtown AOI
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[refresh-overture]') || contains(github.event.head_commit.message, '[refresh-msdis-imagery]'))
         run: |
