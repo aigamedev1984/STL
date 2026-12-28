@@ -69,7 +69,7 @@ Run a qualitative overlay of current OSM and pinned Overture building outlines o
 ## Overture data access discipline
 - Pin the exact Overture data release and schema version for every bake or research query; never let a production bake silently follow `latest`.
 - Use the official Overture Python client with its STAC spatial index for AOI extraction. Convert `StacIndexWarning` to an error so an index failure cannot trigger a scan of the global dataset.
-- Refresh the pinned Arch/downtown Overture AOI artifact only on explicit main-branch commits titled with `[refresh-overture]`. The artifact includes per-feature geometry serialized as GeoJSON or WKB hex for temporary visual QA; keep it in CI artifacts only, never source history. Preserve ODbL attribution and assess share-alike obligations before redistributing any geometry-derived database or overlay.
+- Refresh the pinned Arch/downtown Overture AOI artifact only on explicit main-branch commits titled with `[refresh-overture]`, or as a dependency of `[refresh-msdis-imagery]` when running the approved orthophoto overlay. The artifact includes per-feature geometry serialized as GeoJSON or WKB hex for temporary visual QA; keep it in CI artifacts only, never source history. Preserve ODbL attribution and assess share-alike obligations before redistributing any geometry-derived database or overlay.
 - Query only the approved AOI, record the collection license/schema/source provenance, and preserve the release identifier with every derived output.
 - Read GeoParquet bbox members by name (`xmin`, `ymin`, `xmax`, `ymax`); do not rely on positional struct order across releases.
 
