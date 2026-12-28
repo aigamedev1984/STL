@@ -44,3 +44,5 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 - Corrected the lazrs research dependency to 0.8.2 (laspy 2.7.0 requires lazrs below 0.9.0) and added PR-time dependency installation/import checks after the first live run caught the resolver conflict before point processing.
 
 - Isolated the research dependency validation in a dedicated virtual environment after the runner's global Python environment reported an unrelated system package inconsistency.
+
+- Confirmed clean installation of the pinned LAZ research stack (laspy 2.7.0, lazrs 0.8.2, pyproj 3.8.0), successful `pip check`, package imports, and 43 passing tests; queued the full four-tile point inventory rerun.
