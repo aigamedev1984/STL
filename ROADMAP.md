@@ -28,6 +28,12 @@ Each stage is delivered in a focused pull request. The assistant owns technical 
 
 
 
+### Browser runtime vertical slice (automated-verified; browser review pending)
+
+A first Vite + TypeScript + Three.js runtime now renders the parametric Gateway Arch design-reference mesh at metre scale with a local ground plane. It supports keyboard flight movement, drag-to-look, time-of-day lighting, and FPS/camera telemetry. Strict TypeScript compilation, the Vite production build, and deterministic geometry/clock unit tests passed in GitHub Actions run 52374695732. The model is a published-design-based reference, not an as-built survey asset; the runtime origin is not yet geodetically anchored. This is a prototype scene only, not the first production downtown tile.
+
+The next work is deliberately product-facing: deploy a reviewable preview, obtain browser verification, then load one validated downtown tile through the established engine-neutral tile catalog and streaming contracts. Keep additional source-height experiments opt-in and evidence-driven; do not repeat a source acquisition when the pinned snapshot and its report have not changed.
+
 ### Current engine-neutral framework progress (automated-verified)
 The Stage 1 research/framework layer now has a deterministic world-dataset schema and horizontal coordinate-transform contract; fragment-based tile baking; a reproducible spatial index; whole-feature LOD generation before clipping; independently addressable, checksummed per-tile LOD resources; byte-budgeted cache planning; bounded request scheduling with retry/cancellation/stale-response rules; screen-space LOD selection with hysteresis; and same-input package-size comparison against the former monolithic payload. These are Python research/framework components. They do not constitute a browser runtime, production city dataset, real-network benchmark, GPU resource manager, or promoter-verified visual result.
 

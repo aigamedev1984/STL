@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111923" />
+    <meta name="description" content="A real-scale, browser-based 3D exploration of Saint Louis, Missouri." />
+    <title>STL — Saint Louis 3D Explorer</title>
+  </head>
+  <body>
+    <div id="app">
+      <main id="scene-root" aria-label="Interactive 3D Saint Louis prototype"></main>
+      <section class="hud" aria-label="Explorer controls">
+        <header class="brand">
+          <div class="brand-mark">STL</div>
+          <div><strong>SAINT LOUIS</strong><span>3D EXPLORER · DEVELOPMENT BUILD</span></div>
+        </header>
+        <div class="scene-status"><i></i><span>LOCAL LANDMARK PROTOTYPE</span></div>
+        <div class="readout">
+          <span class="eyebrow">CAMERA POSITION · METRES</span>
+          <strong id="position-readout">E 0.0 · U 0.0 · N 0.0</strong><span id="fps-readout">-- FPS</span>
+        </div>
+        <div class="time-control">
+          <div class="control-heading"><label for="time-of-day">TIME OF DAY</label><output id="time-label">12:00</output></div>
+          <input id="time-of-day" type="range" min="0" max="1439" step="1" value="720" />
+          <div class="time-labels"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+        </div>
+        <div class="help">
+          <span class="eyebrow">MOVEMENT</span>
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
+          <div><kbd>Q</kbd><kbd>E</kbd><span>Down / up</span></div>
+          <div><kbd>SHIFT</kbd><span>Fast movement</span></div>
+          <div><kbd>DRAG</kbd><span>Look around</span></div>
+        </div>
+        <footer>Prototype geometry · not yet georeferenced<br />City data and streaming are not connected.</footer>
+      </section>
+      <div class="crosshair" aria-hidden="true"></div>
+      <div class="bottom-note">GATEWAY ARCH · PARAMETRIC DESIGN REFERENCE</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
