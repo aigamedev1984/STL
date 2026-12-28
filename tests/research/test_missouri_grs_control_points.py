@@ -248,13 +248,18 @@ class MissouriGRSControlPointTests(unittest.TestCase):
             "pid": "AA8572", "posDatum": "NAD 83(2011)", "epoch": "2010.00",
             "posOrder": "1", "netAccHz": "0.02", "stability": "B",
         }
+        radial_record = {"pid": "AA8572", "name": "CSL-12", "netAccHz": "1.44"}
         audit = build_audit(
             [feature], 0, SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000, "2026-12-28T00:00:00Z",
             ngs_records=[ngs_record], ngs_status={"status": "success", "matched_pid_count": 1},
+            ngs_radial_records=[radial_record], ngs_radial_status={"status": "success"},
         )
         self.assertEqual(feature["ngs_record"], ngs_record)
         self.assertEqual(audit["ngs_cross_reference"]["position_datum_counts"], {"NAD 83(2011)": 1})
         self.assertEqual(audit["ngs_cross_reference"]["horizontal_order_counts"], {"1": 1})
+        self.assertEqual(audit["ngs_accuracy_metadata"]["netAccHz_units"], "cm")
+        self.assertEqual(audit["ngs_radial_search"]["records_with_network_accuracy"][0]["netAccHz_units"], "cm")
+        self.assertEqual(audit["ngs_radial_search"]["records_with_network_accuracy"][0]["netAccHz_confidence"], "95% (FGDC)")
         self.assertIn("blank licenseInfo", audit["source"]["license_status"])
 
     def test_audit_keeps_search_center_limitation_explicit(self) -> None:
