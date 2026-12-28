@@ -171,6 +171,19 @@ def select_datasheet_pids(
     return sorted(adjusted)
 
 
+def normalize_ncat_input_datum(source_datum: str, state_county: str | None = None) -> str:
+    """Map a state-specific HARN realization to NCAT's HARN frame label.
+
+    NGS identifies Missouri's HARN realization as NAD 83(1997:MO). NCAT
+    instructs users to select NAD83(HARN) for state-specific HARN realizations.
+    """
+    normalized = (source_datum or "").strip().upper().replace(" ", "")
+    county = (state_county or "").strip().upper()
+    if normalized in {"NAD83(1997)", "NAD83(1997:MO)"} and county.startswith("MO,"):
+        return "nad83(harn)"
+    return source_datum.strip().lower().replace(" ", "")
+
+
 def ncat_transform_url(
     latitude: float, longitude: float, input_datum: str,
     output_datum: str = "nad83(2011)", utm_zone: int = 15,
@@ -284,13 +297,21 @@ def main() -> int:
     for pid in datasheet_pids:
         detail = detail_by_pid.get(pid, {})
         try:
+            source_datum = str(detail["posDatum"])
+            input_datum = normalize_ncat_input_datum(source_datum, detail.get("stCounty"))
             response = query_ncat_transform(
-                float(detail["lat"]), float(detail["lon"]), str(detail["posDatum"])
+                float(detail["lat"]), float(detail["lon"]), input_datum
             )
             transformations.append({
                 "pid": pid,
-                "inputDatum": detail.get("posDatum"),
+                "sourceDatum": source_datum,
+                "inputDatum": input_datum,
                 "outputDatum": "NAD83(2011)",
+                "datumMappingNote": (
+                    "Missouri NAD83(1997:MO) is a HARN realization; NCAT requests NAD83(HARN) for state-specific HARN realizations."
+                    if input_datum == "nad83(harn)" and source_datum.upper().replace(" ", "") == "NAD83(1997)"
+                    else None
+                ),
                 "response": response,
             })
         except Exception as error:
