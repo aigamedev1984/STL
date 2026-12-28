@@ -170,3 +170,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - The spatial index is a derived artifact whose digest and schema are recorded in the reproducibility manifest.
 - Per-tile raw and deterministic gzip sizes are reported. LOD geometry byte sums are diagnostic canonical-JSON measurements and must not be presented as independently compressed resource sizes.
 - Resource splitting is deferred until browser request overhead, cache reuse, decompression, and GPU upload costs can be benchmarked together.
+
+## 24. Tile residency planning
+- A runtime-neutral planner derives a bounded desired tile set from player/focus position and tile AABB distance.
+- Optional importance weights break otherwise equivalent priority choices; pinned tiles are mandatory and count against the configured tile-count budget.
+- Planner output is deterministic and separates desired, load, and eviction IDs.
+- The planner does not perform I/O or claim byte-accurate memory management. Runtime scheduling, cancellation, visibility, cache recency, and GPU lifecycle remain separate systems.
