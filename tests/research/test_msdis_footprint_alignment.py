@@ -74,6 +74,7 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
                         "sha256": digest,
                         "georeferencing": {
                             "spatialReference": "EPSG:26915",
+                            "pixelSizeMeters": {"x": 1.0, "y": 1.0},
                             "worldFileValues": world_values,
                         },
                     }
