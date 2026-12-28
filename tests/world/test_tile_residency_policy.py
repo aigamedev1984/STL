@@ -17,7 +17,7 @@ class TileResidencyPolicyTests(unittest.TestCase):
     def test_selects_by_distance_with_stable_tie_break(self):
         plan=plan_tile_residency(index(),focus_east_m=10,focus_north_m=5,radius_m=10,max_resident_tiles=3)
         self.assertEqual(plan["desired_tile_ids"],["g/0/0","g/1/0","g/0/1"])
-        self.assertEqual(plan["load_tile_ids"],plan["desired_tile_ids"])
+        self.assertEqual(plan["load_tile_ids"],sorted(plan["desired_tile_ids"]))
 
     def test_importance_breaks_distance_ties(self):
         plan=plan_tile_residency(index(),focus_east_m=10,focus_north_m=5,radius_m=10,max_resident_tiles=2,
