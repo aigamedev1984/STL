@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 SERVICE_URL = "https://gis.mo.gov/arcgis/rest/services/MDA/controlPts/MapServer/0"
 QUERY_URL = SERVICE_URL + "/query"
 ITEMINFO_URL = SERVICE_URL + "/iteminfo"
+NGS_PID_API_URL = "https://geodesy.noaa.gov/api/nde/pid"
 SERVICE_ITEM_ID = "f35bff9f02984edeb46fe7a01e9d31b3"
 ATTRIBUTION = "Bruce L. Wilson, Missouri Department of Natural Resources-Missouri Land Survey Program"
 SOURCE_DESCRIPTION = (
@@ -51,7 +52,7 @@ class ControlAuditError(RuntimeError):
     """Raised when the public control-point service cannot be audited safely."""
 
 
-def _request_json(url: str, timeout: float = 30.0, attempts: int = 3) -> dict[str, Any]:
+def _request_json(url: str, timeout: float = 30.0, attempts: int = 3) -> Any:
     request = Request(
         url,
         headers={
@@ -63,9 +64,9 @@ def _request_json(url: str, timeout: float = 30.0, attempts: int = 3) -> dict[st
         try:
             with urlopen(request, timeout=timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-            if not isinstance(payload, dict):
-                raise ControlAuditError("ArcGIS service returned a non-object JSON response")
-            if "error" in payload:
+            if not isinstance(payload, (dict, list)):
+                raise ControlAuditError("Geodetic service returned an unsupported JSON response")
+            if isinstance(payload, dict) and "error" in payload:
                 raise ControlAuditError(
                     f"ArcGIS service error: {json.dumps(payload['error'], sort_keys=True)}"
                 )
@@ -135,6 +136,28 @@ def _finite_number(value: Any) -> float | None:
         return None
     result = float(value)
     return result if math.isfinite(result) else None
+
+
+def fetch_ngs_records(
+    pids: list[str],
+    request_json: Callable[[str], Any] = _request_json,
+) -> list[dict[str, Any]]:
+    """Cross-reference station PIDs against NOAA NGS Data Explorer."""
+    normalized_pids = sorted(
+        {pid.strip().upper() for pid in pids if isinstance(pid, str) and len(pid.strip()) == 6}
+    )
+    if not normalized_pids:
+        return []
+    url = NGS_PID_API_URL + "?" + urlencode({"pid": ",".join(normalized_pids)})
+    payload = request_json(url)
+    if not isinstance(payload, list):
+        raise ControlAuditError("NGS PID API did not return the documented JSON array")
+    records = [
+        record for record in payload
+        if isinstance(record, dict) and str(record.get("pid", "")).upper() in normalized_pids
+    ]
+    records.sort(key=lambda record: str(record.get("pid", "")))
+    return records
 
 
 def _normalize_features(
@@ -255,11 +278,23 @@ def build_audit(
     retrieved_at: str,
     service_metadata: dict[str, Any] | None = None,
     item_metadata: dict[str, Any] | None = None,
+    ngs_records: list[dict[str, Any]] | None = None,
+    ngs_status: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     item_metadata = item_metadata or {}
     license_info = item_metadata.get("licenseInfo") or ""
     access_information = item_metadata.get("accessInformation") or ATTRIBUTION
     service_metadata = service_metadata or {}
+    ngs_records = ngs_records or []
+    ngs_status = ngs_status or {"status": "not_queried"}
+    ngs_by_pid = {
+        str(record.get("pid", "")).upper(): record
+        for record in ngs_records
+        if record.get("pid")
+    }
+    for feature in features:
+        pid = str(feature.get("pid") or "").upper()
+        feature["ngs_record"] = ngs_by_pid.get(pid)
     service_extent = service_metadata.get("extent")
     if not isinstance(service_extent, dict):
         service_extent = {}
@@ -274,6 +309,7 @@ def build_audit(
             "service_url": SERVICE_URL,
             "layer_url": SERVICE_URL,
             "iteminfo_url": ITEMINFO_URL,
+            "ngs_pid_api_url": NGS_PID_API_URL,
             "service_item_id": SERVICE_ITEM_ID,
             "title": "Missouri Geographic Reference System Control Points",
             "description": SOURCE_DESCRIPTION,
@@ -319,6 +355,26 @@ def build_audit(
             "page_size": PAGE_SIZE,
             "fields_requested": OUT_FIELDS.split(","),
         },
+        "ngs_cross_reference": {
+            **ngs_status,
+            "requested_pids": sorted({
+                str(feature.get("pid")).upper() for feature in features
+                if isinstance(feature.get("pid"), str) and len(feature["pid"].strip()) == 6
+            }),
+            "returned_record_count": len(ngs_records),
+            "position_datum_counts": _counts(
+                [{"position_datum": record.get("posDatum")} for record in ngs_records],
+                "position_datum",
+            ),
+            "horizontal_order_counts": _counts(
+                [{"horizontal_order": record.get("posOrder")} for record in ngs_records],
+                "horizontal_order",
+            ),
+            "vertical_datum_counts": _counts(
+                [{"vertical_datum": record.get("vertDatum")} for record in ngs_records],
+                "vertical_datum",
+            ),
+        },
         "summary": {
             "feature_count": len(features),
             "missing_geometry_count": missing_geometry_count,
@@ -356,10 +412,26 @@ def run_audit(
     if service_wkid != 26915:
         raise ControlAuditError(f"Control-point layer is not EPSG:26915: WKID {service_wkid!r}")
     features, missing_geometry = fetch_control_points(center_x, center_y, radius_m)
+    requested_pids = sorted({
+        str(feature.get("pid")).upper() for feature in features
+        if isinstance(feature.get("pid"), str) and len(feature["pid"].strip()) == 6
+    })
+    try:
+        ngs_records = fetch_ngs_records(requested_pids)
+        returned_pids = {str(record.get("pid", "")).upper() for record in ngs_records}
+        ngs_status = {
+            "status": "success",
+            "matched_pid_count": len(returned_pids),
+            "unmatched_pids": sorted(set(requested_pids) - returned_pids),
+        }
+    except ControlAuditError as exc:
+        ngs_records = []
+        ngs_status = {"status": "error", "error": str(exc), "matched_pid_count": 0}
     retrieved_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     audit = build_audit(
         features, missing_geometry, center_x, center_y, radius_m, retrieved_at,
         service_metadata=service_metadata, item_metadata=item_metadata,
+        ngs_records=ngs_records, ngs_status=ngs_status,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "missouri-grs-control-points-arch-area.json"
