@@ -68,3 +68,11 @@ These rules apply to every contributor, automated agent, pull request, and futur
 - Use the official Overture Python client with its STAC spatial index for AOI extraction. Convert `StacIndexWarning` to an error so an index failure cannot trigger a scan of the global dataset.
 - Query only the approved AOI, record the collection license/schema/source provenance, and preserve the release identifier with every derived output.
 - Read GeoParquet bbox members by name (`xmin`, `ymin`, `xmax`, `ymax`); do not rely on positional struct order across releases.
+
+
+## LiDAR processing
+- Use the official source LAZ files only from the pinned 2017 VPC inventory; verify byte counts and SHA-256 on download.
+- Stream source point clouds in bounded chunks. Do not load all point records into memory or commit/upload the raw LAZ files.
+- Verify LAS version, point format, point count, parsed CRS, and decoded bounds against the independently inspected VPC/header snapshot before analyzing points.
+- Keep all LiDAR dependencies in research-only requirements files; never add them to the browser runtime.
+- Retain vertical datum (NAVD88/GEOID12B) on every point-derived elevation. Do not compare absolute Z values with another dataset until vertical transformations are documented.

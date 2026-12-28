@@ -42,7 +42,7 @@ Store method, source, confidence, units, and whether the value is measured or es
 - Maintain in-game credits and a public data/asset credits page before public release.
 
 ## Current asset inventory
-- USGS 2017 QL2 lidar source tiles identified for the Stage 1 AOI; research-only until the isolated processing and QA experiment is complete.
+- USGS 2017 QL2 lidar source tiles identified for the Stage 1 AOI; research-only until the isolated processing and QA experiment is complete. Raw LAZ files are downloaded only to temporary CI storage and are never committed or uploaded.
 - Overture Buildings/BuildingPart AOI inventory queried at release 2026-12-16.0 (ODbL-1.0); Gateway Arch feature/part relationship reviewed, invalid height outliers rejected or quarantined; no raw geometry or runtime tile outputs committed.
 - No City Assessor-derived data approved for public deployment; written permission is required before redistribution.
 - No third-party 3D models or textures.
