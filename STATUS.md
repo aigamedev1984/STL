@@ -58,7 +58,7 @@
 - [x] Inspect all Overture features flagged for extreme height/floor/roof values and preserve bbox/source metadata. The 192 m OSM-tagged feature is spatially matched to the Gateway Arch (32 linked building parts); its 63-floor tag is rejected. A 0.027 m Microsoft ML height is rejected; one conflicting roof-height value is quarantined.
 - [ ] Compare raw OSM building coverage against Overture's conflated buildings for the same AOI.
 - [ ] Define and version the reproducible Arch/downtown AOI and source inventory before baking.
-- [ ] Download/process the four AOI LAZ tiles in the isolated research pipeline; inspect classifications, point density, returns, ground/building separation, and tile edges.
+- [ ] Run the new isolated chunked LAZ inventory against all four AOI tiles; inspect classifications, point density, return distributions, ground/building separation, and tile-edge consistency. The script and pinned research dependencies are added; no source LAZ files are committed.
 - [ ] Benchmark OGC 3D Tiles/glTF against a custom documented tile format using the same sample content.
 - [ ] Benchmark 256 m, 512 m, and hierarchical tile strategies; do not commit to a production tile size before measurements.
 - [ ] Establish measured browser load, memory, rendering, and streaming results before committing to production architecture.
@@ -77,7 +77,7 @@
 ## Stage 1 tooling
 - Routine CI runs the standard-library unit suite and the live WESM preflight query.
 - Full LAS-header and accuracy/checkpoint inspections are opt-in through merge-title refresh tokens to avoid redundant public-source downloads and rate limits.
-- Latest verified research suite: 40 unit tests passed in the per-feature audit PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts. Per-feature bbox/provenance review identifies the 192 m Gateway Arch feature and rejects/quarantines the flagged height anomalies.
+- Latest verified research suite: 40 unit tests passed in the per-feature audit PR; the pinned Overture query completed successfully on main and produced an artifact with 437 buildings and 66 building parts. Per-feature bbox/provenance review identifies the 192 m Gateway Arch feature and rejects/quarantines flagged height anomalies. The isolated LAZ point inventory script is added and awaits its main-branch source-processing run.
 
 ## Current blockers / risks
 - Horizontal accuracy is not numerically quantified by the 2017 report; independent geometric QA remains.
