@@ -369,6 +369,8 @@ def extract_footprint_returns(
     total_class1_first_returns = 0
     total_point_matches = 0
     duplicate_point_matches = 0
+    overlapping_point_count = 0
+    footprint_areas = [float(item["footprintAreaSquareMeters"]) for item in footprints]
 
     min_x, min_y, max_x, max_y = bounds
     for tile_path in tile_paths:
