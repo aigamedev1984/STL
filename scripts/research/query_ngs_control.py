@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 
 API_URL = "https://geodesy.noaa.gov/api/nde/radial"
 PID_API_URL = "https://geodesy.noaa.gov/api/nde/pid"
+NCAT_LLH_URL = "https://geodesy.noaa.gov/api/ncat/llh"
 MAX_RESULTS = 500
 ARCH_AREA_CENTER = {"latitude": 38.6246128, "longitude": -90.1849746704}
 DEFAULT_RADIUS_METERS = 2500
@@ -170,6 +171,44 @@ def select_datasheet_pids(
     return sorted(adjusted)
 
 
+def ncat_transform_url(
+    latitude: float, longitude: float, input_datum: str,
+    output_datum: str = "nad83(2011)", utm_zone: int = 15,
+) -> str:
+    if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+        raise ValueError("Invalid latitude/longitude for NCAT transformation.")
+    if not input_datum or not input_datum.strip():
+        raise ValueError("An input datum is required for NCAT transformation.")
+    if not 1 <= utm_zone <= 60:
+        raise ValueError("UTM zone must be between 1 and 60.")
+    query = urlencode({
+        "lat": latitude,
+        "lon": longitude,
+        "inDatum": input_datum.strip().lower().replace(" ", ""),
+        "outDatum": output_datum.strip().lower().replace(" ", ""),
+        "utmZone": utm_zone,
+    })
+    return NCAT_LLH_URL + "?" + query
+
+
+def query_ncat_transform(
+    latitude: float, longitude: float, input_datum: str, timeout: int = 45
+) -> object:
+    url = ncat_transform_url(latitude, longitude, input_datum)
+    request = Request(
+        url,
+        headers={"User-Agent": "STL-3D-Explorer-Research/1.0 (open geospatial QA)"},
+    )
+    with urlopen(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError("NGS NCAT API returned HTTP {}".format(response.status))
+        body = response.read().decode("utf-8", errors="replace")
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError:
+            return {"rawResponse": body}
+
+
 def build_report(payload: object, latitude: float, longitude: float, radius_meters: int) -> dict:
     records = normalize_records(records_from_payload(payload))
     return {
@@ -240,9 +279,31 @@ def main() -> int:
     report["datasheetPids"] = datasheet_pids
     report["datasheets"] = [fetch_datasheet(pid) for pid in datasheet_pids]
     report["datasheetFetchCount"] = len(report["datasheets"])
+    detail_by_pid = {item.get("pid"): item for item in pid_details}
+    transformations = []
+    for pid in datasheet_pids:
+        detail = detail_by_pid.get(pid, {})
+        try:
+            response = query_ncat_transform(
+                float(detail["lat"]), float(detail["lon"]), str(detail["posDatum"])
+            )
+            transformations.append({
+                "pid": pid,
+                "inputDatum": detail.get("posDatum"),
+                "outputDatum": "NAD83(2011)",
+                "response": response,
+            })
+        except Exception as error:
+            transformations.append({
+                "pid": pid,
+                "inputDatum": detail.get("posDatum"),
+                "outputDatum": "NAD83(2011)",
+                "error": "{}: {}".format(type(error).__name__, error),
+            })
+    report["ncatTransformations"] = transformations
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(json.dumps({key: value for key, value in report.items() if key not in ("records", "pidDetails", "datasheets")}, indent=2))
+    print(json.dumps({key: value for key, value in report.items() if key not in ("records", "pidDetails", "datasheets", "ncatTransformations")}, indent=2))
     print("NGS control inventory written to {}".format(args.output))
     return 0
 
