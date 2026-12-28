@@ -69,3 +69,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Fixed missing per-run overlap accumulator and footprint-area initialization in the LiDAR roof-candidate extraction path. Added an end-to-end synthetic LAS regression test that executes the complete footprint-return extraction function. The isolated CI environment passed all 11 roof-extraction tests, including the new integration test. A fresh live run from the corrected main revision is queued.
+
+
+- Added a NOAA NGS Data Explorer radial-search inventory for published survey-control marks near the Gateway Arch. The opt-in report preserves position/vertical datum, source, and order metadata and is explicitly limited to candidate-control discovery pending datasheet and physical-mark validation.
