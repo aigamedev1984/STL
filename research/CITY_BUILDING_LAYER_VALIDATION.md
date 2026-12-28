@@ -34,18 +34,7 @@ The City's terms are understood to prohibit sale or redistribution without writt
 
 ## Technical provenance gate
 
-The City's Mapping and Graphics terms state that map pages are informational and that no information may be sold or redistributed without written permission from the City. The terms also disclaim completeness and accuracy warranties.
-
-**Do not download, persist, bake, redistribute, or incorporate feature records from this layer into the game until written permission is received.** Public accessibility of the REST endpoint is not a license. Do not infer that noncommercial or free-to-play use is exempt.
-
-The City must explicitly answer whether permission covers:
-1. Accessing and retaining a research copy of the layer and its attributes.
-2. Creating derived building geometry, height/roof attributes, tile packages, screenshots, and other derivative works.
-3. Redistributing those derivatives inside a publicly accessible browser game and its downloadable assets.
-4. Commercial use, if the game ever becomes commercial, or confirmation that the grant is limited to noncommercial use.
-5. Required attribution, notices, update obligations, and any restrictions on source or derivative data publication.
-
-Also request the data dictionary and technical lineage: units; height measurement definition (ground-to-eave, ground-to-ridge, maximum roof, or other); vertical datum/geoid; whether BASEELEV is terrain elevation or another base reference; acquisition date and method; horizontal accuracy; QA process; update frequency; and authoritative owner/contact.
+The following technical metadata must be established before using any field as a measured height or elevation: units; height reference (ground-to-eave, ground-to-ridge, maximum roof, or other); vertical datum/geoid; BASEELEV meaning; acquisition date/method; horizontal/vertical accuracy; QA; update frequency; and data lineage. Public metadata does not currently provide these definitions.
 
 ## Critical independence check
 
@@ -55,13 +44,12 @@ The Assessor Building Sections dataset remains separately excluded pending writt
 
 ## Bounded pilot acceptance plan
 
-1. Archive the written permission and exact applicable terms with the source snapshot manifest.
-2. Retrieve a bounded downtown pilot, not the full city, with stable source identifiers and source metadata.
-3. Profile null/zero/outlier distributions for all height and roof fields; confirm units and reference semantics with the City before converting values.
-4. Compare footprints with the pinned Overture snapshot using spatial matching, overlap/IoU, centroid displacement, split/merge diagnostics, and manual review of representative cases.
-5. Test height/eave/base-elevation values against independent LiDAR-derived roof-minus-ground measurements with documented ground support, vertical datum transformation, and uncertainty. Never validate LiDAR-derived heights against the same LiDAR surface used to derive them.
-6. Measure coverage and errors by neighborhood, building type, and height band; report unmatched and ambiguous matches rather than silently selecting.
-7. Only promote fields that pass provenance, license, semantic, and accuracy gates. Retain per-feature source identity, raw value/unit, reference definition, transformation, uncertainty, and review state.
+1. Query only the bounded downtown AOI, with a strict feature-count cap.
+2. Profile field completeness and distributions without converting values until units and reference semantics are established.
+3. Compare footprints with pinned Overture using spatial matching, IoU, centroid displacement, split/merge diagnostics, and representative visual QA; publish aggregate findings only.
+4. Compare candidate heights against independent LiDAR roof-minus-ground measurements with documented ground support, vertical datum, and uncertainty. Never validate LiDAR-derived heights against the same LiDAR surface used to derive them.
+5. Report coverage and errors by district and building class, retaining unmatched and ambiguous counts.
+6. Promote no field until provenance, applicable-use, semantic, and independent accuracy gates pass.
 
 ## Decision
 

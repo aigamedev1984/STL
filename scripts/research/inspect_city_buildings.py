@@ -6,7 +6,7 @@ from pathlib import Path
 
 URL="https://maps8.stlouis-mo.gov/arcgis/rest/services/CITYWORKS/CW_PRINT/MapServer/3"
 AOI={"xmin":-90.196,"ymin":38.615,"xmax":-90.1735,"ymax":38.634}
-WANTED=("BLDGHEIGHT","EAVEHEIGHT","ROOFFORM","BASEELEV","ROOFDIR","RoofDirAdj","Boundary_T","Const_Date","Demo_Date","BuildingId","ParcelId","GlobalID")
+WANTED=("BLDGHEIGHT","EAVEHEIGHT","ROOFFORM","BASEELEV","ROOFDIR","RoofDirAdj","Boundary_T","Const_Date","Demo_Date")
 
 class CityServiceError(RuntimeError): pass
 
@@ -37,7 +37,7 @@ def inspect(max_features=5000,page_size=500):
         count=min(page_size,max_features-len(records))
         params={"f":"json","where":"1=1","geometry":json.dumps(AOI,separators=(",",":")),
           "geometryType":"esriGeometryEnvelope","inSR":"4326","spatialRel":"esriSpatialRelIntersects",
-          "outSR":"6344","outFields":",".join([oid,*fields]),"returnGeometry":"true",
+          "outSR":"6344","outFields":",".join(fields),"returnGeometry":"true",
           "resultOffset":str(offset),"resultRecordCount":str(count),"orderByFields":oid+" ASC"}
         page=request_json(URL+"/query",params); batch=page.get("features")
         if not isinstance(batch,list): raise CityServiceError("Missing feature list")
