@@ -29,6 +29,7 @@ RETRYABLE_HTTP = {429, 500, 502, 503, 504}
 CLASSIFICATION_NAMES = {
     1: "Unclassified",
     2: "Ground",
+    6: "Building",
     7: "Low point (noise)",
     9: "Water",
     10: "Rail",
