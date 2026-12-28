@@ -11,6 +11,10 @@ class Usgs2012LidarInventoryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tile_url(value)
 
+    def test_selected_tile_numbers_are_validated_by_url_contract(self):
+        self.assertTrue(tile_url(54).endswith("_000054.laz"))
+        self.assertTrue(tile_url(55).endswith("_000055.laz"))
+
     def test_bounds_intersect_inclusive_at_shared_edge(self):
         a = {"minX": 0, "minY": 0, "maxX": 10, "maxY": 10}
         b = {"minX": 10, "minY": 2, "maxX": 20, "maxY": 8}
