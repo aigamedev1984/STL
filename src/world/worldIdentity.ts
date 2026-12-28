@@ -24,7 +24,7 @@ const ENTITY_TYPES = new Set<WorldEntityType>(["building","road","connector","bl
 const STATUSES = new Set<WorldIdentityStatus>(["active","retired","merged","split"]);
 
 export function createWorldIdentityIndex(registry: WorldIdentityRegistry): WorldIdentityIndex {
-  if (!registry || registry.type !== "STLWorldIdentityRegistry" || registry.schema_version !== "1.1.0") {
+  if (!registry || registry.type !== "STLWorldIdentityRegistry" || registry.schema_version !== "1.2.0") {
     throw new Error("Unsupported persistent world identity registry.");
   }
   if (!Array.isArray(registry.entries) || !Array.isArray(registry.feature_bindings)) {

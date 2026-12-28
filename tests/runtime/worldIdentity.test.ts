@@ -7,7 +7,7 @@ const roadId = "stl:road:123e4567-e89b-52d3-a456-426614174001";
 const connectorId = "stl:connector:123e4567-e89b-52d3-a456-426614174002";
 function registry(): WorldIdentityRegistry {
   return {
-    type: "STLWorldIdentityRegistry", schema_version: "1.1.0", registry_id: "stl:saint-louis", release_id: "test",
+    type: "STLWorldIdentityRegistry", schema_version: "1.2.0", registry_id: "stl:saint-louis", release_id: "test",
     entries: [
       { identity_id: buildingId, entity_type: "building", status: "active", canonical_source: {provider:"test",dataset:"buildings",source_id:"b1",license:"CC0"}, source_aliases: [{provider:"test",dataset:"buildings",source_id:"b1",license:"CC0"}] },
       { identity_id: roadId, entity_type: "road", status: "active", canonical_source: {provider:"test",dataset:"roads",source_id:"r1",license:"CC0"}, source_aliases: [{provider:"test",dataset:"roads",source_id:"r1",license:"CC0"}] },

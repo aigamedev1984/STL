@@ -31,9 +31,10 @@ export async function loadLocalSemanticGraph(manifest:MapAssetManifest,registry:
  if(raw.byteLength!==asset.uncompressed_bytes||await sha256(raw)!==asset.uncompressed_sha256) throw new Error("Semantic graph decompression integrity check failed.");
  const graph=parseJson<WorldSemanticGraph>(raw,"semantic graph");
  if(graph.type!=="STLWorldSemanticGraph"||graph.schema_version!=="1.1.0"||graph.registry_id!==registry.registry_id||graph.release_id!==registry.release_id) throw new Error("Semantic graph does not match the local identity registry.");
- const identities=new Set(registry.entries.map(entry=>entry.identity_id));
- if(graph.nodes.length!==identities.size||graph.nodes.some(node=>!identities.delete(node.identity_id))||identities.size!==0) throw new Error("Semantic graph nodes do not exactly match persistent identities.");
- if(graph.edges.some(edge=>!identities.has(edge.from_identity_id)&&!registry.entries.some(entry=>entry.identity_id===edge.from_identity_id)||!registry.entries.some(entry=>entry.identity_id===edge.to_identity_id))) throw new Error("Semantic graph edge references an unknown persistent identity.");
+ const identityIds=new Set(registry.entries.map(entry=>entry.identity_id));
+ const remaining=new Set(identityIds);
+ if(graph.nodes.length!==identityIds.size||graph.nodes.some(node=>!remaining.delete(node.identity_id))||remaining.size!==0) throw new Error("Semantic graph nodes do not exactly match persistent identities.");
+ if(graph.edges.some(edge=>!identityIds.has(edge.from_identity_id)||!identityIds.has(edge.to_identity_id))) throw new Error("Semantic graph edge references an unknown persistent identity.");
  return graph;
 }
 export async function loadLocalMapAssets():Promise<LocalMapAssets> {
