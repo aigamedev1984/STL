@@ -443,19 +443,20 @@ def build_osm_parent_relation_query(way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS
     ).format(ids)
 
 
-def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS) -> dict:
+def summarize_osm_parent_relations(payload: dict, endpoint: str, way_ids: tuple[int, ...] = FOCUS_OSM_WAY_IDS, focus_way_records: list[dict] | None = None) -> dict:
     elements = payload.get("elements") or []
     ways = {}
-    relations = []
-    memberships = {str(way_id): [] for way_id in way_ids}
-    for element in elements:
+    for element in focus_way_records or []:
         if element.get("type") == "way" and element.get("id") in way_ids:
             ways[str(element["id"])] = {
                 "version": element.get("version"),
                 "timestamp": element.get("timestamp"),
                 "tags": _selected_osm_tags(element.get("tags") or {}),
             }
-        elif element.get("type") == "relation":
+    relations = []
+    memberships = {str(way_id): [] for way_id in way_ids}
+    for element in elements:
+        if element.get("type") == "relation":
             members = []
             for member in element.get("members") or []:
                 record = {
