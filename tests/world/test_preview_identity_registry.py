@@ -23,7 +23,8 @@ class PreviewIdentityBuildTests(unittest.TestCase):
             feature("r3",[{"provider":"tomtom","record_id":"tt3","license":"ODbL-1.0"}]),
         ])
         features,stats=normalized_features(buildings,roads)
-        self.assertEqual(len(features),6)
+        self.assertEqual(len(features),7)
+        self.assertEqual(stats["connector_count"],1)
         self.assertEqual(stats["unique_upstream_alias_count"],3)
         self.assertEqual(stats["ambiguous_upstream_alias_count"],1)
         self.assertEqual(features[0]["provenance"][1]["source_id"],"w123")

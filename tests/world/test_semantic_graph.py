@@ -16,6 +16,7 @@ def sample():
         {"relationship":"has_entrance","from_identity_id":ids["b1"],"to_identity_id":ids["e1"],"evidence":evidence},
         {"relationship":"pedestrian_access_to","from_identity_id":ids["e1"],"to_identity_id":ids["r1"],"evidence":evidence},
         {"relationship":"road_incident_to","from_identity_id":ids["r1"],"to_identity_id":ids["i1"],"evidence":evidence},
+        {"relationship":"road_connects_to","from_identity_id":ids["r1"],"to_identity_id":ids["c1"],"evidence":evidence},
     ]
     return registry,rels,ids
 class SemanticGraphTests(unittest.TestCase):
@@ -23,7 +24,13 @@ class SemanticGraphTests(unittest.TestCase):
         registry,rels,_=sample()
         a=build_semantic_graph(registry,rels,release_id="graph-1")
         b=build_semantic_graph(registry,rels,release_id="graph-1")
-        self.assertEqual(a,b); self.assertEqual(validate_semantic_graph(a,registry)["node_count"],5); self.assertEqual(len(a["edges"]),4)
+        self.assertEqual(a,b); self.assertEqual(validate_semantic_graph(a,registry)["node_count"],6); self.assertEqual(len(a["edges"]),5)
+    def test_road_connects_to_requires_connector_entity(self):
+        registry,rels,ids=sample()
+        rels.append({"relationship":"road_connects_to","from_identity_id":ids["r1"],"to_identity_id":ids["c1"],"evidence":[{"provider":"test","dataset":"transportation","source_id":"r1","method":"connector-reference"}]})
+        graph=build_semantic_graph(registry,rels,release_id="graph")
+        self.assertEqual(graph["edges"][-1]["relationship"],"road_connects_to")
+
     def test_rejects_wrong_endpoint_types(self):
         registry,rels,ids=sample()
         rels[0]["to_identity_id"]=ids["r1"]

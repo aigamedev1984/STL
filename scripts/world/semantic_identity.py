@@ -4,10 +4,10 @@ from __future__ import annotations
 import argparse, copy, json, re, unicodedata, uuid
 from pathlib import Path
 from typing import Any
-SCHEMA_VERSION="1.1.0"
+SCHEMA_VERSION="1.2.0"
 REGISTRY_ID="stl:saint-louis"
 IDENTITY_NAMESPACE=uuid.UUID("ef30f2c0-7f6a-5e95-9a65-8b2f80f2d941")
-ENTITY_TYPES={"building","road","block","entrance","intersection","water","vegetation","landmark","terrain"}
+ENTITY_TYPES={"building","road","block","entrance","intersection","connector","water","vegetation","landmark","terrain"}
 STATUSES={"active","retired","merged","split"}
 IDENTITY_PATTERN=re.compile(r"^stl:([a-z]+):([0-9a-f]{8}-[0-9a-f]{4}-[5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 class IdentityError(ValueError):
