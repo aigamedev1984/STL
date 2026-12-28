@@ -1,5 +1,6 @@
 import gzip
 import io
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -8,6 +9,8 @@ from pathlib import Path
 from scripts.research.inspect_msdis_ortho_metadata import (
     _is_city_metadata,
     inspect_archive,
+    inspect_seamline_shapefile,
+    summarize_accuracy_workbook,
     summarize_xml,
 )
 
@@ -65,6 +68,61 @@ class MsdisOrthoMetadataTests(unittest.TestCase):
         self.assertTrue(any(item["name"].endswith("StLouisCity_UTM.zip") for item in report["cityNamedArchiveMembers"]))
 
 
+
+
+    def test_accuracy_workbook_summary_recomputes_horizontal_accuracy_and_flags_axis_order(self):
+        parsed = {
+            "sheets": [{
+                "name": "NSSDA Accuracy Calculations",
+                "records": [
+                    {"Column2": "Project", "Column3": "2024 Missouri", "Column5": "Date:", "Column6": 45751},
+                    {"Column2": "CKP51", "Column3": 4278828.0, "Column4": 745052.0, "Column7": 0.3, "Column8": 0.4, "Column11": "St Louis"},
+                ],
+            }]
+        }
+        summary = summarize_accuracy_workbook(parsed)["sheetSummaries"][0]
+        self.assertEqual(summary["workbookDate"], "2025-04-04")
+        self.assertEqual(summary["checkpointCount"], 1)
+        self.assertAlmostEqual(summary["recomputedHorizontalAccuracy"]["rmseR_Meters"], 0.5)
+        self.assertAlmostEqual(summary["recomputedHorizontalAccuracy"]["nssdaAccuracy95Meters_using1_7308Factor"], 0.8654)
+        self.assertEqual(summary["coordinateColumnAssessment"], "values_appear_northing_easting_despite_E_N_headers")
+        self.assertEqual(summary["StLouisNoteCheckpoints"][0]["id"], "CKP51")
+
+    def test_seamline_shapefile_matches_arch_point_and_aoi(self):
+        west, south, east, north = -90.2, 38.6, -90.1, 38.7
+        points = [
+            (west, south), (east, south), (east, north),
+            (west, north), (west, south),
+        ]
+        content = (
+            struct.pack("<i4dii", 5, west, south, east, north, 1, len(points))
+            + struct.pack("<i", 0)
+            + b"".join(struct.pack("<2d", x, y) for x, y in points)
+        )
+        file_length_words = (100 + 8 + len(content)) // 2
+        header = (
+            struct.pack(">i", 9994) + b"\x00" * 20
+            + struct.pack(">i", file_length_words)
+            + struct.pack("<ii4d4d", 1000, 5, west, south, east, north, 0, 0, 0, 0)
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / "seamline.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("seamlines.shp", header + struct.pack(">ii", 1, len(content) // 2) + content)
+            with zipfile.ZipFile(archive_path, "r") as archive:
+                info = archive.getinfo("seamlines.shp")
+                result = inspect_seamline_shapefile(
+                    archive,
+                    info,
+                    [{"SDATE": "2023-10-15", "EDATE": "2023-10-16"}],
+                    (-90.196, 38.615, -90.1735, 38.634),
+                    (-90.18497467, 38.6246123),
+                )
+        self.assertEqual(result["shapeRecordCount"], 1)
+        self.assertTrue(result["recordCountsMatch"])
+        self.assertEqual(result["aoiPolygonIntersectionCount"], 1)
+        self.assertEqual(result["archPointMatchCount"], 1)
+        self.assertEqual(result["archPointMatches"][0]["attributes"]["SDATE"], "2023-10-15")
 
     def test_inspect_archive_parses_accuracy_workbook_dbf_and_projection(self):
         with tempfile.TemporaryDirectory() as temp_dir:
