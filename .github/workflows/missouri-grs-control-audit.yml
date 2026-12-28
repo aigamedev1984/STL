@@ -33,7 +33,7 @@ jobs:
         run: python -m unittest tests.research.test_missouri_grs_control_points -v
 
       - name: Query Missouri GRS and NOAA NGS control points and retrieve candidate station sheets
-        run: python scripts/research/audit_missouri_grs_control_points.py --output-dir artifacts/missouri-grs-control-audit --radius-m 5000
+        run: python scripts/research/audit_missouri_grs_control_points.py --output-dir artifacts/missouri-grs-control-audit --radius-m 5000 --ngs-radial-radius-m 10000
 
       - name: Retain raw source data and candidate station sheets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
