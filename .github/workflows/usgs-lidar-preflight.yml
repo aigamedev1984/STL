@@ -85,8 +85,6 @@ on:
       - "tests/research/test_msdis_footprint_alignment.py"
       - "requirements-research-imagery.txt"
       - "research/results/usgs-2017-footprint-roof-candidate-overlap-resolved-summary.json"
-      - "DATA_GOVERNANCE.md"
-      - "ASSETS.md"
       - "AGENTS.md"
   pull_request:
     paths:
@@ -156,8 +154,6 @@ on:
       - "tests/research/test_osm_parent_relations_cli.py"
       - "tests/research/test_msdis_footprint_alignment.py"
       - "requirements-research-imagery.txt"
-      - "DATA_GOVERNANCE.md"
-      - "ASSETS.md"
       - "AGENTS.md"
       - "RESEARCH_AUDIT.md"
       - "CHANGELOG.md"
