@@ -1,0 +1,119 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+from shapely.geometry import box
+
+from scripts.research import inspect_msdis_footprint_alignment as qa
+
+
+class MsdisFootprintAlignmentTests(unittest.TestCase):
+    def test_world_file_loads_north_up_transform(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "sample.jgw"
+            path.write_text("0.15\n0\n0\n-0.15\n100.075\n200.075\n", encoding="ascii")
+            world = qa.load_world_file(path)
+        self.assertEqual(world, (0.15, 0.0, 0.0, -0.15, 100.075, 200.075))
+
+    def test_world_to_pixel_uses_pixel_center_convention(self):
+        world = (1.0, 0.0, 0.0, -1.0, 0.5, 99.5)
+        self.assertEqual(qa.world_to_pixel(0.5, 99.5, world), (0.0, 0.0))
+        self.assertEqual(qa.world_to_pixel(10.5, 89.5, world), (10.0, 10.0))
+
+    def test_world_file_rejects_rotated_or_wrong_axis_transform(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "rotated.jgw"
+            path.write_text("1\n0.1\n0\n-1\n0.5\n99.5\n", encoding="ascii")
+            with self.assertRaises(ValueError):
+                qa.load_world_file(path)
+
+    def test_draw_geometry_clips_and_draws_polygon_outline(self):
+        image = Image.new("RGB", (100, 100), (0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        world = (1.0, 0.0, 0.0, -1.0, 0.5, 99.5)
+        rendered = qa.draw_geometry(
+            draw, box(10, 10, 20, 20), box(0, 0, 100, 100),
+            world, (0, 255, 0), 2, image.size
+        )
+        self.assertTrue(rendered)
+        self.assertNotEqual(image.getpixel((10, 89)), (0, 0, 0))
+        self.assertEqual(image.getpixel((50, 50)), (0, 0, 0))
+
+    def test_draw_geometry_ignores_outside_sample(self):
+        image = Image.new("RGB", (100, 100), (0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        world = (1.0, 0.0, 0.0, -1.0, 0.5, 99.5)
+        rendered = qa.draw_geometry(
+            draw, box(110, 110, 120, 120), box(0, 0, 100, 100),
+            world, (0, 255, 0), 2, image.size
+        )
+        self.assertFalse(rendered)
+
+    def test_sample_loader_verifies_image_checksum_and_world_file(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            image_path = root / "sample.jpg"
+            world_path = root / "sample.jgw"
+            report_path = root / "sample.json"
+            Image.new("RGB", (100, 100), (1, 2, 3)).save(image_path, format="JPEG")
+            digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+            world_values = [1.0, 0.0, 0.0, -1.0, 0.5, 99.5]
+            world_path.write_text("\n".join(map(str, world_values)) + "\n", encoding="ascii")
+            report = {
+                "provider": "MSDIS Missouri Statewide Aerial Imagery Collection",
+                "sampleName": "test",
+                "export": {
+                    "image": {
+                        "sha256": digest,
+                        "georeferencing": {
+                            "spatialReference": "EPSG:26915",
+                            "worldFileValues": world_values,
+                        },
+                    }
+                },
+                "coordinateTransformation": {
+                    "imageBbox": {
+                        "crs": "EPSG:26915",
+                        "xmin": 0, "ymin": 0, "xmax": 100, "ymax": 100,
+                    }
+                },
+            }
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            sample = qa._load_sample(report_path, image_path, world_path)
+            self.assertEqual(sample["name"], "test")
+            self.assertAlmostEqual(sample["bounds"].area, 10000.0)
+            report["export"]["image"]["sha256"] = "0" * 64
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                qa._load_sample(report_path, image_path, world_path)
+
+    def test_overlay_render_writes_checksum_report(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            image_path = root / "source.jpg"
+            output_path = root / "overlay.jpg"
+            Image.new("RGB", (100, 100), (20, 20, 20)).save(image_path, format="JPEG")
+            sample = {
+                "imagePath": image_path,
+                "world": (1.0, 0.0, 0.0, -1.0, 0.5, 99.5),
+                "bounds": box(0, 0, 100, 100),
+                "name": "test",
+            }
+            rendered = qa.render_overlay(
+                sample,
+                [("way:1", box(10, 10, 20, 20))],
+                [("feature-1", box(10, 10, 20, 20), {"way:1"})],
+                output_path,
+                4.0,
+            )
+            self.assertTrue(output_path.exists())
+            self.assertEqual(rendered["osmGeometryCountDrawn"], 1)
+            self.assertEqual(rendered["overtureGeometryCountDrawn"], 1)
+            self.assertEqual(rendered["sha256"], hashlib.sha256(output_path.read_bytes()).hexdigest())
+
+
+if __name__ == "__main__":
+    unittest.main()
