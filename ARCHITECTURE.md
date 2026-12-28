@@ -146,3 +146,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Candidate ranges use half-open bounds; MultiPoint components are grouped by their individual deterministic tile to avoid duplicated seam points.
 - The baker validates payload hashes, exactly-one metadata ownership, owner-fragment presence, 3D geometry, and source-backed coverage/no-overlap before producing a bake manifest.
 - Features exceeding 10,000 candidate tiles fail closed for manual review.
+
+## 20. Deterministic geometry LOD preparation
+- LOD simplification operates on complete source features before tile clipping. Neighboring fragments must never be simplified independently.
+- Initial research levels: 0 m, 0.5 m, 2 m, and 8 m horizontal tolerances.
+- Each candidate must preserve geometry type, validity, and 3D coordinates and satisfy its 2D Hausdorff error budget.
+- LOD output is not yet integrated into tile payloads or selected by camera distance. Defaults require visual and performance calibration.

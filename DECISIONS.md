@@ -177,3 +177,10 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** migrate tile payloads to v1.1.0 with one canonical metadata owner and per-tile geometry fragments, while preserving stable feature identity and source-backed partition validation.
 **Rationale:** allow roads and buildings to stream only the geometry intersecting requested tiles without duplicating semantic records.
 **Status:** implementation and integration tests added; merge gated on full spatial CI.
+
+
+
+### T-020 — Deterministic geometry LOD preparation
+**Decision:** simplify complete source feature geometry before clipping into tiles; validate topology, geometry type, 3D preservation, and Hausdorff error against declared horizontal tolerances.
+**Rationale:** independently simplified tile fragments can diverge at seams; whole-feature simplification guarantees adjacent tiles derive from the same LOD geometry.
+**Status:** standalone deterministic primitive and tests added; payload integration and visual/performance calibration remain open.

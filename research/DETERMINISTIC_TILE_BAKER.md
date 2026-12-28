@@ -48,3 +48,9 @@ The validator is a contract gate, not yet integrated into `bake_world_tiles.py`.
 The owner-tile baker now emits payload schema 1.1.0. Semantic feature metadata appears exactly once in the canonical owner tile without the source geometry. Each intersected tile stores one deterministic geometry fragment record, `feature_id@tile_id`, with a reference to the canonical owner. Fragment-only tiles are valid. The baker validates every output package against the original source dataset before writing the final bake manifest/report.
 
 Candidate tile coverage uses half-open ranges to avoid creating zero-measure neighbors at maximum boundaries. Point components in MultiPoint features are grouped by their own deterministic half-open tile, avoiding duplicate seam points. Line/polygon fragments may share zero-measure seam contacts; the partition validator rejects gaps and positive-dimensional overlap. Features spanning more than 10,000 candidate tiles are rejected for review rather than causing unbounded bake work.
+
+## Deterministic geometry LOD preparation
+
+A new whole-feature LOD preparation primitive applies topology-preserving simplification to the complete source geometry before any tile clipping. The baseline levels use horizontal tolerances of 0 m, 0.5 m, 2 m, and 8 m. Each candidate retains 3D coordinates, must remain valid and the same geometry type, and must stay within its declared 2D Hausdorff error budget.
+
+LOD is not yet integrated into tile payload generation. The sequence is intentionally whole-feature first, then clip each LOD to tile boundaries; independently simplifying neighboring tile fragments is prohibited because it can move seam vertices and create cracks. The tolerances are research defaults, not approved final visual/performance settings.
