@@ -1,12 +1,20 @@
 import json
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
-from scripts.research.query_osm_parent_relations import main
+from scripts.research.query_osm_parent_relations import ensure_repository_root_on_path, main
 
 
 class OSMParentRelationCliTests(unittest.TestCase):
+    def test_standalone_cli_adds_repository_root_to_python_path(self):
+        with patch.object(sys, "path", ["/temporary/working/directory"]):
+            repository_root = ensure_repository_root_on_path()
+            self.assertEqual(sys.path[0], str(repository_root))
+            self.assertTrue((repository_root / "scripts" / "research").is_dir())
+
     def test_writes_successful_api_report(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "nested" / "relations.json"
