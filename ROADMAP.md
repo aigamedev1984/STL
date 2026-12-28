@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Each stage is delivered in a focused pull request. The project owner reviews and merges each stage. A stage is not complete merely because it builds: its acceptance evidence and promoter-facing tests must pass.
+Each stage is delivered in a focused pull request. The assistant owns technical review, corrections, merging, and deployment. The promoter only performs browser/real-world verification that the assistant cannot reliably perform. A stage is not complete merely because it builds: its acceptance evidence and promoter-facing tests must pass.
 
 ## Stage 0 — Engineering Foundation
 **Goal:** establish architecture, rules, decision register, quality gates, documentation, and research/experiment plan.  
