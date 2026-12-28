@@ -360,3 +360,6 @@ The bounded CityWorks sample contains 167 Existing polygons, of which 158 have B
 
 
 CityWorks aggregate output now captures the public ArcGIS layer and field schema metadata (descriptions, copyright text, aliases, types, domains, geometry type, and spatial reference) to test whether the service itself documents units and measurement semantics. No source feature records are included.
+
+
+CityWorks layer schema metadata has now been inspected. The ArcGIS layer description and copyrightText are empty; BLDGHEIGHT/EAVEHEIGHT/BASEELEV are Double fields with no units or measurement definitions; ROOFFORM is String; ROOFDIR/RoofDirAdj are Integer. No units, vertical datum, reference point, method, or accuracy are documented in the layer metadata. This does not change the research-only gate.

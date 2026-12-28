@@ -258,3 +258,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Rationale:** within the matched subset, the union has a non-null height attribute for 120/124 buildings (96.8%), compared with 80/124 (64.5%) for Overture alone. The layer still leaves 43 existing CityWorks polygons and 313 Overture parents unmatched.
 **Caveat:** City height units, measurement reference, vertical datum, acquisition method, accuracy, and lineage remain unresolved. Height-scale ratios are widely dispersed and cannot support a universal conversion. EAVEHEIGHT is mostly zero. The result is aggregate-only research, not independent accuracy validation.
 **Status:** aggregate reports committed; production eligibility remains false.
+
+
+### T-033 — CityWorks service schema does not define height semantics
+**Decision:** do not infer units or height reference from the CityWorks field names/types. Retain the service as an optional candidate enrichment source only.
+**Evidence:** the public layer description and copyrightText are empty; BLDGHEIGHT/EAVEHEIGHT/BASEELEV are Double fields with no domain or unit metadata; the service exposes no height measurement definition or vertical reference in the layer schema.
+**Consequence:** candidate heights remain unconverted and unapproved until independent technical documentation and validation establish units, measurement reference, vertical datum, method, accuracy, and lineage.

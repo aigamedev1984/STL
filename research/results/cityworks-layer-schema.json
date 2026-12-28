@@ -1,0 +1,108 @@
+{
+  "layerMetadata": {
+    "description": "",
+    "copyrightText": "",
+    "displayField": "NHD_NAME",
+    "geometryType": "esriGeometryPolygon",
+    "spatialReference": {
+      "falseM": -100000,
+      "falseX": -20037700,
+      "falseY": -30241100,
+      "falseZ": -100000,
+      "latestWkid": 3857,
+      "mTolerance": 0.001,
+      "mUnits": 10000,
+      "wkid": 102100,
+      "xyTolerance": 0.001,
+      "xyUnits": 10000,
+      "zTolerance": 0.001,
+      "zUnits": 10000
+    }
+  },
+  "fieldMetadata": [
+    {
+      "name": "Const_Date",
+      "alias": "Const_Date",
+      "type": "esriFieldTypeDate",
+      "length": 8,
+      "domain": null
+    },
+    {
+      "name": "Demo_Date",
+      "alias": "Demo_Date",
+      "type": "esriFieldTypeDate",
+      "length": 8,
+      "domain": null
+    },
+    {
+      "name": "Boundary_T",
+      "alias": "Boundary_T",
+      "type": "esriFieldTypeString",
+      "length": 254,
+      "domain": {
+        "type": "codedValue",
+        "name": "WS1_Boundary_Type",
+        "description": "Type of Boundary",
+        "codedValues": [
+          {
+            "code": "Existing",
+            "name": "Existing"
+          },
+          {
+            "code": "Demolition",
+            "name": "Demolition"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BLDGHEIGHT",
+      "alias": "BLDGHEIGHT",
+      "type": "esriFieldTypeDouble",
+      "length": null,
+      "domain": null
+    },
+    {
+      "name": "EAVEHEIGHT",
+      "alias": "EAVEHEIGHT",
+      "type": "esriFieldTypeDouble",
+      "length": null,
+      "domain": null
+    },
+    {
+      "name": "ROOFFORM",
+      "alias": "ROOFFORM",
+      "type": "esriFieldTypeString",
+      "length": 254,
+      "domain": null
+    },
+    {
+      "name": "BASEELEV",
+      "alias": "BASEELEV",
+      "type": "esriFieldTypeDouble",
+      "length": null,
+      "domain": null
+    },
+    {
+      "name": "ROOFDIR",
+      "alias": "ROOFDIR",
+      "type": "esriFieldTypeInteger",
+      "length": null,
+      "domain": null
+    },
+    {
+      "name": "RoofDirAdj",
+      "alias": "RoofDirAdj",
+      "type": "esriFieldTypeInteger",
+      "length": null,
+      "domain": null
+    }
+  ],
+  "audit": {
+    "runId": 52364487846,
+    "mainCommitSha": "854a4ec2970f883e90bb750dcca1f4933e8eb039",
+    "artifactId": 18079401915,
+    "artifactZipSha256": "f00299d389099cecebf6f25df05bafec63b8ce3c1166502b0af9ca6844dff29f",
+    "sourceArtifactJsonSha256": "024927cb0f8b4df9acb0d86f090fe836087b022a19879dc07822d3b2062caa04"
+  }
+}

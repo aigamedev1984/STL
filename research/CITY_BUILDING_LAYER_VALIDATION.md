@@ -126,3 +126,17 @@ Two aggregate-only JSON reports are committed under `research/results/`. They co
 
 ## Next metadata inspection gate
 The aggregate report now preserves the layer's public schema metadata (layer description, copyright text, geometry type, spatial reference, field aliases, field types, lengths, and coded domains) alongside the aggregate feature profile. This may clarify whether the service documents units or measurement definitions. If it does not, those semantics remain unknown and must not be inferred from numeric distributions or visual plausibility.
+
+
+## CityWorks layer schema findings — 2026-12-28
+
+The live ArcGIS layer metadata was captured in a second aggregate-only run. The layer description and `copyrightText` are empty; the layer is an `esriGeometryPolygon` layer in Web Mercator (WKID 102100 / latest WKID 3857). This metadata contains no data dictionary explaining units, vertical datum, height reference, acquisition method, or accuracy. An empty copyright field is not treated as a license grant.
+
+Field schema:
+- `BLDGHEIGHT`, `EAVEHEIGHT`, and `BASEELEV`: `esriFieldTypeDouble`, with aliases identical to field names and no domain descriptions.
+- `ROOFFORM`: string.
+- `ROOFDIR` and `RoofDirAdj`: integer.
+- `Boundary_T`: string with coded values `Existing` and `Demolition`; domain description is only "Type of Boundary".
+- Construction and demolition dates are date fields.
+
+This confirms the service's schema is technically queryable but does not resolve the semantics required for measured 3D geometry. No unit conversion or height reference can be inferred from field types, field names, distributions, or plausible-looking values. CityWorks remains a candidate enrichment source only.
