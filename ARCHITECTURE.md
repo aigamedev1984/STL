@@ -158,3 +158,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Simplification occurs once per whole source feature before clipping; tile fragments inherit identical seam coordinates from that shared result.
 - Validation independently regenerates LOD source geometries and checks full partition coverage and non-overlap for each LOD.
 - LOD levels remain provisional research settings and are not yet selected dynamically by camera distance.
+
+## 22. Deterministic tile spatial lookup
+- Build a stable coordinate-keyed tile index and eight-way neighbor graph from the tile manifest.
+- Point lookup follows the grid's minimum-inclusive/maximum-exclusive boundary rule.
+- AABB queries return sorted intersecting baked tile IDs; absent cells remain absent rather than being fabricated.
+- The index primitive is engine-neutral and not yet emitted as a separate bake artifact or integrated with runtime streaming.
