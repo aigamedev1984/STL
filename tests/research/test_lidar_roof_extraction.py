@@ -75,6 +75,21 @@ class RoofExtractionSelectionTests(unittest.TestCase):
 
 @unittest.skipUnless(SPATIAL_DEPENDENCIES_AVAILABLE, "Install pinned LiDAR roof extraction research dependencies")
 class RoofExtractionSpatialTests(unittest.TestCase):
+    def test_numpy_overlap_assignment_uses_vectorized_stable_smallest_area(self):
+        import numpy as np
+
+        assigned_points, assigned_footprints, duplicate_matches, overlapping_points = (
+            resolve_overlapping_footprint_matches(
+                np.asarray([0, 0, 0, 1, 2, 2], dtype=np.int64),
+                np.asarray([2, 1, 0, 2, 0, 1], dtype=np.int64),
+                [5.0, 5.0, 10.0],
+            )
+        )
+        self.assertEqual(assigned_points.tolist(), [0, 1, 2])
+        self.assertEqual(assigned_footprints.tolist(), [0, 2, 0])
+        self.assertEqual(duplicate_matches, 3)
+        self.assertEqual(overlapping_points, 2)
+
     def test_ground_grid_reads_class_two_points_from_las_tile(self):
         import laspy
         import numpy as np
