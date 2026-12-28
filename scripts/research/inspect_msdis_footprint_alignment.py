@@ -326,7 +326,7 @@ def _selected_osm_tags(tags: dict) -> dict:
     allowed = (
         "name", "building", "building:part", "height", "min_height",
         "roof:height", "roof:shape", "building:levels", "building:material",
-        "amenity", "man_made", "bridge", "location", "layer", "start_date",
+        "type", "amenity", "man_made", "bridge", "location", "layer", "start_date", "site",
     )
     return {key: tags[key] for key in allowed if key in tags}
 
