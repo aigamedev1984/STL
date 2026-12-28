@@ -4,7 +4,10 @@ from __future__ import annotations
 import argparse, gzip, hashlib, json, re
 from datetime import datetime, timezone
 from pathlib import Path
-from scripts.world.semantic_identity import validate_identity_registry
+try:
+    from scripts.world.semantic_identity import validate_identity_registry
+except ModuleNotFoundError:
+    from semantic_identity import validate_identity_registry
 
 LIMIT = 75 * 1024 * 1024
 PATTERNS = [re.compile(r"^(buildings-preview|roads-preview|terrain-preview|world-identities)\.[0-9a-f]{16}\.(json|bin\.gz)$")]

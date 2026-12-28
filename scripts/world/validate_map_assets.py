@@ -3,7 +3,10 @@
 from __future__ import annotations
 import argparse,gzip,hashlib,json,math,struct
 from pathlib import Path
-from scripts.world.semantic_identity import validate_identity_registry
+try:
+    from scripts.world.semantic_identity import validate_identity_registry
+except ModuleNotFoundError:
+    from semantic_identity import validate_identity_registry
 class ValidationError(ValueError): pass
 def sha(data): return hashlib.sha256(data).hexdigest()
 def validate(root):
