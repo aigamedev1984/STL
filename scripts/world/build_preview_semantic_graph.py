@@ -3,7 +3,10 @@
 from __future__ import annotations
 import argparse,json,math
 from pathlib import Path
-from scripts.world.semantic_graph import build_semantic_graph
+try:
+    from scripts.world.semantic_graph import build_semantic_graph
+except ModuleNotFoundError:
+    from semantic_graph import build_semantic_graph
 
 def relationships_from_roads(roads:dict,registry:dict)->list[dict]:
     bindings={item["feature_id"]:item["identity_id"] for item in registry.get("feature_bindings",[])}
@@ -25,12 +28,9 @@ def relationships_from_roads(roads:dict,registry:dict)->list[dict]:
             seen.add(connector_id); previous=float(at)
             target_identity=bindings.get("connector:"+connector_id)
             if not target_identity: raise ValueError("connector has no persistent identity binding")
-            relationships.append({
-                "relationship":"road_connects_to",
-                "from_identity_id":source_identity,
-                "to_identity_id":target_identity,
-                "evidence":[{"provider":"Overture Maps Foundation","dataset":"transportation/segment","source_id":road_id,"method":"segment.connectors references connector_id at linear position "+str(at)}],
-            })
+            relationships.append({"relationship":"road_connects_to","from_identity_id":source_identity,"to_identity_id":target_identity,
+                "evidence":[{"provider":"Overture Maps Foundation","dataset":"transportation/segment","source_id":road_id,
+                "method":"segment.connectors references connector_id at linear position "+str(at)}]})
     return relationships
 
 def main()->int:

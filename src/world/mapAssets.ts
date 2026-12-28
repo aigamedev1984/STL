@@ -36,7 +36,7 @@ export async function loadLocalMapAssets():Promise<LocalMapAssets> {
   if(identityRaw.byteLength!==identityAsset.uncompressed_bytes||await sha256(identityRaw)!==identityAsset.uncompressed_sha256) throw new Error("Persistent identity registry decompression integrity check failed.");
  }
  const identityRegistry=identityRaw?parseJson<WorldIdentityRegistry>(identityRaw,"persistent identity registry"):undefined;
- if(identityRegistry&&(identityRegistry.type!=="STLWorldIdentityRegistry"||identityRegistry.schema_version!=="1.1.0"||identityRegistry.release_id!==String((manifest.source_snapshots.buildings as {release?:string}).release||""))) throw new Error("Unsupported or mismatched local identity registry.");
+ if(identityRegistry&&(identityRegistry.type!=="STLWorldIdentityRegistry"||!["1.1.0","1.2.0"].includes(identityRegistry.schema_version)||identityRegistry.release_id!==String((manifest.source_snapshots.buildings as {release?:string}).release||""))) throw new Error("Unsupported or mismatched local identity registry.");
  const buildings=parseJson<PreviewBuildingLayer>(bb,"building layer");
  const roads=parseJson<PreviewRoadLayer>(rb,"road layer");
  const header=parseJson<PreviewTerrainHeader & {data_file?:string;data_gzip_sha256?:string}>(hb,"terrain header");
@@ -46,7 +46,7 @@ export async function loadLocalMapAssets():Promise<LocalMapAssets> {
  const raw=await new Response(stream).arrayBuffer();
  if(raw.byteLength!==header.data_bytes||await sha256(new Uint8Array(raw))!==header.data_sha256) throw new Error("Terrain decompressed checksum or byte count mismatch.");
  if(raw.byteLength%Float32Array.BYTES_PER_ELEMENT!==0) throw new Error("Terrain data is not aligned to float32 samples.");
- if(identityRegistry){const expectedBindings=new Set([...buildings.features.map(f=>"building:"+f.id),...roads.features.map(f=>"road:"+f.id)]);if(identityRegistry.feature_bindings.length!==expectedBindings.size||identityRegistry.feature_bindings.some(b=>!expectedBindings.delete(b.feature_id))||expectedBindings.size!==0) throw new Error("Local identity bindings do not match the loaded map features.");}
+ if(identityRegistry){const expectedBindings=new Set([...buildings.features.map(f=>"building:"+f.id),...roads.features.map(f=>"road:"+f.id),...(identityRegistry.schema_version==="1.2.0"?roads.features.flatMap(f=>(f.connectors||[]).map(c=>"connector:"+c.connector_id)):[])]);if(identityRegistry.feature_bindings.length!==expectedBindings.size||identityRegistry.feature_bindings.some(b=>!expectedBindings.delete(b.feature_id))||expectedBindings.size!==0) throw new Error("Local identity bindings do not match the loaded map features.");}
  const identityIndex=identityRegistry?createWorldIdentityIndex(identityRegistry):undefined;
  return {manifest,buildings,roads,terrainHeader:header,terrainElevations:new Float32Array(raw),...(identityRegistry?{identityRegistry}:{}),...(identityIndex?{identityIndex}:{})};
 }

@@ -1,7 +1,7 @@
 import type { WorldIdentityRegistry } from "./mapAssets";
 
 export type PersistentIdentityId = string & { readonly __persistentIdentityId: unique symbol };
-export type WorldEntityType = "building" | "road" | "block" | "entrance" | "intersection" | "water" | "vegetation" | "landmark" | "terrain";
+export type WorldEntityType = "building" | "road" | "block" | "entrance" | "intersection" | "connector" | "water" | "vegetation" | "landmark" | "terrain";
 export type WorldIdentityStatus = "active" | "retired" | "merged" | "split";
 
 export interface WorldIdentityEntry {
