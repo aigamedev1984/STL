@@ -91,3 +91,6 @@ Notable project changes are recorded here. Entries distinguish repository setup 
 
 
 - Added a targeted NGS control point-cloud inspector that uses NCAT-transformed coordinates, verifies LAZ checksums/headers/CRS, and reports nearby return/z summaries plus the JC0188 NAVD 88 benchmark comparison. The current four-tile inventory covers JC0188 and JC1598; JC1590 is outside the current tile bounds and is explicitly reported as uncovered.
+
+
+- Committed the successful NGS NCAT transformation summary required by the targeted LiDAR control inspector. The first opt-in point-cloud run stopped before tile download because this input file was missing; the workflow now validates the JSON before running and will be rerun after merge.

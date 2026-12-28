@@ -121,6 +121,9 @@ jobs:
       - name: Validate committed NGS datasheet summary JSON
         run: python3 -m json.tool research/results/ngs-control-datasheet-summary.json > /dev/null
 
+      - name: Validate committed NGS NCAT transformation summary JSON
+        run: python3 -m json.tool research/results/ngs-control-ncat-summary.json > /dev/null
+
       - name: Query lidar work-unit coverage and metadata
         run: |
           python3 scripts/research/query_usgs_lidar.py \
