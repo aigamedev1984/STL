@@ -146,7 +146,7 @@ def build_floor_height_report(document: dict[str, Any], *,
     subtype_pass = {key: passes_quality(value) for key, value in subtype_validation.items()}
     candidates, unmodelled, rejected_by_quality = [], 0, 0
     for item in floor_only:
-        model = subtype_models.get(item["subtype"])
+        model = subtype_models.get(item["subtype"]) if overall is not None else None
         validation = subtype_validation.get(item["subtype"])
         level = "subtype"
         if model is None:
@@ -175,16 +175,28 @@ def build_floor_height_report(document: dict[str, Any], *,
             "filters": {"heightMeters": [2,150], "numFloors": [1,50], "metersPerFloor": [2,8]},
             "model": "Median metres-per-floor ratio; subtype model requires at least the minimum subtype sample count; otherwise use the local overall model.",
             "validation": "Leave-one-out internal consistency only. OSM/Overture source lineage is not independent validation.",
-            "disposition": "All estimates are low-confidence, unreviewed research candidates. None is accepted or production-eligible.",
+            "disposition": "Only candidates whose local leave-one-out model passes the conservative screening gate are emitted; all emitted candidates remain low-confidence, unreviewed, and not production-eligible. Failed models emit no candidates.",
         },
         "selection": selection,
         "coverage": {"selectedOsmOnlyFeatureCount": selected_osm, "selectedWithExplicitHeightCount": with_height,
             "selectedWithFloorCount": with_floors, "pairedCalibrationCount": len(calibration),
             "floorOnlyCandidatePoolCount": len(floor_only), "floorOnlyWithModelCount": len(candidates),
-            "floorOnlyWithoutModelCount": unmodelled},
+            "floorOnlyWithoutModelCount": unmodelled,
+            "floorOnlyRejectedByQualityGateCount": rejected_by_quality},
         "calibration": {"minimumOverallPairs": minimum_overall_pairs, "minimumSubtypePairs": minimum_subtype_pairs,
-            "overallModel": overall, "overallLeaveOneOut": _leave_one_out(calibration),
-            "subtypeModels": subtype_models, "excludedReasonCounts": dict(sorted(exclusions.items())),
+            "overallModel": overall, "overallLeaveOneOut": overall_validation,
+            "subtypeModels": subtype_models, "subtypeLeaveOneOut": subtype_validation,
+            "qualityGate": {
+                "thresholds": {"maxMeanAbsoluteErrorMeters": MAX_LOO_MAE_METERS,
+                    "maxP90AbsoluteErrorMeters": MAX_LOO_P90_METERS,
+                    "minimumWithin5MetersPercent": MIN_WITHIN_5_METERS_PERCENT},
+                "overallModelPass": overall_pass,
+                "subtypeModelPass": subtype_pass,
+                "candidateGenerationEnabled": overall_pass or any(subtype_pass.values()),
+                "floorOnlyRejectedByQualityGateCount": rejected_by_quality,
+                "note": "A passing internal consistency screen still does not constitute independent validation or production acceptance."
+            },
+            "excludedReasonCounts": dict(sorted(exclusions.items())),
             "candidateEstimates": candidates},
     }
 
