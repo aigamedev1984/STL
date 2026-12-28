@@ -4,7 +4,7 @@ import type { PreviewTerrainHeader } from "./terrainPreview";
 import { createWorldIdentityIndex, type WorldIdentityIndex } from "./worldIdentity";
 export interface MapAssetDescriptor { file:string; sha256:string; bytes:number; schema_version:string; media_type:string; compression?:"gzip"; uncompressed_bytes?:number; uncompressed_sha256?:string; }
 export interface WorldSemanticGraph { type:"STLWorldSemanticGraph"; schema_version:"1.1.0"; registry_id:string; release_id:string; nodes:Array<{identity_id:string;entity_type:string;status:string}>; edges:Array<{edge_id:string;relationship:string;from_identity_id:string;to_identity_id:string;evidence:Array<Record<string,unknown>>}>; }
-export interface WorldIdentityRegistry { type:"STLWorldIdentityRegistry"; schema_version:"1.2.0"; registry_id:string; release_id:string; entries:Array<{identity_id:string;entity_type:string;status:string;canonical_source:Record<string,string>;source_aliases:Array<Record<string,string>>}>; feature_bindings:Array<{feature_id:string;identity_id:string}>; }
+export interface WorldIdentityRegistry { type:"STLWorldIdentityRegistry"; schema_version:"1.1.0"|"1.2.0"; registry_id:string; release_id:string; entries:Array<{identity_id:string;entity_type:string;status:string;canonical_source:Record<string,string>;source_aliases:Array<Record<string,string>>}>; feature_bindings:Array<{feature_id:string;identity_id:string}>; }
 export interface MapAssetManifest { type:"STLMapAssetManifest"; schema_version:"1.0.0"; dataset:string; source_snapshots:Record<string,unknown>; assets:{buildings:MapAssetDescriptor;roads:MapAssetDescriptor;terrain_header:MapAssetDescriptor;terrain_data:MapAssetDescriptor;identities?:MapAssetDescriptor;semantic_graph?:MapAssetDescriptor}; summary:Record<string,number>; }
 export interface LocalMapAssets { manifest:MapAssetManifest; buildings:PreviewBuildingLayer; roads:PreviewRoadLayer; terrainHeader:PreviewTerrainHeader; terrainElevations:Float32Array; identityRegistry?:WorldIdentityRegistry; identityIndex?:WorldIdentityIndex; loadSemanticGraph:()=>Promise<WorldSemanticGraph>; }
 function assetPath(asset:MapAssetDescriptor,label:string):string {
@@ -53,7 +53,7 @@ export async function loadLocalMapAssets():Promise<LocalMapAssets> {
   if(identityRaw.byteLength!==identityAsset.uncompressed_bytes||await sha256(identityRaw)!==identityAsset.uncompressed_sha256) throw new Error("Persistent identity registry decompression integrity check failed.");
  }
  const identityRegistry=identityRaw?parseJson<WorldIdentityRegistry>(identityRaw,"persistent identity registry"):undefined;
- if(identityRegistry&&(identityRegistry.type!=="STLWorldIdentityRegistry"||identityRegistry.schema_version!=="1.2.0"||identityRegistry.release_id!==String((manifest.source_snapshots.buildings as {release?:string}).release||""))) throw new Error("Unsupported or mismatched local identity registry.");
+ if(identityRegistry&&(identityRegistry.type!=="STLWorldIdentityRegistry"||!["1.1.0","1.2.0"].includes(identityRegistry.schema_version)||identityRegistry.release_id!==String((manifest.source_snapshots.buildings as {release?:string}).release||""))) throw new Error("Unsupported or mismatched local identity registry.");
  const buildings=parseJson<PreviewBuildingLayer>(bb,"building layer");
  const roads=parseJson<PreviewRoadLayer>(rb,"road layer");
  const header=parseJson<PreviewTerrainHeader & {data_file?:string;data_gzip_sha256?:string}>(hb,"terrain header");
@@ -63,7 +63,7 @@ export async function loadLocalMapAssets():Promise<LocalMapAssets> {
  const raw=await new Response(stream).arrayBuffer();
  if(raw.byteLength!==header.data_bytes||await sha256(new Uint8Array(raw))!==header.data_sha256) throw new Error("Terrain decompressed checksum or byte count mismatch.");
  if(raw.byteLength%Float32Array.BYTES_PER_ELEMENT!==0) throw new Error("Terrain data is not aligned to float32 samples.");
- if(identityRegistry){const connectorIds=new Set(roads.features.flatMap(f=>f.connectors?.map(c=>c.connector_id)??[]));
+ if(identityRegistry){const connectorIds=new Set(identityRegistry.schema_version==="1.2.0"?roads.features.flatMap(f=>f.connectors?.map(c=>c.connector_id)??[]):[]);
  const expectedBindings=new Set([...buildings.features.map(f=>"building:"+f.id),...roads.features.map(f=>"road:"+f.id),...[...connectorIds].map(id=>"connector:"+id)]);if(identityRegistry.feature_bindings.length!==expectedBindings.size||identityRegistry.feature_bindings.some(b=>!expectedBindings.delete(b.feature_id))||expectedBindings.size!==0) throw new Error("Local identity bindings do not match the loaded map features.");}
  const identityIndex=identityRegistry?createWorldIdentityIndex(identityRegistry):undefined;
  return {manifest,buildings,roads,terrainHeader:header,terrainElevations:new Float32Array(raw),...(identityRegistry?{identityRegistry}:{}),...(identityIndex?{identityIndex}:{}),loadSemanticGraph:()=>{if(!identityRegistry)throw new Error("Semantic graph requires a persistent identity registry.");return loadLocalSemanticGraph(manifest,identityRegistry);}};

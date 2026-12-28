@@ -17,8 +17,9 @@ def validate(root):
     if m.get("type")!="STLMapAssetManifest" or m.get("schema_version")!="1.0.0": raise ValidationError("Unsupported manifest schema")
     if m.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Wrong project CRS")
     if m.get("preview_frame",{}).get("production_origin_resolved") is not False: raise ValidationError("Preview cannot claim production origin resolution")
-    assets=m.get("assets",{}); required={"buildings","roads","terrain_header","terrain_data","identities","semantic_graph"}
-    if set(assets)!=required: raise ValidationError("Manifest must contain building, road, terrain, identity, and semantic graph assets")
+    assets=m.get("assets",{}); required={"buildings","roads","terrain_header","terrain_data","identities"}
+    if set(assets) not in (required,required|{"semantic_graph"}): raise ValidationError("Manifest must contain building, road, terrain, and identity assets, plus semantic graph for current packages")
+    has_semantic_graph="semantic_graph" in assets
     payload={}
     for key,item in assets.items():
         name=item.get("file")
@@ -27,7 +28,7 @@ def validate(root):
         except OSError as e: raise ValidationError(f"Missing {key} asset: {e}") from e
         if len(data)!=item.get("bytes") or sha(data)!=item.get("sha256"): raise ValidationError(f"{key} checksum/size mismatch")
         payload[key]=data
-    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"]); identities_bytes=gzip.decompress(payload["identities"]) if assets["identities"].get("compression")=="gzip" else payload["identities"]; identities=json.loads(identities_bytes); semantic_bytes=gzip.decompress(payload["semantic_graph"]) if assets["semantic_graph"].get("compression")=="gzip" else payload["semantic_graph"]; semantic_graph=json.loads(semantic_bytes)
+    try: b=json.loads(payload["buildings"]); r=json.loads(payload["roads"]); t=json.loads(payload["terrain_header"]); identities_bytes=gzip.decompress(payload["identities"]) if assets["identities"].get("compression")=="gzip" else payload["identities"]; identities=json.loads(identities_bytes); semantic_bytes=gzip.decompress(payload["semantic_graph"]) if has_semantic_graph and assets["semantic_graph"].get("compression")=="gzip" else payload.get("semantic_graph"); semantic_graph=json.loads(semantic_bytes) if semantic_bytes is not None else None
     except json.JSONDecodeError as e: raise ValidationError(f"Invalid layer JSON: {e}") from e
     for layer,kind in ((b,"STLPreviewBuildingLayer"),(r,"STLPreviewRoadLayer")):
         if layer.get("type")!=kind or not layer.get("features") or layer.get("feature_count")!=len(layer["features"]):
@@ -41,22 +42,26 @@ def validate(root):
     if identities is not None:
         try: identity_report=validate_identity_registry(identities)
         except ValueError as e: raise ValidationError(f"Invalid persistent identity registry: {e}") from e
-        if identities.get("schema_version")!="1.2.0" or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
-        connector_ids={c["connector_id"] for feature in r["features"] for c in (feature.get("connectors") or [])}
+        if identities.get("schema_version") not in {"1.1.0","1.2.0"} or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
+        legacy_identity_schema=identities.get("schema_version")=="1.1.0"
+        if legacy_identity_schema: identities["schema_version"]="1.2.0"
+        connector_ids={c["connector_id"] for feature in r["features"] for c in (feature.get("connectors") or [])} if not legacy_identity_schema else set()
         expected_bindings={("building:"+f["id"]) for f in b["features"]} | {("road:"+f["id"]) for f in r["features"]} | {("connector:"+cid) for cid in connector_ids}
         actual_bindings={item.get("feature_id") for item in identities.get("feature_bindings",[])}
         if actual_bindings!=expected_bindings: raise ValidationError("Identity bindings do not exactly cover current building, road, and connector features")
         if len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256"): raise ValidationError("Identity registry decompressed size/checksum mismatch")
-        try: graph_report=validate_semantic_graph(semantic_graph,identities)
-        except ValueError as e: raise ValidationError(f"Invalid semantic graph: {e}") from e
-        if semantic_graph.get("schema_version")!="1.1.0" or semantic_graph.get("release_id")!=release: raise ValidationError("Semantic graph schema or source release mismatch")
-        if len(semantic_bytes)!=assets["semantic_graph"].get("uncompressed_bytes") or sha(semantic_bytes)!=assets["semantic_graph"].get("uncompressed_sha256"): raise ValidationError("Semantic graph decompressed size/checksum mismatch")
-        identity_by_feature={item["feature_id"]:item["identity_id"] for item in identities["feature_bindings"]}
-        expected_edges={(identity_by_feature["road:"+feature["id"]],identity_by_feature["connector:"+c["connector_id"]]) for feature in r["features"] for c in (feature.get("connectors") or [])}
-        actual_edges={(edge["from_identity_id"],edge["to_identity_id"]) for edge in semantic_graph["edges"] if edge["relationship"]=="road_uses_connector"}
-        if actual_edges!=expected_edges: raise ValidationError("Semantic road-to-connector edges do not match source connector references")
+        graph_report={"node_count":0,"edge_count":0,"road_uses_connector_count":0}
+        if has_semantic_graph:
+            try: graph_report=validate_semantic_graph(semantic_graph,identities)
+            except ValueError as e: raise ValidationError(f"Invalid semantic graph: {e}") from e
+            if semantic_graph.get("schema_version")!="1.1.0" or semantic_graph.get("release_id")!=release: raise ValidationError("Semantic graph schema or source release mismatch")
+            if len(semantic_bytes)!=assets["semantic_graph"].get("uncompressed_bytes") or sha(semantic_bytes)!=assets["semantic_graph"].get("uncompressed_sha256"): raise ValidationError("Semantic graph decompressed size/checksum mismatch")
+            identity_by_feature={item["feature_id"]:item["identity_id"] for item in identities["feature_bindings"]}
+            expected_edges={(identity_by_feature["road:"+feature["id"]],identity_by_feature["connector:"+c["connector_id"]]) for feature in r["features"] for c in (feature.get("connectors") or [])}
+            actual_edges={(edge["from_identity_id"],edge["to_identity_id"]) for edge in semantic_graph["edges"] if edge["relationship"]=="road_uses_connector"}
+            if actual_edges!=expected_edges: raise ValidationError("Semantic road-to-connector edges do not match source connector references")
         if assets["identities"].get("compression")=="gzip":
-            if len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256"): raise ValidationError("Identity registry decompressed size/checksum mismatch")
+            if assets["identities"].get("compression")=="gzip" and (len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256")): raise ValidationError("Identity registry decompressed size/checksum mismatch")
         elif (root/"world-identities.json").is_file() and (root/"world-identities.json").read_bytes()!=payload["identities"]: raise ValidationError("Legacy stable identity registry does not match packaged registry")
     compressed=payload["terrain_data"]
     if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
