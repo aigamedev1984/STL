@@ -57,7 +57,7 @@ Store method, source, confidence, units, and whether the value is measured or es
 - **Preview output:** generated during GitHub Pages CI, transformed to EPSG:6344 local metres, and published with Overture Maps Foundation / OpenStreetMap attribution. The raw report and source GeoJSON remain temporary CI intermediates.
 - **Heights:** 138 explicit 1–150 m source tags are extruded as unvalidated display values; 297 unknown-height buildings remain footprint-only; 2 anomalous values are quarantined.
 - **Temporary frame:** Library of Congress HAER MO-40 site-level locator. This is not the approved Gateway Arch leg-midpoint origin and does not establish as-built model alignment.
-- **Limitations:** mixed OSM/Microsoft ML provenance; no independent horizontal validation; no LiDAR-derived accepted heights; no roads, terrain, or production streaming in this preview.
+- **Limitations:** mixed OSM/Microsoft ML provenance; no independent horizontal validation; no LiDAR-derived accepted heights; no production tile streaming or validated building heights in this preview.
 
 
 ## Active downtown road preview
@@ -67,3 +67,12 @@ Store method, source, confidence, units, and whether the value is measured or es
 - **Properties retained:** stable segment ID, name, class, subclass, width rules, road flags, source records, and connector references.
 - **Display:** class-based ribbon widths are cartographic styling only, not measured pavement widths. Road centerlines are not road-edge or curb geometry.
 - **Limitations:** connector references are not yet assembled into a validated routable graph; mixed source provenance remains; provisional HAER site-level frame is not the production Arch midpoint.
+
+
+## Active downtown terrain preview
+- **Source:** USGS 3DEP MO_Saint_Louis_Lidar_2017_B17 bare-earth DEM, hosted by MSDIS ImageServer.
+- **Source specification:** 1 m cell size, 32-bit elevation, horizontal EPSG:6344, vertical EPSG:5703 / NAVD88 GEOID12B. Source project reports 0.71 m nominal pulse spacing and QL2 collection.
+- **Preview sampling:** ImageServer export is requested in EPSG:6344 as a 512×544 Float32 TIFF over the provisional downtown AOI. This is roughly 4 m grid spacing; it is a visual preview reduction, not a replacement for the source DEM.
+- **Vertical frame:** source DEM is normalized by bilinear sampling at the provisional HAER site locator. This only aligns the prototype's vertical zero; it does not resolve the production Gateway Arch ground-level midpoint.
+- **Runtime:** the compressed Float32 grid is SHA-256 verified in the browser, decoded, triangulated into one terrain mesh, and used to drape road ribbons and building bases.
+- **Limitations:** 2017 epoch; rectangular provisional AOI; no local vertical accuracy guarantee; project-wide QC figures are not per-pixel guarantees; no production tile streaming.
