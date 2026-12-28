@@ -176,3 +176,11 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Add optional on-disk output verification with path traversal protection.
 - [x] Enforce a production bake gate requiring the independently resolved Gateway Arch origin and rejecting ballpark transformations.
 - **Limit:** no geometry baker, payload format, tile size, production origin, or runtime streaming system is implemented.
+
+
+## Deterministic owner-tile geometry baker (2026-12-28)
+- [x] Add a Shapely/GEOS-based deterministic owner-tile baker for validated local-coordinate world datasets.
+- [x] Use polygon point-on-surface, line length midpoint, and point representative ownership anchors; restore project EPSG:6344 coordinates through the resolved origin.
+- [x] Emit canonical sorted JSON payloads, ownership manifest, SHA-256 payload checksums, and bake report.
+- [x] Verify manifest and payload bytes using the existing tile validator.
+- **Limit:** full feature geometries remain in owner tiles; no clipping, seam fragments, LOD, 3D Tiles, or runtime streaming. This is a research baseline only.
