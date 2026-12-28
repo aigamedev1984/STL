@@ -3,6 +3,8 @@
 Notable project changes are recorded here. Entries distinguish repository setup from playable features.
 
 ## 2026-12-28
+- Fixed the standalone OSM parent-relation CLI to add the repository root to sys.path before importing the research module; added a regression test for script-style execution. The previous run exported the three Missouri NGS images successfully but failed before artifact upload when the relation CLI could not import the scripts package.
+- Ensure the shared imagery environment is installed for NGS-only refreshes; the projection-only environment remains limited to MSDIS coordinate-operation checks.
 - Fixed the NGS control imagery workflow so [refresh-ngs-control-imagery] installs the isolated projection environment required for four 256 m NCAT-transformed image exports; the first attempt skipped the environment and produced no samples.
 - Replaced the retired Kumi Overpass endpoint with the current Private.coffee global endpoint and added endpoint configuration tests.
 - Added provenance-stamped union-coverage, 5 km NGS control, Gateway Arch mathematical-reference, and MSDIS overlay QA summaries. Added opt-in exports of 256 m orthophoto samples around four high-accuracy NGS control candidates.
