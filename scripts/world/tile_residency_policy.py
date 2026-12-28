@@ -65,7 +65,7 @@ def plan_tile_residency(
         distance = math.hypot(dx, dy)
         if distance <= radius or tile_id in pinned:
             candidates.append((tile_id, distance, float(weights.get(tile_id, 0.0))))
-    candidates.sort(key=lambda item: (item[0] not in pinned, -item[2], item[1], item[0]))
+    candidates.sort(key=lambda item: (item[0] not in pinned, item[1], -item[2], item[0]))
     selected = [item[0] for item in candidates[:max_resident_tiles]]
     selected_set = set(selected)
     # Pinned tiles were sorted first and are guaranteed to fit.
