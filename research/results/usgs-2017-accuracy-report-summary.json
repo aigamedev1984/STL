@@ -97,10 +97,93 @@
     "noPointCloudDownloaded": true
   },
   "provenance": {
-    "workflowRunId": 52199189615,
-    "workflowCommit": "7fd65152fa82cd3f0a86bea5f1a7c7368b8bb5e2",
-    "artifactId": 18011921646,
-    "artifactSha256": "ca493d57b8b96f968bbb2f88833b28a81be6437aec908ff3991979cb4ad2f7bb",
-    "note": "Summary derived from USGS accuracy and acquisition-processing PDFs, plus small QC/checkpoint metadata files. Raw LAZ/LAS point records were not downloaded."
+    "workflowRunId": 52199795725,
+    "workflowCommit": "46aeeb7ad7999280648fe04e2c2cd44930d6bd8c",
+    "artifactId": 18012440597,
+    "artifactSha256": "fa0d1b4334babcdd1531f06b2f6663dc06a802d8d87b60dd8a4a164f172bae93",
+    "note": "Summary derived from USGS accuracy and acquisition-processing PDFs, plus small QC/checkpoint metadata files. The main-branch structured parser reproduced all reported accuracy metrics and all five stated compliance checks. Raw LAZ/LAS point records were not downloaded."
+  },
+  "structuredParser": {
+    "accuracyMetrics": {
+      "swathControl": {
+        "count": 20,
+        "rmsezMeters": 0.02,
+        "confidence95Meters": 0.035
+      },
+      "unclassifiedSwathNVA": {
+        "count": 35,
+        "rmsezMeters": 0.033,
+        "confidence95Meters": 0.064
+      },
+      "derivedDEM": {
+        "overall": {
+          "count": 60,
+          "rmsezMeters": 0.04,
+          "confidence95Meters": 0.078,
+          "percentile95Meters": 0.079
+        },
+        "nva": {
+          "count": 35,
+          "rmsezMeters": 0.037,
+          "confidence95Meters": 0.072,
+          "percentile95Meters": 0.079
+        },
+        "vva": {
+          "count": 25,
+          "rmsezMeters": 0.044,
+          "confidence95Meters": 0.086,
+          "percentile95Meters": 0.08
+        }
+      },
+      "specifications": {
+        "nvaRmsezMaximumMeters": 0.1,
+        "nvaConfidence95MaximumMeters": 0.196,
+        "vvaPercentile95MaximumMeters": 0.294
+      },
+      "compliance": {
+        "unclassifiedSwathNVA_RMSEz": true,
+        "unclassifiedSwathNVA_Confidence95": true,
+        "derivedDEM_NVA_RMSEz": true,
+        "derivedDEM_NVA_Confidence95": true,
+        "derivedDEM_VVA_Percentile95": true
+      },
+      "controlCountNarrativeDiscrepancy": {
+        "narrativeCount": 35,
+        "accuracyTableCount": 20,
+        "calibrationCheckpointDbfCount": 20,
+        "note": "The report narrative mentions 35 NVA control points, while its control-accuracy table and calibration shapefile contain 20. Treat the table/shapefile count as the analysed calibration sample and retain the discrepancy for source review."
+      }
+    },
+    "checkpointCrossChecks": {
+      "nva": {
+        "dbfActiveRecordCount": 35,
+        "shapefileRecordCount": 35,
+        "countsMatch": true
+      },
+      "vva": {
+        "dbfActiveRecordCount": 25,
+        "shapefileRecordCount": 25,
+        "countsMatch": true
+      },
+      "calibration": {
+        "dbfActiveRecordCount": 20,
+        "shapefileRecordCount": 20,
+        "countsMatch": true
+      },
+      "qcWorkbookRows": 61,
+      "extraQcWorkbookRecord": "Z311"
+    },
+    "pdfExtraction": {
+      "accuracyReportPages": 12,
+      "processingReportPages": 6,
+      "accuracyReportTextCharacters": 9160
+    },
+    "verification": {
+      "workflowRunId": 52199795725,
+      "workflowCommit": "46aeeb7ad7999280648fe04e2c2cd44930d6bd8c",
+      "artifactId": 18012440597,
+      "artifactSha256": "fa0d1b4334babcdd1531f06b2f6663dc06a802d8d87b60dd8a4a164f172bae93",
+      "structuredParserVerifiedOnMain": true
+    }
   }
 }
