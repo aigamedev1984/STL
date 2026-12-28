@@ -40,6 +40,8 @@ on:
       - "requirements-research-overture.txt"
       - "tests/research/test_usgs_lidar_resources.py"
       - "tests/research/test_overture_buildings.py"
+      - "scripts/research/compare_osm_overture_buildings.py"
+      - "tests/research/test_osm_overture_comparison.py"
       - "scripts/research/inspect_laz_header.py"
       - "scripts/research/inspect_usgs_accuracy.py"
       - "tests/research/test_laz_header.py"
