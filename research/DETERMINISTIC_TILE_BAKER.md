@@ -62,3 +62,7 @@ Tile payload v1.1 fragments now carry a geometry map for the declared whole-feat
 ## Deterministic tile spatial index
 
 A runtime-neutral spatial-index primitive now derives a deterministic tile coordinate lookup and eight-way neighbor graph from the baked manifest. It also provides half-open point ownership and AABB intersection queries. It is not yet emitted as a separate bake artifact or connected to a browser streaming manager; it establishes and tests the lookup contract independently.
+
+## Bake-emitted spatial index and payload measurements
+
+The bake now emits `tile-spatial-index.json` alongside tile payloads and the canonical tile manifest. Its SHA-256 and byte count are included in the reproducibility bake manifest. The bake report records per-tile raw bytes and deterministic gzip level-9 bytes, aggregate totals, and uncompressed canonical JSON geometry byte sums by LOD. LOD sums are diagnostic measurements, not separate downloadable resource sizes; all LODs remain embedded in each tile payload.

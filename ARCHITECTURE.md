@@ -164,3 +164,9 @@ All tiles need explicit bounds, stable IDs, schema/version identifiers, dependen
 - Point lookup follows the grid's minimum-inclusive/maximum-exclusive boundary rule.
 - AABB queries return sorted intersecting baked tile IDs; absent cells remain absent rather than being fabricated.
 - The index primitive is engine-neutral and not yet emitted as a separate bake artifact or integrated with runtime streaming.
+
+## 23. Bake artifact inventory and payload measurements
+- The deterministic bake emits the tile manifest, spatial index, tile payloads, and reproducibility manifest as checksum-verified outputs.
+- The spatial index is a derived artifact whose digest and schema are recorded in the reproducibility manifest.
+- Per-tile raw and deterministic gzip sizes are reported. LOD geometry byte sums are diagnostic canonical-JSON measurements and must not be presented as independently compressed resource sizes.
+- Resource splitting is deferred until browser request overhead, cache reuse, decompression, and GPU upload costs can be benchmarked together.

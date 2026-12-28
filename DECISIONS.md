@@ -196,3 +196,9 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** derive neighbor relationships and AABB/point lookup from canonical integer tile coordinates and half-open grid bounds.
 **Rationale:** streaming should resolve tile adjacency and spatial queries without scanning every payload or inferring missing cells.
 **Status:** standalone tested primitive; bake artifact and runtime integration remain open.
+
+
+### T-023 — Include spatial lookup in reproducible bake outputs
+**Decision:** emit the deterministic tile spatial index as a checksum-verified bake output and report raw/gzip tile sizes plus per-LOD geometry byte totals.
+**Rationale:** streaming metadata must be versioned and reproducible alongside the geometry it indexes; payload optimization needs measured baselines.
+**Status:** implemented in the research baker; runtime fetch/cache profiling remains open.

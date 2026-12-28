@@ -57,7 +57,7 @@ class WorldTileBakerTests(unittest.TestCase):
             self.assertEqual(validate_manifest(manifest,payload_root=Path(first))["feature_count"],3)
             bake=json.loads((Path(first)/"bake-manifest.json").read_text())
             result=validate_bake_manifest(bake,output_root=Path(first))
-            self.assertEqual(result["output_count"],len(manifest["tiles"])+1)
+            self.assertEqual(result["output_count"],len(manifest["tiles"])+2)
             self.assertEqual(a["build_id"],b["build_id"])
 
     def test_all_features_have_one_owner_even_when_geometry_crosses_tile_edge(self):

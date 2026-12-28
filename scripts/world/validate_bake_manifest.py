@@ -133,6 +133,13 @@ def validate_bake_manifest(data: Any, output_root: Path | None = None) -> dict[s
     _digest(tile_manifest.get("sha256"), "tile_manifest.sha256")
     if tile_manifest.get("schema_version") != "1.0.0":
         _fail("tile_manifest.schema_version must equal 1.0.0")
+    spatial_index = inputs.get("spatial_index")
+    if not isinstance(spatial_index, dict):
+        _fail("build_inputs.spatial_index is required")
+    _safe_path(spatial_index.get("path"), "spatial_index.path")
+    _digest(spatial_index.get("sha256"), "spatial_index.sha256")
+    if spatial_index.get("schema_version") != "1.0.0":
+        _fail("spatial_index.schema_version must equal 1.0.0")
     settings = inputs.get("bake_settings")
     if not isinstance(settings, dict) or not settings:
         _fail("build_inputs.bake_settings must be a non-empty object")
