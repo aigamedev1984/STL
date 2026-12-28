@@ -99,7 +99,7 @@ class MsdisFootprintAlignmentTests(unittest.TestCase):
             root = Path(temp_dir)
             image_path = root / "source.jpg"
             output_path = root / "overlay.jpg"
-            Image.new("RGB", (100, 100), (20, 20, 20)).save(image_path, format="JPEG")
+            Image.new("RGB", (512, 512), (20, 20, 20)).save(image_path, format="JPEG")
             sample = {
                 "imagePath": image_path,
                 "world": (1.0, 0.0, 0.0, -1.0, 0.5, 99.5),
