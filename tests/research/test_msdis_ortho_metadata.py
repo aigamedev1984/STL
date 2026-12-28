@@ -1,4 +1,5 @@
 import gzip
+import io
 import tempfile
 import unittest
 import zipfile
@@ -64,6 +65,21 @@ class MsdisOrthoMetadataTests(unittest.TestCase):
         self.assertTrue(any(item["name"].endswith("StLouisCity_UTM.zip") for item in report["cityNamedArchiveMembers"]))
 
 
+
+    def test_inspect_archive_parses_accuracy_workbook_dbf_and_projection(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / "metadata.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("2024_Accuracy_Assessment/accuracy.xlsx", make_minimal_xlsx())
+                archive.writestr("2024_Tile_Index/tiles.dbf", make_minimal_dbf())
+                archive.writestr("2024_Tile_Index/tiles.prj", "NAD83 / UTM zone 15N")
+            report = inspect_archive(archive_path)
+        self.assertEqual(report["workbooks"][0]["sheetCount"], 1)
+        self.assertEqual(report["workbooks"][0]["sheets"][0]["cityMatchingRows"][0]["County"], "St. Louis City")
+        self.assertEqual(report["dbfDatasets"][0]["cityMatchingRecordCount"], 1)
+        self.assertEqual(report["dbfDatasets"][0]["cityMatchingRecords"][0]["NAME"], "St. Louis City")
+        self.assertIn("NAD83 / UTM zone 15N", report["projectionFiles"][0]["text"])
+
     def test_inspect_archive_finds_city_reference_in_text_metadata(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             archive_path = Path(temp_dir) / "metadata.zip"
@@ -84,6 +100,34 @@ class MsdisOrthoMetadataTests(unittest.TestCase):
             report = inspect_archive(archive_path)
         self.assertEqual(report["cityMetadataRecordCount"], 1)
         self.assertEqual(report["cityMetadataRecords"][0]["dateFields"]["caldate"], ["20231015"])
+
+
+
+def make_minimal_xlsx():
+    files = {
+        "xl/workbook.xml": b"""<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Accuracy" sheetId="1" r:id="rId1"/></sheets></workbook>""",
+        "xl/_rels/workbook.xml.rels": b"""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""",
+        "xl/worksheets/sheet1.xml": b"""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+          <row r="1"><c r="A1" t="inlineStr"><is><t>County</t></is></c><c r="B1" t="inlineStr"><is><t>FlightYear</t></is></c></row>
+          <row r="2"><c r="A2" t="inlineStr"><is><t>St. Louis City</t></is></c><c r="B2"><v>2024</v></c></row>
+        </sheetData></worksheet>""",
+    }
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return output.getvalue()
+
+
+def make_minimal_dbf():
+    field_name = b"NAME" + b"\x00" * 7
+    descriptor = field_name + b"C" + b"\x00" * 4 + bytes([20, 0]) + b"\x00" * 14
+    header = bytearray(32)
+    header[0] = 3
+    header[4:8] = (1).to_bytes(4, "little")
+    header[8:10] = (65).to_bytes(2, "little")
+    header[10:12] = (21).to_bytes(2, "little")
+    return bytes(header) + descriptor + b"\x0d" + b" " + b"St. Louis City      " + b"\x1a"
 
 
 if __name__ == "__main__":
