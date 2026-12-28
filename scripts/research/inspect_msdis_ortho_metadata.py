@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import gzip
 import json
-import re
 import tempfile
 import urllib.request
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import BinaryIO
 from xml.etree import ElementTree
 
 DEFAULT_URL = (
@@ -28,6 +27,7 @@ MAX_METADATA_MEMBER_BYTES = 20_000_000
 USER_AGENT = "STL-3D-Explorer-Research/1.0 (open geospatial QA)"
 CITY_TERMS = (
     "stlouis city",
+    "stlouiscity",
     "st. louis city",
     "st louis city",
     "city of st. louis",
@@ -118,6 +118,8 @@ def inspect_archive(archive_path: Path) -> dict:
             if info.file_size > MAX_METADATA_MEMBER_BYTES:
                 continue
             raw = archive.read(info)
+            if member_lower.endswith(".xml.gz"):
+                raw = gzip.decompress(raw)
             if not _is_city_metadata(info.filename, raw):
                 continue
             try:
@@ -183,7 +185,7 @@ def inspect_msdis_metadata(
         "schemaVersion": 1,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "provider": "Missouri Spatial Data Information Service (MSDIS)",
-        "product": "Missouri 2023/2024 six-inch statewide orth imagery metadata archive",
+        "product": "Missouri 2023/2024 six-inch statewide orthophotography metadata archive",
         "download": download,
         "inspection": archive_summary,
         "interpretation": {
