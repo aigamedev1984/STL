@@ -12,7 +12,7 @@
 - Stack direction: TypeScript + Vite + Three.js + WebGL 2; Python geospatial data pipeline; glTF/GLB for suitable 3D assets.
 - World scale: 1 unit = 1 metre.
 - Origin: ground-level midpoint between the Gateway Arch legs.
-- USGS WESM, VPC per-tile WKT, and the original Arch-tile LAS header all confirm EPSG:6344 (NAD83(2011) / UTM zone 15N) and EPSG:5703 (NAVD88 height, GEOID12B). The ImageServer still exposes WKID 26915; treat that as a service-metadata discrepancy, not the source LAS CRS. Remaining checks: other three tile headers and independent control-point accuracy.
+- USGS WESM, VPC per-tile WKT, and all four original LAS headers confirm EPSG:6344 (NAD83(2011) / UTM zone 15N) and EPSG:5703 (NAVD88 height, GEOID12B). The ImageServer still exposes WKID 26915; treat that as a service-metadata discrepancy, not the source LAS CRS. Remaining checks: project accuracy report, independent control-point accuracy, and valid point returns.
 - Art direction: clean stylized realism.
 - Production hosting: GitHub Pages. Pull-request preview hosting: Cloudflare Pages, subject to confirming free-tier limits and deployment behavior.
 - Data priorities: OpenStreetMap primary for suitable vectors; Overture Maps secondary; USGS 3DEP terrain/elevation/lidar; Saint Louis City and County open data as supplements.
@@ -38,8 +38,8 @@
 
 ## Stage 1 — Downtown Feasibility Laboratory
 - [x] Query project-specific WESM record for the 2017 work unit: horizontal EPSG:6344, vertical EPSG:5703, GEOID12B, QL2, 1 m DEM GSD.
-- [x] Verify EPSG:6344 and EPSG:5703/GEOID12B in the original Arch-tile LAS header.
-- [ ] Verify the remaining three tile headers and independent control/check points.
+- [x] Verify EPSG:6344 and EPSG:5703/GEOID12B in all four original LAS tile headers.
+- [ ] Review the 2017 project accuracy report and independent NVA/VVA check-point data.
 - [ ] Confirm individual 2017 LAZ tile coverage and availability over the proposed Arch/downtown AOI using tile-level metadata and file inventory.
 - [x] Perform preliminary source-terms review: USGS 3DEP public-domain terms, Overture Buildings ODbL, and City Assessor redistribution restriction identified.
 - [ ] Obtain written permission or exclude City Assessor data and derivatives from public runtime outputs.
@@ -74,13 +74,12 @@
 
 ## Stage 1 tooling
 - The USGS preflight workflow is automated-verified: 7 unit tests passed, the live WESM query returned 3 intersecting index records including the 2017 St. Louis project work unit, and the JSON artifact uploaded successfully.
-- The metadata-resource inventory identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. The successful inventory is preserved in research/results/usgs-2017-arch-aoi-vpc-inventory.json. Original LAS header verification for the Arch tile passed all checks and is preserved in research/results/usgs-2017-arch-laz-header-inspection.json. The current PR extends header checks to all four tiles using byte ranges only.
+- The metadata-resource inventory identified four AOI-intersecting LAZ tiles (24,282,616 points; 108.54 MiB total); all four direct asset HEAD checks returned HTTP 200. All four original LAS 1.4 headers then passed: point counts, file sizes, projected bounds, compression, and EPSG:6344 + EPSG:5703 WKT agree with VPC. The complete report is preserved in research/results/usgs-2017-aoi-laz-header-inspections.json.
 
 ## Current blockers / risks
 - WESM and per-tile VPC WKT support EPSG:6344 + EPSG:5703/GEOID12B for the 2017 St. Louis QL2 source. Original LAS/DEM headers and independent control points still must confirm it before transforming or baking data.
 - [x] VPC polygon intersection identified four AOI LAZ tiles; all four asset links returned HTTP 200. The Arch reference coordinate is in tile 7448_4278.
-- [x] Verify the original Arch-tile LAS 1.4 header by HTTP Range: LASF signature, LAZ compression, WKT record 2112, EPSG:6344 + EPSG:5703, 2,100,854 point count, and projected bounds all match the VPC snapshot.
-- [ ] Verify the original headers of the other three AOI tiles for consistent CRS, point counts, and bounds.
+- [x] Verify all four original LAS 1.4 headers by HTTP Range: LASF signature, LAZ compression, WKT record 2112, EPSG:6344 + EPSG:5703, file size, point count, and projected bounds all match the VPC snapshot.
 - [ ] Review project accuracy report and independent NVA/VVA checkpoint data.
 - Original LAS/DEM CRS and vertical headers plus project checkpoints must be checked before transformation or baking.
 - The 2012 legacy WESM record reports vertical Unknown/GEOID09, conflicting with the OpenTopography Geoid03 catalog; do not use this fallback until resolved.
