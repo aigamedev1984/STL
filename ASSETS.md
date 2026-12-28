@@ -8,7 +8,7 @@
 | OpenStreetMap | Roads, building footprints, water, land use, and other suitable vectors | Coverage, tag completeness, extraction date, ODbL attribution/share-alike implications |
 | Overture Maps | Secondary building/transport/place geometry and reconciliation | Release version, schema, coverage, license/terms, stable identifiers |
 | USGS 3DEP / MSDIS | Terrain, elevation, lidar point clouds/derived surfaces | 2017 St. Louis QL2 collection discovered: 0.71 m nominal pulse spacing, 1 m bare-earth DEM, classified LAS 1.4; verify downtown point-cloud coverage, CRS metadata conflict, vertical geoid, checkpoint report, and product terms |
-| City of St. Louis open data | Municipal features and supplemental context | Public download page lists current parcels, blocks, and strategic land use; inspect schema and license; do not assume building footprints/heights are included |
+| City of St. Louis open data | Parcels, blocks, land use, zoning, parks, streets, orthophotos | Current parcels/blocks/zoning listed as updated 2026-08-27; streets download is dated 2013; 2012/2015 six-inch orthophotos are large offline QA references. Inspect schema and license; no authoritative building footprints/heights confirmed |
 | St. Louis County open data | Supplemental county coverage and later expansion | County Geospatial Data Center provides an all-data catalog and REST services; inspect each dataset's schema, accuracy, license, and geographic scope |
 
 Municipal tree inventories must not be described as a complete canopy surface. Keep observed tree points/inventories distinct from canopy products and estimated procedural vegetation.
