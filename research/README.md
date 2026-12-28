@@ -385,3 +385,8 @@ The first four-control imagery refresh did not produce images because the workfl
 
 
 For the Hilton West Tower, the named hotel parent polygon alone covers 77.97% of the part's plan; the 99.998% union adds a separate parking parent polygon. The union therefore establishes planimetric coverage, not a correct tower part or height. The hotel parent's 8.2349 m height cannot replace the West Tower's 69 m building_part semantics.
+
+
+### First NGS control imagery export
+
+The first live run produced three Missouri samples (AA8572, AA8573, AA8574) at approximately 0.15 m/pixel. Their NCAT local transformation error estimates were 2.8–3.4 cm. The fourth mark DF7917 is in Illinois and is outside the Missouri ImageServer's 15 cm primary imagery coverage. The initial script aborted the entire batch on that no-coverage result, so the three successful JPEGs were not uploaded. The follow-up records unavailable coverage as JSON without a JPEG and continues the batch; partial corner coverage is also recorded if the center is covered. These images provide visual context only, not centimeter-level validation of NGS coordinates.
