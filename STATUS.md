@@ -283,3 +283,10 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Validate resource identity, integrity, fragment references, and complete source-derived geometry partitions at every LOD.
 - [x] Report raw and deterministic gzip sizes for tile payloads, individual LOD resources, and combined package totals.
 - **Limit:** selective resource fetching and runtime LOD selection are not implemented. Gzip sizes are local estimates, not HTTP measurements. See research/DETERMINISTIC_TILE_BAKER.md.
+
+
+## Screen-space tile LOD selection policy (2026-12-28)
+- [x] Add a renderer-neutral selector based on projected pixel error, viewport height, vertical FOV, and camera-to-tile distance.
+- [x] Select the coarsest declared LOD that satisfies a caller-supplied pixel-error budget.
+- [x] Add hysteresis margins to reduce rapid LOD oscillation during movement.
+- **Limit:** policy only. The runtime must provide conservative distances, per-tile previous LOD state, resource requests, transitions, and GPU lifecycle. LOD tolerances remain provisional until visual calibration. See research/TILE_LOD_SELECTION_POLICY.md.
