@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import gzip
 import json
 import math
 import shutil
@@ -22,6 +23,7 @@ from scripts.world.validate_bake_manifest import build_id_for_inputs, validate_b
 from scripts.world.geometry_clipping import clip_geometry_to_tile
 from scripts.world.geometry_lod import DEFAULT_LOD_LEVELS, generate_geometry_lods
 from scripts.world.validate_tile_fragments import validate_tile_fragments
+from scripts.world.tile_spatial_index import build_tile_spatial_index
 
 PIPELINE_VERSION = "stl-json-owner-baker-0.2.0"
 ANCHOR_VERSION = "1.0.0"
@@ -183,6 +185,7 @@ def bake_world_dataset(
     catalog.sort(key=lambda item: item["id"])
     tile_records = []
     payload_records = []
+    payload_metrics = []
     output_dir.mkdir(parents=True, exist_ok=True)
     for tile_id in sorted(grouped):
         _, x_text, y_text = tile_id.split("/")
@@ -206,6 +209,7 @@ def bake_world_dataset(
         file_path.write_bytes(payload_bytes)
         digest = hashlib.sha256(payload_bytes).hexdigest()
         payload_records.append({"path": relative_path, "sha256": digest, "byte_count": len(payload_bytes)})
+        payload_metrics.append({"tile_id": tile_id, "raw_bytes": len(payload_bytes), "gzip_bytes": len(gzip.compress(payload_bytes, compresslevel=9, mtime=0))})
         tile_records.append({
             "tile_id": tile_id, "tile_x": tx, "tile_y": ty, "bounds_project_m": tile_bounds(tx, ty, tile_size),
             "payload": relative_path, "payload_sha256": digest,
@@ -232,13 +236,18 @@ def bake_world_dataset(
     }
     validate_manifest(manifest, payload_root=output_dir)
     validate_tile_fragments(manifest, payload_root=output_dir, source_dataset=dataset)
+    spatial_index = build_tile_spatial_index(manifest)
+    spatial_index_bytes = canonical_bytes(spatial_index) + b"\n"
+    spatial_index_path = output_dir / "tile-spatial-index.json"
+    spatial_index_path.write_bytes(spatial_index_bytes)
+    spatial_index_digest = hashlib.sha256(spatial_index_bytes).hexdigest()
     manifest_path = output_dir / "tile-manifest.json"
     manifest_path.write_bytes(canonical_bytes(manifest) + b"\n")
     manifest_digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-    outputs = sorted(payload_records + [{
-        "path": "tile-manifest.json", "sha256": manifest_digest,
-        "byte_count": manifest_path.stat().st_size,
-    }], key=lambda item: item["path"])
+    outputs = sorted(payload_records + [
+        {"path": "tile-manifest.json", "sha256": manifest_digest, "byte_count": manifest_path.stat().st_size},
+        {"path": "tile-spatial-index.json", "sha256": spatial_index_digest, "byte_count": len(spatial_index_bytes)},
+    ], key=lambda item: item["path"])
     snapshots = sorted(source_snapshots, key=lambda item: item.get("source_id", ""))
     operations = sorted(coordinate_operations, key=lambda item: item.get("source_crs", ""))
     world_digest = hashlib.sha256(canonical_bytes(dataset)).hexdigest()
@@ -250,6 +259,7 @@ def bake_world_dataset(
         "source_snapshots": snapshots,
         "coordinate_operations": operations,
         "tile_manifest": {"path": "tile-manifest.json", "sha256": manifest_digest, "schema_version": "1.0.0"},
+        "spatial_index": {"path": "tile-spatial-index.json", "sha256": spatial_index_digest, "schema_version": "1.0.0"},
         "bake_settings": {
             "tile_size_m": float(tile_size_m),
             "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
@@ -279,6 +289,14 @@ def bake_world_dataset(
         "feature_count": len(source_ids),
         "tile_count": len(tile_records),
         "outputs": outputs,
+        "payload_metrics": {
+            "compression": "gzip level 9, deterministic mtime=0",
+            "tiles": sorted(payload_metrics, key=lambda item: item["tile_id"]),
+            "total_raw_bytes": sum(item["raw_bytes"] for item in payload_metrics),
+            "total_gzip_bytes": sum(item["gzip_bytes"] for item in payload_metrics),
+            "lod_geometry_bytes": {lod_id: sum(len(canonical_bytes(fragment["lod_geometries"][lod_id])) for fragments in grouped.values() for fragment in fragments if lod_id in fragment.get("lod_geometries", {})) for lod_id in [item["lod_id"] for item in DEFAULT_LOD_LEVELS]},
+            "note": "LOD geometry byte counts are uncompressed canonical JSON sums, not separately encoded network resources.",
+        },
         "geometry_policy": "clipped_per_tile_with_single_canonical_metadata_owner",
         "anchor_method_version": ANCHOR_VERSION,
     }
