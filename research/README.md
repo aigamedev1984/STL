@@ -82,3 +82,6 @@ These checks are triggered and maintained by the project developer; the promoter
 ### Independent NVA DEM sample cross-check
 
 The accuracy inspector also samples the 35 NVA checkpoint locations from the public 1 m bare-earth DEM ImageServer using EPSG:6344 input coordinates. It requests both nearest-neighbor and bilinear interpolation at 1 m pixel size, then reports bias, RMSE, MAE and 95th-percentile absolute residual against surveyed checkpoint Z. The service's native spatial reference is WKID 26915, while the original LAS/checkpoint source is EPSG:6344; the request supplies EPSG:6344 explicitly and the returned sample metadata is checked before accepting the comparison. No datum transformation is assumed without evidence. VVA points are not sampled against the bare-earth DEM.
+
+
+The first independent sample returned all 35 NVA values (no NoData) and identical results for both interpolation requests. The resulting residual statistics were mean bias -0.018872 m, RMSE 0.043492 m, MAE 0.033573 m, 95th-percentile absolute residual 0.084463 m, and maximum absolute residual 0.089469 m. Returned sample coordinates use Esri WKID 102384 (NAD83(2011)/UTM Zone 15N), consistent with EPSG:6344. The official report's NVA RMSE is 0.037 m; the independent sample is close and remains below the 0.10 m limit.
