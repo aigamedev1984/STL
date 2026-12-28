@@ -46,6 +46,8 @@
 - [ ] Benchmark OGC 3D Tiles/glTF against a custom documented tile format and compare tile hierarchy/dimensions.
 - [ ] Establish measured browser load, memory, rendering, and streaming results before committing to production architecture.
 
+- Stage 1 source-validation audit PR #2 merged by assistant using squash merge (commit 92e2f159320986b98a1870fce4227c27a615825a).
+
 ## Stage 1 research findings
 - The 2017 lidar ImageServer description states NAD83(2011)/UTM 15N and NAVD88/GEOID12B, but the REST spatial reference is WKID 26915. USGS documentation identifies original LAS/DEM headers and per-work-unit WESM fields as the correct resolution path.
 - The WIFIRE catalog's project-named GeoJSON resource contains only one tile footprint west of downtown; it is not a complete projectwide tile index and cannot prove downtown absence or availability.
