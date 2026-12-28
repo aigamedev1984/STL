@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T01:02:45Z",
+  "source": {
+    "provider": "U.S. Geological Survey 3DEP",
+    "project": "MO_Saint_Louis_Lidar_2017_B17",
+    "workunit": "MO_StLouis_2017",
+    "coverage": "St. Louis City and St. Louis County, approximately 626 square miles",
+    "accuracyReport": {
+      "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/metadata/MO__Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/Reports/StLouis-MSD%20LiDAR%20Accuracy%20Report.pdf",
+      "sizeBytes": 1972800,
+      "sha256": "6be23804acba2a3c56404f1011aebc02b2649b20e80f905faf3307465e878352",
+      "pages": 12
+    },
+    "acquisitionProcessingReport": {
+      "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/metadata/MO__Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/Reports/StLouis-MSD%20LiDAR%20Acquisition%20Processing%20Report.pdf",
+      "sizeBytes": 612146,
+      "sha256": "2a0aaff139149ccb2f7d6bd4096213072e34a406f56d03bedbb7e556d2342ea3",
+      "pages": 6
+    }
+  },
+  "acquisition": {
+    "dates": "2017-02-17 through 2017-02-27",
+    "conditions": "Leaf-off, snow-free, water levels below to normal",
+    "averagePointSpacingMeters": 0.699,
+    "returnsPerPulse": "4 + intensity",
+    "averageSwathOverlapPercent": 20,
+    "fieldOfViewDegrees": 45,
+    "scanFrequencyHz": 51.5,
+    "processing": "GPS/IMU differential processing, calibration, cross-strip/block adjustment, then point classification and bare-earth DEM production."
+  },
+  "requirements": {
+    "nvaRmsezMaximumMeters": 0.1,
+    "nvaConfidence95MaximumMeters": 0.196,
+    "vvaPercentile95MaximumMeters": 0.294
+  },
+  "measuredResults": {
+    "swathCalibrationControl": {
+      "count": 20,
+      "rmsezMeters": 0.02,
+      "confidence95Meters": 0.035
+    },
+    "unclassifiedSwathNVA": {
+      "count": 35,
+      "rmsezMeters": 0.033,
+      "confidence95Meters": 0.064
+    },
+    "derivedDEM": {
+      "overall": {
+        "count": 60,
+        "rmsezMeters": 0.04,
+        "confidence95Meters": 0.078,
+        "percentile95Meters": 0.079
+      },
+      "nva": {
+        "count": 35,
+        "rmsezMeters": 0.037,
+        "confidence95Meters": 0.072,
+        "percentile95Meters": 0.079
+      },
+      "vva": {
+        "count": 25,
+        "rmsezMeters": 0.044,
+        "confidence95Meters": 0.086,
+        "percentile95Meters": 0.08
+      }
+    }
+  },
+  "compliance": {
+    "unclassifiedSwathNVA_RMSEz": true,
+    "unclassifiedSwathNVA_Confidence95": true,
+    "derivedDEM_NVA_RMSEz": true,
+    "derivedDEM_NVA_Confidence95": true,
+    "derivedDEM_VVA_Percentile95": true
+  },
+  "checkpointInventory": {
+    "nvaDbfShpRecords": 35,
+    "vvaDbfShpRecords": 25,
+    "calibrationDbfShpRecords": 20,
+    "qcWorkbookRows": 61,
+    "extraQcWorkbookRecord": "Z311",
+    "dbfShpRecordCountsMatch": true,
+    "coordinateReference": "NAD83(2011) / UTM Zone 15N, metres (consistent with EPSG:6344)",
+    "discrepancies": [
+      "Accuracy report narrative mentions 35 NVA control points, while the control accuracy table and calibration DBF/SHP contain 20. The analysed table sample and supplied calibration point files both contain 20.",
+      "QC workbook contains 61 rows: the 35 NVA and 25 VVA checkpoint records plus one additional Z311 row not present in the NVA/VVA DBF/SHP sets."
+    ]
+  },
+  "horizontalAccuracy": {
+    "numericStatisticReported": false,
+    "reportMethod": "Qualitative visual comparison of intensity returns against photo-identifiable surveyed features (examples T101, T111 and T113).",
+    "remainingWork": "Perform independent horizontal/geometric checks; do not infer a numeric horizontal accuracy from this report."
+  },
+  "interpretation": {
+    "scope": "Project-wide 2017 results across St. Louis City and County, not a per-tile or per-building guarantee.",
+    "verticalAccuracy": "All stated NVA/VVA vertical accuracy limits are met by the report's derived DEM QC results.",
+    "noPointCloudDownloaded": true
+  },
+  "provenance": {
+    "workflowRunId": 52201350363,
+    "workflowCommit": "496c885a71bf2cab1d94e29af286586f0879ea3a",
+    "artifactId": 18012617224,
+    "artifactSha256": "85c833c12702b37cfbd4f88dcd01b467147aa5552dc80f4510ce77c56e7bbfd1",
+    "note": "Summary derived from the USGS accuracy and acquisition-processing PDFs, checkpoint metadata, and an independent 35-point NVA sample against the 1 m DEM ImageServer. The main-branch workflow validated returned sample CRS WKID 102384 and reproduced identical nearest-neighbor/bilinear results. Raw LAZ/LAS point records were not downloaded."
+  },
+  "structuredParser": {
+    "accuracyMetrics": {
+      "swathControl": {
+        "count": 20,
+        "rmsezMeters": 0.02,
+        "confidence95Meters": 0.035
+      },
+      "unclassifiedSwathNVA": {
+        "count": 35,
+        "rmsezMeters": 0.033,
+        "confidence95Meters": 0.064
+      },
+      "derivedDEM": {
+        "overall": {
+          "count": 60,
+          "rmsezMeters": 0.04,
+          "confidence95Meters": 0.078,
+          "percentile95Meters": 0.079
+        },
+        "nva": {
+          "count": 35,
+          "rmsezMeters": 0.037,
+          "confidence95Meters": 0.072,
+          "percentile95Meters": 0.079
+        },
+        "vva": {
+          "count": 25,
+          "rmsezMeters": 0.044,
+          "confidence95Meters": 0.086,
+          "percentile95Meters": 0.08
+        }
+      },
+      "specifications": {
+        "nvaRmsezMaximumMeters": 0.1,
+        "nvaConfidence95MaximumMeters": 0.196,
+        "vvaPercentile95MaximumMeters": 0.294
+      },
+      "compliance": {
+        "unclassifiedSwathNVA_RMSEz": true,
+        "unclassifiedSwathNVA_Confidence95": true,
+        "derivedDEM_NVA_RMSEz": true,
+        "derivedDEM_NVA_Confidence95": true,
+        "derivedDEM_VVA_Percentile95": true
+      },
+      "controlCountNarrativeDiscrepancy": {
+        "narrativeCount": 35,
+        "accuracyTableCount": 20,
+        "calibrationCheckpointDbfCount": 20,
+        "note": "The report narrative mentions 35 NVA control points, while its control-accuracy table and calibration shapefile contain 20. Treat the table/shapefile count as the analysed calibration sample and retain the discrepancy for source review."
+      }
+    },
+    "checkpointCrossChecks": {
+      "nva": {
+        "dbfActiveRecordCount": 35,
+        "shapefileRecordCount": 35,
+        "countsMatch": true
+      },
+      "vva": {
+        "dbfActiveRecordCount": 25,
+        "shapefileRecordCount": 25,
+        "countsMatch": true
+      },
+      "calibration": {
+        "dbfActiveRecordCount": 20,
+        "shapefileRecordCount": 20,
+        "countsMatch": true
+      },
+      "qcWorkbookRows": 61,
+      "extraQcWorkbookRecord": "Z311"
+    },
+    "pdfExtraction": {
+      "accuracyReportPages": 12,
+      "processingReportPages": 6,
+      "accuracyReportTextCharacters": 9160
+    },
+    "verification": {
+      "workflowRunId": 52199795725,
+      "workflowCommit": "46aeeb7ad7999280648fe04e2c2cd44930d6bd8c",
+      "artifactId": 18012440597,
+      "artifactSha256": "fa0d1b4334babcdd1531f06b2f6663dc06a802d8d87b60dd8a4a164f172bae93",
+      "structuredParserVerifiedOnMain": true
+    }
+  },
+  "independentNvaDemSampleCrossCheck": {
+    "purpose": "Independent comparison of surveyed NVA checkpoint elevations with the public 1 m bare-earth DEM ImageServer.",
+    "inputCheckpointCount": 35,
+    "validSampleCount": 35,
+    "missingSampleCount": 0,
+    "methodsReturnedIdenticalSamples": true,
+    "methods": {
+      "RSP_NearestNeighbor": {
+        "meanBiasMeters": -0.018871686599996856,
+        "rmseMeters": 0.04349185080220553,
+        "meanAbsoluteMeters": 0.03357285848571304,
+        "percentile95AbsoluteMeters": 0.08446313499999292,
+        "maximumAbsoluteMeters": 0.08946935999998118
+      },
+      "RSP_BilinearInterpolation": {
+        "meanBiasMeters": -0.018871686599996856,
+        "rmseMeters": 0.04349185080220553,
+        "meanAbsoluteMeters": 0.03357285848571304,
+        "percentile95AbsoluteMeters": 0.08446313499999292,
+        "maximumAbsoluteMeters": 0.08946935999998118
+      }
+    },
+    "pixelSizeMeters": 1,
+    "residualDefinition": "DEM sample elevation minus surveyed checkpoint Z.",
+    "coordinateReference": {
+      "input": "EPSG:6344",
+      "serviceMetadata": "WKID 26915 (ArcGIS ImageServer REST metadata)",
+      "returnedSampleSpatialReferences": [
+        102384
+      ],
+      "returnedDescription": "Esri WKID 102384: NAD_1983_2011_UTM_Zone_15N, equivalent to EPSG:6344",
+      "matchesSourceCrs": true
+    },
+    "comparisonToOfficialReport": {
+      "officialNvaRmsezMeters": 0.037,
+      "independentSampleRmseMeters": 0.04349185080220553,
+      "absoluteDifferenceMeters": 0.00649185080220553,
+      "withinNvaRmsezMaximum": true
+    },
+    "caveats": [
+      "This is a service-based sample of the 35 NVA points, not a replacement for the official project QC analysis.",
+      "The 35 checkpoints cover the full project area, not only downtown.",
+      "VVA points are not sampled against the bare-earth DEM."
+    ]
+  }
+}

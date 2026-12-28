@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T03:57:34.386375Z",
+  "experiment": "Footprint-constrained USGS 2017 LiDAR roof-height candidates",
+  "workflow": {
+    "runId": 52218621333,
+    "headSha": "26780d11ad45a75377a6dc692f79dc3889f4e843",
+    "artifactId": 18018464700,
+    "artifactSha256": "625fd181312b07689637a8e99a01b38af783e4659565ac0dcead879e4bea091b"
+  },
+  "sources": {
+    "lidarProject": "MO_Saint_Louis_Lidar_2017_B17",
+    "lidarWorkunit": "MO_StLouis_2017",
+    "overtureRelease": "2026-12-16.0",
+    "horizontalCRS": "EPSG:6344",
+    "verticalCRS": "EPSG:5703 / NAVD88 height using GEOID12B",
+    "tileCount": 4,
+    "tilePointCount": 24282616
+  },
+  "footprints": {
+    "parentFeatures": 437,
+    "buildingPartFeatures": 66,
+    "parentsWithParts": 21,
+    "analysisFootprintsUsed": 451,
+    "parentFootprintsUsed": 385,
+    "partFootprintsUsed": 66,
+    "skippedForInsufficientLidarCoverage": 31,
+    "invalidGeometryCountBeforeRepair": 0
+  },
+  "groundModel": {
+    "cellSizeMeters": 2,
+    "gridCellCount": 1005156,
+    "validGroundCellCount": 506451,
+    "validGroundCellPercent": 50.385,
+    "groundPointsUsed": 2286269,
+    "method": "Mean LAS class-2 z per cell; overlap, withheld and synthetic returns excluded; nearest-four-cell inverse-distance interpolation with a 15 m maximum."
+  },
+  "candidateReturns": {
+    "filter": "LAS class 1, first return; inside selected footprints; overlap, withheld and synthetic returns excluded.",
+    "class1FirstReturnsInAnalysisBounds": 4710628,
+    "pointToFootprintMatches": 1265272,
+    "duplicatePointToFootprintMatches": 42289,
+    "candidatePointsGroundReferenced": 919385,
+    "candidatePointsWithoutGroundReferenceWithin15m": 345887,
+    "withoutGroundReferencePercent": 27.337
+  },
+  "comparison": {
+    "footprintsEligible": 168,
+    "p95MinusOvertureHeightMeters": {
+      "minimum": -122.274,
+      "median": 2.024,
+      "p90": 12.15,
+      "p95": 15.577,
+      "maximum": 101.81
+    },
+    "p90MinusOvertureHeightMeters": {
+      "minimum": -122.349,
+      "median": 1.337,
+      "p90": 10.598,
+      "p95": 13.601,
+      "maximum": 98.377
+    },
+    "p95Within5mCount": 106,
+    "p95Within10mCount": 137
+  },
+  "gatewayArch": {
+    "parentFeatureId": "a185e8da-ec77-4bbb-bb7e-55b882691d51",
+    "buildingPartCount": 32,
+    "partsWithAtLeast20GroundReferencedReturns": 31,
+    "partsWithP95Within5mOfOvertureHeight": 20,
+    "partsWithP95Within15mOfOvertureHeight": 27,
+    "medianP95MinusOvertureHeightMeters": -1.6,
+    "partsWithP95Below1m": 4,
+    "partsWithNoCandidateReturns": 1,
+    "interpretation": "Several well-supported parts agree closely with Overture heights, including upper parts near 191 m. Four parts produce near-ground candidate percentiles and one has no candidate returns; this is incomplete and not a validated Arch reconstruction."
+  },
+  "processingVersions": {
+    "laspy": "2.7.0",
+    "lazrs": "0.8.2",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "shapely": "2.2.0",
+    "pyproj": "3.8.0"
+  },
+  "limitations": [
+    "LAS class 1 is unclassified and can include vegetation and other objects; footprint containment does not prove a return is on a roof.",
+    "The ground model is interpolated from the same LiDAR acquisition and is not independent survey control.",
+    "Overture heights are mixed-source comparison references, not ground truth.",
+    "The 42,289 duplicate point-to-footprint matches indicate overlapping selected footprints; overlap handling must be improved before interpreting per-feature statistics.",
+    "Only 50.385% of 2 m ground-grid cells are populated, and 27.337% of candidate matches lack a valid ground reference within 15 m.",
+    "Extreme per-feature height residuals show that percentile-only candidate extraction is not sufficiently reliable for production heights."
+  ],
+  "decision": "Feasibility signal only. Do not publish or use these candidate heights as production building heights. Next improve footprint overlap assignment, investigate anomalous Arch parts and large residuals, and validate selected ordinary buildings against genuinely independent height references."
+}

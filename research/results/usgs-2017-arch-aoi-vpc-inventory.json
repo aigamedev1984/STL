@@ -1,0 +1,219 @@
+{
+  "snapshotVersion": 1,
+  "generatedAt": "2026-12-28T00:38:54.453773+00:00",
+  "source": {
+    "provider": "U.S. Geological Survey 3D Elevation Program",
+    "project": "MO_Saint_Louis_Lidar_2017_B17",
+    "workunit": "MO_StLouis_2017",
+    "horizontalCRS": "6344",
+    "verticalCRS": "5703",
+    "geoid": "GEOID12B",
+    "metadataLink": "https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/metadata/MO__Saint_Louis_Lidar_2017_B17/MO_StLouis_2017",
+    "pointCloudLink": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017",
+    "vpcCatalogUrl": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/MO_StLouis_2017.vpc",
+    "vpcFormat": "STAC 1.0.0 FeatureCollection"
+  },
+  "aoi": {
+    "west": -90.196,
+    "south": 38.615,
+    "east": -90.1735,
+    "north": 38.634,
+    "archReference": {
+      "longitude": -90.184914,
+      "latitude": 38.624523,
+      "source": "Approximate Arch site coordinate from Library of Congress HABS record; not the surveyed leg-midpoint origin"
+    }
+  },
+  "candidateResourceInspections": [
+    {
+      "project": "MO_Saint_Louis_Lidar_2017_B17",
+      "workunit": "MO_StLouis_2017",
+      "horizontalCRS": "6344",
+      "verticalCRS": "5703",
+      "geoid": "GEOID12B",
+      "vpcInventory": {
+        "collectionType": "FeatureCollection",
+        "epsgCodesInIntersectingTiles": [
+          "1116",
+          "5103",
+          "5703",
+          "6318",
+          "6344",
+          "7019",
+          "8901",
+          "9001",
+          "9122"
+        ],
+        "featureCount": 803,
+        "intersectingTileCount": 4,
+        "intersectingTiles": [
+          {
+            "availability": {
+              "contentLength": "43187994",
+              "contentType": "application/octet-stream",
+              "lastModified": "Wed, 19 Apr 2023 06:49:32 GMT",
+              "status": 200
+            },
+            "dataAsset": "./LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7433_4277.laz",
+            "dataUrl": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7433_4277.laz",
+            "datetime": "2017-08-08T00:00:00Z",
+            "epsgCodesInWkt": [
+              "1116",
+              "5103",
+              "5703",
+              "6318",
+              "6344",
+              "7019",
+              "8901",
+              "9001",
+              "9122"
+            ],
+            "geographicBbox": {
+              "east": -90.18706104295036,
+              "north": 38.62386528576683,
+              "south": 38.609950867168465,
+              "west": -90.20479656077123
+            },
+            "id": "USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7433_4277",
+            "pointCount": 9446247,
+            "projectedBbox": [
+              743385,
+              4277246,
+              118.204,
+              744884.999,
+              4278745.999,
+              226.54
+            ]
+          },
+          {
+            "availability": {
+              "contentLength": "41096947",
+              "contentType": "application/octet-stream",
+              "lastModified": "Wed, 19 Apr 2023 06:49:29 GMT",
+              "status": 200
+            },
+            "dataAsset": "./LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7433_4278.laz",
+            "dataUrl": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7433_4278.laz",
+            "datetime": "2017-08-08T00:00:00Z",
+            "epsgCodesInWkt": [
+              "1116",
+              "5103",
+              "5703",
+              "6318",
+              "6344",
+              "7019",
+              "8901",
+              "9001",
+              "9122"
+            ],
+            "geographicBbox": {
+              "east": -90.18653299739245,
+              "north": 38.637367054958595,
+              "south": 38.623452466172125,
+              "west": -90.20427209901897
+            },
+            "id": "USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7433_4278",
+            "pointCount": 8790049,
+            "projectedBbox": [
+              743385,
+              4278746,
+              76.509,
+              744885,
+              4280246,
+              324.994
+            ]
+          },
+          {
+            "availability": {
+              "contentLength": "19285469",
+              "contentType": "application/octet-stream",
+              "lastModified": "Wed, 19 Apr 2023 06:49:05 GMT",
+              "status": 200
+            },
+            "dataAsset": "./LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4277.laz",
+            "dataUrl": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4277.laz",
+            "datetime": "2017-08-08T00:00:00Z",
+            "epsgCodesInWkt": [
+              "1116",
+              "5103",
+              "5703",
+              "6318",
+              "6344",
+              "7019",
+              "8901",
+              "9001",
+              "9122"
+            ],
+            "geographicBbox": {
+              "east": -90.17587597774346,
+              "north": 38.62345244817003,
+              "south": 38.609681349279036,
+              "west": -90.18758871122166
+            },
+            "id": "USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4277",
+            "pointCount": 3945466,
+            "projectedBbox": [
+              744885,
+              4277246,
+              115.58,
+              745859.83,
+              4278745.998,
+              201.88
+            ]
+          },
+          {
+            "availability": {
+              "contentLength": "10245405",
+              "contentType": "application/octet-stream",
+              "lastModified": "Wed, 19 Apr 2023 06:49:04 GMT",
+              "status": 200
+            },
+            "dataAsset": "./LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4278.laz",
+            "dataUrl": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4278.laz",
+            "datetime": "2017-08-08T00:00:00Z",
+            "epsgCodesInWkt": [
+              "1116",
+              "5103",
+              "5703",
+              "6318",
+              "6344",
+              "7019",
+              "8901",
+              "9001",
+              "9122"
+            ],
+            "geographicBbox": {
+              "east": -90.1758150321673,
+              "north": 38.63695402783758,
+              "south": 38.62319417646447,
+              "west": -90.18706101859487
+            },
+            "id": "USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7448_4278",
+            "pointCount": 2100854,
+            "projectedBbox": [
+              744885.001,
+              4278746.003,
+              115.185,
+              745818.946,
+              4280246,
+              327.945
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "intersectingTileCount": 4,
+    "totalPointCount": 24282616,
+    "totalFileBytes": 113815815,
+    "allFilesHttp200": true
+  },
+  "provenance": {
+    "workflowRunId": 52196344751,
+    "workflowCommit": "c68e0731208b030f7512040eae07deb369ea3733",
+    "artifactId": 18009284330,
+    "artifactSha256": "3d03e0d5e17df8fe0db19946729424eb6ce45007a50ed5bec583d57b175235ba",
+    "note": "Compact snapshot of public USGS catalog metadata and tile availability only; no point-cloud bytes are included."
+  }
+}

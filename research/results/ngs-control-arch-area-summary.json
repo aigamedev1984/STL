@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-28T12:02:52.275651+00:00",
+  "provider": "NOAA National Geodetic Survey Data Explorer API",
+  "apiUrl": "https://geodesy.noaa.gov/api/nde/radial",
+  "search": {
+    "centerLatitude": 38.6246128,
+    "centerLongitude": -90.1849746704,
+    "radiusMeters": 2500,
+    "centerDescription": "Gateway Arch Overture bounding-box midpoint; search center only, not the approved world origin."
+  },
+  "recordCount": 26,
+  "recordsWithValidPosition": 26,
+  "positionDatumCounts": {"NAD 83(1986)": 24, "NAD 83(1997)": 2},
+  "verticalDatumCounts": {"NAVD 88": 24, "Unknown": 2},
+  "positionSourceCounts": {"ADJUSTED": 2, "HD_HELD1": 4, "HD_HELD2": 8, "SCALED": 12},
+  "verticalSourceCounts": {"ADJUSTED": 24, "Unknown": 2},
+  "nearestMarks": [
+    {"pid":"JC0188","name":"A 311","distanceFromSearchCenterMeters":52.8,"lat":"38.6241500000","lon":"-90.1851111111","posDatum":"NAD 83(1986)","posSource":"HD_HELD1","orthoHt":"136.310","vertDatum":"NAVD 88","vertSource":"ADJUSTED","vertOrder":"1"},
+    {"pid":"JC0191","name":"413.995","distanceFromSearchCenterMeters":163.7,"lat":"38.6238888889","lon":"-90.1833333333","posDatum":"NAD 83(1986)","posSource":"SCALED","orthoHt":"126.072","vertDatum":"NAVD 88","vertSource":"ADJUSTED","vertOrder":"1"},
+    {"pid":"JC1598","name":"ST LOUIS COURTHOUSE","distanceFromSearchCenterMeters":394.5,"lat":"38.6256908000","lon":"-90.1893017278","posDatum":"NAD 83(1997)","posSource":"ADJUSTED","posOrder":"3"},
+    {"pid":"JC0044","name":"A 226","distanceFromSearchCenterMeters":537.6,"lat":"38.6294444444","lon":"-90.1847500000","posDatum":"NAD 83(1986)","posSource":"HD_HELD2","orthoHt":"138.167","vertDatum":"NAVD 88","vertSource":"ADJUSTED","vertOrder":"1"},
+    {"pid":"JC0043","name":"J 3","distanceFromSearchCenterMeters":571.4,"lat":"38.6291388889","lon":"-90.1818611111","posDatum":"NAD 83(1986)","posSource":"HD_HELD2","orthoHt":"125.988","vertDatum":"NAVD 88","vertSource":"ADJUSTED","vertOrder":"1"},
+    {"pid":"JC1590","name":"ST LOUIS BOHEMIAN CHURCH","distanceFromSearchCenterMeters":2228.3,"lat":"38.6124154722","lon":"-90.2053248611","posDatum":"NAD 83(1997)","posSource":"ADJUSTED","posOrder":"3"}
+  ],
+  "interpretation": [
+    "26 publishable NGS control records were returned within 2,500 m; all 26 have valid coordinates.",
+    "Only two marks have ADJUSTED horizontal positions (JC1598 and JC1590, both NAD 83(1997), position order 3). The other 24 are lower-quality legacy positions: four HD_HELD1, eight HD_HELD2, and twelve SCALED.",
+    "The closest mark, JC0188 (A 311), is 52.8 m from the search center but its position source is HD_HELD1, not ADJUSTED. The next closest, JC0191, is SCALED.",
+    "The nearest adjusted position is JC1598 (ST LOUIS COURTHOUSE), 394.5 m from the search center; it has no published orthometric height in this API response.",
+    "These positions are NAD 83(1986) or NAD 83(1997), not the project NAD83(2011)/EPSG:6344. A documented transformation and original datasheet review are required.",
+    "The 24 NAVD 88 heights are reported as ADJUSTED, but their horizontal positions may be low quality. Do not treat a good vertical order as evidence of good horizontal accuracy.",
+    "This is candidate-control discovery only. It does not establish that a mark was visible in the lidar acquisition or validate horizontal accuracy."
+  ]
+}

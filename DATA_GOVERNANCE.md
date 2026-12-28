@@ -1,0 +1,50 @@
+# Data Governance and Release Provenance
+
+## Purpose
+Geographic datasets are part of the product's source material and must be treated as versioned, auditable inputs—not anonymous files copied into a public repository.
+
+## Required dataset manifest fields
+Each acquired dataset must have a manifest entry containing:
+- Stable dataset key and human-readable title.
+- Provider/maintainer and canonical source URL.
+- Release/version or source publication date.
+- Retrieval timestamp and checksum (SHA-256 or stronger).
+- License/terms URL and required attribution.
+- Horizontal CRS, vertical CRS/datum if applicable, units, and axis order.
+- Geographic bounds and coverage notes.
+- Processing pipeline version and parameters.
+- Output products derived from the source.
+- Known accuracy, completeness, and quality limitations.
+- For conflated sources, feature-level source records and confidence where provided.
+
+## Processing rules
+- Preserve an immutable reference to original source archives where licensing and storage permit.
+- Never overwrite source data with cleaned or transformed output.
+- Make each transformation explicit, repeatable, and versioned.
+- Record data joins, conflict resolution, deduplication, and derived estimates.
+- Validate geometry, coordinate ranges, topology where relevant, and expected coverage.
+- Reject or quarantine malformed data rather than silently dropping it.
+- Maintain a clear separation between observed/source-derived features and procedural/estimated content.
+- Never infer coordinate systems, units, height datums, or accuracy from numeric values alone; verify source metadata and headers.
+
+## Source-specific licensing gates
+- USGS 3DEP products are available free of charge and without use restrictions under the USGS program policy; the USGS Science Data Catalog also identifies the 3DEP point-cloud collection as public domain. Still inspect the actual project's FGDC access/use constraints, distribution-liability text, and companion metadata. The 2017 St. Louis project XML records access/use as “Unknown”; retain that fact alongside the program-level policy rather than silently replacing it. Exclude auxiliary non-3DEP files carrying separate restrictions (for example, the St. Louis County grid with an explicit no-sharing condition). Retain source citation, project identifiers, checksums, and provenance.
+- MSDIS Missouri Statewide Aerial Imagery is listed as CC BY 4.0 by the AWS Registry of Open Data. Attribute Missouri Spatial Data Information Service (MSDIS) when imagery or imagery-derived QA outputs are redistributed. The 2024 orthophoto is approved here only as an independent visual QA reference; it is not a source of 3D heights or a local survey control. Keep downloaded imagery and world/projection sidecars in temporary CI artifacts unless a separately reviewed runtime-asset decision is made.
+- OpenStreetMap and the Overture Buildings theme are ODbL. Preserve attribution and review share-alike obligations for redistributed source-derived databases and derivatives.
+- City Assessor Mapping Division terms state that information may not be sold or redistributed without written permission. Do not publish its source data or derived geometry/attributes unless written permission or a clearly applicable redistribution license is obtained.
+- The City's general public-dataset terms disclaim completeness and accuracy. Do not interpret portal availability as a blanket license for every linked service or dataset.
+- If a source's license, terms, or permitted use are unclear, quarantine it from public build outputs until resolved. Internal QA use also requires checking the applicable terms.
+
+## Publishing rules
+- Check license obligations before any source or derived output is published.
+- Publish only the minimum derived data needed by the browser runtime.
+- Keep large raw/intermediate files out of the application repository's normal Git history.
+- Use immutable, versioned output identifiers and checksums so a release can be reproduced.
+- Provide public credits and a list of known data limitations.
+
+## Release record
+Every public release should record source dataset versions, pipeline version, application commit, dependency lockfile, generated artifact checksums, automated test results, and known limitations.
+
+
+### Overture Buildings
+The AOI inventory uses Overture release `2026-12-16.0` / schema `v2.1.0`; its Buildings and BuildingPart collections declare `ODbL-1.0`. Preserve every feature's `sources` array and release identifier. Overture's conflated Buildings layer contains mixed OpenStreetMap and Microsoft ML Buildings provenance; do not describe all features as OSM observations or assume a uniform accuracy level. The current AOI query found only 32.0% explicit height coverage for parent buildings; height gaps must be filled from separately validated lidar derivation or labeled estimates. Do not treat absent or anomalous values as authoritative.

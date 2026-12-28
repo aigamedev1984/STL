@@ -1,0 +1,3 @@
+# Isolated visual QA dependencies; none are used by the browser runtime.
+-r requirements-research-overture.txt
+Pillow==13.0.0
