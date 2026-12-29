@@ -20,10 +20,16 @@ on:
       - "scripts/world/compile_citywide_microsoft_building_tiles.py"
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
       - "tests/world/test_citywide_microsoft_building_tiles.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain_validator.py"
       - "requirements-research-citywide.txt"
+      - "requirements-research-terrain.txt"
       - "requirements-research-osm.txt"
   push:
     branches:
+      - main
       - research/microsoft-residential-semantics
     paths:
       - ".github/workflows/microsoft-residential-context.yml"
@@ -65,7 +71,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt
+          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt -r requirements-research-terrain.txt
           python -m pip check
           osmium --version
 
@@ -77,6 +83,7 @@ jobs:
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.world.test_citywide_microsoft_building_tiles -v
+          python -m unittest tests.world.test_citywide_terrain tests.world.test_citywide_terrain_validator -v
 
       - name: Export SHA-256-pinned Microsoft building footprints
         run: |
@@ -109,6 +116,16 @@ jobs:
             --output-dir artifacts/citywide-building-tiles \
             --tile-size-m 1000
           python -m scripts.world.validate_citywide_microsoft_building_tiles artifacts/citywide-building-tiles
+
+      - name: Build and validate citywide USGS 3DEP terrain grid
+        run: |
+          python -m scripts.world.build_citywide_terrain \
+            --output-dir artifacts/citywide-terrain \
+            --boundary-year 2026 \
+            --context-margin-m 1500 \
+            --width 1024 \
+            --height 768
+          python -m scripts.world.validate_citywide_terrain artifacts/citywide-terrain
 
       - name: Validate source and semantic sidecar checksums
         run: |
@@ -155,5 +172,6 @@ jobs:
             artifacts/source/osm/
             artifacts/residential-context/
             artifacts/citywide-building-tiles/
+            artifacts/citywide-terrain/
           if-no-files-found: error
           retention-days: 14
