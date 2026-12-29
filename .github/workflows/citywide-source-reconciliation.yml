@@ -24,6 +24,7 @@ on:
       - "tests/research/test_reconcile_citywide_buildings.py"
       - "requirements-research-citywide.txt"
       - "requirements-research-osm.txt"
+      - "research/CITYWIDE_BUILDING_RECONCILIATION.md"
 
 permissions:
   contents: read
