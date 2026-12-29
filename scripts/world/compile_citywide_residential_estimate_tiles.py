@@ -66,10 +66,10 @@ def _read_verified_features(path: Path, manifest_path: Path) -> list[dict[str, A
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise ResidentialEstimateTileError(f"unable to read estimate source manifest: {error}") from error
-    if manifest.get("package_type") != "STLResidentialEstimatedAttributes"
+    if (manifest.get("package_type") != "STLResidentialEstimatedAttributes"
             or manifest.get("status") != "research_only_not_measured_or_runtime_approved"
             or not str(manifest.get("license", "")).startswith("ODbL-1.0")
-            or manifest.get("output") != path.name:
+            or manifest.get("output") != path.name):
         raise ResidentialEstimateTileError("estimate source manifest provenance/license is invalid")
     if manifest.get("output_sha256") != _sha256(path.read_bytes()):
         raise ResidentialEstimateTileError("estimate source file checksum does not match its manifest")
