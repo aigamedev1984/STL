@@ -45,7 +45,7 @@ jobs:
 
       - name: Export Census-polygon-filtered Overture buildings and parts
         run: |
-          python scripts/research/export_citywide_overture.py \
+          python -m scripts.research.export_citywide_overture \
             --release 2026-12-16.0 \
             --boundary-year 2026 \
             --context-margin-m 1500 \
