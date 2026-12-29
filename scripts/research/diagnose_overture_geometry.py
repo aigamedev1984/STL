@@ -6,7 +6,9 @@ import argparse
 import json
 import warnings
 
+from pyproj import Transformer
 from shapely import __version__ as shapely_version
+from shapely import transform as shapely_transform
 from shapely import wkb
 from shapely.validation import explain_validity
 
@@ -35,8 +37,15 @@ def main() -> int:
     if batch is None:
         raise RuntimeError("Overture returned no record batches")
 
+    source_transformer = Transformer.from_crs(
+        "OGC:CRS84", "EPSG:26915", always_xy=True,
+        allow_ballpark=False, only_best=True,
+    )
     print(json.dumps({
         "release": args.release,
+        "source_transformer_description": source_transformer.description,
+        "source_transformer_accuracy_m": source_transformer.accuracy,
+        "sample_coordinate_transform": source_transformer.transform(-90.3377938, 38.5251284, errcheck=True),
         "feature_type": args.feature_type,
         "shapely_version": shapely_version,
         "batch_rows": batch.num_rows,
@@ -67,6 +76,19 @@ def main() -> int:
                     "decoded_validity_reason": explain_validity(geometry),
                     "decoded_wkt_prefix": geometry.wkt[:240],
                 })
+                try:
+                    projected = shapely_transform(
+                        geometry,
+                        lambda x, y: source_transformer.transform(x, y, errcheck=True),
+                        interleaved=False,
+                    )
+                    details.update({
+                        "projected_bounds": projected.bounds,
+                        "projected_valid": projected.is_valid,
+                        "projected_validity_reason": explain_validity(projected),
+                    })
+                except Exception as error:
+                    details["projected_transform_error"] = f"{type(error).__name__}: {error}"
             except Exception as error:
                 details["decode_error"] = f"{type(error).__name__}: {error}"
         elif isinstance(value, dict):
