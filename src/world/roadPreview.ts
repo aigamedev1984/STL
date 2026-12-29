@@ -49,7 +49,7 @@ const STYLES: Record<string, { width: number; color: number }> = {
 
 function roadWidth(feature: PreviewRoadFeature, fallback: number): number {
   if (typeof feature.width === "string") {
-    const match = feature.width.trim().match(/^(\\d+(?:\\.\\d+)?)\\s*(m|metres?|meters?|ft|feet|')?$/i);
+    const match = feature.width.trim().match(/^(\d+(?:\.\d+)?)\s*(m|metres?|meters?|ft|feet|')?$/i);
     if (match) {
       const raw = Number(match[1]);
       const metres = /^(ft|feet|')$/i.test(match[2] ?? "") ? raw * 0.3048 : raw;
@@ -57,7 +57,7 @@ function roadWidth(feature: PreviewRoadFeature, fallback: number): number {
     }
   }
   if (typeof feature.lanes === "string") {
-    const match = feature.lanes.trim().match(/^(\\d+(?:\\.\\d+)?)/);
+    const match = feature.lanes.trim().match(/^(\d+(?:\.\d+)?)/);
     if (match) {
       const lanes = Number(match[1]);
       if (Number.isFinite(lanes) && lanes >= 1 && lanes <= 12) return lanes * 3.2;
