@@ -510,3 +510,10 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Overlay boundary QA on 1,967 valid samples adjacent to NoData or the high-resolution grid edge: mean -0.226m, RMSE 0.614m, p95 absolute 1.073m, max absolute 2.501m. This is the more relevant transition metric; it remains a potential visible seam to inspect before expanding detailed terrain.
 - PR #235 merged as `18fca537cfd8d612fd14e9b369a4ea85d3d6f56f`. It adds runtime-matched interpolation, explicit local and absolute projected residual coordinates, overlay-boundary metrics, regression tests, and the investigation in `research/VISUAL_ACCURACY_BUDGET.md`. World pipeline tests passed (200 tests; one pre-existing skip), and the Pages preview build plus runtime tests passed. No runtime assets or player-visible behavior changed.
 - Future terrain strategy: preserve the citywide grid as broad context, and introduce selectively higher-resolution streamed terrain for major bluffs, steep grades, riverfront transitions, landmarks, and player-accessible ground. Do not load a much denser citywide DEM as one monolithic mesh.
+
+## Common vertical-anchor normalization (2026-12-29)
+
+- The downtown 2017 terrain and citywide 3DEP terrain share EPSG:5703/NAVD88 but store relative elevations against different anchors: 136.244423m and 136.373973m, a 0.129550m difference.
+- The prior runtime composed their relative samples without converting frames. This introduced a small unintended vertical offset in the downtown overlay and in road/building placement where downtown samples were preferred.
+- PR #236 adds explicit anchor metadata to the shared terrain header contract, normalizes downtown samples into the citywide frame, and positions the high-resolution overlay using the anchor correction plus only 0.05m clearance. Downtown-only fallback remains unchanged.
+- Tests cover anchor conversion, fallback, overlay clearance, and missing metadata. Browser runtime CI and preview build are in progress. This is a small cross-layer alignment correction; no source geometry or road routing changes.
