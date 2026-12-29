@@ -7,12 +7,19 @@ on:
         description: Optional successful Microsoft/OSM source workflow run ID (blank uses latest successful main run)
         required: false
         type: string
+      persist_to_repository:
+        description: Commit the research-only gap candidate file to research/results on main
+        required: false
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "scripts/research/extract_fema_usa_structures_aoi.py"
       - "scripts/research/conflate_fema_usa_structures.py"
       - "tests/research/test_fema_usa_structures_aoi.py"
       - "tests/research/test_conflate_fema_usa_structures.py"
+      - "scripts/research/refine_fema_residential_candidates.py"
+      - "tests/research/test_refine_fema_residential_candidates.py"
       - ".github/workflows/fema-usa-structures-citywide-audit.yml"
   push:
     branches: [main]
@@ -24,7 +31,7 @@ on:
       - ".github/workflows/fema-usa-structures-citywide-audit.yml"
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -44,6 +51,7 @@ jobs:
         run: |
           python -m unittest tests.research.test_fema_usa_structures_aoi -v
           python -m unittest tests.research.test_conflate_fema_usa_structures -v
+          python -m unittest tests.research.test_refine_fema_residential_candidates -v
       - name: Resolve latest successful main Microsoft/OSM source artifact
         id: source
         env:
@@ -81,6 +89,13 @@ jobs:
             --osm source-package/source/osm/features.geojsonl.gz \
             --output-dir artifacts/citywide-fema-candidates \
             --centroid-match-distance-m 3.0
+      - name: Refine city residential candidates using exact polygon geometry
+        run: |
+          python -m scripts.research.refine_fema_residential_candidates \\
+            --candidates artifacts/citywide-fema-candidates/ornl-manual-residential-candidates.geojsonl.gz \\
+            --microsoft source-package/source/microsoft/buildings.geojsonl.gz \\
+            --osm source-package/source/osm/features.geojsonl.gz \\
+            --output-dir artifacts/refined-citywide-residential-gap-candidates
       - name: Validate FEMA candidate package provenance and checksums
         run: |
           python - <<'PY'
@@ -114,4 +129,20 @@ jobs:
           path: |
             artifacts/source/fema-usa-structures/
             artifacts/citywide-fema-candidates/
+            artifacts/refined-citywide-residential-gap-candidates/
           retention-days: 30
+      - name: Persist reviewed research candidate layer in repository
+        if: github.event_name == 'workflow_dispatch' && inputs.persist_to_repository
+        run: |
+          mkdir -p research/results
+          cp artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/
+          cp artifacts/refined-citywide-residential-gap-candidates/manifest.json research/results/ornl-manual-residential-gap-candidates.manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/results/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/ornl-manual-residential-gap-candidates.manifest.json
+          if git diff --cached --quiet; then
+            echo "Research candidate layer is already current."
+          else
+            git commit -m "Add research-only ORNL residential gap candidate layer"
+            git push origin HEAD:main
+          fi
