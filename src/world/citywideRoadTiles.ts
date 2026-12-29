@@ -51,6 +51,7 @@ interface RoadGeometryTile {
   bounds_local_m: [number, number, number, number];
   feature_count: number;
   source_way_count: number;
+  preview_frame: { status: string; projected_crs: "EPSG:6344"; anchor_projected_m: [number, number] };
   features: Array<PreviewRoadFeature & {
     source_way_id: string;
     source_object_id: string;
@@ -318,10 +319,15 @@ export class CitywideRoadTileStreamer {
         || JSON.stringify(payload.bounds_local_m) !== JSON.stringify(tile.bounds_local_m)
         || payload.feature_count !== tile.fragment_count
         || payload.source_way_count !== tile.source_way_count
+        || payload.preview_frame?.status !== "temporary-simulation-frame-not-production-world-origin"
+        || payload.preview_frame.projected_crs !== "EPSG:6344"
+        || Math.abs(payload.preview_frame.anchor_projected_m[0] - this.index.preview_frame.anchor_projected_m[0]) > 0.01
+        || Math.abs(payload.preview_frame.anchor_projected_m[1] - this.index.preview_frame.anchor_projected_m[1]) > 0.01
         || !Array.isArray(payload.features) || payload.features.length !== tile.fragment_count) {
       throw new Error("Citywide OSM road tile schema, identity, or aggregate counts are invalid.");
     }
     const seen = new Set<string>();
+    const sourceWayIds = new Set<string>();
     for (const feature of payload.features) {
       if (!feature || typeof feature.id !== "string" || !feature.id
           || seen.has(feature.id) || typeof feature.source_way_id !== "string"
@@ -331,6 +337,7 @@ export class CitywideRoadTileStreamer {
         throw new Error("Citywide OSM road tile contains an invalid feature fragment.");
       }
       seen.add(feature.id);
+      sourceWayIds.add(feature.source_way_id);
       const paths = feature.geometry.type === "LineString"
         ? [feature.geometry.coordinates] : feature.geometry.coordinates;
       for (const path of paths) {
@@ -347,6 +354,9 @@ export class CitywideRoadTileStreamer {
           }
         }
       }
+    }
+    if (sourceWayIds.size !== tile.source_way_count) {
+      throw new Error("Citywide OSM road tile source way count is inconsistent.");
     }
     return payload.features.map(feature => ({
       id: feature.id,
