@@ -175,13 +175,16 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                 "status": "no-2017-st-louis-workunit-intersection-found",
                 "query": {"radiusMeters": radius_m, "coordinatesOmitted": True},
                 "preflightFeatureCount": preflight.get("featureCount"),
+                "candidate2017StLouisFeatureCount": preflight.get("candidate2017StLouisFeatureCount"),
+                "projectSummaries": preflight.get("projectSummaries", []),
                 "warnings": preflight.get("warnings", []),
-                "interpretation": "No candidate 2017 St. Louis work unit intersected this discovery AOI. This is not proof that the broader project lacks coverage; inspect returned projects and source metadata.",
+                "interpretation": "No candidate 2017 St. Louis work unit intersected this discovery AOI. Other intersecting projects, if any, must be evaluated before concluding that no useful LiDAR coverage exists.",
             }
             (output_dir / "summary.json").write_text(
                 json.dumps(report, indent=2, sort_keys=True) + "\n",
                 encoding="utf-8",
             )
+            print(json.dumps(report, indent=2, sort_keys=True))
             return report
 
         resources = inspect_resources(preflight)
