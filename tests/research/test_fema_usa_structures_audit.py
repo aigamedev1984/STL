@@ -71,6 +71,25 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
                                             -90.3 + 300/(110500*__import__("math").cos(__import__("math").radians(38.63))),
                                             38.63 + 300/110500])
 
+    def test_exports_and_validates_missouri_aerial_png(self):
+        class FakeResponse:
+            headers = {"Content-Type": "image/png"}
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+            def read(self):
+                return b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-image-data"
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "aerial.png"
+            with patch.object(MODULE.urllib.request, "urlopen", return_value=FakeResponse()):
+                metadata = MODULE.export_aerial_imagery(-90.2944, 38.6163, output)
+            self.assertTrue(output.exists())
+            self.assertEqual(output.read_bytes()[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+            self.assertEqual(metadata["license"], "CC BY 4.0")
+            self.assertEqual(metadata["width"], 1024)
+
     def test_rejects_out_of_range_search_radius(self):
         # Guard is enforced by the CLI before network access.
         with patch.object(MODULE, "geocode_address") as geocode:
