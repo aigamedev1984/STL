@@ -12,12 +12,16 @@ on:
     paths:
       - "scripts/research/audit_address_lidar_coverage.py"
       - "tests/research/test_address_lidar_coverage.py"
+      - "scripts/research/inspect_kartaview_coverage.py"
+      - "tests/research/test_kartaview_coverage.py"
       - ".github/workflows/usgs-lidar-address-audit.yml"
   push:
     branches: [main]
     paths:
       - "scripts/research/audit_address_lidar_coverage.py"
       - "tests/research/test_address_lidar_coverage.py"
+      - "scripts/research/inspect_kartaview_coverage.py"
+      - "tests/research/test_kartaview_coverage.py"
       - ".github/workflows/usgs-lidar-address-audit.yml"
 
 concurrency:
@@ -45,6 +49,7 @@ jobs:
         run: |
           python -m unittest \
             tests.research.test_address_lidar_coverage \
+            tests.research.test_kartaview_coverage \
             tests.research.test_usgs_lidar_points \
             tests.research.test_usgs_lidar_resources \
             tests.research.test_usgs_lidar_preflight -v
@@ -67,6 +72,14 @@ jobs:
           path: audit-package
           run-id: ${{ steps.address_audit.outputs.run_id }}
           github-token: ${{ github.token }}
+      - name: Discover nearby open KartaView street imagery for secondary QA
+        run: |
+          python -m scripts.research.inspect_kartaview_coverage \\
+            --audit-json audit-package/audit.json \\
+            --output-dir artifacts/kartaview-residential-qa \\
+            --radius-m 250 \\
+            --maximum 12
+          cat artifacts/kartaview-residential-qa/summary.json
       - name: Discover and inspect the intersecting 2017 LiDAR tile
         env:
           RADIUS_M: ${{ github.event.inputs.radius_m || '150' }}
@@ -81,5 +94,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: usgs-2017-lidar-residential-address-audit
-          path: artifacts/usgs-2017-lidar-address-audit/summary.json
-          retention-days: 30
+          path: |
+            artifacts/usgs-2017-lidar-address-audit/summary.json
+            artifacts/kartaview-residential-qa/
+          retention-days: 7
