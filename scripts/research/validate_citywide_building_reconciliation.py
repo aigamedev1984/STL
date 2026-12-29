@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import gzip
 import hashlib
 import json
@@ -94,9 +95,11 @@ def validate_reconciliation(
     overture_part_ids = _load_ids(overture_dir / "building-parts.geojsonl.gz")
     osm_building_ids = set()
     osm_part_ids = set()
+    osm_all_source_ids = set()
     with gzip.open(osm_dir / "features.geojsonl.gz", "rt", encoding="utf-8") as stream:
         for line in stream:
             properties = json.loads(line)["properties"]
+            osm_all_source_ids.add(properties["source_feature_id"])
             layers = set(properties.get("layers", []))
             if "building_parts" in layers:
                 osm_part_ids.add(properties["source_feature_id"])
@@ -106,6 +109,7 @@ def validate_reconciliation(
     assets = manifest["assets"]
     exact_building_ids = set()
     exact_building_count = 0
+    exact_iou_buckets = Counter()
     for record in _read_jsonl(input_dir / assets["building_enrichment"]["path"], assets["building_enrichment"]):
         exact_building_count += 1
         if record.get("match_method") != "exact_osm_object_id":
@@ -119,6 +123,15 @@ def validate_reconciliation(
             raise BuildingReconciliationValidationError("exact-match geometry IoU is invalid")
         if record.get("geometry_identical") is not (iou >= IDENTICAL_GEOMETRY_IOU):
             raise BuildingReconciliationValidationError("exact-match geometry-identical flag is inconsistent")
+        bucket = (
+            "identical" if iou >= IDENTICAL_GEOMETRY_IOU
+            else "0.99_to_0.999999" if iou >= 0.99
+            else "0.90_to_0.99" if iou >= 0.90
+            else "0.80_to_0.90" if iou >= 0.80
+            else "0.50_to_0.80" if iou >= 0.50
+            else "below_0.50"
+        )
+        exact_iou_buckets[bucket] += 1
         if not isinstance(record.get("osm_tags"), dict):
             raise BuildingReconciliationValidationError("exact-match OSM tags are missing")
         exact_building_ids.add(record["osm_source_feature_id"])
@@ -168,8 +181,14 @@ def validate_reconciliation(
         stale_count += 1
         if record.get("overture_feature_id") not in overture_building_ids:
             raise BuildingReconciliationValidationError("stale source references unknown Overture building")
-        if record.get("overture_source_feature_id") in osm_building_ids:
-            raise BuildingReconciliationValidationError("stale source is present in the current OSM export")
+        source_id = record.get("overture_source_feature_id")
+        expected_status = (
+            "present_in_current_osm_extract_without_matching_building_layer"
+            if source_id in osm_all_source_ids
+            else "not_present_in_current_osm_extract"
+        )
+        if record.get("status") != expected_status:
+            raise BuildingReconciliationValidationError("stale source presence status disagrees with the full OSM extract")
         if record.get("delete_or_replace_geometry") is not False:
             raise BuildingReconciliationValidationError("stale source policy must preserve Overture geometry")
 
@@ -226,8 +245,14 @@ def validate_reconciliation(
         stale_part_count += 1
         if record.get("overture_feature_id") not in overture_part_ids:
             raise BuildingReconciliationValidationError("stale source references unknown Overture part")
-        if record.get("overture_source_feature_id") in osm_part_ids:
-            raise BuildingReconciliationValidationError("stale part source is present in the current OSM export")
+        source_id = record.get("overture_source_feature_id")
+        expected_status = (
+            "present_in_current_osm_extract_without_matching_building_layer"
+            if source_id in osm_all_source_ids
+            else "not_present_in_current_osm_extract"
+        )
+        if record.get("status") != expected_status:
+            raise BuildingReconciliationValidationError("stale part source presence status disagrees with the full OSM extract")
         if record.get("delete_or_replace_geometry") is not False:
             raise BuildingReconciliationValidationError("stale part source policy must preserve Overture geometry")
 
@@ -235,10 +260,26 @@ def validate_reconciliation(
     observed = {
         "exact_building_id_matches": len(exact_building_ids),
         "stale_overture_building_source_ids": stale_count,
+        "stale_building_sources_present_in_current_osm_extract": sum(
+            1 for record in _read_jsonl(input_dir / assets["stale_building_sources"]["path"], assets["stale_building_sources"])
+            if record.get("status") == "present_in_current_osm_extract_without_matching_building_layer"
+        ),
+        "stale_building_sources_absent_from_current_osm_extract": sum(
+            1 for record in _read_jsonl(input_dir / assets["stale_building_sources"]["path"], assets["stale_building_sources"])
+            if record.get("status") == "not_present_in_current_osm_extract"
+        ),
         "building_spatial_overlap_candidates": spatial_count,
         "building_supplemental_candidates": supplemental_count,
         "exact_building_part_id_matches": len(exact_part_ids),
         "stale_overture_part_source_ids": stale_part_count,
+        "stale_building_part_sources_present_in_current_osm_extract": sum(
+            1 for record in _read_jsonl(input_dir / assets["stale_building_part_sources"]["path"], assets["stale_building_part_sources"])
+            if record.get("status") == "present_in_current_osm_extract_without_matching_building_layer"
+        ),
+        "stale_building_part_sources_absent_from_current_osm_extract": sum(
+            1 for record in _read_jsonl(input_dir / assets["stale_building_part_sources"]["path"], assets["stale_building_part_sources"])
+            if record.get("status") == "not_present_in_current_osm_extract"
+        ),
         "part_spatial_overlap_candidates": part_spatial_count,
         "part_supplemental_candidates": supplemental_part_count,
     }
@@ -262,6 +303,7 @@ def validate_reconciliation(
         "spatial_candidate_classes": sorted(spatial_classes),
         "asset_count": len(assets),
         "automatic_spatial_merges": 0,
+        "exact_building_iou_buckets": dict(sorted(exact_iou_buckets.items())),
     }
     (input_dir / "validation-report.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n",
