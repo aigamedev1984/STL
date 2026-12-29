@@ -669,6 +669,28 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
             fragments_by_way[source_way_id] += 1
             tiles_by_way[source_way_id].add(tile_id)
             owner_by_way[source_way_id] = fragment.get("owner_tile_id")
+        junctions = payload.get("junctions", [])
+        if not isinstance(junctions, list):
+            raise CitywideRoadTileError(f"{tile_id} junction metadata must be a list")
+        for junction in junctions:
+            junction_id = junction.get("id")
+            position = junction.get("position_local_m")
+            radius = junction.get("radius_m")
+            if (
+                not isinstance(junction_id, str) or not junction_id.startswith("osm:junction:")
+                or junction_id in junction_ids
+                or not isinstance(position, list) or len(position) != 2
+                or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in position)
+                or not (west - 1e-6 <= position[0] <= east + 1e-6 and south - 1e-6 <= position[1] <= north + 1e-6)
+                or isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or not 1 <= radius <= 40
+                or not isinstance(junction.get("road_class"), str)
+                or isinstance(junction.get("source_node_id"), bool) or not isinstance(junction.get("source_node_id"), int)
+                or junction_id != f"osm:junction:{junction['source_node_id']}"
+                or isinstance(junction.get("connecting_way_count"), bool) or not isinstance(junction.get("connecting_way_count"), int)
+                or junction["connecting_way_count"] < 2
+            ):
+                raise CitywideRoadTileError(f"{tile_id} contains invalid or duplicate road junction metadata")
+            junction_ids.add(junction_id)
         if len(source_way_ids) != tile.get("source_way_count"):
             raise CitywideRoadTileError(f"{tile_id} source way count mismatch")
         if owner_counts[tile_id] != tile.get("owned_feature_count"):
@@ -689,6 +711,8 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         raise CitywideRoadTileError("road topology counts differ from package summary")
     if len(tile_by_id) != summary.get("tile_count") or len(fragment_ids) != summary.get("fragment_count"):
         raise CitywideRoadTileError("road tile/fragment counts differ from package summary")
+    if len(junction_ids) != summary.get("junction_count"):
+        raise CitywideRoadTileError("road junction count differs from package summary")
 
     if source_dir is not None:
         source_manifest = _read_source_manifest(source_dir)
@@ -735,6 +759,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         "unique_osm_node_count": len(nodes),
         "tile_count": len(tile_by_id),
         "fragment_count": len(fragment_ids),
+        "junction_count": len(junction_ids),
         "topology_node_reference_count": sum(len(record["node_ids"]) for record in ways.values()),
         "maximum_shared_node_position_spread_m": summary.get("maximum_shared_node_position_spread_m"),
         "source_snapshot_verified": source_dir is not None,
