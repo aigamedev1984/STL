@@ -104,9 +104,8 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict) -> tuple[dict | None, lis
     ]
     attempts = []
     seen = set()
-    for subdirectory in ("", "VPC/", "LAZ/"):
-        for filename in filenames:
-            url = urljoin(base, subdirectory + filename)
+    for filename in filenames:
+            url = urljoin(base, filename)
             if url in seen:
                 continue
             seen.add(url)
@@ -172,8 +171,8 @@ def download_tile_without_content_length(url: str, destination: Path) -> dict:
             try:
                 delay = int(retry_after)
             except (TypeError, ValueError):
-                delay = min(2 ** (attempt + 1), 20)
-            time.sleep(min(max(delay, 1), 30))
+                delay = min(60 * (2 ** attempt), 300) if error.code == 429 else min(2 ** (attempt + 1), 20)
+            time.sleep(min(max(delay, 1), 300))
         except (URLError, TimeoutError):
             destination.unlink(missing_ok=True)
             if attempt == 3:
