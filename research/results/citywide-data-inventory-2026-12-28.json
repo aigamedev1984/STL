@@ -1,0 +1,172 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot_date_local": "2026-12-28",
+  "generated_at_utc": "2026-12-29T01:02:38Z",
+  "aoi": {
+    "boundary": "2026 U.S. Census TIGER/Line St. Louis city county-equivalent",
+    "census_geoid": "29510",
+    "context_margin_m": 1500,
+    "buffer_crs": "EPSG:26915",
+    "production_project_crs": "EPSG:6344",
+    "bbox_transform_accuracy_m": 4,
+    "bbox_wgs84": {
+      "west": -90.33771567496971,
+      "south": 38.51850425421473,
+      "east": -90.14946765520892,
+      "north": 38.78779295866304
+    },
+    "geometry_sha256": "f259b18dcf0f0b09b6e6cf926c219ed1d1fa8f4efae6b4ad685cc4c3f47dd127"
+  },
+  "overture": {
+    "provider": "Overture Maps Foundation",
+    "release": "2026-12-16.0",
+    "license": "ODbL-1.0",
+    "query_scope": "Buffered AOI bounding-box inventory; not exact Census-polygon clip",
+    "parent_buildings": {
+      "count": 241767,
+      "height": {
+        "count": 218759,
+        "coverage_percent": 90.483,
+        "source_counts": {
+          "microsoft_ml_buildings": 218501,
+          "openstreetmap": 258
+        },
+        "median_m": 4.287867546081543,
+        "p90_m": 6.459392070770264,
+        "p95_m": 7.165621376037597,
+        "below_1m_count": 738,
+        "above_150m_review_count": 3
+      },
+      "floor_count": {
+        "count": 4117,
+        "coverage_percent": 1.703,
+        "source_counts": {
+          "openstreetmap": 4117
+        },
+        "median": 2,
+        "p90": 4,
+        "p95": 7,
+        "maximum": 63,
+        "above_50_review_count": 1
+      },
+      "geometry_source_record_counts": {
+        "microsoft_ml_buildings": 176904,
+        "openstreetmap": 64863
+      },
+      "duplicate_ids": 0
+    },
+    "building_parts": {
+      "count": 300,
+      "parent_ids_matched": 96,
+      "height": {
+        "count": 143,
+        "coverage_percent": 47.667,
+        "source_counts": {
+          "openstreetmap": 143
+        },
+        "median_m": 51,
+        "p90_m": 173.56,
+        "p95_m": 186.85,
+        "maximum_m": 192,
+        "above_150m_review_count": 25
+      },
+      "floor_count": {
+        "count": 195,
+        "coverage_percent": 65,
+        "source_counts": {
+          "openstreetmap": 195
+        },
+        "median": 7,
+        "p90": 21,
+        "p95": 27.3,
+        "maximum": 44
+      }
+    },
+    "interpretation": [
+      "The high parent-building height-field coverage is overwhelmingly Microsoft ML-derived, not surveyed height coverage.",
+      "Microsoft ML heights are suitable for citywide visual massing only until independently calibrated; source confidence must not be interpreted as height accuracy.",
+      "OSM building-part height and floor tags provide a smaller but valuable source for detailed high-rise massing."
+    ]
+  },
+  "openstreetmap": {
+    "provider": "Geofabrik public Missouri extract",
+    "url": "https://download.geofabrik.de/north-america/us/missouri/missouri-261228.osm.pbf",
+    "region": "Missouri state extract; the 1.5 km context buffer extends partly into Illinois, which is not covered by this PBF. Overture's buffered query provides cross-border building/transport context.",
+    "license": "OpenStreetMap ODbL-1.0",
+    "contributor_metadata": "Geofabrik public extract omits contributor usernames, user IDs, and changeset IDs.",
+    "data_timestamp_utc": "2026-12-28T21:21:02Z",
+    "last_modified": "2026-12-28T23:59:29Z",
+    "etag": "\"c1781ca-663ba76d8f1f9\"",
+    "raw_bytes": 202867146,
+    "raw_sha256": "4252a3c43f9c53908e4c63eddd4628e9c78a36b8b8a7339deda3ac84d9dd82dd",
+    "extract": {
+      "strategy": "smart",
+      "geometry_clipped": false,
+      "bytes": 10030281,
+      "sha256": "d374b3bb4d7d428ca2b55f8c6ad3eddd547b9844370504ebe976ffa90025e65e",
+      "osmium_version": "1.19.0",
+      "libosmium_version": "2.23.0",
+      "pyosmium_version": "4.4.0",
+      "peak_memory_mb": 4129,
+      "way_node_reference_check": {
+        "passed": true,
+        "missing_nodes": 0
+      }
+    },
+    "objects": {
+      "nodes": 1185842,
+      "ways": 175204,
+      "relations": 3005,
+      "areas": 91547
+    },
+    "features": {
+      "building_areas": 57734,
+      "building_areas_with_height_tag": 206,
+      "building_areas_with_levels_tag": 3917,
+      "building_areas_with_roof_shape_tag": 166,
+      "building_part_areas": 284,
+      "building_part_areas_with_height_tag": 144,
+      "building_part_areas_with_levels_tag": 173,
+      "building_part_areas_with_roof_shape_tag": 172,
+      "highway_ways": 70052,
+      "footway_ways": 35769,
+      "pedestrian_ways": 2363,
+      "cycleway_ways": 892,
+      "railway_ways": 1323,
+      "waterway_ways": 283,
+      "landuse_areas": 13193,
+      "leisure_areas": 7583,
+      "natural_areas": 3835,
+      "water_areas": 304,
+      "amenity_areas": 5449,
+      "amenity_nodes": 9386,
+      "tree_nodes": 65153,
+      "bus_stop_nodes": 1753,
+      "tourism_nodes": 997,
+      "historic_nodes": 133
+    },
+    "geometry_quality": {
+      "highway_way_nodes": 407891,
+      "highway_way_invalid_nodes": 0,
+      "highway_ways_with_fewer_than_2_valid_nodes": 0,
+      "area_outer_rings": 91878,
+      "area_ring_nodes": 1076043,
+      "areas_with_ring_quality_warnings": 17
+    }
+  },
+  "decisions": [
+    "Use Overture parent footprints and Microsoft ML height estimates for broad visual massing, preserving source provenance and review flags.",
+    "Use OSM building parts, roof tags, heights, and floor counts for detailed building composition where mapped.",
+    "Use OSM roads, paths, rail, landuse, leisure, natural, water, amenity, and tree nodes as the open supplementary city layer.",
+    "Keep the raw PBF temporary; compiled runtime assets will be clipped, simplified, tiled, and versioned separately.",
+    "Keep JSON as the current production format until a measured citywide package benchmark justifies another format."
+  ],
+  "limitations": [
+    "All counts are for the buffered acquisition area and include complete OSM objects that may extend beyond the AOI; exact clipping remains a compiler stage.",
+    "The OSM PBF is Missouri-only; OSM detail on the Illinois side of the context buffer is incomplete.",
+    "The Osmium smart strategy verifies way-to-node references and completes relevant multipolygon relations, but does not guarantee completeness for all relation types.",
+    "Seventeen OSM area objects had ring-quality warnings and require review during exact geometry compilation.",
+    "OSM tags are community-contributed and are not surveyed measurements.",
+    "The 4.0 m inverse-projection operation is used only for buffered acquisition; production geometry must use the strict project coordinate operation."
+  ]
+}
