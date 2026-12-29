@@ -1,6 +1,7 @@
 import math
 import unittest
 
+from shapely import wkb
 from shapely.geometry import Polygon
 
 from scripts.research.export_citywide_overture import (
@@ -72,6 +73,24 @@ class CitywideOvertureExportTests(unittest.TestCase):
         self.assertEqual(feature["properties"]["sources"][0]["confidence"], 0.93)
         self.assertEqual(feature["properties"]["boundary_relation"], "inside")
         self.assertEqual(feature["properties"]["boundary_relation_uncertainty_m"], 4.0)
+
+    def test_overture_wkb_geometry_is_decoded_for_export(self):
+        polygon = Polygon([
+            (-90.2, 38.6), (-90.19, 38.6), (-90.19, 38.61),
+            (-90.2, 38.61), (-90.2, 38.6),
+        ])
+        feature = build_feature_record(
+            {"id": "wkb-1", "geometry": wkb.dumps(polygon), "sources": []},
+            "building",
+            "inside",
+            "2026-12-16.0",
+            "v2.1.0",
+        )
+        self.assertEqual(feature["geometry"]["type"], "Polygon")
+        self.assertEqual(
+            feature["geometry"]["coordinates"][0][0],
+            (-90.2, 38.6),
+        )
 
     def test_parent_and_part_identifiers_are_namespaced(self):
         polygon = Polygon([
