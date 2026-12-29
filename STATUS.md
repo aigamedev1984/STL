@@ -17,8 +17,8 @@
 ## Microsoft-to-OSM residential semantic context — research verified
 
 - The Microsoft and OSM source snapshots were spatially reconciled without geometry or identity merging. The sidecar contains one row per Microsoft footprint and source references only.
-- Initial run: 133,168 of 152,283 Microsoft footprints (87.448%) have a representative point within an OSM landuse=residential polygon. This is neighborhood context, not an occupancy label.
-- 14,712 Microsoft footprints have a mutual, unique OSM building match with IoU >= 0.8. Explicit OSM tags classify 2,756 as residential, 707 as non-residential, 793 as ancillary structures, and 10,456 as unclassified. All other Microsoft footprints remain semantically unknown.
+- Initial run: 133,168 of 152,283 Microsoft footprints (87.448%) have a representative point within an OSM landuse=residential polygon. Within the city boundary, 100,913 of 113,349 footprints (89.029%) are in that residential context. This is neighborhood context, not an occupancy label.
+- 14,712 Microsoft footprints have a mutual, unique OSM building match with IoU >= 0.8. Across city + context, explicit OSM tags classify 2,756 as residential, 707 as non-residential, 793 as ancillary structures, and 10,456 as unclassified. Within the city, the corresponding counts are 2,562, 644, 677, and 9,916. All other Microsoft footprints remain semantically unknown.
 - Tag transfer is conservative: both sources must select each other as their unique best match, with IoU >= 0.8. Generic building=yes and missing tags are not interpreted as residential. Garages/sheds are ancillary, not automatically non-residential.
 - The sidecar contains no geometry and is licensed ODbL-1.0 because it contains OSM-derived semantic relationships; Microsoft footprints remain a separate CDLA-Permissive-2.0 asset.
 - This is a research-only overlay. It does not modify canonical world geometry or the browser runtime. The world schema still needs an explicit imagery_ml_estimate height method before Microsoft height values can enter canonical world features.
