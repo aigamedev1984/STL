@@ -90,6 +90,35 @@ def select_2017_candidate_resources(resource_report: dict) -> dict | None:
     }
 
 
+def mirror_vpc_tiles_to_s3(inventory: dict) -> list[dict]:
+    """Rewrite official rockyweb LAZ links to the equivalent public S3 objects."""
+    from scripts.research.inspect_usgs_lidar_resources import S3_BUCKET_URL, head_file
+
+    attempts = []
+    for tile in (inventory.get("intersectingTiles") or []):
+        original_url = str(tile.get("dataUrl") or "")
+        parsed = urlparse(original_url)
+        marker = "/Datasets/Staged/"
+        if marker not in parsed.path or parsed.netloc.lower() != "rockyweb.usgs.gov":
+            continue
+        relative_key = parsed.path.split(marker, 1)[1].lstrip("/")
+        s3_url = S3_BUCKET_URL + quote("StagedProducts/" + relative_key, safe="/")
+        availability = head_file(s3_url)
+        attempts.append({
+            "tileId": tile.get("id"),
+            "source": "public-national-map-s3",
+            "url": s3_url,
+            "availability": availability,
+        })
+        if availability.get("status") == 200:
+            tile["dataUrl"] = s3_url
+            tile["availability"] = availability
+            tile["sourceMirror"] = "public-national-map-s3"
+        else:
+            tile["s3MirrorError"] = availability
+    return attempts
+
+
 def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = True) -> tuple[dict | None, list[dict]]:
     """Try deterministic VPC filename variants when directory browsing is blocked."""
     from urllib.parse import urljoin
@@ -133,6 +162,7 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = Tr
                 attempt["vpcFeatureCount"] = inventory.get("featureCount")
                 attempt["intersectingTileCount"] = inventory.get("intersectingTileCount")
                 if inventory.get("intersectingTileCount", 0) > 0:
+                    attempt["tileS3Mirrors"] = mirror_vpc_tiles_to_s3(inventory)
                     return {"url": vpc_url, "vpcInventory": inventory}, attempts
             except (OSError, ValueError, TimeoutError) as error:
                 attempt["inspectionError"] = str(error)
@@ -156,6 +186,7 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = Tr
             attempt["vpcFeatureCount"] = inventory.get("featureCount")
             attempt["intersectingTileCount"] = inventory.get("intersectingTileCount")
             if inventory.get("intersectingTileCount", 0) > 0:
+                attempt["tileS3Mirrors"] = mirror_vpc_tiles_to_s3(inventory)
                 return {
                     "url": url,
                     "vpcInventory": inventory,
