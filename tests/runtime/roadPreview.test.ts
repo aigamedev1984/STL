@@ -29,8 +29,8 @@ describe("downtown road preview geometry", () => {
     expect(positions.count).toBe(12);
     expect(samples).toBe(6);
     expect(positions.getY(0)).toBeCloseTo(-8.2);
-    expect(positions.getY(2)).toBeCloseTo(-7.6);
-    expect(positions.getY(4)).toBeCloseTo(-7.6);
+    expect(positions.getY(6)).toBeCloseTo(-7.6);
+    expect(positions.getY(8)).toBeCloseTo(-7.6);
     expect(positions.getY(6)).toBeCloseTo(-7.0);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
   });
@@ -44,13 +44,13 @@ describe("downtown road preview geometry", () => {
     const positions = mesh.geometry.getAttribute("position");
     // The incoming and outgoing ribbons reuse the exact same mitered edge
     // coordinates at the bend, instead of leaving butt-cap gaps.
-    expect(positions.getX(2)).toBeCloseTo(positions.getX(4));
-    expect(positions.getY(2)).toBeCloseTo(positions.getY(4));
-    expect(positions.getZ(2)).toBeCloseTo(positions.getZ(4));
-    expect(positions.getX(3)).toBeCloseTo(positions.getX(5));
-    expect(positions.getZ(3)).toBeCloseTo(positions.getZ(5));
-    expect(positions.getX(2)).toBeCloseTo(8);
-    expect(positions.getZ(2)).toBeCloseTo(-2);
+    expect(positions.getX(6)).toBeCloseTo(positions.getX(8));
+    expect(positions.getY(6)).toBeCloseTo(positions.getY(8));
+    expect(positions.getZ(6)).toBeCloseTo(positions.getZ(8));
+    expect(positions.getX(7)).toBeCloseTo(positions.getX(9));
+    expect(positions.getZ(7)).toBeCloseTo(positions.getZ(9));
+    expect(positions.getX(6)).toBeCloseTo(8);
+    expect(positions.getZ(6)).toBeCloseTo(-2);
     mesh.geometry.dispose();
     (mesh.material as import("three").Material).dispose();
   });
