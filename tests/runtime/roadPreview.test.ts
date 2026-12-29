@@ -54,7 +54,7 @@ describe("downtown road preview geometry", () => {
     mesh.geometry.dispose();
     (mesh.material as import("three").Material).dispose();
   });
-  it("adds a terrain-draped shared junction cap above overlapping connected road ribbons", () => {
+  it("adds a terrain-draped cap only for a true three-way road intersection", () => {
     const layer: PreviewRoadLayer = {
       type: "STLPreviewRoadLayer", schema_version: "1.0.0", feature_count: 2,
       features: [
@@ -62,8 +62,8 @@ describe("downtown road preview geometry", () => {
         { id: "east-west", geometry: { type: "LineString", coordinates: [[-12, 0], [12, 0]] }, road_class: "service" },
       ],
       junctions: [{
-        id: "osm:junction:42", position_local_m: [0, 0], radius_m: 3,
-        road_class: "residential", source_node_id: 42, connecting_way_count: 2,
+        id: "osm:junction:42", position_local_m: [0, 0], radius_m: 2.2,
+        road_class: "residential", source_node_id: 42, connecting_way_count: 3,
       }],
     };
     const result = createRoadPreview(layer, -8.5, () => 2);
