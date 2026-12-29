@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""Aggregate-only citywide OpenStreetMap PBF preflight for Saint Louis.
+
+Downloads a public Geofabrik regional PBF, extracts the Census St. Louis city
+boundary plus context using Osmium's smart strategy, and records aggregate
+feature/tag/geometry counts. Raw PBF and extracted PBF files stay in the
+working directory and are never copied into the report or repository.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import urllib.request
+
+from scripts.research.inspect_citywide_overture import build_city_aoi
+
+
+DEFAULT_PBF_URL = "https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf"
+TAG_KEYS = (
+    "highway",
+    "railway",
+    "waterway",
+    "building",
+    "building:part",
+    "landuse",
+    "leisure",
+    "natural",
+    "water",
+    "amenity",
+    "tourism",
+    "historic",
+    "shop",
+    "public_transport",
+    "man_made",
+    "barrier",
+    "power",
+    "place",
+    "aeroway",
+)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def download_pbf(url: str, destination: Path, timeout_seconds: int = 180) -> dict:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "STL-Citywide-Research/1.0 (+https://github.com/aigamedev1984/STL)"},
+    )
+    digest = hashlib.sha256()
+    byte_count = 0
+    with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+        headers = {key.lower(): value for key, value in response.headers.items()}
+        final_url = response.geturl()
+        with destination.open("wb") as output:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                output.write(chunk)
+                digest.update(chunk)
+                byte_count += len(chunk)
+
+    expected_length = headers.get("content-length")
+    if expected_length and byte_count != int(expected_length):
+        raise RuntimeError(
+            f"Geofabrik PBF download was incomplete: expected {expected_length} bytes, received {byte_count}"
+        )
+    if byte_count < 1024 * 1024:
+        raise RuntimeError(f"Geofabrik PBF is unexpectedly small ({byte_count} bytes)")
+
+    return {
+        "url": final_url,
+        "requested_url": url,
+        "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
+        "last_modified": headers.get("last-modified"),
+        "etag": headers.get("etag"),
+        "content_length_header": expected_length,
+        "bytes": byte_count,
+        "sha256": digest.hexdigest(),
+        "filename": destination.name,
+        "license": "OpenStreetMap data, ODbL-1.0; Geofabrik extract omits contributor usernames, user IDs, and changeset IDs.",
+    }
+
+
+def run_osmium_extract(
+    osmium_executable: str,
+    input_path: Path,
+    polygon_path: Path,
+    output_path: Path,
+) -> dict:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        osmium_executable,
+        "extract",
+        "--polygon",
+        str(polygon_path),
+        "--strategy",
+        "smart",
+        "--output",
+        str(output_path),
+        "--overwrite",
+        str(input_path),
+    ]
+    result = subprocess.run(command, check=True, capture_output=True, text=True)
+    version_result = subprocess.run(
+        [osmium_executable, "--version"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError("Osmium extract completed without producing a non-empty PBF")
+    return {
+        "command": command,
+        "osmium_version": (version_result.stdout or version_result.stderr).strip(),
+        "strategy": "smart",
+        "bytes": output_path.stat().st_size,
+        "sha256": sha256_file(output_path),
+        "stdout": result.stdout.strip(),
+        "stderr": result.stderr.strip(),
+        "geometry_clipped": False,
+        "reference_completeness": (
+            "Ways and multipolygon relations are made reference-complete by the smart strategy. "
+            "OSM objects are not geometrically clipped; exact polygon clipping remains a later compiler step."
+        ),
+    }
+
+
+def _tag_value(tags, key: str):
+    try:
+        return tags.get(key)
+    except AttributeError:
+        return dict(tags).get(key)
+
+
+def _record_tag_values(tags, counters: dict[str, Counter]) -> None:
+    for key in TAG_KEYS:
+        value = _tag_value(tags, key)
+        if value:
+            counters[key][str(value)] += 1
+
+
+def _valid_way_node_counts(way) -> tuple[int, int]:
+    valid = 0
+    invalid = 0
+    for node in way.nodes:
+        try:
+            if node.location.valid():
+                valid += 1
+            else:
+                invalid += 1
+        except Exception:
+            invalid += 1
+    return valid, invalid
+
+
+def _ring_quality(area) -> tuple[int, int, int]:
+    ring_count = 0
+    ring_nodes = 0
+    invalid_nodes = 0
+    for outer in area.outer_rings():
+        ring_count += 1
+        valid_in_ring = 0
+        total_in_ring = 0
+        for node in outer:
+            total_in_ring += 1
+            try:
+                if node.location.valid():
+                    valid_in_ring += 1
+                else:
+                    invalid_nodes += 1
+            except Exception:
+                invalid_nodes += 1
+        ring_nodes += total_in_ring
+        if valid_in_ring < 4:
+            invalid_nodes += 1
+        try:
+            for inner in area.inner_rings(outer):
+                for node in inner:
+                    ring_nodes += 1
+                    try:
+                        if not node.location.valid():
+                            invalid_nodes += 1
+                    except Exception:
+                        invalid_nodes += 1
+        except TypeError:
+            # Older PyOsmium versions expose inner_rings without an outer-ring
+            # argument; the pinned 4.4.0 build uses the documented argument.
+            pass
+    return ring_count, ring_nodes, invalid_nodes
+
+
+def scan_clipped_pbf(path: Path) -> dict:
+    try:
+        import osmium
+    except ImportError as exc:
+        raise RuntimeError(
+            "PyOsmium is required. Install requirements-research-osm.txt (osmium==4.4.0)."
+        ) from exc
+
+    object_counts = Counter()
+    feature_counts = Counter()
+    tag_values = {key: Counter() for key in TAG_KEYS}
+    geometry_quality = Counter()
+
+    processor = osmium.FileProcessor(str(path)).with_locations().with_areas()
+    for obj in processor:
+        if obj.is_area():
+            object_counts["area"] += 1
+            tags = obj.tags
+            _record_tag_values(tags, tag_values)
+
+            if _tag_value(tags, "building"):
+                feature_counts["building_areas"] += 1
+            if _tag_value(tags, "building:part"):
+                feature_counts["building_part_areas"] += 1
+            for key in (
+                "landuse", "leisure", "natural", "water", "amenity",
+                "tourism", "historic", "man_made", "aeroway", "highway",
+            ):
+                if _tag_value(tags, key):
+                    feature_counts[f"{key}_areas"] += 1
+
+            rings, nodes, invalid = _ring_quality(obj)
+            geometry_quality["area_outer_rings"] += rings
+            geometry_quality["area_ring_nodes"] += nodes
+            geometry_quality["area_invalid_ring_nodes_or_rings"] += invalid
+            if rings == 0 or invalid:
+                geometry_quality["areas_with_ring_quality_warnings"] += 1
+
+        elif obj.is_node():
+            object_counts["node"] += 1
+            tags = obj.tags
+            _record_tag_values(tags, tag_values)
+            for key in (
+                "amenity", "tourism", "historic", "shop", "place",
+                "public_transport", "power", "man_made",
+            ):
+                if _tag_value(tags, key):
+                    feature_counts[f"{key}_nodes"] += 1
+            if _tag_value(tags, "natural") == "tree":
+                feature_counts["tree_nodes"] += 1
+            if _tag_value(tags, "highway") == "bus_stop":
+                feature_counts["bus_stop_nodes"] += 1
+            try:
+                if not obj.location.valid():
+                    geometry_quality["nodes_with_invalid_location"] += 1
+            except Exception:
+                geometry_quality["nodes_with_invalid_location"] += 1
+
+        elif obj.is_way():
+            object_counts["way"] += 1
+            tags = obj.tags
+            _record_tag_values(tags, tag_values)
+            for key in (
+                "highway", "railway", "waterway", "barrier", "power", "man_made",
+            ):
+                if _tag_value(tags, key):
+                    feature_counts[f"{key}_ways"] += 1
+
+            if _tag_value(tags, "highway"):
+                valid_nodes, invalid_nodes = _valid_way_node_counts(obj)
+                geometry_quality["highway_way_nodes"] += valid_nodes + invalid_nodes
+                geometry_quality["highway_way_invalid_nodes"] += invalid_nodes
+                if valid_nodes < 2:
+                    geometry_quality["highway_ways_with_fewer_than_2_valid_nodes"] += 1
+                if obj.is_closed():
+                    geometry_quality["closed_highway_ways"] += 1
+
+        elif obj.is_relation():
+            object_counts["relation"] += 1
+            tags = obj.tags
+            _record_tag_values(tags, tag_values)
+            relation_type = _tag_value(tags, "type")
+            if relation_type == "multipolygon":
+                feature_counts["multipolygon_relations"] += 1
+            elif relation_type == "route":
+                feature_counts["route_relations"] += 1
+            elif relation_type == "restriction":
+                feature_counts["restriction_relations"] += 1
+            if _tag_value(tags, "boundary") == "administrative":
+                feature_counts["administrative_boundary_relations"] += 1
+
+    return {
+        "objects_by_type": dict(sorted(object_counts.items())),
+        "features": dict(sorted(feature_counts.items())),
+        "tag_value_counts": {
+            key: dict(counter.most_common(30))
+            for key, counter in tag_values.items()
+            if counter
+        },
+        "geometry_quality": dict(sorted(geometry_quality.items())),
+        "pyosmium_version": getattr(osmium, "__version__", "unknown"),
+    }
+
+
+def build_report(
+    pbf_metadata: dict,
+    extract_metadata: dict,
+    inventory: dict,
+    aoi: dict,
+) -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "source": pbf_metadata,
+        "aoi": {
+            "boundary_source": "2026 U.S. Census TIGER/Line St. Louis city county-equivalent boundary",
+            "census_geoid": aoi["properties"]["census_geoid"],
+            "context_margin_m": aoi["properties"]["context_margin_m"],
+            "buffer_crs": aoi["properties"]["buffer_crs"],
+            "production_project_crs": aoi["properties"]["production_project_crs"],
+            "bbox_wgs84": aoi["bbox_wgs84"],
+            "bbox_transform_accuracy_m": aoi["properties"]["bbox_transform_accuracy_m"],
+        },
+        "extract": extract_metadata,
+        "inventory": inventory,
+        "limitations": [
+            "Counts describe objects included by Osmium's smart polygon extraction, not exact post-clip feature totals.",
+            "Osmium makes ways and multipolygon relations reference-complete but does not geometrically clip OSM objects.",
+            "Exact AOI intersection, strict project-CRS transformation, and duplicate reconciliation are later compiler stages.",
+            "OSM tags are community-contributed and must not be represented as surveyed measurements.",
+            "The report contains aggregate counts only; it omits OSM IDs, names, addresses, raw tags, and geometry.",
+            "The Geofabrik PBF extract omits contributor usernames, user IDs, and changeset IDs.",
+        ],
+    }
+
+
+def run(args: argparse.Namespace) -> dict:
+    working_dir = Path(args.working_dir)
+    raw_path = working_dir / "raw" / "missouri-latest.osm.pbf"
+    extract_path = working_dir / "extract" / "stl-city-context.osm.pbf"
+    aoi_output_path = Path(args.aoi_output)
+    report_path = Path(args.output)
+
+    aoi = build_city_aoi(args.boundary_year, args.context_margin_m)
+    aoi_output_path.parent.mkdir(parents=True, exist_ok=True)
+    aoi_document = {"type": "FeatureCollection", "features": [aoi]}
+    aoi_output_path.write_text(json.dumps(aoi_document, separators=(",", ":")) + "\n", encoding="utf-8")
+
+    pbf_metadata = download_pbf(args.pbf_url, raw_path)
+    extract_metadata = run_osmium_extract(
+        args.osmium_executable,
+        raw_path,
+        aoi_output_path,
+        extract_path,
+    )
+    inventory = scan_clipped_pbf(extract_path)
+    report = build_report(pbf_metadata, extract_metadata, inventory, aoi)
+
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return report
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pbf-url", default=DEFAULT_PBF_URL)
+    parser.add_argument("--working-dir", default=".cache/citywide-osm")
+    parser.add_argument("--output", default="artifacts/citywide-osm-inventory.json")
+    parser.add_argument("--aoi-output", default="artifacts/stl-city-aoi.geojson")
+    parser.add_argument("--boundary-year", type=int, default=2026)
+    parser.add_argument("--context-margin-m", type=float, default=1500.0)
+    parser.add_argument("--osmium-executable", default="osmium")
+    return parser.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    if not shutil.which(args.osmium_executable):
+        raise RuntimeError(
+            f"Could not find '{args.osmium_executable}'. Install osmium-tool before running this preflight."
+        )
+    report = run(args)
+    print(json.dumps({
+        "source_bytes": report["source"]["bytes"],
+        "source_sha256": report["source"]["sha256"],
+        "extract_bytes": report["extract"]["bytes"],
+        "objects_by_type": report["inventory"]["objects_by_type"],
+        "features": report["inventory"]["features"],
+        "geometry_quality": report["inventory"]["geometry_quality"],
+    }, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
