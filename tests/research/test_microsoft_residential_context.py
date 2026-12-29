@@ -87,6 +87,8 @@ class MicrosoftResidentialContextTests(unittest.TestCase):
         self.assertFalse(sidecar[1]["residential_landuse_context"])
         self.assertEqual(summary["semantic_class_counts"]["residential"], 1)
         self.assertEqual(summary["semantic_class_counts"]["unknown"], 1)
+        self.assertEqual(summary["city_features_in_residential_landuse_context"], 1)
+        self.assertEqual(summary["city_residential_landuse_context_percent"], 50.0)
 
     def test_landuse_context_does_not_infer_residential_occupancy(self):
         microsoft = [_microsoft_feature("a")]
