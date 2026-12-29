@@ -35,15 +35,14 @@ class CoordinateTransformNADCON5Tests(unittest.TestCase):
 
     def test_nad83_1986_matches_ngs_ncat(self):
         transformer, _ = build_transform("EPSG:4269", grid_dir=self.grid_dir)
-        self.assertAlmostEqual(transformer.accuracy, 0.2, places=9)
         east, north = transformer.transform(
             -90.18511111111111, 38.62415, errcheck=True
         )
+        self.assertAlmostEqual(transformer.accuracy, 0.2, places=9)
         self.assertLess(((east - 745052.345) ** 2 + (north - 4278828.094) ** 2) ** 0.5, 0.05)
 
     def test_missouri_harn_controls_match_ngs_ncat(self):
         transformer, _ = build_transform("EPSG:4152", grid_dir=self.grid_dir)
-        self.assertAlmostEqual(transformer.accuracy, 0.15, places=9)
         controls = (
             (-90.18930172777779, 38.6256908, 744682.340, 4278988.444),
             (-90.20532486111111, 38.612415472222224, 743332.107, 4277472.340),
@@ -51,6 +50,7 @@ class CoordinateTransformNADCON5Tests(unittest.TestCase):
         for longitude, latitude, expected_east, expected_north in controls:
             with self.subTest(longitude=longitude, latitude=latitude):
                 east, north = transformer.transform(longitude, latitude, errcheck=True)
+                self.assertAlmostEqual(transformer.accuracy, 0.15, places=9)
                 residual = ((east - expected_east) ** 2 + (north - expected_north) ** 2) ** 0.5
                 self.assertLess(residual, 0.05)
 
