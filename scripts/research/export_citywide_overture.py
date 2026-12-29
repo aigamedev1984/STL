@@ -25,7 +25,9 @@ from typing import Any
 from pyproj import CRS, Transformer
 from shapely import transform as shapely_transform
 from shapely.geometry import mapping, shape
+from shapely.errors import GEOSException
 from shapely.validation import explain_validity
+from pyproj.exceptions import ProjError
 
 from scripts.research.inspect_citywide_overture import (
     CENSUS_GEOID,
@@ -339,7 +341,7 @@ def export_citywide(
                         raise CitywideExportError(
                             f"duplicate {feature_type} source ID in pinned release: {source_id}"
                         ) from error
-                    except Exception as error:
+                    except (CitywideExportError, ValueError, TypeError, OverflowError, GEOSException, ProjError) as error:
                         quarantine_counts[(feature_type, type(error).__name__)] += 1
                         quarantine = {
                             "feature_type": feature_type,
@@ -401,6 +403,7 @@ def export_citywide(
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "provider": PROVIDER,
             "source_url": SOURCE_URL,
+            "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
             "release": release,
             "license": LICENSE,
             "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
