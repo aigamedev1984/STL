@@ -192,9 +192,11 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
         || !Number.isFinite(junction.position_local_m[0]) || !Number.isFinite(junction.position_local_m[1])
         || !Number.isFinite(junction.radius_m) || junction.radius_m < 1 || junction.radius_m > 40
         || !Number.isSafeInteger(junction.source_node_id) || !Number.isSafeInteger(junction.connecting_way_count)
-        || junction.connecting_way_count < 3) {
+        || junction.connecting_way_count < 2) {
       throw new Error("Road junction metadata is invalid.");
     }
+    // Legacy source packages may still contain two-way caps; never render them.
+    if (junction.connecting_way_count < 3) continue;
     const roadClass = STYLES[junction.road_class] ? junction.road_class : "unknown";
     const batch = junctionBatches.get(roadClass) ?? { positions: [], indices: [] };
     junctionBatches.set(roadClass, batch);
