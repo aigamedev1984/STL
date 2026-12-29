@@ -127,8 +127,13 @@ def run(audit_path: Path, output_dir: Path, radius_m: int = 250, maximum: int = 
         raise ValueError("radius must be between 25 and 1000 metres")
     longitude, latitude = load_audit_point(audit_path)
     params = urlencode({"lat": latitude, "lng": longitude, "radius": radius_m, "zoomLevel": 18, "itemsPerPage": 100})
-    payload = request_json(API_URL + "?" + params)
-    records = extract_photo_records(payload)
+    api_error = None
+    try:
+        payload = request_json(API_URL + "?" + params)
+        records = extract_photo_records(payload)
+    except Exception as error:
+        api_error = "{}: {}".format(type(error).__name__, error)
+        records = []
     selected = select_spaced_photos(records, maximum=maximum)
 
     images_dir = output_dir / "images"
@@ -169,6 +174,7 @@ def run(audit_path: Path, output_dir: Path, radius_m: int = 250, maximum: int = 
         "required_attribution": "© Grab and KartaView Contributors",
         "search_radius_m": radius_m,
         "api_records_returned": len(records),
+        "api_error": api_error,
         "photos_selected": len(selected),
         "images_downloaded": downloads,
         "capture_date_min": min(dates) if dates else None,
