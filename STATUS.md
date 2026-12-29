@@ -470,3 +470,11 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Terrain should preserve Saint Louis's broad landforms and realistic street grades/ground relationships. Small elevation residuals are acceptable if they do not create visible road-grade errors, floating/buried buildings, abrupt movement steps, or misplaced hills/bluffs.
 - LOD and streaming may simplify tessellation, facades, roof equipment, and other rendering detail. They must not progressively alter the underlying street network, intersections, building footprints, or neighborhood layout with distance.
 - The detailed policy is in `research/VISUAL_ACCURACY_BUDGET.md`. This supersedes the earlier overly distance-relaxed footprint/road tolerances. It remains a game-world standard, not a survey specification.
+
+## Geography-preserving tile LOD update — 2026-12-29
+
+- PR #229 merged: whole-feature geometry LOD tolerances are now 0 m, 0.1 m, 0.25 m, and 0.5 m, replacing the previous 0 m, 0.5 m, 2 m, and 8 m defaults.
+- This applies to streets and building footprints, with topology-preserving simplification performed on the complete source feature before tile clipping. Each candidate is checked against its declared Hausdorff error bound; shared tile seams are derived from the same simplified source geometry.
+- The previous 2 m / 8 m levels were too permissive as a default for a city residents should recognize. Rendering LOD may remove redundant vertices, but must not materially change street curves, intersections, block geometry, building footprints, or building distribution.
+- Verification: World data pipeline workflow run 52522372736 passed; browser explorer build and runtime tests passed in run 52522372703. PR preview staged and validated the current citywide terrain and building package as part of the build. This is a build-tool policy change; the current browser runtime still uses the existing preview assets and does not yet consume these tiled LOD resources.
+- The stricter bounds are a correctness-first baseline. Benchmark package sizes and performance before any later relaxation; if a future asset class needs different simplification, introduce explicit feature-class profiles rather than globally loosening road/building geometry.
