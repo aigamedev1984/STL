@@ -28,6 +28,9 @@ export interface RoadPreviewResult {
   skippedEdgeCount: number;
 }
 
+const MAX_DRAPED_SEGMENT_LENGTH_M = 6;
+const ROAD_SURFACE_CLEARANCE_M = 0.3;
+
 const STYLES: Record<string, { width: number; color: number }> = {
   motorway: { width: 10, color: 0xb7a18b }, motorway_link: { width: 6.5, color: 0xb7a18b },
   trunk: { width: 8, color: 0xb7a18b }, trunk_link: { width: 6, color: 0xb7a18b },
@@ -114,23 +117,37 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
         const dx = x2 - x1, dz = z2 - z1, length = Math.hypot(dx, dz);
         if (length < 0.001) continue;
         const ox = (-dz / length) * halfWidth, oz = (dx / length) * halfWidth;
-        const base = batch.positions.length / 3;
-        const eastA = x1 + ox, northA = - (z1 + oz);
-        const eastB = x1 - ox, northB = - (z1 - oz);
-        const eastC = x2 + ox, northC = - (z2 + oz);
-        const eastD = x2 - ox, northD = - (z2 - oz);
-        const heightA = safeTerrainSample(eastA, northA);
-        const heightB = safeTerrainSample(eastB, northB);
-        const heightC = safeTerrainSample(eastC, northC);
-        const heightD = safeTerrainSample(eastD, northD);
-        if (heightA === null || heightB === null || heightC === null || heightD === null) {
-          skippedEdgeCount += 1;
-          continue;
+        // Long OSM edges can span several coarse DEM cells. Split only the
+        // rendered ribbon, never the source centerline, so its surface can
+        // follow the sampled ground rather than bridging across terrain relief.
+        const subdivisions = Math.max(1, Math.ceil(length / MAX_DRAPED_SEGMENT_LENGTH_M));
+        for (let step = 0; step < subdivisions; step += 1) {
+          const t0 = step / subdivisions, t1 = (step + 1) / subdivisions;
+          const sx = x1 + dx * t0, sz = z1 + dz * t0;
+          const ex = x1 + dx * t1, ez = z1 + dz * t1;
+          const eastA = sx + ox, northA = -(sz + oz);
+          const eastB = sx - ox, northB = -(sz - oz);
+          const eastC = ex + ox, northC = -(ez + oz);
+          const eastD = ex - ox, northD = -(ez - oz);
+          const heightA = safeTerrainSample(eastA, northA);
+          const heightB = safeTerrainSample(eastB, northB);
+          const heightC = safeTerrainSample(eastC, northC);
+          const heightD = safeTerrainSample(eastD, northD);
+          if (heightA === null || heightB === null || heightC === null || heightD === null) {
+            skippedEdgeCount += 1;
+            continue;
+          }
+          const base = batch.positions.length / 3;
+          const yA = baseY + heightA + ROAD_SURFACE_CLEARANCE_M;
+          const yB = baseY + heightB + ROAD_SURFACE_CLEARANCE_M;
+          const yC = baseY + heightC + ROAD_SURFACE_CLEARANCE_M;
+          const yD = baseY + heightD + ROAD_SURFACE_CLEARANCE_M;
+          batch.positions.push(
+            eastA,yA,sz + oz, eastB,yB,sz - oz,
+            eastC,yC,ez + oz, eastD,yD,ez - oz,
+          );
+          batch.indices.push(base,base+2,base+1, base+2,base+3,base+1);
         }
-        const yA = baseY + heightA + 0.24, yB = baseY + heightB + 0.24;
-        const yC = baseY + heightC + 0.24, yD = baseY + heightD + 0.24;
-        batch.positions.push(eastA,yA,z1 + oz, eastB,yB,z1 - oz, eastC,yC,z2 + oz, eastD,yD,z2 - oz);
-        batch.indices.push(base,base+2,base+1, base+2,base+3,base+1);
       }
     }
   }

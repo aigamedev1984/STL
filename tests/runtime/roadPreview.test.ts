@@ -14,10 +14,25 @@ describe("downtown road preview geometry", () => {
     expect(result.classCounts).toEqual({primary:1,residential:1});
     const mesh=result.group.children.find(child=>child.name==="road-class-primary") as Mesh;
     mesh.geometry.computeBoundingBox();
-    expect(mesh.geometry.boundingBox?.max.y).toBeCloseTo(-8.26);
-    expect(mesh.geometry.getIndex()?.count).toBe(12);
+    expect(mesh.geometry.boundingBox?.max.y).toBeCloseTo(-8.2);
+    expect(mesh.geometry.getIndex()?.count).toBe(48);
     expect(mesh.geometry.getAttribute("normal").getY(0)).toBeGreaterThan(0.99);
     result.group.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();(object.material as import("three").Material).dispose();}});
+  });
+  it("subdivides long road edges and follows intermediate terrain elevations", () => {
+    const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"1.0.0",feature_count:1,
+      features:[{id:"graded-road",geometry:{type:"LineString",coordinates:[[0,0],[12,0]]},road_class:"residential"}]};
+    let samples=0;
+    const result=createRoadPreview(layer,-8.5,(east)=>{samples+=1;return east*0.1;});
+    const mesh=result.group.children[0] as Mesh;
+    const positions=mesh.geometry.getAttribute("position");
+    expect(positions.count).toBe(8);
+    expect(samples).toBe(8);
+    expect(positions.getY(0)).toBeCloseTo(-8.2);
+    expect(positions.getY(2)).toBeCloseTo(-7.6);
+    expect(positions.getY(4)).toBeCloseTo(-7.6);
+    expect(positions.getY(6)).toBeCloseTo(-7.0);
+    mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
   });
   it("uses mapped width and lane metadata before class defaults", () => {
     const explicit:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"1.0.0",feature_count:1,
@@ -42,21 +57,21 @@ describe("downtown road preview geometry", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"water-bridge",geometry:{type:"LineString",coordinates:[[0,0],[10,0]]},road_class:"primary"}]};
     const result=createRoadPreview(layer,-8.5,()=>null);
-    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(1);
+    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(2);
     expect(result.group.children).toHaveLength(0);
   });
   it("skips road edges beyond the terrain grid instead of aborting the layer", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"outside",geometry:{type:"LineString",coordinates:[[0,0],[10,0]]},road_class:"primary"}]};
     const result=createRoadPreview(layer,-8.5,()=>{throw new Error("Terrain sample lies outside the preview grid.");});
-    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(1);
+    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(2);
     expect(result.group.children).toHaveLength(0);
   });
   it("supports MultiLineString and skips zero-length edges", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"multi",geometry:{type:"MultiLineString",coordinates:[[[0,0],[0,0],[10,0]],[[20,0],[20,10]]]},road_class:"footway"}]};
     const result=createRoadPreview(layer); expect(result.pathCount).toBe(2); expect(result.group.children).toHaveLength(1);
-    const mesh=result.group.children[0] as Mesh; expect(mesh.geometry.getIndex()?.count).toBe(12);
+    const mesh=result.group.children[0] as Mesh; expect(mesh.geometry.getIndex()?.count).toBe(24);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
   });
   it("rejects duplicate IDs, short lines, and non-finite coordinates", () => {

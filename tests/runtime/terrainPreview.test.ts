@@ -24,7 +24,7 @@ describe("USGS terrain preview mesh", () => {
     });
   });
 
-  it("builds upward-facing terrain triangles and samples elevations bilinearly", () => {
+  it("builds upward-facing terrain triangles and samples the rendered triangle planes", () => {
     const values=new Float32Array([0,1,2,3,4,5,6,7,8]);
     const result=createTerrainPreview(header,values,-8.5);
     expect(result.width).toBe(3); expect(result.height).toBe(3);
@@ -35,6 +35,15 @@ describe("USGS terrain preview mesh", () => {
     expect(mesh.geometry.getAttribute("normal").getY(4)).toBeGreaterThan(0.7);
     expect(mesh.geometry.getAttribute("position").getY(4)).toBe(-4.5);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
+  });
+  it("uses the same top-right to bottom-left diagonal as the terrain mesh", () => {
+    const diagonalHeader:PreviewTerrainHeader={...header,width:2,height:2,data_bytes:16,no_data_count:0,
+      elevation_min_relative_metres:0,elevation_max_relative_metres:10};
+    // TL, TR, BL are level; BR is elevated. At (0.75, 0.75), the
+    // rendered second triangle is halfway from its shared diagonal to BR.
+    const result=createTerrainPreview(diagonalHeader,new Float32Array([0,0,0,10]));
+    expect(result.sampleHeight(103,197)).toBeCloseTo(5);
+    result.group.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();(object.material as import("three").Material).dispose();}});
   });
   it("omits cells covered by NoData and refuses to sample across them", () => {
     const values=new Float32Array([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]);
