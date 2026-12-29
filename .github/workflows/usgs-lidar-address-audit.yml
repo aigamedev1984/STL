@@ -12,6 +12,8 @@ on:
     paths:
       - "scripts/research/audit_address_lidar_coverage.py"
       - "tests/research/test_address_lidar_coverage.py"
+      - "scripts/research/inspect_nsi_nearby_structures.py"
+      - "tests/research/test_nsi_nearby_structures.py"
       - "scripts/research/inspect_kartaview_coverage.py"
       - "tests/research/test_kartaview_coverage.py"
       - ".github/workflows/usgs-lidar-address-audit.yml"
@@ -20,6 +22,8 @@ on:
     paths:
       - "scripts/research/audit_address_lidar_coverage.py"
       - "tests/research/test_address_lidar_coverage.py"
+      - "scripts/research/inspect_nsi_nearby_structures.py"
+      - "tests/research/test_nsi_nearby_structures.py"
       - "scripts/research/inspect_kartaview_coverage.py"
       - "tests/research/test_kartaview_coverage.py"
       - ".github/workflows/usgs-lidar-address-audit.yml"
@@ -50,6 +54,7 @@ jobs:
           python -m unittest \
             tests.research.test_address_lidar_coverage \
             tests.research.test_kartaview_coverage \
+            tests.research.test_nsi_nearby_structures \
             tests.research.test_usgs_lidar_points \
             tests.research.test_usgs_lidar_resources \
             tests.research.test_usgs_lidar_preflight -v
@@ -81,6 +86,14 @@ jobs:
             --radius-m 250 \\
             --maximum 12
           cat artifacts/kartaview-residential-qa/summary.json
+      - name: Query USACE NSI 2026 for nearby structure evidence
+        if: github.event_name != 'pull_request'
+        run: |
+          python -m scripts.research.inspect_nsi_nearby_structures \\
+            --audit-json audit-package/audit.json \\
+            --output artifacts/nsi-nearby-structures/summary.json \\
+            --radius-m 50
+          cat artifacts/nsi-nearby-structures/summary.json
       - name: Discover and inspect the intersecting 2017 LiDAR tile
         env:
           RADIUS_M: ${{ github.event.inputs.radius_m || '150' }}
@@ -98,4 +111,5 @@ jobs:
           path: |
             artifacts/usgs-2017-lidar-address-audit/summary.json
             artifacts/kartaview-residential-qa/
+            artifacts/nsi-nearby-structures/summary.json
           retention-days: 7
