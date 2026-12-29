@@ -212,3 +212,17 @@ The NASA renderer issue history is a useful example of measuring rather than gue
 - Saint Louis City & Property Lab methods: https://ihelfrich.github.io/st-louis/
 - Open City Model methodology and limitations: https://github.com/opencitymodel/opencitymodel
 - Microsoft Global ML Building Footprints, height methodology, confidence semantics, and license: https://github.com/microsoft/GlobalMLBuildingFootprints
+
+
+## Polygon-filtered Overture source snapshot (2026-12-29)
+
+The aggregate inventory is now followed by a reproducible geometry export from Overture release `2026-12-16.0`, using the 2026 Census St. Louis city boundary (GEOID `29510`) and a 1,500 m context margin. The broad WGS84 bbox is used only to select partitions; each source footprint is then classified against the Census polygon in EPSG:26915. Complete source footprints are preserved rather than cut at the city or context edge.
+
+- 161,145 parent buildings and 276 building parts were selected: 121,603 parent footprints fully inside, 232 crossing the city boundary, and 39,310 context buildings. Parts comprise 270 inside and 6 context features.
+- The 276 parts link to 86 parent buildings; there are zero missing parent IDs.
+- The snapshot contains 1,026,582 geometry vertices, 161,421 valid Polygon/MultiPolygon features, and zero quarantined geometries. CI validates every feature, unique source IDs, OGC:CRS84 coordinate ranges, finite numeric attributes, source JSON Pointers, Overture schema 2.1.0, parent/part references, and both compressed and uncompressed SHA-256 checksums.
+- Parent geometry compresses to 16.19 MB; building parts compress to 45 KB. The snapshot and validation report are retained as a GitHub Actions artifact for 14 days. Raw geometry is not committed.
+- Within this selected parent set, 139,561 features (86.606%) have positive height attributes: 139,356 Microsoft ML Buildings and 205 OpenStreetMap. The 3,915 positive floor counts are OSM-attributed. The 276 parts have 140 height attributes and 172 floor-count attributes, all OSM-attributed. These are source attributes, not surveyed truth.
+- The high-accuracy NAD83 grid `us_noaa_ilhpgn.tif` is unavailable on standard GitHub runners. The research extractor therefore uses PROJ's documented 4 m NAD83/WGS84 fallback for source geometry classification and stores that uncertainty on every feature. The Census boundary itself is projected within the same NAD83 datum. This is adequate for a visual research extract with explicit uncertainty, not a legal parcel determination or the strict production EPSG:6344 bake.
+
+This source snapshot is the first full-coverage building input for the city compiler. It does not replace the canonical world dataset or browser runtime. The next compiler stage must reconcile Overture and OSM building identities, apply the strict project CRS transform, integrate citywide terrain, and create deterministic multi-resolution tiles. Height selection must preserve the source hierarchy above: the 139,356 ML heights remain low-confidence visual massing candidates with no height-confidence score; OSM height tags remain community-mapped, not surveyed by default.
