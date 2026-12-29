@@ -111,6 +111,7 @@ class CitywideOSMRoadTileTests(unittest.TestCase):
             self.assertEqual(result["unique_osm_node_count"], 7)
             self.assertEqual(result["tile_count"], 3)
             self.assertEqual(result["fragment_count"], 5)
+            self.assertEqual(result["junction_count"], 1)
             self.assertEqual(validation["source_way_count"], 4)
             self.assertEqual(validation["topology_node_reference_count"], 9)
             self.assertTrue(validation["source_snapshot_verified"])
@@ -134,6 +135,18 @@ class CitywideOSMRoadTileTests(unittest.TestCase):
             right_fragment = next(item for item in right["features"] if item["source_way_id"] == "osm:way:10")
             self.assertAlmostEqual(left_fragment["geometry"]["coordinates"][-1][0], 500.0, places=5)
             self.assertAlmostEqual(right_fragment["geometry"]["coordinates"][0][0], 500.0, places=5)
+
+            junction_tile = tile_entries["preview-roads/1/0"]
+            junction_payload = json.loads(gzip.decompress(
+                (package / junction_tile["geometry_asset"]["file"]).read_bytes()
+            ))
+            self.assertEqual(len(junction_payload["junctions"]), 1)
+            junction = junction_payload["junctions"][0]
+            self.assertEqual(junction["id"], "osm:junction:3")
+            self.assertEqual(junction["position_local_m"], [510.0, 100.0])
+            self.assertEqual(junction["connecting_way_count"], 3)
+            self.assertEqual(junction["road_class"], "residential")
+            self.assertGreater(junction["radius_m"], 2.8)
 
     def test_rejects_shared_osm_node_with_inconsistent_projected_position(self):
         with tempfile.TemporaryDirectory() as temporary:
