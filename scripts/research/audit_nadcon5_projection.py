@@ -108,7 +108,9 @@ def _grid_metadata(target_dir: Path, filename: str) -> dict[str, Any]:
     raise ProjectionGridAuditError(f"Grid metadata is missing for {filename}")
 
 
-def _operation_report(source_crs: str, grid_dir: Path) -> tuple[dict[str, Any], Any]:
+def _operation_report(
+    source_crs: str, grid_dir: Path, max_accuracy_m: float = 0.25
+) -> tuple[dict[str, Any], Any]:
     area = AreaOfInterest(*AOI)
     group = TransformerGroup(
         CRS.from_user_input(source_crs),
@@ -128,9 +130,9 @@ def _operation_report(source_crs: str, grid_dir: Path) -> tuple[dict[str, Any], 
             f"Best transformation is unavailable for {source_crs}; missing grids: {sorted(set(missing))}"
         )
     transformer = group.transformers[0]
-    if transformer.accuracy < 0 or transformer.accuracy > 0.25:
+    if transformer.accuracy < 0 or transformer.accuracy > max_accuracy_m:
         raise ProjectionGridAuditError(
-            f"{source_crs} to {PROJECT_CRS} operation accuracy is not within 0.25 m: {transformer.accuracy}"
+            f"{source_crs} to {PROJECT_CRS} operation accuracy exceeds {max_accuracy_m} m: {transformer.accuracy}"
         )
     definition = transformer.definition
     return {
@@ -211,7 +213,7 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
             "passed": True,
         })
 
-    wgs84_report, _ = _operation_report("OGC:CRS84", grid_dir)
+    wgs84_report, _ = _operation_report("OGC:CRS84", grid_dir, max_accuracy_m=2.0)
     # WGS84 ensemble to NAD83(2011) is a separate, lower-confidence operation.
     # Record its metadata, but do not conflate its 2 m operation accuracy with NADCON5.
     if wgs84_report["operation_accuracy_m"] > 2.0:
