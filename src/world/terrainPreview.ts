@@ -13,6 +13,7 @@ export interface PreviewTerrainHeader {
   spacing_north: number;
   data_bytes: number;
   data_sha256: string;
+  anchor_elevation_metres: number;
   no_data_count: number;
   elevation_min_relative_metres: number;
   elevation_max_relative_metres: number;
@@ -44,6 +45,7 @@ export function createTerrainPreview(
       || width > 2048 || height > 2048 || elevations.length !== width * height) {
     throw new Error("Terrain preview dimensions or elevation count are invalid.");
   }
+  finite(header.anchor_elevation_metres, "anchor elevation");
   const originEast = finite(header.origin_east, "origin east");
   const originNorth = finite(header.origin_north, "origin north");
   const spacingEast = finite(header.spacing_east, "east spacing");
