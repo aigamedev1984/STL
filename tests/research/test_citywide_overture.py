@@ -45,7 +45,7 @@ class CitywideOvertureAccumulatorTests(unittest.TestCase):
             "geometry": {"type": "Polygon", "coordinates": []},
             "sources": [
                 {"property": "", "dataset": "Microsoft ML Buildings", "confidence": 0.81},
-                {"property": "/height", "dataset": "OpenStreetMap"},
+                {"property": "/properties/height", "dataset": "OpenStreetMap"},
                 {"property": "/geometry", "dataset": "Microsoft ML Buildings"},
             ],
         })
