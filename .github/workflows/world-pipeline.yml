@@ -57,6 +57,9 @@ jobs:
       - name: Run world data contract and pipeline tests
         run: python -m unittest discover -s tests/world -v
 
+      - name: Audit source-specific PROJ operations and grid availability
+        run: python scripts/world/audit_coordinate_operations.py --output artifacts/coordinate-operation-audit.json
+
       - name: Benchmark local JSON, single-GLB, and tiled-GLB candidates
         run: python scripts/world/benchmark_runtime_geometry.py --data-dir public/data --output-dir artifacts/runtime-geometry-benchmark --tile-size 256
 
