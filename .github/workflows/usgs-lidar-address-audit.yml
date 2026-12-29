@@ -82,21 +82,10 @@ jobs:
           github-token: ${{ github.token }}
       - name: Discover nearby open KartaView street imagery for secondary QA
         if: github.event_name != 'pull_request'
-        run: |
-          python -m scripts.research.inspect_kartaview_coverage \\
-            --audit-json audit-package/audit.json \\
-            --output-dir artifacts/kartaview-residential-qa \\
-            --radius-m 250 \\
-            --maximum 12
-          cat artifacts/kartaview-residential-qa/summary.json
+        run: python -m scripts.research.inspect_kartaview_coverage --audit-json audit-package/audit.json --output-dir artifacts/kartaview-residential-qa --radius-m 250 --maximum 12 && cat artifacts/kartaview-residential-qa/summary.json
       - name: Query USACE NSI 2026 for nearby structure evidence
         if: github.event_name != 'pull_request'
-        run: |
-          python -m scripts.research.inspect_nsi_nearby_structures \\
-            --audit-json audit-package/audit.json \\
-            --output artifacts/nsi-nearby-structures/summary.json \\
-            --radius-m 50
-          cat artifacts/nsi-nearby-structures/summary.json
+        run: python -m scripts.research.inspect_nsi_nearby_structures --audit-json audit-package/audit.json --output artifacts/nsi-nearby-structures/summary.json --radius-m 50 && cat artifacts/nsi-nearby-structures/summary.json
       - name: Discover and inspect the intersecting 2017 LiDAR tile
         env:
           RADIUS_M: ${{ github.event.inputs.radius_m || '150' }}
