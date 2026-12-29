@@ -370,21 +370,12 @@ def validate_tile_package(root: Path) -> dict[str, Any]:
     height_counts = Counter()
     semantic_counts = Counter()
     context_count = 0
-    compressed_bytes = 0
-    uncompressed_bytes = 0
-    for entry in tiles:
-        tile_id = entry.get("tile_id")
-        tx, ty = entry.get("tile_x"), entry.get("tile_y")
-        if not isinstance(tile_id, str) or tile_id in seen_tiles or tile_id != f"preview-buildings/{tx}/{ty}":
-            raise CitywideBuildingTileError("tile IDs must be unique and match integer grid coordinates")
-        if isinstance(tx, bool) or not isinstance(tx, int) or isinstance(ty, bool) or not isinstance(ty, int):
-            raise CitywideBuildingTileError("tile coordinates must be integers")
-        seen_tiles.add(tile_id)
-        expected_bounds = [tx * tile_size, ty * tile_size, (tx + 1) * tile_size, (ty + 1) * tile_size]
-        bounds = entry.get("bounds_local_m")
-        if not isinstance(bounds, list) or len(bounds) != 4 or any(abs(float(a) - float(b)) > 1e-8 for a, b in zip(bounds, expected_bounds)):
-            raise CitywideBuildingTileError(f"{tile_id} has invalid local tile bounds")
-        asset = entry.get("asset") or {}
+    compressed_geometry_bytes = 0
+    compressed_semantic_bytes = 0
+    uncompressed_geometry_bytes = 0
+    uncompressed_semantic_bytes = 0
+
+    def read_asset(tile_id: str, asset: dict[str, Any]) -> dict[str, Any]:
         relative = asset.get("file")
         if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
             raise CitywideBuildingTileError(f"{tile_id} has an unsafe asset path")
@@ -398,25 +389,51 @@ def validate_tile_package(root: Path) -> dict[str, Any]:
         if len(payload) != asset.get("uncompressed_bytes") or _sha256(payload) != asset.get("uncompressed_sha256"):
             raise CitywideBuildingTileError(f"{tile_id} uncompressed asset integrity mismatch")
         try:
-            document = json.loads(payload)
+            return json.loads(payload), len(raw), len(payload)
         except json.JSONDecodeError as error:
             raise CitywideBuildingTileError(f"{tile_id} contains invalid JSON") from error
-        if document.get("type") != "STLPreviewBuildingTile" or document.get("schema_version") != "1.0.0" or document.get("tile_id") != tile_id:
-            raise CitywideBuildingTileError(f"{tile_id} payload identity/schema mismatch")
-        features = document.get("features")
-        if not isinstance(features, list) or len(features) != entry.get("feature_count") or len(features) != document.get("feature_count"):
-            raise CitywideBuildingTileError(f"{tile_id} feature count mismatch")
+
+    for entry in tiles:
+        tile_id = entry.get("tile_id")
+        tx, ty = entry.get("tile_x"), entry.get("tile_y")
+        if not isinstance(tile_id, str) or tile_id in seen_tiles or tile_id != f"preview-buildings/{tx}/{ty}":
+            raise CitywideBuildingTileError("tile IDs must be unique and match integer grid coordinates")
+        if isinstance(tx, bool) or not isinstance(tx, int) or isinstance(ty, bool) or not isinstance(ty, int):
+            raise CitywideBuildingTileError("tile coordinates must be integers")
+        seen_tiles.add(tile_id)
+        expected_bounds = [tx * tile_size, ty * tile_size, (tx + 1) * tile_size, (ty + 1) * tile_size]
+        bounds = entry.get("bounds_local_m")
+        if not isinstance(bounds, list) or len(bounds) != 4 or any(abs(float(a) - float(b)) > 1e-8 for a, b in zip(bounds, expected_bounds)):
+            raise CitywideBuildingTileError(f"{tile_id} has invalid local tile bounds")
+
+        geometry_doc, geometry_compressed, geometry_uncompressed = read_asset(tile_id, entry.get("geometry_asset") or {})
+        semantic_doc, semantic_compressed, semantic_uncompressed = read_asset(tile_id, entry.get("semantic_asset") or {})
+        if geometry_doc.get("type") != "STLPreviewBuildingTile" or geometry_doc.get("schema_version") != "1.0.0" or geometry_doc.get("tile_id") != tile_id:
+            raise CitywideBuildingTileError(f"{tile_id} geometry payload identity/schema mismatch")
+        if semantic_doc.get("type") != "STLPreviewBuildingSemanticTile" or semantic_doc.get("schema_version") != "1.0.0" or semantic_doc.get("tile_id") != tile_id or semantic_doc.get("license") != "ODbL-1.0":
+            raise CitywideBuildingTileError(f"{tile_id} semantic payload identity/license mismatch")
+        features = geometry_doc.get("features")
+        semantics = semantic_doc.get("features")
+        if not isinstance(features, list) or len(features) != entry.get("feature_count") or len(features) != geometry_doc.get("feature_count"):
+            raise CitywideBuildingTileError(f"{tile_id} geometry feature count mismatch")
+        if not isinstance(semantics, list) or len(semantics) != entry.get("feature_count") or len(semantics) != semantic_doc.get("feature_count"):
+            raise CitywideBuildingTileError(f"{tile_id} semantic feature count mismatch")
+
+        tile_feature_ids: set[str] = set()
         for feature in features:
             feature_id = feature.get("id")
-            if not isinstance(feature_id, str) or feature_id in seen_features:
-                raise CitywideBuildingTileError("building feature IDs must be globally unique")
+            if not isinstance(feature_id, str) or not feature_id.startswith("microsoft:global:") or feature_id in seen_features:
+                raise CitywideBuildingTileError("building feature IDs must be globally unique Microsoft IDs")
             seen_features.add(feature_id)
+            tile_feature_ids.add(feature_id)
             geometry = shape(feature.get("geometry") or {})
             if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
                 raise CitywideBuildingTileError(f"{feature_id} has invalid tiled geometry")
             point = geometry.representative_point()
             if math.floor(point.x / tile_size) != tx or math.floor(point.y / tile_size) != ty:
                 raise CitywideBuildingTileError(f"{feature_id} is stored in the wrong owner tile")
+            if "semantic" in feature:
+                raise CitywideBuildingTileError(f"{feature_id} mixes OSM semantics into Microsoft geometry asset")
             height = feature.get("height") or {}
             method = height.get("method")
             status = feature.get("height_status")
@@ -429,15 +446,28 @@ def validate_tile_package(root: Path) -> dict[str, Any]:
                     raise CitywideBuildingTileError(f"{feature_id} has invalid missing/quarantined height")
             else:
                 raise CitywideBuildingTileError(f"{feature_id} has unsupported height status")
-            semantic = feature.get("semantic") or {}
-            semantic_class = semantic.get("class")
-            if semantic_class not in {"residential", "non_residential", "ancillary", "unclassified", "unknown"} or not isinstance(semantic.get("residential_landuse_context"), bool):
-                raise CitywideBuildingTileError(f"{feature_id} has invalid semantic context")
             height_counts[method] += 1
+
+        semantic_ids: set[str] = set()
+        for row in semantics:
+            feature_id = row.get("microsoft_feature_id")
+            if not isinstance(feature_id, str) or feature_id in semantic_ids or feature_id not in tile_feature_ids:
+                raise CitywideBuildingTileError(f"{tile_id} semantic references are duplicate or not aligned with Microsoft geometry")
+            if "geometry" in row:
+                raise CitywideBuildingTileError("ODbL semantic sidecar must not contain geometry")
+            semantic_ids.add(feature_id)
+            semantic_class = row.get("semantic_class")
+            if semantic_class not in {"residential", "non_residential", "ancillary", "unclassified", "unknown"} or not isinstance(row.get("residential_landuse_context"), bool):
+                raise CitywideBuildingTileError(f"{feature_id} has invalid semantic context")
             semantic_counts[semantic_class] += 1
-            context_count += int(semantic["residential_landuse_context"])
-        compressed_bytes += len(raw)
-        uncompressed_bytes += len(payload)
+            context_count += int(row["residential_landuse_context"])
+        if semantic_ids != tile_feature_ids:
+            raise CitywideBuildingTileError(f"{tile_id} semantic sidecar does not cover every Microsoft feature exactly once")
+
+        compressed_geometry_bytes += geometry_compressed
+        compressed_semantic_bytes += semantic_compressed
+        uncompressed_geometry_bytes += geometry_uncompressed
+        uncompressed_semantic_bytes += semantic_uncompressed
 
     summary = index["summary"]
     if len(seen_features) != summary.get("feature_count"):
@@ -448,14 +478,18 @@ def validate_tile_package(root: Path) -> dict[str, Any]:
         raise CitywideBuildingTileError("semantic summary does not match tile contents")
     if context_count != summary.get("residential_landuse_context_count"):
         raise CitywideBuildingTileError("residential context count does not match tile contents")
-    if compressed_bytes != summary.get("compressed_tile_bytes") or uncompressed_bytes != summary.get("uncompressed_tile_bytes"):
-        raise CitywideBuildingTileError("aggregate tile byte counts do not match assets")
+    if compressed_geometry_bytes != summary.get("compressed_geometry_bytes") or compressed_semantic_bytes != summary.get("compressed_semantic_bytes"):
+        raise CitywideBuildingTileError("compressed geometry/semantic byte totals do not match assets")
+    if uncompressed_geometry_bytes != summary.get("uncompressed_geometry_bytes") or uncompressed_semantic_bytes != summary.get("uncompressed_semantic_bytes"):
+        raise CitywideBuildingTileError("uncompressed geometry/semantic byte totals do not match assets")
     return {
         "valid": True,
         "feature_count": len(seen_features),
         "tile_count": len(seen_tiles),
-        "compressed_bytes": compressed_bytes,
-        "uncompressed_bytes": uncompressed_bytes,
+        "compressed_geometry_bytes": compressed_geometry_bytes,
+        "compressed_semantic_bytes": compressed_semantic_bytes,
+        "uncompressed_geometry_bytes": uncompressed_geometry_bytes,
+        "uncompressed_semantic_bytes": uncompressed_semantic_bytes,
         "height_method_counts": dict(sorted(height_counts.items())),
         "semantic_class_counts": dict(sorted(semantic_counts.items())),
         "residential_landuse_context_count": context_count,
