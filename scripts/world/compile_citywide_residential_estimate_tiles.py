@@ -90,9 +90,11 @@ def _feature_record(
     properties = feature.get("properties") or {}
     if not isinstance(feature_id, str) or not feature_id.startswith("fema-usa-structures:"):
         raise ResidentialEstimateTileError("estimated residential feature lacks a stable FEMA/ORNL identity")
-    source_tier = properties.get("source_tier")
     source = properties.get("SOURCE")
-    validation_method = properties.get("VAL_METHOD")
+    validation_method = properties.get("source_validation_method") or properties.get("VAL_METHOD")
+    source_tier = properties.get("source_tier")
+    if source_tier is None and source == "ORNL" and validation_method == "Manual":
+        source_tier = "ornl_manual_2024"
     valid_ornl = source_tier == "ornl_manual_2024" and source == "ORNL" and validation_method == "Manual"
     valid_nga = source_tier == "legacy_nga_unverified_2012" and source == "NGA" and validation_method == "Unverified"
     if properties.get("OCC_CLS") != "Residential" or not (valid_ornl or valid_nga):
