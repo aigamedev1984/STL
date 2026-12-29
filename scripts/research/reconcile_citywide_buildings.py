@@ -297,7 +297,7 @@ def reconcile_snapshots(
         allow_ballpark=False, only_best=True,
     )
     operation_accuracy = float(transformer.accuracy)
-    if not math.isfinite(operation_accuracy) or operation_accuracy > 2.0:
+    if not math.isfinite(operation_accuracy) or not 0 <= operation_accuracy <= 2.0:
         raise ReconciliationError("WGS84-to-EPSG:6344 source geometry transform exceeds the 2 m operation limit")
 
     overture_buildings, overture_building_geometries, building_source_index = _load_overture_features(
