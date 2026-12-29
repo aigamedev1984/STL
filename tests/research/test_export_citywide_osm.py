@@ -81,7 +81,7 @@ class CitywideOSMExportTests(unittest.TestCase):
         feature = build_osm_feature(
             source, geometry, "way", "123",
             {"highway": "residential", "name": "Example Street"},
-            ["transportation"], "inside", 4.0, False,
+            ["transportation"], "inside", 2.0, False,
         )
         self.assertEqual(feature["id"], "osm:way:123:line")
         self.assertEqual(feature["properties"]["source_feature_id"], "osm:way:123")
