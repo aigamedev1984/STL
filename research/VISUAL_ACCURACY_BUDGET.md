@@ -24,7 +24,7 @@ For a perspective camera, approximate projected error using:
 
 This is a pinhole-camera approximation. It does not account for occlusion, orientation, geometry shape, antialiasing, temporal movement, or depth-dependent visibility. Use conservative distance to the nearest relevant visible geometry, not merely distance to the tile centre.
 
-At 1080p and a 60-degree vertical field of view, one metre of lateral error is approximately 46.8 pixels at 20m, 18.7 pixels at 50m, 9.4 pixels at 100m, and 1.9 pixels at 500m. Therefore, tolerances should tighten near the player and relax with distance. Reuse the screen-space LOD policy in `TILE_LOD_SELECTION_POLICY.md` rather than introducing a second unrelated distance-only rule.
+At 1080p and a 60-degree vertical field of view, one metre of lateral error is approximately 46.8 pixels at 20m, 18.7 pixels at 50m, 9.4 pixels at 100m, and 1.9 pixels at 500m. Therefore, the visibility of small dimensional errors changes with distance. Keep geographic identity and placement stable at every distance; relax only the rendering detail and harmless dimensional variation that cannot change the recognizable city layout. Reuse the screen-space LOD policy in `TILE_LOD_SELECTION_POLICY.md` for mesh/resource detail, not as permission to distort geography.
 
 Suggested visual budgets below are engineering starting points. They require browser inspection and can be tuned for the actual camera, resolution, target hardware, and art direction.
 
@@ -150,8 +150,9 @@ Microsoft Global ML footprints are machine-extracted geometry. Their imagery-der
 - Preserve the original footprint and estimated-height provenance.
 - Use explicit validated height/floor data when available; otherwise use clearly labelled procedural estimates.
 - Apply visual corrections in a separate authored/derived layer, never by overwriting source geometry or claiming the correction came from the provider.
-- For close gameplay, prioritize alignment of the visible building base, roofline, and street frontage.
-- Use progressively simpler massing and more relaxed positional tolerances at distance.
+- Preserve footprint location, orientation, and street-frontage alignment throughout the city.
+- For close gameplay, prioritize base/ground contact and visible roofline quality.
+- At distance, simplify facade and roof detail; do not progressively shift footprints or omit buildings.
 - Avoid false precision in windows, roof equipment, facade articulation, and other details not supported by the source.
 
 ## How to judge a dataset
