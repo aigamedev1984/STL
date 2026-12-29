@@ -187,16 +187,27 @@ def inspect_archive(url: str = ARCHIVE_URL) -> dict[str, Any]:
                         "bytes": len(data),
                         "text": data.decode("utf-8", errors="replace"),
                     })
-                elif suffix in {".tif", ".tiff", ".jp2", ".img"}:
+                elif suffix in {".tif", ".tiff", ".jp2", ".img", ".sid"}:
                     with archive.open(item, "r") as handle:
-                        header = handle.read(32)
+                        probe = handle.read(min(4 * 1024 * 1024, item.file_size))
+                    patterns = (
+                        rb"(?i)(?:EPSG|NAD83|WGS.?84|UTM.?15|Projection|Coordinate.?System|Horizontal.?Datum|SRS|CRS)[^\\x00]{0,160}",
+                        rb"(?i)(?:N\\x00A\\x00D\\x008\\x003|U\\x00T\\x00M\\x00)",
+                    )
+                    matches = []
+                    for pattern in patterns:
+                        for match in re.finditer(pattern, probe):
+                            matches.append(match.group(0).decode("utf-8", errors="replace"))
                     raster_headers.append({
                         "name": item.filename,
                         "uncompressedBytes": item.file_size,
                         "compressedBytes": item.compress_size,
                         "compression": item.compress_type,
-                        "headerHex": header.hex(),
-                        "headerAscii": header[:16].decode("ascii", errors="replace"),
+                        "probeBytes": len(probe),
+                        "headerHex": probe[:32].hex(),
+                        "headerAscii": probe[:16].decode("ascii", errors="replace"),
+                        "metadataTextMatches": matches[:100],
+                        "note": "Only the first 4 MiB were range-read; no full raster was downloaded.",
                     })
             report["sidecars"] = sidecars
             report["rasterHeaders"] = raster_headers
