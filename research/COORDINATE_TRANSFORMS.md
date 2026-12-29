@@ -35,6 +35,7 @@ For comparison, the audit reports:
 - EPSG:4326 WGS 84 (Overture/OSM): a no-grid operation with stated accuracy 2.0 m.
 - EPSG:3857 Web Mercator (CityWorks): inverse projection plus the same WGS 84-to-NAD83(2011) operation, stated accuracy 2.0 m.
 - EPSG:4269 NAD83 and EPSG:26915 NAD83 / UTM 15N: the 0.2 m NADCON5 chain, unavailable until its four grids are installed.
+- EPSG:4152 NAD83(HARN): a 0.15 m NADCON5 operation requiring the HARN-to-FBN, FBN-to-NSRS2007, and NSRS2007-to-2011 CONUS grids.
 - EPSG:4759 NAD83(NSRS2007): a 0.05 m NADCON5 operation requiring the NAD83(2007)-to-NAD83(2011) CONUS grid.
 - EPSG:6318 NAD83(2011): direct projection to EPSG:6344, with no datum-shift grid required.
 
