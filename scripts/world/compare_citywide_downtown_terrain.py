@@ -50,6 +50,15 @@ def _load_grid(header_path: Path, data_path: Path) -> tuple[dict, np.ndarray]:
 
 
 def compare_grids(citywide_header: dict, citywide: np.ndarray, downtown_header: dict, downtown: np.ndarray) -> dict:
+    for key in ("anchor_easting", "anchor_northing"):
+        city_anchor = citywide_header["preview_frame"][key]
+        downtown_anchor = downtown_header["preview_frame"][key]
+        if abs(float(city_anchor) - float(downtown_anchor)) > 0.01:
+            raise TerrainOverlapError(f"terrain grids use different projected preview anchors ({key})")
+    city_vertical = citywide_header.get("coordinate_reference", {}).get("vertical")
+    downtown_vertical = downtown_header.get("coordinate_reference", {}).get("vertical")
+    if not city_vertical or city_vertical != downtown_vertical:
+        raise TerrainOverlapError("terrain grids use different or unspecified vertical coordinate systems")
     rows, cols = np.indices(downtown.shape, dtype=np.float64)
     east = downtown_header["origin_east"] + cols * downtown_header["spacing_east"]
     north = downtown_header["origin_north"] - rows * downtown_header["spacing_north"]
