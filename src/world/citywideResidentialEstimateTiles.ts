@@ -76,6 +76,7 @@ interface SemanticTile {
     source_provider: string;
     source_release: string;
     source_license: "ODbL-1.0";
+    source_original_license: string;
     source_attribution: string;
     source_validation_method: string;
     source_tier: "ornl_manual_2024" | "legacy_nga_unverified_2012";
