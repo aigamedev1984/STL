@@ -190,14 +190,29 @@ def inspect_archive(url: str = ARCHIVE_URL) -> dict[str, Any]:
                 elif suffix in {".tif", ".tiff", ".jp2", ".img", ".sid"}:
                     with archive.open(item, "r") as handle:
                         probe = handle.read(min(4 * 1024 * 1024, item.file_size))
-                    patterns = (
-                        rb"(?i)(?:EPSG|NAD83|WGS.?84|UTM.?15|Projection|Coordinate.?System|Horizontal.?Datum|SRS|CRS)[^\x00]{0,160}",
-                        rb"(?i)(?:N\\x00A\\x00D\\x008\\x003|U\\x00T\\x00M\\x00)",
+                    decoded = probe.decode("latin-1", errors="replace")
+                    normalized = decoded.replace("\x00", " ")
+                    matches = sorted({
+                        match.group(0).strip()
+                        for match in re.finditer(
+                            r"(?i)(?:EPSG|NAD83|WGS.?84|UTM.?15|Projection|Coordinate.?System|Horizontal.?Datum|SRS|CRS)[^\x00]{0,240}",
+                            decoded,
+                        )
+                    })
+                    epsg_codes = sorted({
+                        int(code)
+                        for code in re.findall(r'EPSG","(\d+)"', normalized)
+                    })
+                    datum_names = sorted({
+                        match.group(0)
+                        for match in re.finditer(r"(?i)NAD83[^\s\x00,\]]{0,100}", normalized)
+                    })
+                    wkt_start = normalized.find("PROJCS[")
+                    wkt_end = normalized.find("IMAGE::", wkt_start) if wkt_start >= 0 else -1
+                    wkt_snippet = (
+                        normalized[wkt_start:wkt_end if wkt_end >= 0 else wkt_start + 4096].strip()
+                        if wkt_start >= 0 else None
                     )
-                    matches = []
-                    for pattern in patterns:
-                        for match in re.finditer(pattern, probe):
-                            matches.append(match.group(0).decode("utf-8", errors="replace"))
                     raster_headers.append({
                         "name": item.filename,
                         "uncompressedBytes": item.file_size,
@@ -206,6 +221,9 @@ def inspect_archive(url: str = ARCHIVE_URL) -> dict[str, Any]:
                         "probeBytes": len(probe),
                         "headerHex": probe[:32].hex(),
                         "headerAscii": probe[:16].decode("ascii", errors="replace"),
+                        "epsgCodesFoundInHeader": epsg_codes,
+                        "datumNameMatches": datum_names[:30],
+                        "projectionWktSnippet": wkt_snippet,
                         "metadataTextMatches": matches[:100],
                         "note": "Only the first 4 MiB were range-read; no full raster was downloaded.",
                     })
