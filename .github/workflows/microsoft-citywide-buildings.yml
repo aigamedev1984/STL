@@ -23,7 +23,7 @@ concurrency:
 jobs:
   export-and-validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -40,7 +40,9 @@ jobs:
           python -m pip check
 
       - name: Run Microsoft source and geometry contract tests
-        run: python -m unittest tests.research.test_microsoft_building_footprints -v
+        run: |
+          python -m unittest tests.research.test_microsoft_building_footprints -v
+          python -m unittest tests.research.test_compare_microsoft_overture_buildings -v
 
       - name: Download only Microsoft L9 tiles intersecting St. Louis and export city footprints
         run: |
@@ -48,6 +50,23 @@ jobs:
             --boundary-year 2026 \
             --context-margin-m 1500 \
             --output-dir artifacts/source/microsoft
+
+      - name: Export and validate the pinned Overture citywide comparison snapshot
+        run: |
+          python -m scripts.research.export_citywide_overture \
+            --release 2026-12-16.0 \
+            --boundary-year 2026 \
+            --context-margin-m 1500 \
+            --output-dir artifacts/source/overture
+          python -m scripts.research.validate_citywide_overture_export \
+            --input-dir artifacts/source/overture
+
+      - name: Compare Microsoft source release with Overture Microsoft-derived footprints
+        run: |
+          python -m scripts.research.compare_microsoft_overture_buildings \
+            --microsoft-dir artifacts/source/microsoft \
+            --overture-dir artifacts/source/overture \
+            --output artifacts/microsoft-overture-comparison.json
 
       - name: Validate snapshot manifest and compressed assets
         run: |
