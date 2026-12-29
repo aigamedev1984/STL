@@ -67,6 +67,10 @@ on:
       - "tests/world/test_citywide_terrain.py"
       - "tests/world/test_citywide_terrain_validator.py"
       - "requirements-research-citywide.txt"
+      - "scripts/research/extract_fema_usa_structures_aoi.py"
+      - "scripts/research/conflate_fema_usa_structures.py"
+      - "tests/research/test_fema_usa_structures_aoi.py"
+      - "tests/research/test_conflate_fema_usa_structures.py"
       - "requirements-research-osm.txt"
       - "requirements-research-terrain.txt"
 
