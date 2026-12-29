@@ -43,7 +43,7 @@ from scripts.research.inspect_citywide_osm_pbf import run as run_osm_preflight
 PROVIDER = "OpenStreetMap contributors"
 LICENSE = "ODbL-1.0"
 ATTRIBUTION = "© OpenStreetMap contributors"
-MAX_ACCEPTED_OPERATION_ACCURACY_M = 5.0
+MAX_ACCEPTED_OPERATION_ACCURACY_M = 2.0
 
 OSM_TAG_WHITELIST = {
     "name", "name:en", "official_name", "short_name", "alt_name", "ref",
