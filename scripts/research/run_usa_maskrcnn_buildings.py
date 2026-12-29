@@ -221,7 +221,7 @@ def run_pinned_model(input_tif: Path) -> tuple[list[Any], list[float], list[int]
         with torch.inference_mode():
             prediction = model([torch.from_numpy(tile)])[0]
 
-        masks = prediction["masks"].cpu().numpy()
+        masks = prediction["masks"].cpu().numpy()[:, :, :height, :width]
         scores = prediction["scores"].cpu().numpy().tolist()
         labels = prediction["labels"].cpu().numpy().tolist()
         transform = source.transform
