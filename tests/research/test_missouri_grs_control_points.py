@@ -206,7 +206,14 @@ class MissouriGRSControlPointTests(unittest.TestCase):
             {"pid": "AA8572", "posOrder": " ", "netAccHz": "1.44"},
             {"pid": "JC0188", "posOrder": " ", "netAccHz": " "},
         ]
-        radial_records = [{"pid": "JC1598", "posOrder": "3", "netAccHz": " "}]
+        radial_records = [
+            {"pid": "JC1598", "posOrder": "3", "netAccHz": " "},
+            {
+                "pid": "JC0044", "posOrder": " ", "netAccHz": " ",
+                "vertOrder": "1", "vertClass": "1", "condition": "GOOD",
+                "lastRecovered": "20260516", "distance_from_search_center_m": 589.55,
+            },
+        ]
         requested: list[str] = []
 
         def fake_download(url: str) -> tuple[bytes, str]:
@@ -217,15 +224,15 @@ class MissouriGRSControlPointTests(unittest.TestCase):
             results = download_station_documents(
                 features, ngs_records, radial_records, Path(directory), fetch_bytes=fake_download
             )
-            self.assertEqual(len(results), 12)
+            self.assertEqual(len(results), 15)
             self.assertTrue(all(item["status"] == "downloaded" for item in results))
-            self.assertEqual(len(requested), 12)
-            self.assertEqual(len(list(Path(directory).iterdir())), 12)
+            self.assertEqual(len(requested), 15)
+            self.assertEqual(len(list(Path(directory).iterdir())), 15)
             self.assertEqual(
-                sum(item["source"] == "noaa_ngs_local_accuracy" for item in results), 4
+                sum(item["source"] == "noaa_ngs_local_accuracy" for item in results), 5
             )
             self.assertEqual(
-                sum(item["source"] == "noaa_ngs_photo_list" for item in results), 3
+                sum(item["source"] == "noaa_ngs_photo_list" for item in results), 4
             )
 
     def test_wrong_output_crs_is_rejected(self) -> None:
