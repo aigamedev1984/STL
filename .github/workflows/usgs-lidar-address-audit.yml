@@ -20,6 +20,10 @@ on:
       - "tests/research/test_address_lidar_coverage.py"
       - ".github/workflows/usgs-lidar-address-audit.yml"
 
+concurrency:
+  group: usgs-lidar-address-audit
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
