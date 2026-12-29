@@ -63,6 +63,21 @@ class CitywideOvertureAccumulatorTests(unittest.TestCase):
             {"Microsoft ML Buildings": 1},
         )
 
+
+    def test_feature_wide_source_and_ml_confidence_apply_to_height(self):
+        acc = FeatureAccumulator("building")
+        acc.add({
+            "id": "b-3",
+            "height": 18.0,
+            "geometry": {"type": "Polygon", "coordinates": []},
+            "sources": [
+                {"property": "", "dataset": "Microsoft ML Buildings", "confidence": 0.81},
+            ],
+        })
+        height = acc.summary()["height_attribute"]
+        self.assertEqual(height["source_dataset_record_counts"], {"Microsoft ML Buildings": 1})
+        self.assertEqual(height["source_confidence_by_dataset"]["Microsoft ML Buildings"]["median"], 0.81)
+
     def test_building_part_summary_tracks_parent_ids_without_retaining_records(self):
         acc = FeatureAccumulator("building_part")
         acc.add({"id": "part-1", "building_id": "parent-1", "geometry": None})
