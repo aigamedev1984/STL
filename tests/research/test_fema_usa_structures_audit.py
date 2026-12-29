@@ -93,7 +93,7 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
     def test_rejects_out_of_range_search_radius(self):
         # Guard is enforced by the CLI before network access.
         with patch.object(MODULE, "geocode_address") as geocode:
-            with patch("sys.argv", ["audit", "--address", "x", "--radius-m", "1", "--output", "out.json"]):
+            with patch("sys.argv", ["audit", "--address", "x", "--radius-m", "1", "--output", "out.json", "--imagery-output", "out.png"]):
                 with self.assertRaises(SystemExit):
                     MODULE.main()
             geocode.assert_not_called()
