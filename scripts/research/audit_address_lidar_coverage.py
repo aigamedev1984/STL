@@ -539,11 +539,55 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
             return report
 
         tile_mirror_attempts = mirror_vpc_tiles_to_s3(candidate["vpcInventory"])
-        point_inventory = inspect_selected_tiles(
-            candidate,
-            chunk_size,
-            temporary_path,
-        )
+        try:
+            point_inventory = inspect_selected_tiles(
+                candidate,
+                chunk_size,
+                temporary_path,
+            )
+        except HTTPError as error:
+            failed_url = urlparse(error.url or "")
+            report = {
+                "schemaVersion": "1.0.0",
+                "generatedAt": datetime.now(timezone.utc).isoformat(),
+                "status": "2017-lidar-tile-download-failed",
+                "query": {"radiusMeters": radius_m, "coordinatesOmitted": True},
+                "source": {
+                    "project": candidate.get("project"),
+                    "workunit": candidate.get("workunit"),
+                    "horizontalCRS": candidate.get("horizontalCRS"),
+                    "verticalCRS": candidate.get("verticalCRS"),
+                    "geoid": candidate.get("geoid"),
+                    "tileIds": [tile.get("id") for tile in tiles],
+                    "tileCount": len(tiles),
+                    "tileSourceHosts": sorted({
+                        urlparse(tile.get("dataUrl", "")).netloc for tile in tiles
+                    }),
+                    "tileAvailability": [
+                        {
+                            "tileId": tile.get("id"),
+                            "status": (tile.get("availability") or {}).get("status"),
+                            "contentLength": (tile.get("availability") or {}).get("contentLength"),
+                            "sourceMirror": tile.get("sourceMirror"),
+                        }
+                        for tile in tiles
+                    ],
+                    "tileMirrorAttempts": tile_mirror_attempts,
+                },
+                "downloadError": {
+                    "httpStatus": error.code,
+                    "reason": str(error.reason),
+                    "host": failed_url.netloc,
+                    "path": failed_url.path,
+                },
+                "interpretation": "The 2017 VPC identifies an intersecting tile, but the advertised file URL returned an HTTP error. No point data or derived geometry was retained.",
+            }
+            (output_dir / "summary.json").write_text(
+                json.dumps(report, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            print(json.dumps(report, indent=2, sort_keys=True))
+            return report
         report = sanitize_point_inventory(point_inventory, radius_m)
         report["status"] = "2017-lidar-tiles-found-and-validated"
         report["source"]["tileIds"] = [tile.get("id") for tile in tiles]
