@@ -88,13 +88,23 @@ jobs:
               with gzip.open(path, "rt", encoding="utf-8") as stream:
                   count = sum(1 for _ in stream)
               assert count == asset["feature_count"]
-          print(json.dumps(manifest["summary"], indent=2))
+          comparison = json.loads(Path("artifacts/microsoft-overture-comparison.json").read_text())
+          assert comparison["inventory"]["microsoft"]["feature_count"] == manifest["summary"]["feature_count"]
+          assert comparison["spatial_comparison"]["microsoft_to_overture_microsoft"]["left_features_with_iou_at_least_0_8"] > 0
+          print(json.dumps({
+              "microsoft_summary": manifest["summary"],
+              "comparison": comparison["spatial_comparison"]["microsoft_to_overture_microsoft"],
+              "height_comparison": comparison["height_comparison"],
+          }, indent=2))
           PY
 
       - name: Retain Microsoft source snapshot and provenance
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: stl-microsoft-citywide-buildings
-          path: artifacts/source/microsoft/
+          name: stl-microsoft-overture-comparison
+          path: |
+            artifacts/source/microsoft/
+            artifacts/source/overture/
+            artifacts/microsoft-overture-comparison.json
           if-no-files-found: error
           retention-days: 14
