@@ -21,6 +21,7 @@ on:
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
       - "tests/world/test_citywide_microsoft_building_tiles.py"
       - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/compare_citywide_downtown_terrain.py"
       - "scripts/world/validate_citywide_terrain.py"
       - "scripts/world/acquire_nadcon5_grids.py"
       - "research/NADCON5_GRID_MANIFEST.json"
@@ -144,9 +145,13 @@ jobs:
             --output-dir artifacts/citywide-terrain \
             --boundary-year 2026 \
             --context-margin-m 1500 \
-            --width 1024 \
-            --height 768
+            --width 768 \
+            --height 1536
           python -m scripts.world.validate_citywide_terrain artifacts/citywide-terrain
+          python -m scripts.world.compare_citywide_downtown_terrain \
+            --citywide-dir artifacts/citywide-terrain \
+            --downtown-data-dir public/data \
+            --output artifacts/citywide-terrain/downtown-overlap-qa.json
 
       - name: Validate source and semantic sidecar checksums
         run: |
