@@ -25,7 +25,7 @@ The direct Microsoft source is worth retaining: the St. Louis context extract co
 - Tile SHA-256: \`6a37204b3e3bf94ae25f4c79567fdfaee3cba491fc86069b573dedc4f7dbd262\`.
 - Dataset index SHA-256: \`b3e3e9966cdfd3e3cef4aeed43a36c6d144e96d537501506a669ded68b127612\`.
 
-The exporter downloads only the L9 tile intersecting the buffered St. Louis AOI, streams its JSONL records, retains complete source polygons that intersect the project area, and stores a checksum-pinned research snapshot as a GitHub Actions artifact. It does not download the global corpus or commit raw tiles to the repository.
+The exporter downloads only the L9 tile intersecting the buffered St. Louis AOI, streams its JSONL records, retains complete source polygons that intersect the project area, and verifies the index and tile against committed SHA-256 pins. It also restricts tile downloads and redirects to the expected Microsoft Azure Blob hosts. The filtered research snapshot is retained as a GitHub Actions artifact; the global corpus and raw tile are not committed to the repository.
 
 ## St. Louis inventory
 
