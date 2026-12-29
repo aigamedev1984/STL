@@ -136,3 +136,18 @@ The full FEMA/ORNL extraction used the same WGS84 bounding context window as the
 - The 5,043 Manual candidates are not yet an approved city-only production count: the shared AOI includes a 1.5 km context margin, and the centroid test is not proof of unique building identity. They need city-boundary classification, imagery validation, and geometry QA before runtime integration.
 
 This strongly supports a multi-source approach: use Microsoft as one source, then add only well-validated, source-distinct ORNL Manual residential candidates; keep old NGA Unverified and 2017 Automated features out of the initial production candidate set.
+
+## Overture Maps source-lineage result (2026-12-29)
+
+The latest available Overture building extract for this STL AOI contains 161,145 building features. Its source breakdown is 103,170 Microsoft-derived records and 57,975 OSM-derived records. No independent Esri Community Maps or other new building-footprint source was identified in this extract. Overture remains useful as a normalized schema and for some semantic classifications, but it does not materially fill the Microsoft/OSM residential coverage gap in this snapshot. The Overture output is therefore not being added as another supposedly independent footprint source.
+
+## Candidate package result (2026-12-29)
+
+The reproducible candidate workflow completed successfully against the latest successful main Microsoft/OSM source artifact. It produced a separate research artifact, retained for 30 days:
+
+- 13,294 ORNL Manual residential records eligible; 13,293 had valid geometry. One invalid source polygon was quarantined rather than repaired or silently accepted.
+- 5,043 candidate polygons remained after excluding any ORNL Manual residential feature with a Microsoft or explicit OSM building centroid within 3 m.
+- 4,859 candidates use 2024-10-09 imagery and 184 use 2024-04-15 imagery.
+- Median recorded footprint area is 599.4 sq ft; min 393.6 sq ft; max 29,739.1 sq ft. The source's approximate 450 sq ft inclusion threshold is not a strict lower bound in the returned polygons.
+- The package includes source UUID, release, imagery date, validation method, source/license attribution, input SHA-256 hashes, candidate asset SHA-256, and the exact selection policy.
+- The artifact is explicitly marked `research-candidates-not-approved-runtime-source`. No candidate has been added to production runtime.
