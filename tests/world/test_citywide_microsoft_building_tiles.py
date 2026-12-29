@@ -11,6 +11,7 @@ from shapely.geometry import box, mapping
 from scripts.world.compile_citywide_microsoft_building_tiles import (
     CitywideBuildingTileError,
     compile_citywide_tiles,
+    validate_tile_package,
 )
 
 
@@ -65,6 +66,9 @@ class CitywideMicrosoftBuildingTileTests(unittest.TestCase):
             self.assertEqual(result["summary"]["height_method_counts"]["unknown"], 1)
             self.assertEqual(result["summary"]["semantic_class_counts"]["residential"], 1)
             self.assertEqual(result["summary"]["residential_landuse_context_count"], 1)
+            validation = validate_tile_package(root / "tiles")
+            self.assertTrue(validation["valid"])
+            self.assertEqual(validation["feature_count"], 2)
 
             tile_files = sorted((root / "tiles" / "tiles").glob("*.json.gz"))
             decoded = []
@@ -110,6 +114,23 @@ class CitywideMicrosoftBuildingTileTests(unittest.TestCase):
             ]
             with self.assertRaisesRegex(CitywideBuildingTileError, "must be unique"):
                 compile_citywide_tiles([feature], duplicate, Path(temporary) / "out")
+
+
+    def test_validator_rejects_modified_tile_asset(self):
+        features = [microsoft_feature("a", -90.185, 12.5)]
+        semantic = [{
+            "microsoft_feature_id": features[0]["id"],
+            "semantic_class": "unknown",
+            "residential_landuse_context": False,
+            "osm_building_semantic_match": None,
+        }]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "package"
+            compile_citywide_tiles(features, semantic, root, tile_size_m=500)
+            tile_path = next((root / "tiles").glob("*.json.gz"))
+            tile_path.write_bytes(tile_path.read_bytes() + b"corruption")
+            with self.assertRaisesRegex(CitywideBuildingTileError, "compressed asset integrity"):
+                validate_tile_package(root)
 
     def test_rejects_too_small_tile_size(self):
         feature = microsoft_feature("a", -90.185, 12.5)
