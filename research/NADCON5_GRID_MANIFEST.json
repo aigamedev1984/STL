@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "target_crs": "EPSG:6344",
+  "source": "NOAA National Geodetic Survey NADCON5 grids distributed by the OSGeo PROJ-data CDN",
+  "license_evidence_url": "https://github.com/OSGeo/PROJ-data/blob/master/README.DATA",
+  "source_metadata": {
+    "source_id": "us_noaa",
+    "source_url": "https://www.ngs.noaa.gov/",
+    "open_license": true,
+    "note": "open_license=true is verified from PROJ TransformerGroup grid metadata; the PROJ-data README states its grid package is distributed under permissive licenses."
+  },
+  "total_bytes": 95308700,
+  "files": [
+    {
+      "filename": "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+      "bytes": 3522682,
+      "sha256": "e12ac2e886edafe616e0994c610ad3daa01db17c00d0e9938145d956f249fc2f",
+      "url": "https://cdn.proj.org/us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+      "transformation": "EPSG:4269 NAD83 to EPSG:4152 NAD83(HARN)"
+    },
+    {
+      "filename": "us_noaa_nadcon5_nad83_harn_nad83_fbn_conus.tif",
+      "bytes": 9111570,
+      "sha256": "703434db8e87dd5c35579151410a9e5892d5769f4f2f9c6b0e2b700ae537e2ff",
+      "url": "https://cdn.proj.org/us_noaa_nadcon5_nad83_harn_nad83_fbn_conus.tif",
+      "transformation": "EPSG:4152 NAD83(HARN) to EPSG:8542 NAD83(FBN)"
+    },
+    {
+      "filename": "us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif",
+      "bytes": 42709110,
+      "sha256": "73ea6609fcdbc971771dc0481be19f4d6aa5118ddbd3e0734ff1cf0facf0f40a",
+      "url": "https://cdn.proj.org/us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif",
+      "transformation": "EPSG:8860 NAD83(FBN) to EPSG:4893 NAD83(NSRS2007)"
+    },
+    {
+      "filename": "us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif",
+      "bytes": 39965338,
+      "sha256": "560d65e871afdcfed3d736074f5b3b82cb2fd74d25f988cc556824eceeafce96",
+      "url": "https://cdn.proj.org/us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif",
+      "transformation": "EPSG:4759 NAD83(NSRS2007) to EPSG:6319 NAD83(2011)"
+    }
+  ],
+  "operation_accuracy_by_source": {
+    "EPSG:4269 -> EPSG:6344": 0.2,
+    "EPSG:4152 -> EPSG:6344": 0.15,
+    "EPSG:4759 -> EPSG:6344": 0.05,
+    "OGC:CRS84 -> EPSG:6344": 2
+  },
+  "note": "Operation accuracy is not source-data positional accuracy. The WGS84 ensemble transformation used for Overture/OSM does not use these NADCON5 grids."
+}
