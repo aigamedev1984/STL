@@ -373,6 +373,7 @@ def export_citywide_osm(
     boundary_year: int = 2026,
     context_margin_m: float = 1500.0,
     osmium_executable: str = "osmium",
+    proj_data_dir: str | None = None,
 ) -> dict[str, Any]:
     if not shutil_which(osmium_executable):
         raise OSMExportError(f"Cannot find Osmium executable: {osmium_executable}")
@@ -394,16 +395,14 @@ def export_citywide_osm(
             aoi_output=str(aoi_output),
             boundary_year=boundary_year,
             context_margin_m=context_margin_m,
+            proj_data_dir=proj_data_dir,
             osmium_executable=osmium_executable,
         )
         preflight = run_osm_preflight(preflight_args)
         extract_path = working_dir / "extract" / "stl-city-context.osm.pbf"
 
-        aoi = prepare_extract_aoi(boundary_year, context_margin_m)
-        uncertainty_m = max(
-            aoi["source_transform_accuracy_m"],
-            aoi["query_bbox_transform_accuracy_m"],
-        )
+        aoi = prepare_extract_aoi(boundary_year, context_margin_m, proj_data_dir)
+        uncertainty_m = aoi["boundary_relation_uncertainty_m"]
         raw_export_path = Path(temporary) / "osmium-export.geojsonseq"
         command = [
             osmium_executable, "export", str(extract_path),
@@ -585,13 +584,14 @@ def export_citywide_osm(
                 "geoid": preflight["aoi"]["census_geoid"],
                 "context_margin_m": context_margin_m,
                 "clip_crs": aoi["clip_crs"],
+                "analysis_crs": aoi["analysis_crs"],
                 "boundary_transform_accuracy_m": aoi["boundary_transform_accuracy_m"],
                 "source_transform_accuracy_m": aoi["source_transform_accuracy_m"],
                 "query_bbox_transform_accuracy_m": aoi["query_bbox_transform_accuracy_m"],
                 "boundary_relation_uncertainty_m": uncertainty_m,
                 "query_bbox_wgs84": preflight["aoi"]["bbox_wgs84"],
                 "boundary_sha256": aoi["boundary_sha256"],
-                "note": "Research boundary classification only; not a legal parcel determination or production EPSG:6344 bake.",
+                "note": "Research boundary classification is performed in EPSG:6344; not a legal parcel determination or a final production geometry acceptance."
             },
             "preflight_inventory": {
                 "objects_by_type": preflight["inventory"]["objects_by_type"],
@@ -665,6 +665,7 @@ def main() -> int:
         boundary_year=args.boundary_year,
         context_margin_m=args.context_margin_m,
         osmium_executable=args.osmium_executable,
+        proj_data_dir=args.proj_data_dir,
     )
     return 0
 
