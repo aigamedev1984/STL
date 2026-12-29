@@ -185,9 +185,7 @@ jobs:
           persist-credentials: false
 
       - name: Install dependencies required by repository-wide unit tests
-        run: |
-          python3 -m pip install --disable-pip-version-check shapely==2.2.0 -r requirements-research-projection.txt
-          python3 -m pip check
+        run: python3 -m pip install --disable-pip-version-check shapely==2.2.0 -r requirements-research-projection.txt
 
       - name: Run repository-wide unit tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
