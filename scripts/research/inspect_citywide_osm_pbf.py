@@ -173,7 +173,7 @@ def _tag_value(tags, key: str):
 
 def _tag_is_present(tags, key: str) -> bool:
     value = _tag_value(tags, key)
-    return bool(value) and str(value).strip().lower() not in {"no", "false", "0", "none"}
+    return bool(value) and str(value).strip().lower() not in {"no", "false", "none"}
 
 
 def classify_tagged_object(object_kind: str, tags) -> list[str]:
