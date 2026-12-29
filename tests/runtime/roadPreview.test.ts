@@ -26,13 +26,33 @@ describe("downtown road preview geometry", () => {
     const result=createRoadPreview(layer,-8.5,(east)=>{samples+=1;return east*0.1;});
     const mesh=result.group.children[0] as Mesh;
     const positions=mesh.geometry.getAttribute("position");
-    expect(positions.count).toBe(8);
-    expect(samples).toBe(8);
+    expect(positions.count).toBe(12);
+    expect(samples).toBe(6);
     expect(positions.getY(0)).toBeCloseTo(-8.2);
     expect(positions.getY(2)).toBeCloseTo(-7.6);
     expect(positions.getY(4)).toBeCloseTo(-7.6);
     expect(positions.getY(6)).toBeCloseTo(-7.0);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
+  });
+  it("shares mitered corner vertices so bent roads have no open seams or spikes", () => {
+    const layer: PreviewRoadLayer = {
+      type: "STLPreviewRoadLayer", schema_version: "1.0.0", feature_count: 1,
+      features: [{ id: "right-angle", geometry: { type: "LineString", coordinates: [[0, 0], [10, 0], [10, 10]] }, road_class: "residential" }],
+    };
+    const result = createRoadPreview(layer);
+    const mesh = result.group.children[0] as Mesh;
+    const positions = mesh.geometry.getAttribute("position");
+    // The incoming and outgoing ribbons reuse the exact same mitered edge
+    // coordinates at the bend, instead of leaving butt-cap gaps.
+    expect(positions.getX(2)).toBeCloseTo(positions.getX(4));
+    expect(positions.getY(2)).toBeCloseTo(positions.getY(4));
+    expect(positions.getZ(2)).toBeCloseTo(positions.getZ(4));
+    expect(positions.getX(3)).toBeCloseTo(positions.getX(5));
+    expect(positions.getZ(3)).toBeCloseTo(positions.getZ(5));
+    expect(positions.getX(2)).toBeCloseTo(8);
+    expect(positions.getZ(2)).toBeCloseTo(-2);
+    mesh.geometry.dispose();
+    (mesh.material as import("three").Material).dispose();
   });
   it("uses mapped width and lane metadata before class defaults", () => {
     const explicit:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"1.0.0",feature_count:1,
