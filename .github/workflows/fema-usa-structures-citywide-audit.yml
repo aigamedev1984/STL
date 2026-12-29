@@ -94,12 +94,7 @@ jobs:
             --output-dir artifacts/citywide-fema-candidates \
             --centroid-match-distance-m 3.0
       - name: Refine city residential candidates using exact polygon geometry
-        run: |
-          python -m scripts.research.refine_fema_residential_candidates \\
-            --candidates artifacts/citywide-fema-candidates/ornl-manual-residential-candidates.geojsonl.gz \\
-            --microsoft source-package/source/microsoft/buildings.geojsonl.gz \\
-            --osm source-package/source/osm/features.geojsonl.gz \\
-            --output-dir artifacts/refined-citywide-residential-gap-candidates
+        run: python -m scripts.research.refine_fema_residential_candidates --candidates artifacts/citywide-fema-candidates/ornl-manual-residential-candidates.geojsonl.gz --microsoft source-package/source/microsoft/buildings.geojsonl.gz --osm source-package/source/osm/features.geojsonl.gz --output-dir artifacts/refined-citywide-residential-gap-candidates
       - name: Validate exact-geometry residential gap candidate package
         run: |
           python - <<'PY'
