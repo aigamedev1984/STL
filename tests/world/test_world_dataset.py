@@ -109,6 +109,28 @@ class WorldDatasetValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot claim"):
             validate_dataset(data)
 
+    def test_accepts_unreviewed_low_confidence_imagery_ml_height(self):
+        data = sample_dataset()
+        data["features"][0]["height"] = {
+            "metres": 9.4, "method": "imagery_ml_estimate",
+            "confidence": "low", "review_state": "unreviewed",
+            "method_version": "microsoft-global-ml-footprints-2026-11-12",
+        }
+        self.assertEqual(validate_dataset(data)["building_count"], 1)
+
+    def test_rejects_imagery_ml_height_promoted_without_independent_review(self):
+        data = sample_dataset()
+        data["features"][0]["height"] = {
+            "metres": 9.4, "method": "imagery_ml_estimate",
+            "confidence": "medium", "review_state": "accepted",
+            "method_version": "microsoft-global-ml-footprints-2026-11-12",
+        }
+        with self.assertRaisesRegex(ValueError, "low or unknown confidence"):
+            validate_dataset(data)
+        data["features"][0]["height"]["confidence"] = "low"
+        with self.assertRaisesRegex(ValueError, "must remain unreviewed"):
+            validate_dataset(data)
+
     def test_rejects_non_finite_coordinates(self):
         data = sample_dataset()
         data["features"][0]["geometry"]["coordinates"][0][1][0] = float("nan")
