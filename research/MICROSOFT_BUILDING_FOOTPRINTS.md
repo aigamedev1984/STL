@@ -77,7 +77,7 @@ Use OSM for semantics:
 - Transfer OSM semantic tags to a Microsoft footprint only after a spatial match is strong and unambiguous; retain both source geometries and provenance.
 - Do not label an untagged building as residential solely because it is located inside a residential landuse polygon.
 
-This provides broad Microsoft coverage for houses and other structures while retaining OSM's richer local semantics where contributors have mapped them.
+This provides broad Microsoft coverage for houses and other structures while retaining OSM's richer local semantics where contributors have mapped them. The reproducible residential-context join and its measured coverage are documented in research/MICROSOFT_RESIDENTIAL_CONTEXT.md.
 
 ## Production integration gates
 
@@ -97,7 +97,7 @@ Run the GitHub Actions workflow **Microsoft citywide building footprints (resear
 - verifies checksums and feature counts; and
 - retains the source snapshots and comparison report as a 14-day artifact.
 
-The comparison and exporter are implemented in:
+The source-version comparison and exporter are implemented in:
 - \`scripts/research/export_microsoft_citywide_buildings.py\`
 - \`scripts/research/compare_microsoft_overture_buildings.py\`
 - \`tests/research/test_microsoft_building_footprints.py\`
