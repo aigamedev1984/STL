@@ -256,10 +256,16 @@ class MissouriGRSControlPointTests(unittest.TestCase):
             "posOrder": "1", "netAccHz": "0.02", "stability": "B",
         }
         radial_record = {"pid": "AA8572", "name": "CSL-12", "netAccHz": "1.44"}
+        vertical_record = {
+            "pid": "JC0044", "name": "A 226", "vertOrder": "1", "vertClass": "1",
+            "vertDatum": "NAVD 88", "orthoHt": "138.167", "condition": "GOOD",
+            "stability": "B", "lastRecovered": "20260516",
+            "distance_from_search_center_m": 589.55,
+        }
         audit = build_audit(
             [feature], 0, SEARCH_CENTER_X, SEARCH_CENTER_Y, 5000, "2026-12-28T00:00:00Z",
             ngs_records=[ngs_record], ngs_status={"status": "success", "matched_pid_count": 1},
-            ngs_radial_records=[radial_record], ngs_radial_status={"status": "success"},
+            ngs_radial_records=[radial_record, vertical_record], ngs_radial_status={"status": "success"},
         )
         self.assertEqual(feature["ngs_record"], ngs_record)
         self.assertEqual(audit["ngs_cross_reference"]["position_datum_counts"], {"NAD 83(2011)": 1})
@@ -267,6 +273,10 @@ class MissouriGRSControlPointTests(unittest.TestCase):
         self.assertEqual(audit["ngs_accuracy_metadata"]["netAccHz_units"], "cm")
         self.assertEqual(audit["ngs_radial_search"]["records_with_network_accuracy"][0]["netAccHz_units"], "cm")
         self.assertEqual(audit["ngs_radial_search"]["records_with_network_accuracy"][0]["netAccHz_confidence"], "95% (FGDC)")
+        self.assertEqual(audit["ngs_radial_search"]["vertical_order_counts"], {"1": 1})
+        self.assertEqual(
+            audit["ngs_radial_search"]["nearby_vertical_control_candidates"][0]["pid"], "JC0044"
+        )
         self.assertIn("blank licenseInfo", audit["source"]["license_status"])
 
     def test_audit_keeps_search_center_limitation_explicit(self) -> None:
