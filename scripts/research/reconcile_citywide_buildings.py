@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from pyproj import Transformer
+from scripts.world.coordinate_transform import configure_proj_data_directory
 from shapely import transform as shapely_transform
 from shapely.geometry import shape
 from shapely.strtree import STRtree
@@ -275,6 +276,7 @@ def reconcile_snapshots(
     output_dir: Path,
     spatial_match_iou: float = DEFAULT_SPATIAL_MATCH_IOU,
     high_overlap_iou: float = DEFAULT_HIGH_OVERLAP_IOU,
+    proj_data_dir: str | None = None,
 ) -> dict[str, Any]:
     if not 0 <= spatial_match_iou < high_overlap_iou <= 1:
         raise ReconciliationError("spatial IoU thresholds must satisfy 0 <= match < high <= 1")
@@ -288,14 +290,15 @@ def reconcile_snapshots(
     if overture_manifest["coordinate_reference_system"] != osm_manifest["coordinate_reference_system"]:
         raise ReconciliationError("source snapshots use different geographic coordinate systems")
 
+    configure_proj_data_directory(proj_data_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     transformer = Transformer.from_crs(
-        "OGC:CRS84", "EPSG:26915", always_xy=True,
-        allow_ballpark=True, only_best=False,
+        "OGC:CRS84", "EPSG:6344", always_xy=True,
+        allow_ballpark=False, only_best=True,
     )
     operation_accuracy = float(transformer.accuracy)
-    if not math.isfinite(operation_accuracy) or operation_accuracy > 5:
-        raise ReconciliationError("source geometry transform exceeds the 5 m research uncertainty threshold")
+    if not math.isfinite(operation_accuracy) or operation_accuracy > 2.0:
+        raise ReconciliationError("WGS84-to-EPSG:6344 source geometry transform exceeds the 2 m operation limit")
 
     overture_buildings, overture_building_geometries, building_source_index = _load_overture_features(
         overture_dir / "buildings.geojsonl.gz", transformer
@@ -464,6 +467,7 @@ def reconcile_snapshots(
         "clip_crs": "EPSG:26915",
         "boundary_geoid": overture_manifest["boundary"]["geoid"],
         "context_margin_m": overture_manifest["boundary"]["context_margin_m"],
+        "analysis_crs": "EPSG:6344",
         "coordinate_operation_accuracy_m": operation_accuracy,
         "spatial_match_threshold_iou": spatial_match_iou,
         "high_overlap_threshold_iou": high_overlap_iou,
@@ -560,6 +564,7 @@ def main() -> int:
     parser.add_argument("--overture-dir", type=Path, required=True)
     parser.add_argument("--osm-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--proj-data-dir", default=None, help="Directory containing pinned local PROJ grids")
     parser.add_argument("--spatial-match-iou", type=float, default=DEFAULT_SPATIAL_MATCH_IOU)
     parser.add_argument("--high-overlap-iou", type=float, default=DEFAULT_HIGH_OVERLAP_IOU)
     args = parser.parse_args()
@@ -569,6 +574,7 @@ def main() -> int:
         args.output_dir,
         spatial_match_iou=args.spatial_match_iou,
         high_overlap_iou=args.high_overlap_iou,
+        proj_data_dir=args.proj_data_dir,
     )
     return 0
 
