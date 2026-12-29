@@ -629,6 +629,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
 
     tile_by_id: dict[str, dict[str, Any]] = {}
     fragment_ids: set[str] = set()
+    junction_ids: set[str] = set()
     fragments_by_way: Counter[str] = Counter()
     tiles_by_way: dict[str, set[str]] = defaultdict(set)
     owner_by_way: dict[str, str] = {}
