@@ -17,7 +17,8 @@ import { createGatewayArchGeometry } from "./world/gatewayArchGeometry";
 import { worldLightingAt } from "./world/WorldClock";
 import { createBuildingPreview } from "./world/buildingPreview";
 import { createRoadPreview } from "./world/roadPreview";
-import { createTerrainPreview, type TerrainHeightSampler } from "./world/terrainPreview";
+import { createTerrainPreview } from "./world/terrainPreview";
+import { createCompositeTerrainSampler, getTerrainOverlayBaseY } from "./world/terrainComposition";
 import { loadLocalMapAssets } from "./world/mapAssets";
 import { loadCitywideTerrain } from "./world/citywideAssets";
 import { CitywideBuildingTileStreamer, loadCitywideBuildingTileIndex } from "./world/citywideBuildingTiles";
@@ -89,12 +90,6 @@ const disposeBuildingGroup = (group: Group):void => {
   }
  });
 };
-const compositeTerrainSampler = (downtown:TerrainHeightSampler, citywide:TerrainHeightSampler | null):TerrainHeightSampler => (east,north) => {
- const outside=(error:unknown):boolean => error instanceof Error && error.message.includes("outside the preview grid");
- try { const high=downtown(east,north); if(high!==null)return high; } catch(error) { if(!outside(error))throw error; }
- if(!citywide)return null;
- try { return citywide(east,north); } catch(error) { if(outside(error))return null; throw error; }
-};
 const loadLocalWorld = async ():Promise<void> => {
  const assets=await loadLocalMapAssets();
  const [citywideTerrain,indexResult,roadIndexResult]=await Promise.all([
@@ -131,10 +126,19 @@ const loadLocalWorld = async ():Promise<void> => {
   console.warn("Citywide OSM roads require the matching citywide terrain/building frame; retaining downtown roads.");
   citywideRoadIndex=null;
  }
+ const citywideBaseY=-8.5;
  if(citywideTerrain)world.add(citywideTerrain.group);
- const terrain=createTerrainPreview(assets.terrainHeader,assets.terrainElevations,citywideTerrain?-8.45:-8.5);
+ const downtownAnchorElevation=assets.terrainHeader.anchor_elevation_metres;
+ const citywideAnchorElevation=citywideTerrain?.header.anchor_elevation_metres??null;
+ const downtownTerrainBaseY=citywideTerrain
+  ?getTerrainOverlayBaseY(citywideBaseY,downtownAnchorElevation,citywideAnchorElevation as number,0.05)
+  :citywideBaseY;
+ const terrain=createTerrainPreview(assets.terrainHeader,assets.terrainElevations,downtownTerrainBaseY);
  world.add(terrain.group);
- const terrainSampler=compositeTerrainSampler(terrain.sampleHeight,citywideTerrain?.sampleHeight??null);
+ const terrainSampler=createCompositeTerrainSampler(
+  terrain.sampleHeight,citywideTerrain?.sampleHeight??null,
+  downtownAnchorElevation,citywideAnchorElevation,
+ );
  previewStatus.terrain=(citywideTerrain?"Citywide + downtown detail / ":"Downtown fallback / ")+terrain.width+"×"+terrain.height+" detail grid / "+terrain.minElevation.toFixed(1)+" to "+terrain.maxElevation.toFixed(1)+" m / "+terrain.noDataCount+" NoData";
  refreshPreviewStatus();
  const buildings=createBuildingPreview(assets.buildings,-8.5,terrainSampler);
