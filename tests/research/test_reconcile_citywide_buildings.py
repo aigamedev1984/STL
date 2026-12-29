@@ -9,6 +9,7 @@ from scripts.research.reconcile_citywide_buildings import (
     parse_osm_record_id,
     reconcile_snapshots,
 )
+from scripts.research.validate_citywide_building_reconciliation import validate_reconciliation
 
 
 def write_gzip_jsonl(path: Path, records):
@@ -148,6 +149,10 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
             with gzip.open(output_dir / "supplemental-buildings.geojsonl.gz", "rt", encoding="utf-8") as stream:
                 supplemental = [json.loads(line) for line in stream]
             self.assertEqual(supplemental[0]["properties"]["reconciliation"]["candidate_class"], "supplemental_candidate")
+
+            report = validate_reconciliation(output_dir, overture_dir, osm_dir)
+            self.assertEqual(report["status"], "passed")
+            self.assertEqual(report["automatic_spatial_merges"], 0)
 
 
 if __name__ == "__main__":
