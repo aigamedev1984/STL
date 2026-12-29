@@ -231,6 +231,7 @@ jobs:
             artifacts/source/fema-usa-structures/
             artifacts/citywide-fema-candidates/
             artifacts/refined-citywide-residential-gap-candidates/
+            artifacts/nga-unverified-residential-gap-candidates/
           retention-days: 30
 
   persist:
