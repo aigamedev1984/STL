@@ -71,7 +71,7 @@ class CitywideOSMRoadNetworkQATests(unittest.TestCase):
         self.assertEqual(report["road_way_component_count"], 2)
         self.assertEqual(report["road_way_component_sizes_top_20"], [3, 1])
         self.assertEqual(report["degree_three_or_more_junction_candidate_count"], 1)
-        self.assertEqual(report["degree_one_endpoint_candidate_count"], 4)
+        self.assertEqual(report["degree_one_endpoint_candidate_count"], 5)
         self.assertEqual(report["road_class_way_counts"], {"footway": 1, "residential": 2, "service": 1})
         self.assertEqual(report["oneway_tag_way_count"], 1)
         self.assertEqual(report["relation_counts"], {"route": 1})
