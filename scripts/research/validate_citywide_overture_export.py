@@ -219,12 +219,14 @@ def validate_snapshot(input_dir: Path) -> dict[str, Any]:
     boundary = manifest.get("boundary", {})
     if manifest.get("analysis_crs") != "EPSG:6344" or boundary.get("analysis_crs") != "EPSG:6344" or boundary.get("clip_crs") != "EPSG:6344":
         raise SnapshotValidationError("Overture boundary analysis is not in EPSG:6344")
-    if boundary.get("boundary_transform_accuracy_m") is None or boundary["boundary_transform_accuracy_m"] > 0.2:
-        raise SnapshotValidationError("Census boundary transformation exceeds 0.2 m")
-    if boundary.get("source_transform_accuracy_m") is None or boundary["source_transform_accuracy_m"] > 2.0:
-        raise SnapshotValidationError("WGS84 source transformation exceeds 2 m")
-    if boundary.get("query_bbox_transform_accuracy_m") is None or boundary["query_bbox_transform_accuracy_m"] > 2.0:
-        raise SnapshotValidationError("query bbox inverse transformation exceeds 2 m")
+    for field, limit, label in (
+        ("boundary_transform_accuracy_m", 0.2, "Census boundary"),
+        ("source_transform_accuracy_m", 2.0, "WGS84 source"),
+        ("query_bbox_transform_accuracy_m", 2.0, "query bbox inverse"),
+    ):
+        value = boundary.get(field)
+        if not _finite_number(value) or not 0 <= value <= limit:
+            raise SnapshotValidationError(f"{label} transformation accuracy exceeds its {limit:.1f} m limit")
 
     collections = manifest.get("collections") or {}
     building_schema = str(collections.get("building", {}).get("schema_version") or "unknown")
