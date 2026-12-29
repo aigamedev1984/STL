@@ -11,8 +11,10 @@ except ModuleNotFoundError:
 
 from scripts.world.coordinate_transform import (
     CoordinateTransformError,
+    LocalOrigin,
     build_transform,
     configure_grid_directory,
+    transform_to_local,
 )
 
 
@@ -55,6 +57,27 @@ class CoordinateTransformNADCON5Tests(unittest.TestCase):
     def test_missing_grid_directory_fails_closed(self):
         with self.assertRaisesRegex(CoordinateTransformError, "does not exist"):
             configure_grid_directory(str(Path(self.grid_dir) / "missing"))
+
+    def test_transform_report_records_verified_grid_manifest(self):
+        origin = LocalOrigin(
+            easting_m=0.0,
+            northing_m=0.0,
+            elevation_m=0.0,
+            horizontal_crs="EPSG:6344",
+            vertical_crs="EPSG:5703",
+            evidence=("test:origin-not-used-for-datum-check",),
+        )
+        _, report = transform_to_local(
+            -90.18511111111111,
+            38.62415,
+            0.0,
+            source_crs="EPSG:4269",
+            source_vertical_crs="EPSG:5703",
+            origin=origin,
+            grid_dir=self.grid_dir,
+        )
+        self.assertEqual(report.grid_directory, self.grid_dir)
+        self.assertRegex(report.grid_manifest_sha256 or "", r"^[0-9a-f]{64}$")
 
 
 if __name__ == "__main__":
