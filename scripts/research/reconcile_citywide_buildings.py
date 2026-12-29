@@ -323,6 +323,8 @@ def reconcile_snapshots(
     spatial_source_dataset_counts = Counter()
     supplemental_boundary_counts = Counter()
     part_spatial_class_counts = Counter()
+    osm_source_ids_all_layers: set[tuple[str, str]] = set()
+    building_iou_bucket_counts = Counter()
 
     osm_building_count = 0
     osm_part_count = 0
@@ -331,10 +333,11 @@ def reconcile_snapshots(
     for osm_feature in _read_jsonl_gzip(osm_dir / "features.geojsonl.gz"):
         osm_feature_count += 1
         osm_properties = osm_feature["properties"]
+        key = (osm_properties["source_object_type"], osm_properties["source_object_id"])
+        osm_source_ids_all_layers.add(key)
         layers = set(osm_properties.get("layers", []))
         if "buildings" not in layers and "building_parts" not in layers:
             continue
-        key = (osm_properties["source_object_type"], osm_properties["source_object_id"])
         for is_part in (False, True):
             if is_part and "building_parts" not in layers:
                 continue
@@ -372,6 +375,16 @@ def reconcile_snapshots(
                     ))
                     if not is_part:
                         building_iou_counts["identical" if overlap["iou"] >= IDENTICAL_GEOMETRY_IOU else "different"] += 1
+                        iou = overlap["iou"]
+                        iou_bucket = (
+                            "identical" if iou >= IDENTICAL_GEOMETRY_IOU
+                            else "0.99_to_0.999999" if iou >= 0.99
+                            else "0.90_to_0.99" if iou >= 0.90
+                            else "0.80_to_0.90" if iou >= 0.80
+                            else "0.50_to_0.80" if iou >= 0.50
+                            else "below_0.50"
+                        )
+                        building_iou_bucket_counts[iou_bucket] += 1
                         current_version = osm_properties.get("source_version")
                         source_version = source_record.get("version")
                         version_class = (
@@ -421,7 +434,11 @@ def reconcile_snapshots(
                     "overture_source_record_id": source_record["record_id"],
                     "overture_source_version": source_record["version"],
                     "overture_source_update_time": source_record["update_time"],
-                    "status": "not_present_in_current_osm_building_extract",
+                    "status": (
+                        "present_in_current_osm_extract_without_matching_building_layer"
+                        if key in osm_source_ids_all_layers
+                        else "not_present_in_current_osm_extract"
+                    ),
                     "delete_or_replace_geometry": False,
                 })
 
@@ -476,18 +493,35 @@ def reconcile_snapshots(
             "exact_building_id_matches": len(matched_building_source_ids),
             "exact_building_enrichment_records": len(exact_building_records),
             "stale_overture_building_source_ids": len(stale_building_records),
+            "stale_building_sources_present_in_current_osm_extract": sum(
+                record["status"] == "present_in_current_osm_extract_without_matching_building_layer"
+                for record in stale_building_records
+            ),
+            "stale_building_sources_absent_from_current_osm_extract": sum(
+                record["status"] == "not_present_in_current_osm_extract"
+                for record in stale_building_records
+            ),
             "osm_buildings_without_exact_id_match": len(spatial_building_records) + len(supplemental_buildings),
             "building_spatial_overlap_candidates": len(spatial_building_records),
             "building_supplemental_candidates": len(supplemental_buildings),
             "exact_building_part_id_matches": len(matched_part_source_ids),
             "exact_building_part_enrichment_records": len(exact_part_records),
             "stale_overture_part_source_ids": len(stale_part_records),
+            "stale_building_part_sources_present_in_current_osm_extract": sum(
+                record["status"] == "present_in_current_osm_extract_without_matching_building_layer"
+                for record in stale_part_records
+            ),
+            "stale_building_part_sources_absent_from_current_osm_extract": sum(
+                record["status"] == "not_present_in_current_osm_extract"
+                for record in stale_part_records
+            ),
             "osm_parts_without_exact_id_match": len(spatial_part_records) + len(supplemental_parts),
             "part_spatial_overlap_candidates": len(spatial_part_records),
             "part_supplemental_candidates": len(supplemental_parts),
         },
         "building_geometry_match_quality": {
             "exact_id_match_iou_counts": dict(sorted(building_iou_counts.items())),
+            "exact_id_match_iou_buckets": dict(sorted(building_iou_bucket_counts.items())),
             "version_vs_geometry_counts": {
                 f"{version_class}:{geometry_class}": count
                 for (version_class, geometry_class), count in sorted(building_version_geometry_counts.items())
