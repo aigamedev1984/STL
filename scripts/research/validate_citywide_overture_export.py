@@ -65,8 +65,8 @@ def validate_feature(
     if relation not in ("inside", "crosses", "context"):
         raise SnapshotValidationError("unknown boundary relation")
     uncertainty = properties.get("boundary_relation_uncertainty_m")
-    if not _finite_number(uncertainty) or uncertainty < 0:
-        raise SnapshotValidationError("boundary relation uncertainty is not finite and non-negative")
+    if not _finite_number(uncertainty) or not 0 <= uncertainty <= 2.0:
+        raise SnapshotValidationError("boundary relation uncertainty exceeds the 2 m EPSG:6344 operation limit")
 
     for field in ("height_m", "min_height_m", "num_floors", "roof_height_m"):
         value = properties.get(field)
@@ -216,6 +216,15 @@ def validate_snapshot(input_dir: Path) -> dict[str, Any]:
         raise SnapshotValidationError("manifest coordinate reference system is not OGC:CRS84")
     if manifest.get("license") != "ODbL-1.0":
         raise SnapshotValidationError("unexpected source data license")
+    boundary = manifest.get("boundary", {})
+    if manifest.get("analysis_crs") != "EPSG:6344" or boundary.get("analysis_crs") != "EPSG:6344" or boundary.get("clip_crs") != "EPSG:6344":
+        raise SnapshotValidationError("Overture boundary analysis is not in EPSG:6344")
+    if boundary.get("boundary_transform_accuracy_m") is None or boundary["boundary_transform_accuracy_m"] > 0.2:
+        raise SnapshotValidationError("Census boundary transformation exceeds 0.2 m")
+    if boundary.get("source_transform_accuracy_m") is None or boundary["source_transform_accuracy_m"] > 2.0:
+        raise SnapshotValidationError("WGS84 source transformation exceeds 2 m")
+    if boundary.get("query_bbox_transform_accuracy_m") is None or boundary["query_bbox_transform_accuracy_m"] > 2.0:
+        raise SnapshotValidationError("query bbox inverse transformation exceeds 2 m")
 
     collections = manifest.get("collections") or {}
     building_schema = str(collections.get("building", {}).get("schema_version") or "unknown")
