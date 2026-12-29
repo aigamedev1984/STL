@@ -88,6 +88,7 @@ def simplify_sources(sources: list) -> list[dict]:
         simplified.append(
             {
                 "dataset": source.get("dataset"),
+                "property": source.get("property"),
                 "record_id": source.get("record_id"),
                 "update_time": source.get("update_time"),
                 "confidence": source.get("confidence"),
