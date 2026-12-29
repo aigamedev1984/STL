@@ -193,6 +193,10 @@ jobs:
       - name: Inspect MSDIS metadata parser unit tests
         run: python3 -m unittest tests.research.test_msdis_ortho_metadata -v
 
+      - name: Inspect original MSDIS St. Louis City orthophoto metadata archive
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh-msdis-imagery]'))
+        run: python3 scripts/research/inspect_msdis_ortho_metadata.py --output artifacts/msdis-ortho-metadata.json
+
       - name: Inspect MSDIS QA export unit tests
         run: python3 -m unittest tests.research.test_msdis_qa_export -v
 
