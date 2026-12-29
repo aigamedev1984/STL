@@ -334,75 +334,78 @@ def reconcile_snapshots(
         layers = set(osm_properties.get("layers", []))
         if "buildings" not in layers and "building_parts" not in layers:
             continue
-        is_part = "building_parts" in layers
-        if is_part:
-            osm_part_count += 1
-            source_index = part_source_index
-            overture_features = overture_parts
-            overture_geometries = overture_part_geometries
-            tree = part_tree
-            exact_records = exact_part_records
-            spatial_records = spatial_part_records
-            supplemental_records = supplemental_parts
-            stale_records = stale_part_records
-            matched_ids = matched_part_source_ids
-        else:
-            osm_building_count += 1
-            source_index = building_source_index
-            overture_features = overture_buildings
-            overture_geometries = overture_building_geometries
-            tree = building_tree
-            exact_records = exact_building_records
-            spatial_records = spatial_building_records
-            supplemental_records = supplemental_buildings
-            stale_records = stale_building_records
-            matched_ids = matched_building_source_ids
-
         key = (osm_properties["source_object_type"], osm_properties["source_object_id"])
-        if key in source_index:
-            osm_geometry = _project_geometry(osm_feature["geometry"], transformer)
-            matched_ids.add(key)
-            for overture_index, source_record in source_index[key]:
-                overlap = _geometry_overlap(overture_geometries[overture_index], osm_geometry)
-                exact_records.append(_build_exact_match_record(
-                    overture_features[overture_index], source_record, osm_feature, overlap
-                ))
-                if not is_part:
-                    building_iou_counts["identical" if overlap["iou"] >= IDENTICAL_GEOMETRY_IOU else "different"] += 1
-                    current_version = osm_properties.get("source_version")
-                    source_version = source_record.get("version")
-                    version_class = (
-                        "different_version" if isinstance(current_version, int) and source_version is not None and current_version != source_version
-                        else "same_version"
-                    )
-                    geometry_class = "identical" if overlap["iou"] >= IDENTICAL_GEOMETRY_IOU else "changed"
-                    building_version_geometry_counts[(version_class, geometry_class)] += 1
-            continue
+        for is_part in (False, True):
+            if is_part and "building_parts" not in layers:
+                continue
+            if not is_part and "buildings" not in layers:
+                continue
 
-        osm_geometry = _project_geometry(osm_feature["geometry"], transformer)
-        if tree is None:
-            best_index, overlap = None, None
-        else:
-            best_index, overlap = _spatial_best_match(
-                osm_geometry, tree, overture_geometries, overture_features
-            )
-        if overlap and overlap["iou"] >= spatial_match_iou:
-            overture_feature = overture_features[best_index]
-            candidate = _build_spatial_candidate(
-                osm_feature, overture_feature, overlap, spatial_match_iou, high_overlap_iou
-            )
-            spatial_records.append(candidate)
-            if not is_part:
-                spatial_class_counts[candidate["candidate_class"]] += 1
-                for dataset in candidate["overture_geometry_source_datasets"]:
-                    spatial_source_dataset_counts[dataset] += 1
+            if is_part:
+                osm_part_count += 1
+                source_index = part_source_index
+                overture_features = overture_parts
+                overture_geometries = overture_part_geometries
+                tree = part_tree
+                exact_records = exact_part_records
+                spatial_records = spatial_part_records
+                supplemental_records = supplemental_parts
+                matched_ids = matched_part_source_ids
             else:
-                part_spatial_class_counts[candidate["candidate_class"]] += 1
-        else:
-            best_overture = overture_features[best_index] if best_index is not None else None
-            supplemental_records.append(_supplemental_feature(osm_feature, best_overture, overlap))
-            if not is_part:
-                supplemental_boundary_counts[osm_properties.get("boundary_relation", "unknown")] += 1
+                osm_building_count += 1
+                source_index = building_source_index
+                overture_features = overture_buildings
+                overture_geometries = overture_building_geometries
+                tree = building_tree
+                exact_records = exact_building_records
+                spatial_records = spatial_building_records
+                supplemental_records = supplemental_buildings
+                matched_ids = matched_building_source_ids
+
+            if key in source_index:
+                osm_geometry = _project_geometry(osm_feature["geometry"], transformer)
+                matched_ids.add(key)
+                for overture_index, source_record in source_index[key]:
+                    overlap = _geometry_overlap(overture_geometries[overture_index], osm_geometry)
+                    exact_records.append(_build_exact_match_record(
+                        overture_features[overture_index], source_record, osm_feature, overlap
+                    ))
+                    if not is_part:
+                        building_iou_counts["identical" if overlap["iou"] >= IDENTICAL_GEOMETRY_IOU else "different"] += 1
+                        current_version = osm_properties.get("source_version")
+                        source_version = source_record.get("version")
+                        version_class = (
+                            "different_version" if isinstance(current_version, int) and source_version is not None and current_version != source_version
+                            else "same_version"
+                        )
+                        geometry_class = "identical" if overlap["iou"] >= IDENTICAL_GEOMETRY_IOU else "changed"
+                        building_version_geometry_counts[(version_class, geometry_class)] += 1
+                continue
+
+            osm_geometry = _project_geometry(osm_feature["geometry"], transformer)
+            if tree is None:
+                best_index, overlap = None, None
+            else:
+                best_index, overlap = _spatial_best_match(
+                    osm_geometry, tree, overture_geometries, overture_features
+                )
+            if overlap and overlap["iou"] >= spatial_match_iou:
+                overture_feature = overture_features[best_index]
+                candidate = _build_spatial_candidate(
+                    osm_feature, overture_feature, overlap, spatial_match_iou, high_overlap_iou
+                )
+                spatial_records.append(candidate)
+                if not is_part:
+                    spatial_class_counts[candidate["candidate_class"]] += 1
+                    for dataset in candidate["overture_geometry_source_datasets"]:
+                        spatial_source_dataset_counts[dataset] += 1
+                else:
+                    part_spatial_class_counts[candidate["candidate_class"]] += 1
+            else:
+                best_overture = overture_features[best_index] if best_index is not None else None
+                supplemental_records.append(_supplemental_feature(osm_feature, best_overture, overlap))
+                if not is_part:
+                    supplemental_boundary_counts[osm_properties.get("boundary_relation", "unknown")] += 1
 
     for source_index, overture_features, matched_ids, stale_records in (
         (building_source_index, overture_buildings, matched_building_source_ids, stale_building_records),
