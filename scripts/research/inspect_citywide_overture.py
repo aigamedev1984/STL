@@ -87,39 +87,48 @@ def census_city_geometry(year: int = 2026):
     return unary_union(matches), source_crs, url
 
 
-def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
-    """Build a buffered City AOI and return a CRS84 GeoJSON Feature + bbox."""
+def build_city_aoi(
+    year: int = 2026,
+    margin_m: float = 1500.0,
+    proj_data_dir: str | None = None,
+) -> dict:
+    """Build the Census AOI in EPSG:6344 and return a buffered CRS84 GeoJSON feature."""
     from pyproj import CRS, Transformer
     from shapely import transform as shapely_transform
     from shapely.geometry import mapping
+    from scripts.world.coordinate_transform import configure_proj_data_directory
 
+    configure_proj_data_directory(proj_data_dir)
     if not math.isfinite(margin_m) or margin_m < 0 or margin_m > 10000:
         raise ValueError("context margin must be between 0 and 10,000 metres")
 
     boundary, source_crs, source_url = census_city_geometry(year)
-    # Buffer in NAD83 / UTM 15N, the Census source's metre-based regional
-    # projection. This is only AOI construction; the production world bake
-    # still uses the repository's strict EPSG:6344 coordinate contract.
-    buffer_crs = CRS.from_epsg(26915)
+    project_crs = CRS.from_epsg(6344)
+    geographic_crs = CRS.from_user_input("OGC:CRS84")
     to_project = Transformer.from_crs(
-        source_crs, buffer_crs, always_xy=True,
+        source_crs, project_crs, always_xy=True,
         allow_ballpark=False, only_best=True,
     )
-    # This inverse transform is only used to form a broad Overture query bbox
-    # and a QA AOI. Allow PROJ's documented NAD83-to-WGS84 fallback because
-    # some hosted runners lack optional high-accuracy datum grids. The measured
-    # operation accuracy is recorded below; the production bake still uses
-    # the repository's strict EPSG:6344 transformation.
     to_geographic = Transformer.from_crs(
-        buffer_crs, CRS.from_epsg(4326), always_xy=True,
-        allow_ballpark=True, only_best=False,
+        project_crs, geographic_crs, always_xy=True,
+        allow_ballpark=False, only_best=True,
     )
+    boundary_accuracy = float(to_project.accuracy)
+    bbox_accuracy = float(to_geographic.accuracy)
+    if not math.isfinite(boundary_accuracy) or not 0 <= boundary_accuracy <= 0.2:
+        raise ValueError(f"Census boundary transformation accuracy is not within 0.2 m: {boundary_accuracy}")
+    if not math.isfinite(bbox_accuracy) or not 0 <= bbox_accuracy <= 2.0:
+        raise ValueError(f"EPSG:6344 inverse query transform accuracy is not within 2.0 m: {bbox_accuracy}")
+
     projected = shapely_transform(boundary, to_project.transform, interleaved=False)
     if not projected.is_valid or projected.is_empty:
-        raise ValueError("Census St. Louis boundary became invalid during projection")
-    buffered = projected.buffer(margin_m) if margin_m else projected
+        raise ValueError("Census St. Louis boundary became invalid during EPSG:6344 projection")
+    query_buffer_extra_m = max(boundary_accuracy, bbox_accuracy)
+    buffered = projected.buffer(margin_m + query_buffer_extra_m)
+
     def geographic_transform(x, y):
         return to_geographic.transform(x, y, errcheck=True)
+
     geographic = shapely_transform(buffered, geographic_transform, interleaved=False)
     west, south, east, north = geographic.bounds
     if not all(math.isfinite(value) for value in (west, south, east, north)):
@@ -141,21 +150,19 @@ def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
             "boundary_source": "U.S. Census Bureau TIGER/Line",
             "boundary_source_url": source_url,
             "source_crs_wkt": source_crs.to_wkt(),
-            "buffer_crs": "EPSG:26915",
+            "buffer_crs": "EPSG:6344",
             "production_project_crs": "EPSG:6344",
             "context_margin_m": margin_m,
+            "query_buffer_extra_m": query_buffer_extra_m,
+            "boundary_transform_operation": to_project.description,
+            "boundary_transform_accuracy_m": boundary_accuracy,
             "bbox_transform_operation": to_geographic.description,
-            "bbox_transform_accuracy_m": (
-                float(to_geographic.accuracy)
-                if math.isfinite(to_geographic.accuracy) and to_geographic.accuracy >= 0
-                else None
-            ),
+            "bbox_transform_accuracy_m": bbox_accuracy,
             "geometry_sha256": hashlib.sha256(canonical).hexdigest(),
         },
         "geometry": canonical_geometry,
         "bbox_wgs84": [west, south, east, north],
     }
-
 
 class FeatureAccumulator:
     """Small aggregate accumulator; deliberately does not retain feature geometry."""
