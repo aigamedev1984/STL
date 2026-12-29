@@ -199,7 +199,7 @@ def run_pinned_model(
     background = 1.0 - building
     mask = (building >= 0.5).astype(np.uint8)
 
-    profile.update(count=1, dtype="uint8", compress="deflate", predictor=2, nodata=0)
+    profile.update(count=1, dtype="uint8", compress="deflate", predictor=2, nodata=None)
     with rasterio.open(mask_tif, "w", **profile) as destination:
         destination.write(mask, 1)
 
@@ -251,8 +251,15 @@ def vectorize_predictions(
         raise RuntimeError("Segmentation mask must preserve EPSG:26915 georeferencing.")
 
     with rasterio.open(probability_tif) as prob_ds:
-        probability_band = 2 if prob_ds.count >= 2 else 1
-        probabilities = prob_ds.read(probability_band)
+        if (
+            prob_ds.crs != crs
+            or prob_ds.width != mask_meta["width"]
+            or prob_ds.height != mask_meta["height"]
+            or prob_ds.transform != mask_transform
+            or prob_ds.count < 2
+        ):
+            raise RuntimeError("Probability raster must align exactly with the segmentation mask.")
+        probabilities = prob_ds.read(2)
 
     transformer = Transformer.from_crs(26915, 4326, always_xy=True, allow_ballpark=False)
     features = []
