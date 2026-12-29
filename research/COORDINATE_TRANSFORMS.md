@@ -12,6 +12,57 @@ This is a preprocessing-only contract. The browser runtime and Three.js renderer
 - The converter performs **no vertical datum conversion**. Source and origin vertical CRS identifiers must match exactly. GEOID03, GEOID09, GEOID12B, ellipsoidal height, and NAVD88 labels must not be treated as interchangeable.
 - Ballpark-only operations, absent CRS metadata, non-finite values, failed transforms, and missing origin evidence are rejected.
 
+## Source-specific operation audit
+
+Do not assign one transformation accuracy to the entire city dataset. Source CRS and datum realization must be identified per source before the transformation is selected.
+
+The current source inventory includes materially different cases:
+
+| Source | Published/input CRS evidence | Handling |
+|---|---|---|
+| Overture and OpenStreetMap GeoJSON | Geographic longitude/latitude; expected WGS 84 / EPSG:4326 | Audit the selected WGS 84-to-EPSG:6344 operation; do not relabel as NAD83(2011). |
+| Census TIGER/Line boundary | NAD83 geographic / EPSG:4269 metadata | Confirm source vintage and realization, then use the matching operation. |
+| Missouri GRS control service | EPSG:26915 layer metadata | Realization is not identified by the layer CRS label alone; cross-check each station against its current NGS record. |
+| CityWorks building layer | Web Mercator / EPSG:3857 | Inverse-project and transform with a documented operation; source geometry remains research-only. |
+| USGS 2017 LiDAR | EPSG:6344 horizontal, EPSG:5703 vertical, GEOID12B | Already in the project horizontal CRS; preserve the compound horizontal/vertical metadata and do not reproject unnecessarily. |
+| NGS survey controls | Varies by PID and epoch | Use the actual datasheet/API datum realization and authoritative NGS NCAT/NADCON operation; preserve source position uncertainty separately. |
+
+The 4.0 m value in `research/results/citywide-data-inventory-2026-12-28.json` describes the temporary AOI bounding-box inverse-projection/acquisition calculation in EPSG:26915. It is not a measured error for Overture/OSM building geometry and is not an allowed production geometry transformation. The inventory explicitly limits that operation to buffered acquisition.
+
+The initial CI audit confirms that a 0.2 m operation **does exist for the generic NAD83 source CRS (EPSG:4269) and its projected form EPSG:26915** into EPSG:6344. PROJ selects a NADCON5 chain through NAD83(HARN), NAD83(FBN), NAD83(NSRS2007), and NAD83(2011). That chain requires four CONUS grids, all of which were absent from the pinned pyproj/PROJ environment at baseline. The 0.2 m figure is the stated operation accuracy, not a promise about the accuracy of source features.
+
+For comparison, the audit reports:
+- EPSG:4326 WGS 84 (Overture/OSM): a no-grid operation with stated accuracy 2.0 m.
+- EPSG:3857 Web Mercator (CityWorks): inverse projection plus the same WGS 84-to-NAD83(2011) operation, stated accuracy 2.0 m.
+- EPSG:4269 NAD83 and EPSG:26915 NAD83 / UTM 15N: the 0.2 m NADCON5 chain, unavailable until its four grids are installed.
+- EPSG:4152 NAD83(HARN): a 0.15 m NADCON5 operation requiring the HARN-to-FBN, FBN-to-NSRS2007, and NSRS2007-to-2011 CONUS grids.
+- EPSG:4759 NAD83(NSRS2007): a 0.05 m NADCON5 operation requiring the NAD83(2007)-to-NAD83(2011) CONUS grid.
+- EPSG:6318 NAD83(2011): direct projection to EPSG:6344, with no datum-shift grid required.
+
+Therefore the 0.2 m chain is relevant to a source whose **actual datum is NAD83 (1986)**, such as a verified EPSG:4269 Census boundary. It is not the correct transformation for WGS 84 Overture/OSM data. The Missouri GRS service advertises EPSG:26915 but does not identify the datum realization; do not apply the NAD83(1986) chain until MDA/NGS metadata confirms that realization.
+
+The pinned grid bundle is defined in `research/NADCON5_GRID_MANIFEST.json`. It contains four NOAA NGS NADCON5 CONUS grids totalling 95,308,700 bytes. CI downloads them from the PROJ-data CDN and validates the TIFF signature, exact byte size, SHA-256, and NOAA source provenance. The subsequent PROJ audit verifies that the selected operation uses the required grids and that PROJ marks them open-license. The binary grids are not committed to the repository or loaded by the browser; they are retained in a 14-day GitHub Actions artifact.
+
+The grid-enabled audit compares PROJ results from the original source-frame coordinates with published NOAA NGS NCAT target coordinates for three controls:
+
+| PID | Source frame | PROJ-to-NCAT residual | Source-position limitation |
+|---|---|---:|---|
+| JC0188 | NAD83(1986), EPSG:4269 | 0.000582 m | Datasheet horizontal position estimate +/- 3 m |
+| JC1598 | NAD83(HARN), EPSG:4152 | 0.000272 m | Third-order position; no numeric local/network accuracy published |
+| JC1590 | NAD83(HARN), EPSG:4152 | 0.000337 m | Third-order position; no numeric local/network accuracy published |
+
+These sub-millimetre residuals validate that the local PROJ transformations reproduce the NGS NCAT transformations for the same input coordinates. They do **not** establish sub-millimetre monument accuracy or source-feature positional accuracy. The JC0188 mark remains approximately +/- 3 m horizontally; the two HARN marks have third-order classifications without numeric local/network accuracy in their datasheets.
+
+The source-specific audit script `scripts/world/audit_coordinate_operations.py` uses pyproj's `TransformerGroup` over the St. Louis AOI, rejects ballpark-only candidates, and reports:
+- all available operation candidates and their stated accuracies;
+- unavailable candidates and the grid files they require;
+- each required grid's availability, URL, and open-license metadata;
+- the pyproj/PROJ versions and PROJ data directory;
+- whether PROJ network access was enabled;
+- the three NGS NCAT comparison residuals.
+
+The world pipeline first records the no-grid baseline, acquires the four pinned grids, then repeats the operation audit with network access disabled and requires every listed source CRS to have a best available non-ballpark operation. It does not transform or rewrite production geometry, choose a source datum by guess, perform vertical conversion, or change browser assets.
+
 ## Operation provenance
 
 Every conversion report records source and target CRS, axis policy, selected PROJ operation description, reported operation accuracy (when supplied by PROJ), pyproj version, PROJ version, and the explicit absence of vertical conversion. Reported operation accuracy describes the coordinate operation, not the source survey's positional accuracy.

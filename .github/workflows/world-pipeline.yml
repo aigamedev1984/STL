@@ -13,6 +13,7 @@ on:
       - "scripts/research/inspect_citywide_overture.py"
       - "tests/research/test_citywide_overture.py"
       - "requirements-research-projection.txt"
+      - "research/NADCON5_GRID_MANIFEST.json"
       - "requirements-research-terrain.txt"
       - "requirements-research-citywide.txt"
       - "scripts/research/inspect_citywide_osm_pbf.py"
@@ -26,6 +27,7 @@ on:
       - "tests/world/**"
       - "tests/research/test_citywide_overture.py"
       - "requirements-research-projection.txt"
+      - "research/NADCON5_GRID_MANIFEST.json"
       - "requirements-research-citywide.txt"
       - "scripts/research/inspect_citywide_osm_pbf.py"
       - "tests/research/test_citywide_osm_pbf.py"
@@ -56,6 +58,15 @@ jobs:
 
       - name: Run world data contract and pipeline tests
         run: python -m unittest discover -s tests/world -v
+
+      - name: Audit source-specific PROJ operations before grid acquisition
+        run: python scripts/world/audit_coordinate_operations.py --output artifacts/coordinate-operation-audit-baseline.json
+
+      - name: Acquire NOAA NADCON5 CONUS grids required for NAD83 to NAD83(2011)
+        run: python scripts/world/acquire_nadcon5_grids.py --output-dir artifacts/nadcon5-grids --manifest artifacts/nadcon5-grid-manifest.json --pinned-manifest research/NADCON5_GRID_MANIFEST.json
+
+      - name: Audit local NADCON5 operations and cross-check against NGS NCAT
+        run: python scripts/world/audit_coordinate_operations.py --grid-dir artifacts/nadcon5-grids --require-best-available --output artifacts/coordinate-operation-audit-with-grids.json
 
       - name: Benchmark local JSON, single-GLB, and tiled-GLB candidates
         run: python scripts/world/benchmark_runtime_geometry.py --data-dir public/data --output-dir artifacts/runtime-geometry-benchmark --tile-size 256
