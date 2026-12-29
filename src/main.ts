@@ -410,6 +410,7 @@ const renderFrame = (now: number): void => {
     const estimateStats=citywideResidentialEstimateStreamer.getStats();
     previewStatus.residential=estimateStats.residentFeatures+" approximate homes / "+estimateStats.residentTiles+" streamed tiles";
     if(estimateStats.failedTiles>0)previewStatus.residential+=" / "+estimateStats.failedTiles+" failed";
+    refreshPreviewStatus();
   }
 
   if(citywideStreamer){
