@@ -506,7 +506,7 @@ def export_citywide(
                 "quarantine": {"path": quarantine_path.name, **quarantine_stats},
             },
             "limitations": [
-                "Selection uses a broad WGS84 bbox followed by exact projected polygon intersection; the bbox itself is not treated as the city boundary.",
+                "Selection uses a broad WGS84 bbox followed by projected polygon intersection with documented datum-operation uncertainty; the bbox itself is not treated as the city boundary.",
                 "Complete source footprints are preserved and classified; geometries are not clipped at the City limit or context edge.",
                 "The Census county-equivalent boundary and per-feature coordinate-operation uncertainty are recorded; this is not a legal parcel or cadastral determination.",
                 "Overture is mixed-source conflated data; source records are retained per property but do not independently validate geometry or attributes.",
