@@ -79,7 +79,7 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
             def __exit__(self, *_):
                 return False
             def read(self):
-                return b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-image-data"
+                return bytes([137, 80, 78, 71, 13, 10, 26, 10]) + b"fake-image-data"
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "aerial.png"
