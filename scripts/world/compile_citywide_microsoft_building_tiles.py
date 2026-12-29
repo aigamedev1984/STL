@@ -185,16 +185,16 @@ def _feature_record(
             **({"method_version": "microsoft-global-ml-footprints-2026-11-12"} if height_status == "imagery_ml_estimate" else {}),
         },
         "height_status": height_status,
-        "semantic": {
-            "class": semantic_class,
-            "residential_landuse_context": bool(semantic.get("residential_landuse_context", False)),
-            "source": "OpenStreetMap" if semantic.get("osm_building_semantic_match") else None,
-            "osm_match": semantic.get("osm_building_semantic_match"),
-        },
         "boundary_relation": properties.get("boundary_relation"),
         "provenance": source,
     }
-    return record, (tile_x, tile_y), bounds
+    semantic_record = {
+        "microsoft_feature_id": feature_id,
+        "semantic_class": semantic_class,
+        "residential_landuse_context": bool(semantic.get("residential_landuse_context", False)),
+        "osm_building_semantic_match": semantic.get("osm_building_semantic_match"),
+    }
+    return record, semantic_record, (tile_x, tile_y), bounds
 
 
 def compile_citywide_tiles(
@@ -218,6 +218,7 @@ def compile_citywide_tiles(
 
     transformer, anchor_e, anchor_n = _transformer()
     tile_features: dict[tuple[int, int], list[dict[str, Any]]] = {}
+    tile_semantics: dict[tuple[int, int], list[dict[str, Any]]] = {}
     tile_bounds: dict[tuple[int, int], list[float]] = {}
     height_counts = Counter()
     semantic_counts = Counter()
@@ -228,10 +229,11 @@ def compile_citywide_tiles(
         if feature_id in seen:
             raise CitywideBuildingTileError(f"duplicate Microsoft feature ID: {feature_id}")
         seen.add(feature_id)
-        record, tile, bounds = _feature_record(
+        record, semantic_record, tile, bounds = _feature_record(
             feature, semantic_by_id.get(feature_id), transformer, anchor_e, anchor_n, float(tile_size_m)
         )
         tile_features.setdefault(tile, []).append(record)
+        tile_semantics.setdefault(tile, []).append(semantic_record)
         existing = tile_bounds.get(tile)
         if existing is None:
             tile_bounds[tile] = [
@@ -239,8 +241,8 @@ def compile_citywide_tiles(
                 (tile[0] + 1) * float(tile_size_m), (tile[1] + 1) * float(tile_size_m),
             ]
         height_counts[record["height"]["method"]] += 1
-        semantic_counts[record["semantic"]["class"]] += 1
-        if record["semantic"]["residential_landuse_context"]:
+        semantic_counts[semantic_record["semantic_class"]] += 1
+        if semantic_record["residential_landuse_context"]:
             context_counts["residential_landuse_context"] += 1
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -253,31 +255,45 @@ def compile_citywide_tiles(
         tx, ty = tile
         tile_id = f"preview-buildings/{tx}/{ty}"
         features = sorted(tile_features[tile], key=lambda item: item["id"])
-        payload_obj = {
+        semantics = sorted(tile_semantics[tile], key=lambda item: item["microsoft_feature_id"])
+        preview_frame = {
+            "status": "temporary-simulation-frame-not-production-world-origin",
+            "anchor": PREVIEW_ANCHOR,
+            "anchor_projected_m": [anchor_e, anchor_n],
+            "projected_crs": TARGET_CRS,
+            "axis_order": ["east", "north"],
+        }
+        geometry_payload = {
             "type": "STLPreviewBuildingTile",
             "schema_version": "1.0.0",
             "tile_id": tile_id,
             "tile_size_m": float(tile_size_m),
-            "preview_frame": {
-                "status": "temporary-simulation-frame-not-production-world-origin",
-                "anchor": PREVIEW_ANCHOR,
-                "anchor_projected_m": [anchor_e, anchor_n],
-                "projected_crs": TARGET_CRS,
-                "axis_order": ["east", "north"],
-            },
+            "preview_frame": preview_frame,
             "feature_count": len(features),
             "features": features,
         }
-        payload = (json.dumps(payload_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
-        asset = _write_deterministic_gzip(output_dir / "tiles" / f"{tx}_{ty}.json.gz", payload)
-        asset["file"] = f"tiles/{asset['file']}"
+        semantic_payload = {
+            "type": "STLPreviewBuildingSemanticTile",
+            "schema_version": "1.0.0",
+            "tile_id": tile_id,
+            "feature_count": len(semantics),
+            "license": "ODbL-1.0",
+            "features": semantics,
+        }
+        geometry_bytes = (json.dumps(geometry_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+        semantic_bytes = (json.dumps(semantic_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+        geometry_asset = _write_deterministic_gzip(output_dir / "tiles" / f"geometry_{tx}_{ty}.json.gz", geometry_bytes)
+        semantic_asset = _write_deterministic_gzip(output_dir / "tiles" / f"semantic_{tx}_{ty}.json.gz", semantic_bytes)
+        geometry_asset["file"] = f"tiles/{geometry_asset['file']}"
+        semantic_asset["file"] = f"tiles/{semantic_asset['file']}"
         tile_index.append({
             "tile_id": tile_id,
             "tile_x": tx,
             "tile_y": ty,
             "bounds_local_m": tile_bounds[tile],
             "feature_count": len(features),
-            "asset": asset,
+            "geometry_asset": geometry_asset,
+            "semantic_asset": semantic_asset,
         })
 
     raw_index = {
@@ -311,8 +327,10 @@ def compile_citywide_tiles(
             "height_method_counts": dict(sorted(height_counts.items())),
             "semantic_class_counts": dict(sorted(semantic_counts.items())),
             "residential_landuse_context_count": context_counts["residential_landuse_context"],
-            "compressed_tile_bytes": sum(tile["asset"]["bytes"] for tile in tile_index),
-            "uncompressed_tile_bytes": sum(tile["asset"]["uncompressed_bytes"] for tile in tile_index),
+            "compressed_geometry_bytes": sum(tile["geometry_asset"]["bytes"] for tile in tile_index),
+            "compressed_semantic_bytes": sum(tile["semantic_asset"]["bytes"] for tile in tile_index),
+            "uncompressed_geometry_bytes": sum(tile["geometry_asset"]["uncompressed_bytes"] for tile in tile_index),
+            "uncompressed_semantic_bytes": sum(tile["semantic_asset"]["uncompressed_bytes"] for tile in tile_index),
         },
         "tiles": tile_index,
     }
