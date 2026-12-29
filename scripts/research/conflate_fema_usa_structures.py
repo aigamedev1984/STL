@@ -56,21 +56,33 @@ def read_geojsonl_gzip(path: Path) -> list[dict[str, Any]]:
     return features
 
 
-def project_geometries(features: list[dict[str, Any]], transformer: Transformer) -> np.ndarray:
+def project_geometries(
+    features: list[dict[str, Any]],
+    transformer: Transformer,
+    *,
+    skip_invalid: bool = False,
+) -> tuple[np.ndarray, list[dict[str, Any]], list[str]]:
     geometries = []
+    valid_features = []
+    invalid_ids = []
     for index, feature in enumerate(features):
         geometry = shapely.from_geojson(json.dumps(feature["geometry"], separators=(",", ":")))
         if shapely.is_empty(geometry) or not shapely.is_valid(geometry):
+            if skip_invalid:
+                invalid_ids.append(str(feature.get("id", index)))
+                continue
             raise ConflationError(f"Feature {feature.get('id', index)} has empty or invalid geometry")
         geometries.append(geometry)
+        valid_features.append(feature)
     if not geometries:
-        return np.asarray([], dtype=object)
-    return shapely.transform(
+        return np.asarray([], dtype=object), valid_features, invalid_ids
+    projected = shapely.transform(
         np.asarray(geometries, dtype=object),
         lambda coordinates: np.column_stack(
             transformer.transform(coordinates[:, 0], coordinates[:, 1])
         ),
     )
+    return projected, valid_features, invalid_ids
 
 
 def is_polygonal(geometry: Any) -> bool:
@@ -128,16 +140,18 @@ def build_candidates(
     ]
     eligible = [fema_features[index] for index in eligible_indices]
     transformer = Transformer.from_crs(4326, TARGET_CRS, always_xy=True, allow_ballpark=False)
-    fema_geometry = project_geometries(eligible, transformer)
-    microsoft_geometry = project_geometries(microsoft_features, transformer)
-    osm_geometry = project_geometries(osm_features, transformer)
+    fema_geometry, valid_eligible, invalid_geometry_ids = project_geometries(
+        eligible, transformer, skip_invalid=True
+    )
+    microsoft_geometry, _, _ = project_geometries(microsoft_features, transformer)
+    osm_geometry, _, _ = project_geometries(osm_features, transformer)
 
     microsoft_nearby = centroid_match_counts(fema_geometry, microsoft_geometry, centroid_match_distance_m)
     osm_nearby = centroid_match_counts(fema_geometry, osm_geometry, centroid_match_distance_m)
 
     candidates: list[dict[str, Any]] = []
     excluded_microsoft = excluded_osm = excluded_both = 0
-    for index, feature in enumerate(eligible):
+    for index, feature in enumerate(valid_eligible):
         has_microsoft = int(microsoft_nearby[index]) > 0
         has_osm = int(osm_nearby[index]) > 0
         if has_microsoft or has_osm:
@@ -172,6 +186,9 @@ def build_candidates(
         "microsoft_building_feature_count": len(microsoft_features),
         "osm_explicit_building_feature_count": len(osm_features),
         "eligible_ornl_manual_residential_count": len(eligible),
+        "valid_eligible_geometry_count": len(valid_eligible),
+        "invalid_eligible_geometry_count": len(invalid_geometry_ids),
+        "invalid_eligible_geometry_ids": invalid_geometry_ids,
         "candidate_feature_count": len(candidates),
         "excluded_with_nearby_microsoft_centroid_count": excluded_microsoft,
         "excluded_with_nearby_osm_centroid_count": excluded_osm,
