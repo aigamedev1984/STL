@@ -605,3 +605,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - The address audit script no longer appends a stale ZIP code from the previous test location, and its aerial image filename is now generic.
 - An unconstrained LiDAR roof-surface extractor already in the research branch is now wired to receive temporary LAZ tiles. It filters class-1 first returns against a class-2 ground model, tests planarity, and outputs only low-confidence surface candidates. Raw LAZ is deleted before artifact upload; no candidate is called a building without aerial corroboration.
 - Current research workflow validation is running. No residential estimate has been added to the deployed runtime yet.
+
+## Residential gap recovery — first runtime layer deployed (2026-12-29)
+
+- PR #244 merged as `0d3b8fc4a9b1ff6f66cf9feb3ee9b8d8c6ac740b`. The exact-geometry FEMA/ORNL-to-Microsoft/OSM audit retained 974 low-overlap citywide residential candidates: 765 are 5–10m from the nearest existing footprint and 209 are more than 10m away. The candidate package and estimate sidecar were committed to `research/results/` with an ODbL-1.0 manifest and checksums.
+- The deterministic attribute sidecar estimates low-detail height/storeys/roof priors for 974 footprints: 755 single-family, 185 multi-family, 34 generic residential. Estimated heights span 4.00–9.57m. These are explicit priors, not measurements.
+- PR #245 merged as `7de33a053234c1f4f8ba1ac2a69fc5501609a04c`. The new compiler builds a separate ODbL tile package in the EPSG:6344 preview frame. Geometry and semantic sidecars remain separate from Microsoft CDLA assets.
+- Runtime now streams the separate estimated-residential tiles near the camera, with checksum/provenance checks, bounded tile/feature budgets, terrain-conforming building bases, and a muted distinct material. Estimated height is restricted to 3.4–12m. The source footprints are preserved; only massing attributes are estimated.
+- GitHub Pages deployment for `7de33a0` completed successfully at `https://aigamedev1984.github.io/STL/`. Browser/visual verification of the new layer is pending.
+- South-city QA: the current address geocoder point lies on the street in the six-inch aerial chip. There are 325 FEMA/ORNL records within 250m; the nearest 2012 NGA/Unverified footprint is 9.06m from the point. This is an address-point identity ambiguity, not proof of a missing footprint. The 974 ORNL Manual gap layer has no candidates within 50m of this test point, so this particular house is not yet resolved by the first batch.
+- A main-branch LiDAR/KartaView audit initially failed because the KartaView/NSI workflow commands had escaped shell continuations. The commands have been corrected on main in commit `067957f`; a fresh audit run is pending. The LiDAR source extractor remains research-only and does not automatically label unclassified roof-surface candidates as buildings.
+
