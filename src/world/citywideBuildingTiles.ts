@@ -1,5 +1,5 @@
 import {
-  Box3, Camera, Frustum, Group, Matrix4, Mesh, Vector3,
+  Box3, BufferGeometry, Camera, Frustum, Group, Material, Matrix4, Object3D, Vector3,
 } from "three";
 import { createBuildingPreview, type PreviewBuildingFeature, type PreviewBuildingLayer } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
@@ -128,10 +128,8 @@ export async function loadCitywideBuildingTileIndex(): Promise<CitywideTileIndex
   if (index.type !== manifest.type || index.schema_version !== manifest.schema_version
       || index.tile_size_m !== manifest.tile_size_m
       || index.tiles.length !== manifest.tiles.length
-      || index.tiles.some((tile, i) => tile.tile_id !== manifest.tiles[i].tile_id
-        || tile.feature_count !== manifest.tiles[i].feature_count
-        || tile.geometry_asset.sha256 !== manifest.tiles[i].geometry_asset.sha256
-        || tile.semantic_asset.sha256 !== manifest.tiles[i].semantic_asset.sha256)) {
+      || JSON.stringify(index.tiles) !== JSON.stringify(manifest.tiles)
+      || JSON.stringify(index.summary) !== JSON.stringify(manifest.summary)) {
     throw new Error("Citywide building tile manifest and index disagree.");
   }
   const ids = new Set<string>();
@@ -153,9 +151,10 @@ export async function loadCitywideBuildingTileIndex(): Promise<CitywideTileIndex
 
 function disposeGroup(group: Group): void {
   group.traverse(object => {
-    if (object instanceof Mesh) {
-      object.geometry.dispose();
-      const materials = Array.isArray(object.material) ? object.material : [object.material];
+    const resource = object as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
+    resource.geometry?.dispose();
+    if (resource.material) {
+      const materials = Array.isArray(resource.material) ? resource.material : [resource.material];
       materials.forEach(material => material.dispose());
     }
   });
@@ -231,7 +230,8 @@ export class CitywideBuildingTileStreamer {
     let active = this.inFlight.size;
     for (const tile of selected) {
       if (active >= MAX_IN_FLIGHT) break;
-      if (this.resident.has(tile.tile_id) || this.inFlight.has(tile.tile_id) || this.failed.has(tile.tile_id)) continue;
+      if (!this.desired.has(tile.tile_id) || this.resident.has(tile.tile_id)
+          || this.inFlight.has(tile.tile_id) || this.failed.has(tile.tile_id)) continue;
       const controller = new AbortController();
       this.inFlight.set(tile.tile_id, controller);
       active += 1;
