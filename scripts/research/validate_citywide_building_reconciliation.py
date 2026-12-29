@@ -290,6 +290,8 @@ def validate_reconciliation(
         raise BuildingReconciliationValidationError("exact building enrichment record count differs from manifest")
     if counts.get("exact_building_part_enrichment_records") != exact_part_count:
         raise BuildingReconciliationValidationError("exact building-part enrichment record count differs from manifest")
+    if manifest["building_geometry_match_quality"].get("exact_id_match_iou_buckets") != dict(sorted(exact_iou_buckets.items())):
+        raise BuildingReconciliationValidationError("exact-ID geometry IoU buckets differ from manifest")
     report = {
         "validation_schema_version": "1.0.0",
         "status": "passed",
