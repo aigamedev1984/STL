@@ -14,11 +14,20 @@ export interface PreviewRoadFeature {
   layer?: string | null;
   connectors?: Array<{ connector_id: string; at: number }>;
 }
+export interface PreviewRoadJunction {
+  id: string;
+  position_local_m: [number, number];
+  radius_m: number;
+  road_class: string;
+  source_node_id: number;
+  connecting_way_count: number;
+}
 export interface PreviewRoadLayer {
   type: "STLPreviewRoadLayer";
   schema_version: string;
   feature_count: number;
   features: PreviewRoadFeature[];
+  junctions?: PreviewRoadJunction[];
 }
 export interface RoadPreviewResult {
   group: Group;
@@ -125,6 +134,7 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
   const seen = new Set<string>();
   const batches = new Map<string, { positions: number[]; indices: number[] }>();
   const classCounts: Record<string, number> = {};
+  const junctionBatches = new Map<string, { positions: number[]; indices: number[] }>();
   let roadCount = 0, pathCount = 0, skippedEdgeCount = 0;
   const safeTerrainSample = (east: number, north: number): number | null => {
     if (!terrainHeightAt) return 0;
@@ -176,6 +186,44 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     }
   }
 
+  for (const junction of layer.junctions ?? []) {
+    if (!junction || typeof junction.id !== "string" || !junction.id
+        || !Array.isArray(junction.position_local_m) || junction.position_local_m.length !== 2
+        || !Number.isFinite(junction.position_local_m[0]) || !Number.isFinite(junction.position_local_m[1])
+        || !Number.isFinite(junction.radius_m) || junction.radius_m < 1 || junction.radius_m > 40
+        || !Number.isSafeInteger(junction.source_node_id) || !Number.isSafeInteger(junction.connecting_way_count)
+        || junction.connecting_way_count < 2) {
+      throw new Error("Road junction metadata is invalid.");
+    }
+    const roadClass = STYLES[junction.road_class] ? junction.road_class : "unknown";
+    const batch = junctionBatches.get(roadClass) ?? { positions: [], indices: [] };
+    junctionBatches.set(roadClass, batch);
+    const [east, north] = junction.position_local_m;
+    const centerHeight = safeTerrainSample(east, north);
+    if (centerHeight === null) continue;
+    const segments = 16;
+    const base = batch.positions.length / 3;
+    batch.positions.push(east, baseY + centerHeight + ROAD_SURFACE_CLEARANCE_M + 0.015, -north);
+    let valid = true;
+    for (let step = 0; step < segments; step += 1) {
+      const angle = (step / segments) * Math.PI * 2;
+      const ringEast = east + Math.cos(angle) * junction.radius_m;
+      const ringNorth = north + Math.sin(angle) * junction.radius_m;
+      const height = safeTerrainSample(ringEast, ringNorth);
+      if (height === null) { valid = false; break; }
+      batch.positions.push(ringEast, baseY + height + ROAD_SURFACE_CLEARANCE_M + 0.015, -ringNorth);
+    }
+    if (!valid) {
+      batch.positions.length = base * 3;
+      continue;
+    }
+    for (let step = 0; step < segments; step += 1) {
+      const current = base + 1 + step;
+      const next = base + 1 + ((step + 1) % segments);
+      batch.indices.push(base, current, next);
+    }
+  }
+
   for (const [roadClass, batch] of batches) {
     if (batch.indices.length === 0) continue;
     const geometry = new BufferGeometry();
@@ -194,6 +242,22 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     const mesh = new Mesh(geometry, material);
     mesh.name = `road-class-${roadClass}`;
     mesh.renderOrder = Object.keys(STYLES).indexOf(roadClass) + 1;
+    group.add(mesh);
+  }
+  for (const [roadClass, batch] of junctionBatches) {
+    if (batch.indices.length === 0) continue;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(batch.positions, 3));
+    geometry.setIndex(batch.indices);
+    geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+    const style = STYLES[roadClass] ?? STYLES.unknown;
+    const material = new MeshStandardMaterial({
+      color: style.color, roughness: 0.94, metalness: 0,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `road-junctions-${roadClass}`;
+    mesh.renderOrder = 100;
     group.add(mesh);
   }
   return { group, roadCount, pathCount, classCounts, skippedEdgeCount };

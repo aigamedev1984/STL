@@ -144,6 +144,47 @@ def _write_jsonl_gzip(path: Path, records: list[dict[str, Any]]) -> dict[str, An
     return _write_gzip(path, payload)
 
 
+def _road_width_m(tags: dict[str, Any]) -> float:
+    width = tags.get("width")
+    if isinstance(width, str):
+        value = width.strip().lower().replace("meters", "m").replace("metres", "m")
+        try:
+            if value.endswith("ft"):
+                parsed = float(value[:-2].strip()) * 0.3048
+            elif value.endswith("'"):
+                parsed = float(value[:-1].strip()) * 0.3048
+            else:
+                parsed = float(value.removesuffix("m").strip())
+            if math.isfinite(parsed) and 0.5 <= parsed <= 40:
+                return parsed
+        except ValueError:
+            pass
+    lanes = tags.get("lanes")
+    if isinstance(lanes, str):
+        try:
+            parsed_lanes = float(lanes.split(";")[0].strip())
+            if math.isfinite(parsed_lanes) and 1 <= parsed_lanes <= 12:
+                return parsed_lanes * 3.2
+        except ValueError:
+            pass
+    defaults = {
+        "motorway": 10.0, "trunk": 8.0, "primary": 7.0, "secondary": 6.0,
+        "tertiary": 5.0, "residential": 4.0, "living_street": 3.5,
+        "unclassified": 3.5, "service": 2.8, "footway": 1.8,
+        "cycleway": 2.0, "path": 1.6, "track": 2.2,
+    }
+    return defaults.get(str(tags.get("highway", "")), 3.0)
+
+
+def _junction_class(references: list[dict[str, Any]]) -> str:
+    priority = {
+        "motorway": 10, "trunk": 9, "primary": 8, "secondary": 7,
+        "tertiary": 6, "residential": 5, "unclassified": 4,
+        "living_street": 3, "service": 2, "footway": 1,
+    }
+    return max(references, key=lambda item: (priority.get(item["road_class"], 0), item["road_class"]))["road_class"]
+
+
 def compile_citywide_road_tiles(
     source_dir: Path,
     output_dir: Path,
@@ -163,6 +204,7 @@ def compile_citywide_road_tiles(
     topology_ways: list[dict[str, Any]] = []
     node_positions: dict[int, tuple[float, float]] = {}
     node_observations: Counter[int] = Counter()
+    node_road_references: dict[int, list[dict[str, Any]]] = defaultdict(list)
     class_counts: Counter[str] = Counter()
     boundary_counts: Counter[str] = Counter()
     seen_way_ids: set[str] = set()
@@ -209,7 +251,16 @@ def compile_citywide_road_tiles(
         local_coordinates = _line_coordinates(local)
         if len(local_coordinates) != len(node_ids):
             raise CitywideRoadTileError(f"{source_way_id} projected node coordinates lost alignment")
+        road_reference = {
+            "way_id": source_way_id,
+            "road_class": tags["highway"],
+            "width_m": _road_width_m(tags),
+            "layer": str(tags.get("layer", "0")),
+            "bridge": str(tags.get("bridge", "no")).lower(),
+            "tunnel": str(tags.get("tunnel", "no")).lower(),
+        }
         for node_id, position in zip(node_ids, local_coordinates):
+            node_road_references[node_id].append(road_reference)
             previous = node_positions.get(node_id)
             if previous is not None:
                 spread = math.hypot(position[0] - previous[0], position[1] - previous[1])
@@ -312,6 +363,30 @@ def compile_citywide_road_tiles(
     for stale in tile_root.glob("*.json.gz"):
         stale.unlink()
 
+    tile_junctions: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
+    junction_count = 0
+    for node_id, references in node_road_references.items():
+        distinct = {item["way_id"]: item for item in references}
+        if len(distinct) < 2:
+            continue
+        refs = list(distinct.values())
+        levels = {(item["layer"], item["bridge"], item["tunnel"]) for item in refs}
+        # Do not join grade-separated roads or bridge/tunnel transitions.
+        if len(levels) != 1:
+            continue
+        east, north = node_positions[node_id]
+        tile_x, tile_y = math.floor(east / tile_size), math.floor(north / tile_size)
+        widest = max(item["width_m"] for item in refs)
+        tile_junctions[(tile_x, tile_y)].append({
+            "id": f"osm:junction:{node_id}",
+            "position_local_m": [east, north],
+            "radius_m": max(1.5, widest / math.sqrt(2.0) + 0.15),
+            "road_class": _junction_class(refs),
+            "source_node_id": node_id,
+            "connecting_way_count": len(refs),
+        })
+        junction_count += 1
+
     tiles: list[dict[str, Any]] = []
     compressed_geometry_bytes = 0
     uncompressed_geometry_bytes = 0
@@ -343,6 +418,7 @@ def compile_citywide_road_tiles(
             "feature_count": len(features),
             "source_way_count": len(tile_way_ids[(tile_x, tile_y)]),
             "features": features,
+            "junctions": sorted(tile_junctions.get((tile_x, tile_y), []), key=lambda item: item["id"]),
         }
         raw = _canonical(payload) + b"\n"
         asset = _write_gzip(tile_root / f"roads_{tile_x}_{tile_y}.json.gz", raw)
@@ -427,6 +503,7 @@ def compile_citywide_road_tiles(
             "unique_osm_node_count": len(nodes),
             "tile_count": len(tiles),
             "fragment_count": fragment_count,
+            "junction_count": junction_count,
             "feature_catalog_sha256": feature_ids_sha,
             "max_tile_fragment_count": max_tile_fragment_count,
             "max_tile_source_way_count": max_tile_way_count,
@@ -458,6 +535,7 @@ def compile_citywide_road_tiles(
         "unique_osm_node_count": len(nodes),
         "tile_count": len(tiles),
         "fragment_count": fragment_count,
+        "junction_count": junction_count,
         "compressed_geometry_bytes": compressed_geometry_bytes,
         "topology_nodes_compressed_bytes": nodes_asset["bytes"],
         "topology_ways_compressed_bytes": ways_asset["bytes"],
@@ -552,6 +630,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
 
     tile_by_id: dict[str, dict[str, Any]] = {}
     fragment_ids: set[str] = set()
+    junction_ids: set[str] = set()
     fragments_by_way: Counter[str] = Counter()
     tiles_by_way: dict[str, set[str]] = defaultdict(set)
     owner_by_way: dict[str, str] = {}
@@ -592,6 +671,30 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
             fragments_by_way[source_way_id] += 1
             tiles_by_way[source_way_id].add(tile_id)
             owner_by_way[source_way_id] = fragment.get("owner_tile_id")
+        junctions = payload.get("junctions", [])
+        if not isinstance(junctions, list):
+            raise CitywideRoadTileError(f"{tile_id} junction metadata must be a list")
+        for junction in junctions:
+            if not isinstance(junction, dict):
+                raise CitywideRoadTileError(f"{tile_id} contains a non-object road junction record")
+            junction_id = junction.get("id")
+            position = junction.get("position_local_m")
+            radius = junction.get("radius_m")
+            if (
+                not isinstance(junction_id, str) or not junction_id.startswith("osm:junction:")
+                or junction_id in junction_ids
+                or not isinstance(position, list) or len(position) != 2
+                or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in position)
+                or not (west - 1e-6 <= position[0] <= east + 1e-6 and south - 1e-6 <= position[1] <= north + 1e-6)
+                or isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or not 1 <= radius <= 40
+                or not isinstance(junction.get("road_class"), str)
+                or isinstance(junction.get("source_node_id"), bool) or not isinstance(junction.get("source_node_id"), int)
+                or junction_id != f"osm:junction:{junction['source_node_id']}"
+                or isinstance(junction.get("connecting_way_count"), bool) or not isinstance(junction.get("connecting_way_count"), int)
+                or junction["connecting_way_count"] < 2
+            ):
+                raise CitywideRoadTileError(f"{tile_id} contains invalid or duplicate road junction metadata")
+            junction_ids.add(junction_id)
         if len(source_way_ids) != tile.get("source_way_count"):
             raise CitywideRoadTileError(f"{tile_id} source way count mismatch")
         if owner_counts[tile_id] != tile.get("owned_feature_count"):
@@ -612,6 +715,8 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         raise CitywideRoadTileError("road topology counts differ from package summary")
     if len(tile_by_id) != summary.get("tile_count") or len(fragment_ids) != summary.get("fragment_count"):
         raise CitywideRoadTileError("road tile/fragment counts differ from package summary")
+    if len(junction_ids) != summary.get("junction_count", 0):
+        raise CitywideRoadTileError("road junction count differs from package summary")
 
     if source_dir is not None:
         source_manifest = _read_source_manifest(source_dir)
@@ -658,6 +763,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         "unique_osm_node_count": len(nodes),
         "tile_count": len(tile_by_id),
         "fragment_count": len(fragment_ids),
+        "junction_count": len(junction_ids),
         "topology_node_reference_count": sum(len(record["node_ids"]) for record in ways.values()),
         "maximum_shared_node_position_spread_m": summary.get("maximum_shared_node_position_spread_m"),
         "source_snapshot_verified": source_dir is not None,

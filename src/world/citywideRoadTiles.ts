@@ -2,7 +2,7 @@ import {
   Box3, BufferGeometry, Camera, Frustum, Group, Material, Matrix4, Object3D, Vector3,
 } from "three";
 import {
-  createRoadPreview, type PreviewRoadFeature,
+  createRoadPreview, type PreviewRoadFeature, type PreviewRoadJunction,
 } from "./roadPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
@@ -52,6 +52,7 @@ interface RoadGeometryTile {
   feature_count: number;
   source_way_count: number;
   preview_frame: { status: string; projected_crs: "EPSG:6344"; anchor_projected_m: [number, number] };
+  junctions?: PreviewRoadJunction[];
   features: Array<PreviewRoadFeature & {
     source_way_id: string;
     source_object_id: string;
@@ -293,19 +294,20 @@ export class CitywideRoadTileStreamer {
     const controller = new AbortController();
     this.inFlight.set(tile.tile_id, controller);
     void this.loadTile(tile, controller.signal)
-      .then(features => {
+      .then(payload => {
         if (!this.desired.has(tile.tile_id) || controller.signal.aborted || this.disposed) return;
         const preview = createRoadPreview({
           type: "STLPreviewRoadLayer",
           schema_version: "1.0.0",
-          feature_count: features.length,
-          features,
+          feature_count: payload.features.length,
+          features: payload.features,
+          junctions: payload.junctions,
         }, this.baseY, this.terrainHeightAt);
         preview.group.name = "citywide-osm-road-tile-" + tile.tile_id.replaceAll("/", "-");
         this.scene.add(preview.group);
         this.resident.set(tile.tile_id, {
           group: preview.group,
-          fragmentCount: features.length,
+          fragmentCount: payload.features.length,
           skippedEdgeCount: preview.skippedEdgeCount,
         });
         this.skippedNoDataEdges += preview.skippedEdgeCount;
@@ -322,7 +324,7 @@ export class CitywideRoadTileStreamer {
       });
   }
 
-  private async loadTile(tile: CitywideRoadTileEntry, signal: AbortSignal): Promise<PreviewRoadFeature[]> {
+  private async loadTile(tile: CitywideRoadTileEntry, signal: AbortSignal): Promise<{ features: PreviewRoadFeature[]; junctions: PreviewRoadJunction[] }> {
     const payload = await fetchPayload<RoadGeometryTile>(tile.geometry_asset, tile.tile_id, signal);
     if (payload.type !== "STLPreviewRoadTile" || payload.schema_version !== "1.0.0"
         || payload.tile_id !== tile.tile_id || payload.tile_size_m !== this.index.tile_size_m
@@ -368,17 +370,30 @@ export class CitywideRoadTileStreamer {
     if (sourceWayIds.size !== tile.source_way_count) {
       throw new Error("Citywide OSM road tile source way count is inconsistent.");
     }
-    return payload.features.map(feature => ({
-      id: feature.id,
-      geometry: feature.geometry,
-      road_class: feature.road_class,
-      name: feature.name,
-      width: feature.width,
-      lanes: feature.lanes,
-      bridge: feature.bridge,
-      tunnel: feature.tunnel,
-      layer: feature.layer,
-    }));
+    const junctions = (payload.junctions ?? []).map(junction => {
+      if (!junction || typeof junction.id !== "string" || !junction.id
+          || !Array.isArray(junction.position_local_m) || junction.position_local_m.length !== 2
+          || junction.position_local_m.some(value => !Number.isFinite(value))
+          || !Number.isFinite(junction.radius_m) || junction.radius_m < 1 || junction.radius_m > 40
+          || !Number.isSafeInteger(junction.source_node_id) || junction.connecting_way_count < 2) {
+        throw new Error("Citywide OSM road tile contains invalid junction metadata.");
+      }
+      return junction;
+    });
+    return {
+      features: payload.features.map(feature => ({
+        id: feature.id,
+        geometry: feature.geometry,
+        road_class: feature.road_class,
+        name: feature.name,
+        width: feature.width,
+        lanes: feature.lanes,
+        bridge: feature.bridge,
+        tunnel: feature.tunnel,
+        layer: feature.layer,
+      })),
+      junctions,
+    };
   }
 
 }
