@@ -162,7 +162,6 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = Tr
                 attempt["vpcFeatureCount"] = inventory.get("featureCount")
                 attempt["intersectingTileCount"] = inventory.get("intersectingTileCount")
                 if inventory.get("intersectingTileCount", 0) > 0:
-                    attempt["tileS3Mirrors"] = mirror_vpc_tiles_to_s3(inventory)
                     return {"url": vpc_url, "vpcInventory": inventory}, attempts
             except (OSError, ValueError, TimeoutError) as error:
                 attempt["inspectionError"] = str(error)
@@ -186,7 +185,6 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = Tr
             attempt["vpcFeatureCount"] = inventory.get("featureCount")
             attempt["intersectingTileCount"] = inventory.get("intersectingTileCount")
             if inventory.get("intersectingTileCount", 0) > 0:
-                attempt["tileS3Mirrors"] = mirror_vpc_tiles_to_s3(inventory)
                 return {
                     "url": url,
                     "vpcInventory": inventory,
@@ -511,6 +509,7 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
             )
             return report
 
+        tile_mirror_attempts = mirror_vpc_tiles_to_s3(candidate["vpcInventory"])
         point_inventory = inspect_selected_tiles(
             candidate,
             chunk_size,
@@ -520,6 +519,7 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
         report["status"] = "2017-lidar-tiles-found-and-validated"
         report["source"]["tileIds"] = [tile.get("id") for tile in tiles]
         report["source"]["vpcCatalogUrl"] = candidate.get("vpcUrl")
+        report["source"]["tileMirrorAttempts"] = tile_mirror_attempts
         report["source"]["tileSourceMirrors"] = sorted({
             str(tile.get("sourceMirror") or urlparse(tile.get("dataUrl", "")).netloc)
             for tile in tiles
