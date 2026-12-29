@@ -97,15 +97,19 @@ Primary source: public Geofabrik Missouri OpenStreetMap PBF extract.
 
 ## Height and missing-detail policy: simulate without pretending
 
-The downtown audit showed 140/437 parent buildings with explicit heights (32.0%) and 278/437 with floor counts (63.6%). A local floor-to-height calibration had only 49 usable pairs and failed its accuracy screen (7.02 m leave-one-out MAE; 14.62 m p90 absolute error). Therefore a generic floor multiplier is not an accuracy solution.
+The downtown audit showed 140/437 parent buildings with source-qualified heights (32.0%) and 278/437 with floor counts (63.6%). A local floor-to-height calibration had only 49 usable pairs and failed its accuracy screen (7.02 m leave-one-out MAE; 14.62 m p90 absolute error). Therefore a generic floor multiplier is not an accuracy solution. The citywide Overture inventory must be re-run with per-property provenance before reporting any citywide height coverage; the raw presence of a height field is not enough.
 
-For the visual simulation, however, incomplete height attributes must not leave most of the city as flat footprints. Add a distinct **rendering estimate** that never overwrites the source value:
+Overture's source model is property-specific: each sources[] record has a JSON Pointer identifying the field it supplies, and an empty pointer applies to the whole feature except fields with dedicated source records. Its optional confidence value is especially relevant to ML-derived attributes. The compiler must resolve provenance for /height and /num_floors individually; it must never infer a height source from another source record attached to the same building.
 
-1. Valid source height: use as mapped height, retaining source and confidence; do not label it surveyed unless the source says so.
-2. Source floor count: use a documented building-class-specific floor-height estimate for visual massing only, tagged as an estimated floor-count value with low confidence.
-3. Missing height and floors: use a conservative building-type and footprint-area prior, tagged as a type/area estimate with very low confidence.
-4. High-priority landmarks: author separate models from public plans, published dimensions, and photographic references; record which dimensions are documented and which are interpretive.
-5. If no plausible class/area evidence exists, use a neutral low-rise placeholder, still tagged as simulated.
+For the visual simulation, incomplete height attributes must not leave most of the city as flat footprints. Add a distinct **rendering height** that never overwrites the original source value. Apply this priority:
+
+1. USGS LiDAR-derived height, when its source record specifically applies to /height; preserve survey vintage, vertical datum, and source confidence. Treat as the strongest source, but still validate its age and local alignment.
+2. OpenStreetMap or Esri Community Maps height, when specifically attributed to /height; treat as community-mapped information, not automatically as surveyed.
+3. Microsoft ML Buildings height, when specifically attributed to /height; treat as an AI-derived estimate, preserve its confidence score, and use it for visual massing only.
+4. Source floor count, when specifically attributed to /num_floors; use a documented building-class-specific floor-height estimate for visual massing only, tagged as a low-confidence derived value.
+5. Missing height and floors: use a conservative building-type and footprint-area prior, tagged as a very-low-confidence simulation estimate.
+6. High-priority landmarks: author separate models from public plans, published dimensions, and photographic references; record which dimensions are documented and which are interpretive.
+7. If no plausible class/area evidence exists, use a neutral low-rise placeholder, still tagged as simulated.
 
 Estimated heights may drive exterior rendering and coarse wall envelopes. They must not be treated as surveyed roof elevations, clearance measurements, floor-access geometry, or navigation truth. Preserve uncertainty and confidence in the world schema and debug tools. Calibrate estimates against independently usable evidence where available, but do not block citywide rendering on a perfect model.
 
