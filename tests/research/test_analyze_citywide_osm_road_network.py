@@ -64,8 +64,10 @@ class CitywideOSMRoadNetworkQATests(unittest.TestCase):
 
         self.assertEqual(report["status"], "passed")
         self.assertEqual(report["highway_way_count"], 4)
-        self.assertEqual(report["vehicle_or_shared_road_way_count"], 3)
-        self.assertEqual(report["pedestrian_or_cycle_way_count"], 1)
+        self.assertEqual(report["motor_vehicle_class_way_count"], 3)
+        self.assertEqual(report["non_motor_highway_way_count"], 1)
+        self.assertEqual(report["non_operational_highway_way_count"], 0)
+        self.assertEqual(report["other_highway_way_count"], 0)
         self.assertEqual(report["road_node_component_count"], 2)
         self.assertEqual(report["road_node_component_sizes_top_20"], [5, 2])
         self.assertEqual(report["road_way_component_count"], 2)
