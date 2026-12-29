@@ -22,7 +22,10 @@ class CitywideOvertureAccumulatorTests(unittest.TestCase):
             "subtype": "residential",
             "class": "building",
             "roof_shape": "gabled",
-            "sources": [{"dataset": "OpenStreetMap"}, {"dataset": "Microsoft ML Buildings"}],
+            "sources": [
+                {"property": "", "dataset": "OpenStreetMap"},
+                {"property": "", "dataset": "Microsoft ML Buildings"},
+            ],
         })
         result = acc.summary()
         self.assertEqual(result["feature_count"], 1)
