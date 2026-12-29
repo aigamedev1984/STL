@@ -125,9 +125,10 @@ def parse_dataset_index(payload: bytes, required_quadkeys: set[str]) -> tuple[li
     seen = set()
     for row in reader:
         location = (row.get("Location") or "").strip()
+        normalized_location = "".join(character for character in location.casefold() if character.isalnum())
         quadkey = (row.get("QuadKey") or "").strip()
         url = (row.get("Url") or "").strip()
-        if location != "United States" or quadkey not in required_quadkeys:
+        if normalized_location not in {"unitedstates", "usa", "us"} or quadkey not in required_quadkeys:
             continue
         if not url.startswith("https://"):
             raise MicrosoftExportError(f"unsafe tile URL for quadkey {quadkey}")
