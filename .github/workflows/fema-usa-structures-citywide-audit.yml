@@ -139,6 +139,7 @@ jobs:
           root = Path("artifacts/refined-citywide-residential-gap-candidates")
           manifest = json.loads((root / "estimated-attributes-manifest.json").read_text())
           assert manifest["status"] == "research_only_not_measured_or_runtime_approved"
+          assert manifest["license"].startswith("ODbL-1.0")
           asset = root / manifest["output"]
           assert hashlib.sha256(asset.read_bytes()).hexdigest() == manifest["output_sha256"]
           count = 0
