@@ -19,11 +19,14 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+from urllib.parse import urlparse
 
 from scripts.research.inspect_citywide_overture import build_city_aoi
 
 
 DEFAULT_PBF_URL = "https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf"
+ALLOWED_PBF_HOSTS = {"download.geofabrik.de"}
+MAX_PBF_BYTES = 1024 * 1024 * 1024
 TAG_KEYS = (
     "highway",
     "railway",
@@ -76,7 +79,14 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def validate_pbf_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_PBF_HOSTS:
+        raise ValueError("PBF URL must use HTTPS on download.geofabrik.de")
+
+
 def download_pbf(url: str, destination: Path, timeout_seconds: int = 180) -> dict:
+    validate_pbf_url(url)
     destination.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(
         url,
@@ -87,14 +97,19 @@ def download_pbf(url: str, destination: Path, timeout_seconds: int = 180) -> dic
     with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
         headers = {key.lower(): value for key, value in response.headers.items()}
         final_url = response.geturl()
+        validate_pbf_url(final_url)
+        if headers.get("content-length") and int(headers["content-length"]) > MAX_PBF_BYTES:
+            raise RuntimeError(f"Geofabrik PBF exceeds the {MAX_PBF_BYTES}-byte safety limit")
         with destination.open("wb") as output:
             while True:
                 chunk = response.read(1024 * 1024)
                 if not chunk:
                     break
+                byte_count += len(chunk)
+                if byte_count > MAX_PBF_BYTES:
+                    raise RuntimeError(f"Geofabrik PBF exceeds the {MAX_PBF_BYTES}-byte safety limit")
                 output.write(chunk)
                 digest.update(chunk)
-                byte_count += len(chunk)
 
     expected_length = headers.get("content-length")
     if expected_length and byte_count != int(expected_length):
