@@ -53,7 +53,7 @@ def _json_request(url: str, timeout: int = 45) -> dict[str, Any]:
 
 def geocode_address(address: str) -> tuple[float, float, str]:
     params = urllib.parse.urlencode({
-        "address": address + ", St. Louis, MO 63139",
+        "address": address,
         "benchmark": "Public_AR_Current",
         "format": "json",
     })
