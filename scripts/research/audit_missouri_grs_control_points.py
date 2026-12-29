@@ -136,6 +136,20 @@ def _query_parameters(
     }
 
 
+def _is_recent_vertical_control_candidate(record: dict[str, Any]) -> bool:
+    if str(record.get("vertOrder") or "").strip() != "1":
+        return False
+    if str(record.get("vertClass") or "").strip() not in {"1", "2"}:
+        return False
+    if str(record.get("condition") or "").strip().upper() != "GOOD":
+        return False
+    distance = _finite_number(record.get("distance_from_search_center_m"))
+    if distance is None or distance > 10000:
+        return False
+    recovered = str(record.get("lastRecovered") or "").strip()
+    return len(recovered) == 8 and recovered.isdigit() and recovered >= "20150101"
+
+
 def _valid_pid(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
@@ -309,7 +323,12 @@ def download_station_documents(
         pid = _valid_pid(record.get("pid")) or ""
         has_horizontal_order = bool(str(record.get("posOrder") or "").strip())
         has_network_accuracy = bool(str(record.get("netAccHz") or "").strip())
-        if pid == "JC0188" or has_horizontal_order or has_network_accuracy:
+        if (
+            pid == "JC0188"
+            or has_horizontal_order
+            or has_network_accuracy
+            or _is_recent_vertical_control_candidate(record)
+        ):
             if pid and len(pid) == 6:
                 ngs_candidates.append(pid)
     for pid in sorted(set(ngs_candidates)):
@@ -639,6 +658,26 @@ def build_audit(
             "record_count": len(ngs_radial_records),
             "position_datum_counts": _counts(ngs_radial_records, "posDatum"),
             "horizontal_order_counts": _counts(ngs_radial_records, "posOrder"),
+            "vertical_order_counts": _counts(ngs_radial_records, "vertOrder"),
+            "nearby_vertical_control_candidates": [
+                {
+                    "pid": record.get("pid"),
+                    "name": record.get("name"),
+                    "distance_from_search_center_m": record.get("distance_from_search_center_m"),
+                    "vertOrder": record.get("vertOrder"),
+                    "vertClass": record.get("vertClass"),
+                    "vertDatum": record.get("vertDatum"),
+                    "orthoHt": record.get("orthoHt"),
+                    "condition": record.get("condition"),
+                    "stability": record.get("stability"),
+                    "lastRecovered": record.get("lastRecovered"),
+                    "posSource": record.get("posSource"),
+                    "lat": record.get("lat"),
+                    "lon": record.get("lon"),
+                }
+                for record in ngs_radial_records
+                if _is_recent_vertical_control_candidate(record)
+            ],
             "records_with_network_accuracy": [
                 {
                     "pid": record.get("pid"),
