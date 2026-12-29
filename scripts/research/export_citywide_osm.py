@@ -605,6 +605,7 @@ def export_citywide_osm(
                 "raw_geojsonseq_sha256": _sha256_file(raw_export_path),
                 "exported_rows": exported_rows,
                 "warning_line_count": len(export_warning_lines),
+                "warning_messages": export_warning_lines[:100],
                 "warning_stderr_sha256": hashlib.sha256(export_stderr.encode("utf-8")).hexdigest(),
                 "geometry_types": dict(sorted(geometry_type_counts.items())),
                 "source_object_types": dict(sorted(object_type_counts.items())),
