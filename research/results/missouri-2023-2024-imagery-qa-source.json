@@ -12,10 +12,26 @@
     },
     "dynamicImageService": "https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer",
     "cachedImageService": "https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer",
-    "spatialReference": "EPSG:26915 (NAD83 / UTM zone 15N)",
+    "spatialReference": "Native source raster: EPSG:6344 (NAD83(2011) / UTM zone 15N); the dynamic ImageServer advertises EPSG:26915 as its service/output CRS.",
     "publishedLicense": "CC BY 4.0",
     "licenseEvidence": "AWS Registry of Open Data entry for the MSDIS Missouri Statewide Aerial Imagery Collection states CC BY 4.0.",
-    "sourceCitation": "Missouri Statewide Aerial Imagery Collection, accessed 2026-12-28, https://registry.opendata.aws/mo-gis-imagery/"
+    "sourceCitation": "Missouri Statewide Aerial Imagery Collection, accessed 2026-12-28, https://registry.opendata.aws/mo-gis-imagery/",
+    "nativeRasterSpatialReference": {
+      "epsg": 6344,
+      "name": "NAD83(2011) / UTM zone 15N",
+      "geographicEpsg": 6318,
+      "datum": "NAD83(2011)",
+      "evidence": [
+        "2026 revision of 2024_MO_Statewide_Ortho_Metadata.xml identifies NAD83_NATIONAL_SPATIAL_REFERENCE_SYSTEM_2011.",
+        "2024_Tile_Index/MO_2024_Tiles_240223.prj identifies NAD_1983_2011_UTM_Zone_15N with metre units.",
+        "The native StLouisCity_2024_Mosaic_Gen4_UTM.sid header contains GeoTIFF WKT AUTHORITY EPSG:6344 and EPSG:6318."
+      ]
+    },
+    "imageServiceOutputSpatialReference": {
+      "epsg": 26915,
+      "name": "NAD83 / UTM zone 15N",
+      "evidence": "ImageServer REST service metadata reports wkid/latestWkid 26915; this is the service coordinate system, not the native MrSID source CRS."
+    }
   },
   "coverage": {
     "projectArea": "Gateway Arch / downtown St. Louis AOI",
@@ -27,7 +43,7 @@
     "metadataArchive": "https://msdis-archive.missouri.edu/archive/Missouri_Imagery/Statewide2024/2024_MO_Orthoimagery_Metadata.zip",
     "metadataArchiveBytes": 130758820,
     "stLouisCityUtmArchiveBytes": 2655092519,
-    "archiveEvidence": "The MSDIS Statewide2024 archive directory lists StLouisCity_UTM.zip and a 2024_MO_Orthoimagery_Metadata.zip. This creates an acquisition-year ambiguity for the exact downtown AOI that must be resolved from county-specific metadata.",
+    "archiveEvidence": "The statewide metadata archive contains two statewide XML metadata records, an accuracy workbook, the seamline shapefile, and a statewide tile index; it contains no St. Louis City-specific XML metadata record. The separate StLouisCity_UTM.zip contains one native MrSID mosaic. Its internal header confirms EPSG:6344. The AOI acquisition date is independently confirmed by the 2024 seamline polygons as 2024-02-23.",
     "seamlineEvidence": {
       "workflowRunId": 52306813923,
       "jobId": 161767162096,
@@ -84,6 +100,55 @@
       },
       "timestampTimezone": "Not specified by the source DBF; preserve the timestamp as published without assigning UTC or local time.",
       "locator": "Approximate center of the Overture Gateway Arch parent feature bbox; used only for seamline date lookup, not as survey control."
+    },
+    "metadataArchiveInspection": {
+      "bytes": 130758820,
+      "sha256": "5712f9e4afc49cf70f1e6090126c6d81739012b17b9bf3a8111d4c7e68f2be0c",
+      "statewideXmlRecordCount": 2,
+      "citySpecificXmlRecordCount": 0,
+      "statewide2026Revision": {
+        "title": "Missouri Statewide 15cm Ortho 2024",
+        "beginDate": "2024-02-13",
+        "endDate": "2024-03-09",
+        "processingDate": "2024-05-24",
+        "publicationDate": "2024-09-27",
+        "horizontalDatum": "NAD83(2011)",
+        "projection": "UTM zone 15N",
+        "horizontalAccuracySpecification": {
+          "rmseXorYMaxMeters": 0.3,
+          "rmseRadialMaxMeters": 0.424,
+          "checkpointCount": 60
+        },
+        "license": "CC BY 4.0"
+      }
+    },
+    "cityArchiveInspection": {
+      "url": "https://msdis-archive.missouri.edu/archive/Missouri_Imagery/Statewide2024/StLouisCity_UTM.zip",
+      "bytes": 2655092519,
+      "lastModified": "2025-02-17T23:17:54Z",
+      "etag": "fcc162c9281db1:0",
+      "httpRangeSupported": true,
+      "zipMemberCount": 1,
+      "rasterMember": {
+        "name": "StLouisCity_2024_Mosaic_Gen4_UTM.sid",
+        "bytes": 2655092313,
+        "compression": "ZIP stored",
+        "crc32": "070389f0"
+      },
+      "headerInspection": {
+        "bytesRead": 4194304,
+        "fullRasterDownloaded": false,
+        "epsgCodes": [
+          1116,
+          6318,
+          6344,
+          7019,
+          9001
+        ],
+        "datum": "NAD83(2011)",
+        "projectedCrs": "EPSG:6344 / NAD83(2011) UTM zone 15N",
+        "unit": "metre"
+      }
     }
   },
   "technicalAssessment": {
@@ -96,20 +161,22 @@
       "Treating imagery pixel size as positional accuracy.",
       "Claiming survey-grade horizontal accuracy without the flight's actual positional accuracy report and independent checkpoints.",
       "Directly validating roof heights or 3D building shape from a 2D orthophoto.",
-      "Assuming EPSG:26915 coordinates are interchangeable with project EPSG:6344."
+      "Assuming EPSG:26915 coordinates are interchangeable with project EPSG:6344.",
+      "Assuming the native source MrSID and the ImageServer output share the same CRS; the native raster is EPSG:6344 while the ImageServer advertises EPSG:26915."
     ],
-    "requiredCoordinateOperation": "Transform imagery/map request coordinates from project EPSG:6344 to source EPSG:26915 using a documented authoritative operation; preserve the operation and any grid dependencies.",
+    "requiredCoordinateOperation": "Use native EPSG:6344 for the source raster. For ImageServer requests and exports, transform the project EPSG:6344 coordinates to the service-advertised EPSG:26915 using the verified NADCON5/NGS NCAT operation, and retain the service CRS in the exported world file.",
     "preferredService": "Dynamic ImageServer for full-resolution AOI export; cached service is optimized for map browsing and its highest advertised level is approximately 0.298 m/pixel, coarser than the source 0.15 m pixel size.",
-    "redistribution": "CC BY 4.0 permits reuse with attribution. Retain the MSDIS collection citation and license attribution if imagery-derived QA outputs or imagery itself are redistributed; avoid publishing source imagery crops until their exact terms and technical service conditions are reconfirmed.",
+    "redistribution": "CC BY 4.0 is confirmed by the 2026 statewide metadata revision and the AWS Registry entry. Retain the MSDIS collection citation and attribution if imagery-derived QA outputs or imagery itself are redistributed; keep temporary QA crops in time-limited artifacts.",
     "localTransformProbe": {
-      "environment": "Python pyproj 3.7.2",
-      "sourceCRS": "EPSG:6344",
-      "targetCRS": "EPSG:26915",
-      "bestAvailable": false,
-      "unavailableGrid": "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
-      "gridUrl": "https://cdn.proj.org/us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
-      "remainingAvailableOperationAccuracyMeters": 1,
-      "decision": "Do not use the locally available 1 m or ballpark fallback for this QA comparison. The statewide tile index/workbook use EPSG:6344, but the imagery ImageServer uses EPSG:26915. Obtain the authoritative NADCON5 grid or use the official NOAA NGS NCAT transformation service, record its local error estimate, and verify resulting EPSG:26915 coordinates before export."
+      "environment": "PROJ 9.x / pyproj 3.8.0 with checksum-pinned NOAA NADCON5 grids",
+      "sourceCRS": "EPSG:6344 (NAD83(2011) / UTM zone 15N)",
+      "targetCRS": "EPSG:26915 (NAD83 / UTM zone 15N; ImageServer output)",
+      "bestAvailable": true,
+      "operationAccuracyMeters": 0.2,
+      "operation": "NAD83(2011) to NAD83(1986) via the pinned NADCON5 CONUS chain",
+      "gridManifest": "research/NADCON5_GRID_MANIFEST.json",
+      "ncatCrossChecks": "Three NGS controls agree with NOAA NCAT to below 0.001 m; the Arch sample corner transformation reports a local horizontal error estimate of approximately 0.0303 m.",
+      "decision": "The source raster is already in project CRS EPSG:6344. Only ImageServer request/output coordinates need the EPSG:6344-to-EPSG:26915 operation. Do not transform the native source raster a second time."
     }
   },
   "limitations": [
@@ -117,13 +184,14 @@
     "The inspected ImageServer metadata does not expose a project-specific horizontal RMSE or independent checkpoint report.",
     "Orthophoto roof edges can be displaced by building height and camera geometry; compare ground-level edges or suitable low-relief features where possible.",
     "The source is temporally later than the 2017 LiDAR and OSM/Overture release; construction/change between acquisition dates can explain differences.",
-    "No imagery has yet been downloaded, measured, or compared to the AOI footprints in this discovery step.",
-    "The local PROJ environment reports no best available operation for EPSG:6344 to EPSG:26915 because a NADCON5 grid is missing; its remaining available operation is 1 m accuracy and is not accepted for this comparison.",
     "The exact Arch/downtown acquisition date is confirmed by seamline polygon records as 2024-02-23; the source DBF does not specify the timestamp timezone.",
     "The 2024 statewide horizontal accuracy workbook reports 60 checkpoints and 0.539 m NSSDA 95% accuracy, but the single checkpoint labeled St Louis is not explicitly St Louis City and is about 25.87 km from the Arch; no downtown-local checkpoint is available.",
-    "The accuracy workbook appears to reverse the E/N coordinate column labels. Radial accuracy metrics are unaffected by axis swap, but axis-specific RMSE labels require source clarification."
+    "The accuracy workbook appears to reverse the E/N coordinate column labels. Radial accuracy metrics are unaffected by axis swap, but axis-specific RMSE labels require source clarification.",
+    "The native St. Louis City MrSID raster is EPSG:6344; the dynamic ImageServer advertises EPSG:26915 as its service CRS. The source-to-service operation is verified, but the exported samples remain qualitative and are not local accuracy checkpoints.",
+    "The statewide metadata ZIP contains no city-specific XML record; source CRS evidence comes from the statewide 2026 metadata revision, statewide tile-index projection file, and native MrSID internal WKT.",
+    "The city archive inspection used HTTP byte ranges and read only the ZIP directory plus the first 4 MiB of the MrSID header; no full 2.65 GB raster was downloaded."
   ],
-  "decision": "The exact AOI acquisition date is confirmed as 2024-02-23. The 2024 Missouri imagery has a statewide NSSDA 95% horizontal accuracy of approximately 0.539 m based on 60 checkpoints, but no downtown-local checkpoint is available and the workbook's E/N coordinate labels appear reversed. Approve as a candidate for controlled visual/geometric QA after authoritative EPSG:6344-to-EPSG:26915 transformation; do not treat it as an independent local horizontal control.",
+  "decision": "The Gateway Arch/downtown AOI is confirmed as 2024-02-23 imagery at 0.15 m GSD. The native source MrSID is NAD83(2011) / UTM zone 15N (EPSG:6344); the dynamic ImageServer advertises EPSG:26915 as its service/output CRS. The source-to-service transformation is now reproducible using pinned NADCON5 grids and independently cross-checked against three NGS NCAT controls. The statewide NSSDA 95% horizontal accuracy is approximately 0.539 m from 60 checkpoints, but there is no downtown-local checkpoint. Approve for controlled visual/geometric QA only; do not treat it as an independent local horizontal control.",
   "accuracyAssessment": {
     "source": "2024_Accuracy_Assessment/2024_Missouri_Accuracy_Assessment.xlsx",
     "sheet": "NSSDA Accuracy Calculations",
