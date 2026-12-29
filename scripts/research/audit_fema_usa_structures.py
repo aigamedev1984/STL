@@ -153,7 +153,7 @@ def export_aerial_imagery(longitude: float, latitude: float, output: Path, half_
             image_bytes = response.read()
     except Exception as error:
         raise SourceAuditError("Missouri aerial imagery export failed: " + str(error)) from error
-    if "image/" not in content_type or not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if "image/" not in content_type or not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
         raise SourceAuditError("Missouri imagery service did not return a valid PNG image.")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(image_bytes)
