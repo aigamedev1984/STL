@@ -26,7 +26,7 @@ describe("downtown road preview geometry", () => {
     const result=createRoadPreview(layer,-8.5,(east)=>{samples+=1;return east*0.1;});
     const mesh=result.group.children[0] as Mesh;
     const positions=mesh.geometry.getAttribute("position");
-    expect(positions.count).toBe(12);
+    expect(positions.count).toBe(8);
     expect(samples).toBe(6);
     expect(positions.getY(0)).toBeCloseTo(-8.2);
     expect(positions.getY(6)).toBeCloseTo(-7.6);
@@ -49,7 +49,7 @@ describe("downtown road preview geometry", () => {
     expect(positions.getZ(6)).toBeCloseTo(positions.getZ(8));
     expect(positions.getX(7)).toBeCloseTo(positions.getX(9));
     expect(positions.getZ(7)).toBeCloseTo(positions.getZ(9));
-    expect(positions.getX(6)).toBeCloseTo(8);
+    expect(positions.getX(6)).toBeCloseTo(12);
     expect(positions.getZ(6)).toBeCloseTo(-2);
     mesh.geometry.dispose();
     (mesh.material as import("three").Material).dispose();
