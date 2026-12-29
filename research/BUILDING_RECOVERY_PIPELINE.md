@@ -102,6 +102,8 @@ Residential coverage is a different accuracy tier from landmarks and street netw
 - Keep a per-feature uncertainty envelope. Store the evidence geometry separately from the final approximate render geometry so later imagery/model improvements can replace the estimate without losing lineage.
 - Enforce non-overlap with road carriageways and obvious neighboring buildings; preserve attached walls where rowhouses or party walls are expected. Avoid forcing all houses into parcel centroids.
 
+A first deterministic residential typology-prior implementation is now available at `scripts/research/estimate_residential_building_attributes.py`. It preserves each ORNL candidate polygon unchanged and adds explicitly research-only height, storey, broad roof type, pitch prior, confidence, and model-version fields. It uses stable source IDs for deterministic variation. Single-family priors are deliberately low-rise; multi-family priors use a separate band. These values are not measurements and are not runtime-approved. The workflow validates the output as a separate compressed research artifact.
+
 ### Height and roof estimation
 
 - Use LiDAR roof-minus-ground height where point coverage and roof/ground separation are adequate. Class-1 returns are candidate surfaces, not automatically buildings; reject tree-like roughness and vegetation-height outliers.
