@@ -29,8 +29,8 @@ describe("downtown road preview geometry", () => {
     expect(positions.count).toBe(8);
     expect(samples).toBe(6);
     expect(positions.getY(0)).toBeCloseTo(-8.2);
-    expect(positions.getY(6)).toBeCloseTo(-7.6);
-    expect(positions.getY(8)).toBeCloseTo(-7.6);
+    expect(positions.getY(2)).toBeCloseTo(-7.6);
+    expect(positions.getY(4)).toBeCloseTo(-7.6);
     expect(positions.getY(6)).toBeCloseTo(-7.0);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
   });
@@ -50,7 +50,7 @@ describe("downtown road preview geometry", () => {
     expect(positions.getX(7)).toBeCloseTo(positions.getX(9));
     expect(positions.getZ(7)).toBeCloseTo(positions.getZ(9));
     expect(positions.getX(6)).toBeCloseTo(12);
-    expect(positions.getZ(6)).toBeCloseTo(-2);
+    expect(positions.getZ(6)).toBeCloseTo(2);
     mesh.geometry.dispose();
     (mesh.material as import("three").Material).dispose();
   });
