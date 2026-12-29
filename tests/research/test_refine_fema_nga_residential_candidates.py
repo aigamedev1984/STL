@@ -7,11 +7,11 @@ from pathlib import Path
 from scripts.research.refine_fema_nga_residential_candidates import refine_candidates, run
 
 
-def polygon_feature(feature_id, x, properties):
+def polygon_feature(feature_id, x, properties, width=0.0001):
     return {
         "type": "Feature",
         "id": feature_id,
-        "geometry": {"type": "Polygon", "coordinates": [[[x, 0], [x + 0.0001, 0], [x + 0.0001, 0.0001], [x, 0.0001], [x, 0]]]},
+        "geometry": {"type": "Polygon", "coordinates": [[[x, 0], [x + width, 0], [x + width, 0.0001], [x, 0.0001], [x, 0]]]},
         "properties": properties,
     }
 
@@ -50,9 +50,9 @@ class LegacyNGAResidentialCandidateTests(unittest.TestCase):
             "UUID": "nga-overlap", "CENSUSCODE": "29510100100", "SOURCE": "NGA",
             "VAL_METHOD": "Unverified", "OCC_CLS": "Residential",
             "PRIM_OCC": "Single Family Dwelling", "LONGITUDE": -90.2,
-            "LATITUDE": 0.00005, "IMAGE_DATE": "2012-11-09",
-        })]
-        microsoft = [polygon_feature("ms-same", -90.19985, {})]
+            "LONGITUDE": -90.199775, "LATITUDE": 0.00005, "IMAGE_DATE": "2012-11-09",
+        }, width=0.00045)]
+        microsoft = [polygon_feature("ms-same", -90.19989, {}, width=0.00045)]
         retained, summary = refine_candidates(fema, microsoft, [], [])
         self.assertEqual(retained, [])
         self.assertEqual(summary["centroid_prefilter_candidate_count"], 0)
