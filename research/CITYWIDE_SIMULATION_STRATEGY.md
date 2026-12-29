@@ -138,12 +138,16 @@ Measure transfer size after gzip/Brotli, request count, decode/parse time, peak 
 - Three.js object-count optimization: https://threejs.org/manual/pages/optimize-lots-of-objects.html
 - Three.js InstancedMesh: https://threejs.org/docs/pages/InstancedMesh.html
 - Three.js BatchedMesh: https://threejs.org/docs/pages/BatchedMesh
-- NASA 3D Tiles renderer issues and performance fixes: https://github.com/NASA-AMMOS/3DTilesRendererJS/issues
-- Three Map Terrain docs and tests: https://github.com/whidrubeld/three-map-terrain
-- Milwaukee tile/geometry regression tests: https://github.com/tmoody1973/mke3d/tree/main/pipeline
-- Tokyo compiler and worker-tile implementation: https://github.com/FethiOuerdane/tokyo_full_cities_DT/tree/main/tools/pipeline
+- NASA renderer raycast overhead issue and completed fix: https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/416 (fixed by #546).
+- NASA renderer duplicate tile parse-queue issue and fix: https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1618.
+- NASA renderer tile reorientation / coordinate-frame and raycast caveats: https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1114.
+- Three.js core raycast traversal issue: https://github.com/mrdoob/three.js/issues/27702.
+- PyOsmium documentation and geometry/relations cookbooks: https://docs.osmcode.org/pyosmium/latest/cookbooks/.
+- Three Map Terrain docs and tests: https://github.com/whidrubeld/three-map-terrain.
+- Milwaukee tile/geometry regression tests: https://github.com/tmoody1973/mke3d/tree/main/pipeline.
+- Tokyo compiler and worker-tile implementation: https://github.com/FethiOuerdane/tokyo_full_cities_DT/tree/main/tools/pipeline.
 
-The NASA renderer issue history is a useful example of measuring rather than guessing: an older raycast path incurred significant per-tile overhead, and a later fix reduced an extreme-case raycast from roughly 1.8–2.1 ms to about 0.2 ms. Three.js InstancedMesh and BatchedMesh are candidates for repeated or same-material geometry, but their actual use should follow STL's per-tile profiling.
+The NASA renderer issue history is a useful example of measuring rather than guessing: an older raycast path incurred significant per-tile overhead, and a later fix reduced an extreme-case raycast from roughly 1.8–2.1 ms to about 0.2 ms. Its issue history also documents duplicate parse-queue requests, transformed tile coordinate frames, and raycast bounds. Three.js InstancedMesh and BatchedMesh are candidates for repeated or same-material geometry, but their actual use should follow STL's per-tile profiling.
 
 ## Implementation sequence
 
