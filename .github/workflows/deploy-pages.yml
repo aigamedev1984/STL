@@ -146,10 +146,10 @@ jobs:
           python -m scripts.world.validate_citywide_terrain public/data/citywide-terrain
           python -m scripts.world.validate_citywide_microsoft_building_tiles public/data/citywide-building-tiles
           if [ -f research/results/residential-gap-estimated-attributes.geojsonl.gz ] && [ -f research/results/residential-gap-estimated-attributes.manifest.json ]; then
-            python -m scripts.world.compile_citywide_residential_estimate_tiles \
-              --input research/results/residential-gap-estimated-attributes.geojsonl.gz \
-              --input-manifest research/results/residential-gap-estimated-attributes.manifest.json \
-              --output-dir public/data/citywide-residential-estimates
+            python -m scripts.world.compile_citywide_residential_estimate_tiles --input research/results/residential-gap-estimated-attributes.geojsonl.gz --input-manifest research/results/residential-gap-estimated-attributes.manifest.json --output-dir public/data/citywide-residential-estimates
+          elif [ -f research/results/ornl-manual-residential-gap-estimated-attributes.geojsonl.gz ] && [ -f research/results/ornl-manual-residential-gap-estimated-attributes.manifest.json ]; then
+            echo "::warning::Combined NGA/ORNL layer is not committed yet; temporarily compiling the existing ORNL-only residential estimates."
+            python -m scripts.world.compile_citywide_residential_estimate_tiles --input research/results/ornl-manual-residential-gap-estimated-attributes.geojsonl.gz --input-manifest research/results/ornl-manual-residential-gap-estimated-attributes.manifest.json --output-dir public/data/citywide-residential-estimates
           else
             echo "::warning::No validated residential estimate source layer is committed yet; rendering observed source footprints only."
           fi
