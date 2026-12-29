@@ -87,20 +87,28 @@ def estimate_attributes(feature: dict[str, Any]) -> dict[str, Any]:
 
 
 def run(input_path: Path | list[Path], output_path: Path, manifest_path: Path) -> dict[str, Any]:
+    input_paths = [input_path] if isinstance(input_path, Path) else list(input_path)
+    if not input_paths:
+        raise ValueError("At least one residential candidate input is required.")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     count = 0
     method_counts: dict[str, int] = {}
-    with gzip.open(input_path, "rt", encoding="utf-8") as source, gzip.open(output_path, "wt", encoding="utf-8", compresslevel=9) as target:
-        for line_number, line in enumerate(source, 1):
-            feature = json.loads(line)
-            if not isinstance(feature, dict):
-                raise ValueError("Input line {} is not a feature object.".format(line_number))
-            feature["properties"] = dict(feature.get("properties") or {})
-            estimate = estimate_attributes(feature)
-            feature["properties"].update(estimate)
-            target.write(json.dumps(feature, sort_keys=True, separators=(",", ":")) + "\n")
-            count += 1
-            method_counts[estimate["estimate_method"]] = method_counts.get(estimate["estimate_method"], 0) + 1
+    source_tier_counts: dict[str, int] = {}
+    with gzip.open(output_path, "wt", encoding="utf-8", compresslevel=9) as target:
+        for input_file in input_paths:
+            with gzip.open(input_file, "rt", encoding="utf-8") as source:
+                for line_number, line in enumerate(source, 1):
+                    feature = json.loads(line)
+                    if not isinstance(feature, dict):
+                        raise ValueError("Input line {} in {} is not a feature object.".format(line_number, input_file.name))
+                    feature["properties"] = dict(feature.get("properties") or {})
+                    estimate = estimate_attributes(feature)
+                    feature["properties"].update(estimate)
+                    target.write(json.dumps(feature, sort_keys=True, separators=(",", ":")) + "\n")
+                    count += 1
+                    method_counts[estimate["estimate_method"]] = method_counts.get(estimate["estimate_method"], 0) + 1
+                    tier = estimate["source_tier"]
+                    source_tier_counts[tier] = source_tier_counts.get(tier, 0) + 1
     digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
     manifest = {
         "package_type": "STLResidentialEstimatedAttributes",
@@ -115,11 +123,11 @@ def run(input_path: Path | list[Path], output_path: Path, manifest_path: Path) -
         "method_counts": dict(sorted(method_counts.items())),
         "source_tier_counts": dict(sorted(source_tier_counts.items())),
         "policy": {
-            "geometry": "unchanged ORNL Manual residential candidate polygon",
+            "geometry": "unchanged source residential candidate polygons",
             "height": "deterministic typology prior; not measured",
             "roof": "broad residential style prior; not imagery-derived",
             "automatic_runtime_approval": False,
-            "source_attribution": "Oak Ridge National Laboratory; FEMA Geospatial Response Office",
+            "source_attribution": "National Geospatial-Intelligence Agency; Oak Ridge National Laboratory; FEMA Geospatial Response Office",
         },
     }
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
