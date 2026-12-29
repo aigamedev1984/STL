@@ -90,7 +90,7 @@ def select_2017_candidate_resources(resource_report: dict) -> dict | None:
     }
 
 
-def probe_vpc_catalog(candidate: dict, aoi_bbox: dict) -> tuple[dict | None, list[dict]]:
+def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = True) -> tuple[dict | None, list[dict]]:
     """Try deterministic VPC filename variants when directory browsing is blocked."""
     from urllib.parse import urljoin
     from scripts.research.inspect_usgs_lidar_resources import (
@@ -136,6 +136,9 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict) -> tuple[dict | None, lis
                     return {"url": vpc_url, "vpcInventory": inventory}, attempts
             except (OSError, ValueError, TimeoutError) as error:
                 attempt["inspectionError"] = str(error)
+
+    if not allow_rockyweb:
+        return None, attempts
 
     seen = set()
     for filename in filenames:
@@ -400,14 +403,15 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                 "429" in str(candidate.get(key, ""))
                 for key in ("pointCloudDirectoryError", "vpcFileError")
             )
-            if not rate_limited:
-                recovered, vpc_probe_attempts = probe_vpc_catalog(
-                    candidate, resources.get("aoiBbox") or {}
-                )
-                if recovered is not None:
-                    candidate["vpcInventory"] = recovered["vpcInventory"]
-                    candidate["vpcUrl"] = recovered["url"]
-                    tiles = candidate["vpcInventory"].get("intersectingTiles", [])
+            recovered, vpc_probe_attempts = probe_vpc_catalog(
+                candidate,
+                resources.get("aoiBbox") or {},
+                allow_rockyweb=not rate_limited,
+            )
+            if recovered is not None:
+                candidate["vpcInventory"] = recovered["vpcInventory"]
+                candidate["vpcUrl"] = recovered["url"]
+                tiles = candidate["vpcInventory"].get("intersectingTiles", [])
         if not tiles:
             rate_limited = any(
                 "429" in str(candidate.get(key, ""))
