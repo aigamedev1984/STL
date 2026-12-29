@@ -63,6 +63,30 @@ describe("downtown building preview geometry", () => {
     });
   });
 
+  it("renders legacy unverified residential estimates with a softer visual treatment", () => {
+    const layer: PreviewBuildingLayer = {
+      type: "STLPreviewBuildingLayer",
+      schema_version: "0.1.0",
+      feature_count: 1,
+      source: { kind: "estimated_residential_legacy", attribution: "NGA / FEMA; ODbL-1.0" },
+      features: [{ id: "estimate:legacy:1", geometry: polygon, height_m: 5.0, height_status: "estimated_residential" }],
+    };
+    const result = createBuildingPreview(layer, -8.5);
+    expect(result.extrudedBuildingCount).toBe(1);
+    expect(result.group.children[0].name).toBe("legacy-estimated-residential-building-massing");
+    result.group.traverse((object) => {
+      if (object instanceof Mesh) {
+        object.geometry.dispose();
+        if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+        else object.material.dispose();
+      }
+      if (object instanceof LineSegments) {
+        object.geometry.dispose();
+        object.material.dispose();
+      }
+    });
+  });
+
   it("drapes building bases and footprint outlines to sampled terrain", () => {
     const layer:PreviewBuildingLayer={type:"STLPreviewBuildingLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"slope",geometry:polygon,height_m:12.5,height_status:"source_tagged_unvalidated"}]};
