@@ -24,12 +24,12 @@ class CitywideOSMSnapshotValidationTests(unittest.TestCase):
         return build_osm_feature(
             source, geometry, "way", "123",
             {"highway": "residential", "name": "Example Street"},
-            ["transportation"], "inside", 4.0, False,
+            ["transportation"], "inside", 2.0, False,
         )
 
     def test_valid_network_feature_passes_topology_and_identity_contract(self):
         feature = self.make_network_feature()
-        geometry, vertices = validate_feature(feature, 4.0)
+        geometry, vertices = validate_feature(feature, 2.0)
         self.assertEqual(geometry.geom_type, "LineString")
         self.assertEqual(vertices, 3)
 
@@ -38,21 +38,21 @@ class CitywideOSMSnapshotValidationTests(unittest.TestCase):
         feature["properties"]["way_node_ids"] = None
         feature["properties"]["way_node_alignment"] = None
         with self.assertRaisesRegex(OSMValidationError, "missing source node IDs"):
-            validate_feature(feature, 4.0)
+            validate_feature(feature, 2.0)
 
     def test_forbidden_address_tag_is_rejected(self):
         feature = self.make_network_feature()
         feature["properties"]["tags"]["addr:housenumber"] = "123"
         with self.assertRaisesRegex(OSMValidationError, "allowlist"):
-            validate_feature(feature, 4.0)
+            validate_feature(feature, 2.0)
 
     def test_valid_point_feature_passes(self):
         source = {"id": "n99", "properties": {"@version": 1, "@timestamp": "2026-12-28T00:00:00Z"}}
         feature = build_osm_feature(
             source, Point(-90.2, 38.6), "node", "99",
-            {"natural": "tree"}, ["vegetation"], "context", 4.0, False,
+            {"natural": "tree"}, ["vegetation"], "context", 2.0, False,
         )
-        geometry, vertices = validate_feature(feature, 4.0)
+        geometry, vertices = validate_feature(feature, 2.0)
         self.assertEqual(geometry.geom_type, "Point")
         self.assertEqual(vertices, 1)
 
