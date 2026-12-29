@@ -2,7 +2,7 @@ import {
   Box3, BufferGeometry, Camera, Frustum, Group, Material, Matrix4, Object3D, Vector3,
 } from "three";
 import {
-  createRoadPreview, type PreviewRoadFeature, type PreviewRoadLayer,
+  createRoadPreview, type PreviewRoadFeature,
 } from "./roadPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
