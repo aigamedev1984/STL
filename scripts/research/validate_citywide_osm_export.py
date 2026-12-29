@@ -189,9 +189,18 @@ def validate_snapshot(input_dir: Path) -> dict[str, Any]:
         raise OSMValidationError("manifest license is not ODbL-1.0")
     if manifest.get("coordinate_reference_system") != "OGC:CRS84 (longitude, latitude)":
         raise OSMValidationError("manifest CRS is not OGC:CRS84")
-    uncertainty_m = manifest["boundary"]["boundary_relation_uncertainty_m"]
-    if not isinstance(uncertainty_m, (int, float)) or not 0 <= uncertainty_m <= 5:
-        raise OSMValidationError("boundary operation uncertainty exceeds the research threshold")
+    boundary = manifest.get("boundary", {})
+    if boundary.get("clip_crs") != "EPSG:6344" or boundary.get("analysis_crs") != "EPSG:6344":
+        raise OSMValidationError("OSM boundary analysis is not in EPSG:6344")
+    if boundary.get("boundary_transform_accuracy_m") is None or boundary["boundary_transform_accuracy_m"] > 0.2:
+        raise OSMValidationError("Census boundary transformation exceeds 0.2 m")
+    if boundary.get("source_transform_accuracy_m") is None or boundary["source_transform_accuracy_m"] > 2.0:
+        raise OSMValidationError("WGS84 source transformation exceeds 2 m")
+    if boundary.get("query_bbox_transform_accuracy_m") is None or boundary["query_bbox_transform_accuracy_m"] > 2.0:
+        raise OSMValidationError("query bbox inverse transformation exceeds 2 m")
+    uncertainty_m = boundary["boundary_relation_uncertainty_m"]
+    if not isinstance(uncertainty_m, (int, float)) or not 0 <= uncertainty_m <= 2.0:
+        raise OSMValidationError("boundary relation uncertainty exceeds the 2 m EPSG:6344 operation limit")
 
     features_asset = manifest["assets"]["features"]
     relations_asset = manifest["assets"]["relations"]
