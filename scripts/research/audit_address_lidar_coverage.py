@@ -119,6 +119,27 @@ def mirror_vpc_tiles_to_s3(inventory: dict) -> list[dict]:
     return attempts
 
 
+def candidate_from_preflight(preflight: dict) -> dict:
+    """Extract the small set of fields needed to locate the 2017 VPC catalog."""
+    candidates = preflight.get("candidate2017StLouisFeatures") or []
+    if not candidates:
+        raise RuntimeError("No 2017 St. Louis work unit intersects the address discovery AOI.")
+    attributes = candidates[0].get("attributes") or {}
+    candidate = {
+        "project": attributes.get("project"),
+        "workunit": attributes.get("workunit"),
+        "horizontalCRS": attributes.get("horiz_crs"),
+        "verticalCRS": attributes.get("vert_crs"),
+        "geoid": attributes.get("geoid"),
+        "pointCloudLink": attributes.get("lpc_link"),
+        "warnings": [],
+    }
+    missing = [key for key, value in candidate.items() if key != "warnings" and not value]
+    if missing:
+        raise RuntimeError("The work-unit index omitted required fields: {}".format(", ".join(missing)))
+    return candidate
+
+
 def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = True) -> tuple[dict | None, list[dict]]:
     """Try deterministic VPC filename variants when directory browsing is blocked."""
     from urllib.parse import urljoin
@@ -389,7 +410,7 @@ def sanitize_point_inventory(point_inventory: dict, radius_m: float) -> dict:
 
 def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk_size: int = 1_000_000) -> dict[str, Any]:
     from scripts.research.query_usgs_lidar import create_report as query_lidar
-    from scripts.research.inspect_usgs_lidar_resources import create_report as inspect_resources
+    from scripts.research.inspect_usgs_lidar_resources import aoi_bbox_from_report
     address_audit = json.loads(audit_json.read_text(encoding="utf-8"))
     query = address_audit.get("query") or {}
     longitude = float(query["longitude"])
@@ -423,33 +444,47 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
             print(json.dumps(report, indent=2, sort_keys=True))
             return report
 
-        resources = inspect_resources(preflight)
-        candidate = select_2017_candidate_resources(resources)
-        if candidate is None:
-            raise RuntimeError("The 2017 work-unit resources could not be resolved.")
+        candidate = candidate_from_preflight(preflight)
+        aoi_bbox = aoi_bbox_from_report(preflight)
+        recovered, vpc_probe_attempts = probe_vpc_catalog(candidate, aoi_bbox)
+        if recovered is not None:
+            candidate["vpcInventory"] = recovered["vpcInventory"]
+            candidate["vpcUrl"] = recovered["url"]
         tiles = (candidate.get("vpcInventory") or {}).get("intersectingTiles", [])
-        vpc_probe_attempts = []
+
+        resource_inspection = {}
+        metadata_matches = []
+        tile_grid_objects = []
+        resource_warnings = []
+        rate_limited = any(
+            int((attempt.get("availability") or {}).get("status") or 0) == 429
+            or "429" in str(attempt.get("inspectionError", ""))
+            for attempt in vpc_probe_attempts
+        )
+        if not tiles and not rate_limited:
+            # Only pay for the full metadata inventory if direct VPC lookup fails.
+            from scripts.research.inspect_usgs_lidar_resources import (
+                create_report as inspect_resources,
+            )
+            resources = inspect_resources(preflight)
+            inspected_candidate = select_2017_candidate_resources(resources)
+            if inspected_candidate is not None:
+                resource_inspection = {
+                    "pointCloudDirectoryError": inspected_candidate.get("pointCloudDirectoryError"),
+                    "vpcFileError": inspected_candidate.get("vpcFileError"),
+                    "vpcUrlSource": inspected_candidate.get("vpcUrlSource"),
+                    "metadataListingError": inspected_candidate.get("metadataListingError"),
+                    "metadataObjectCount": inspected_candidate.get("metadataObjectCount"),
+                }
+                metadata_matches = inspected_candidate.get("aoiIntersectingMetadataXml", [])
+                tile_grid_objects = inspected_candidate.get("tileGridObjects", [])
+                resource_warnings = inspected_candidate.get("warnings", [])
+                fallback_tiles = (inspected_candidate.get("vpcInventory") or {}).get("intersectingTiles", [])
+                if fallback_tiles:
+                    candidate["vpcInventory"] = inspected_candidate["vpcInventory"]
+                    tiles = fallback_tiles
+
         if not tiles:
-            rate_limited = any(
-                "429" in str(candidate.get(key, ""))
-                for key in ("pointCloudDirectoryError", "vpcFileError")
-            )
-            recovered, vpc_probe_attempts = probe_vpc_catalog(
-                candidate,
-                resources.get("aoiBbox") or {},
-                allow_rockyweb=not rate_limited,
-            )
-            if recovered is not None:
-                candidate["vpcInventory"] = recovered["vpcInventory"]
-                candidate["vpcUrl"] = recovered["url"]
-                tiles = candidate["vpcInventory"].get("intersectingTiles", [])
-        if not tiles:
-            rate_limited = any(
-                "429" in str(candidate.get(key, ""))
-                for key in ("pointCloudDirectoryError", "vpcFileError")
-            )
-            metadata_matches = candidate.get("aoiIntersectingMetadataXml", [])
-            tile_grid_objects = candidate.get("tileGridObjects", [])
             report = {
                 "schemaVersion": "1.0.0",
                 "generatedAt": datetime.now(timezone.utc).isoformat(),
@@ -466,14 +501,8 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                     "verticalCRS": candidate.get("verticalCRS"),
                     "geoid": candidate.get("geoid"),
                 },
-                "warnings": candidate.get("warnings", []),
-                "resourceInspection": {
-                    "pointCloudDirectoryError": candidate.get("pointCloudDirectoryError"),
-                    "vpcFileError": candidate.get("vpcFileError"),
-                    "vpcUrlSource": candidate.get("vpcUrlSource"),
-                    "metadataListingError": candidate.get("metadataListingError"),
-                    "metadataObjectCount": candidate.get("metadataObjectCount"),
-                },
+                "warnings": resource_warnings,
+                "resourceInspection": resource_inspection,
                 "vpcProbeAttempts": vpc_probe_attempts,
                 "metadataAoiMatches": [
                     {
@@ -497,16 +526,16 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                 ],
                 "interpretation": (
                     "The 2017 work unit was found, but its VPC endpoint is currently rate-limited. "
-                    "Tile-level metadata and the project tile-grid index are retained for an alternate, "
-                    "lower-request route to the same source."
+                    "No repeated requests were made; metadata and tile-grid fallback were deferred."
                     if rate_limited
-                    else "The work unit was found, but the VPC catalog could not be resolved or had no tile intersecting the discovery AOI."
+                    else "The work unit was found, but no intersecting LAZ tile could be resolved from the VPC or metadata inventory."
                 ),
             }
             (output_dir / "summary.json").write_text(
-                json.dumps(report, indent=2, sort_keys=True) + "\n",
+                json.dumps(report, indent=2, sort_keys=True) + "\\n",
                 encoding="utf-8",
             )
+            print(json.dumps(report, indent=2, sort_keys=True))
             return report
 
         tile_mirror_attempts = mirror_vpc_tiles_to_s3(candidate["vpcInventory"])
