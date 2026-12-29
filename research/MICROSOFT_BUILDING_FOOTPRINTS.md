@@ -1,7 +1,7 @@
 # Microsoft Global ML building footprints — St. Louis source assessment
 
 **Status:** source acquisition and source-version comparison verified; not yet promoted to canonical runtime geometry.  
-**Project area:** 2026 U.S. Census TIGER/Line St. Louis city (GEOID \`29510\`) plus a 1,500 m context margin.  
+**Project area:** 2026 U.S. Census TIGER/Line St. Louis city (GEOID `29510`) plus a 1,500 m context margin.  
 **Microsoft source index:** 2026-11-12.  
 **Overture comparison release:** 2026-12-16.0.
 
@@ -20,10 +20,10 @@ The direct Microsoft source is worth retaining: the St. Louis context extract co
 - Attribution retained in source manifests: Microsoft Global ML Building Footprints; Bing Maps imagery contributors.
 - Source CRS: EPSG:4326 (longitude, latitude).
 - Distribution: country and Bing L9 quadkey-partitioned gzip-compressed GeoJSON Lines.
-- Selected St. Louis tile: \`023111311\`.
+- Selected St. Louis tile: `023111311`.
 - Tile compressed size: 74,698,571 bytes.
-- Tile SHA-256: \`6a37204b3e3bf94ae25f4c79567fdfaee3cba491fc86069b573dedc4f7dbd262\`.
-- Dataset index SHA-256: \`b3e3e9966cdfd3e3cef4aeed43a36c6d144e96d537501506a669ded68b127612\`.
+- Tile SHA-256: `6a37204b3e3bf94ae25f4c79567fdfaee3cba491fc86069b573dedc4f7dbd262`.
+- Dataset index SHA-256: `b3e3e9966cdfd3e3cef4aeed43a36c6d144e96d537501506a669ded68b127612`.
 
 The exporter downloads only the L9 tile intersecting the buffered St. Louis AOI, streams its JSONL records, retains complete source polygons that intersect the project area, and verifies the index and tile against committed SHA-256 pins. It also restricts tile downloads and redirects to the expected Microsoft Azure Blob hosts. The filtered research snapshot is retained as a GitHub Actions artifact; the global corpus and raw tile are not committed to the repository.
 
@@ -72,12 +72,12 @@ This demonstrates that the Overture Microsoft subset and the direct Microsoft di
 Microsoft supplies building polygons and height estimates, but this release does not classify a building as residential, commercial, industrial, or another occupancy type.
 
 Use OSM for semantics:
-- Explicit \`building=*\` and \`building:use=*\` tags can identify a building type when present.
-- \`landuse=residential\` polygons provide residential-neighborhood context, not proof that every building inside is residential.
+- Explicit `building=*` and `building:use=*` tags can identify a building type when present.
+- `landuse=residential` polygons provide residential-neighborhood context, not proof that every building inside is residential.
 - Transfer OSM semantic tags to a Microsoft footprint only after a spatial match is strong and unambiguous; retain both source geometries and provenance.
 - Do not label an untagged building as residential solely because it is located inside a residential landuse polygon.
 
-This provides broad Microsoft coverage for houses and other structures while retaining OSM's richer local semantics where contributors have mapped them.
+This provides broad Microsoft coverage for houses and other structures while retaining OSM's richer local semantics where contributors have mapped them. The reproducible residential-context join and its measured coverage are documented in research/MICROSOFT_RESIDENTIAL_CONTEXT.md.
 
 ## Production integration gates
 
@@ -97,8 +97,8 @@ Run the GitHub Actions workflow **Microsoft citywide building footprints (resear
 - verifies checksums and feature counts; and
 - retains the source snapshots and comparison report as a 14-day artifact.
 
-The comparison and exporter are implemented in:
-- \`scripts/research/export_microsoft_citywide_buildings.py\`
-- \`scripts/research/compare_microsoft_overture_buildings.py\`
-- \`tests/research/test_microsoft_building_footprints.py\`
-- \`tests/research/test_compare_microsoft_overture_buildings.py\`
+The source-version comparison and exporter are implemented in:
+- `scripts/research/export_microsoft_citywide_buildings.py`
+- `scripts/research/compare_microsoft_overture_buildings.py`
+- `tests/research/test_microsoft_building_footprints.py`
+- `tests/research/test_compare_microsoft_overture_buildings.py`
