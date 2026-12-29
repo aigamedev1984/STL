@@ -27,6 +27,8 @@ interface CitywideTileIndex {
   tile_size_m: number;
   coordinate_reference: { projected: "EPSG:6344"; units: "metres"; axis_order: ["east", "north"] };
   preview_frame: { status: string };
+  source: { provider: string; license: "CDLA-Permissive-2.0" };
+  semantic_source: { provider: string; license: "ODbL-1.0" };
   tiles: CitywideTileEntry[];
   summary: { tile_count: number; feature_count: number };
 }
@@ -112,6 +114,8 @@ export async function loadCitywideBuildingTileIndex(): Promise<CitywideTileIndex
   if (manifest.type !== "STLPreviewBuildingTileIndex" || manifest.schema_version !== "1.0.0"
       || manifest.coordinate_reference?.projected !== "EPSG:6344"
       || manifest.preview_frame?.status !== "temporary-simulation-frame-not-production-world-origin"
+      || manifest.source?.license !== "CDLA-Permissive-2.0"
+      || manifest.semantic_source?.license !== "ODbL-1.0"
       || !Number.isFinite(manifest.tile_size_m) || manifest.tile_size_m < 250
       || !Array.isArray(manifest.tiles) || manifest.tiles.length === 0
       || manifest.tiles.length !== manifest.summary?.tile_count
@@ -131,6 +135,12 @@ export async function loadCitywideBuildingTileIndex(): Promise<CitywideTileIndex
       || JSON.stringify(index.tiles) !== JSON.stringify(manifest.tiles)
       || JSON.stringify(index.summary) !== JSON.stringify(manifest.summary)) {
     throw new Error("Citywide building tile manifest and index disagree.");
+  }
+  if (index.preview_frame?.status !== "temporary-simulation-frame-not-production-world-origin"
+      || index.source?.license !== "CDLA-Permissive-2.0"
+      || index.semantic_source?.license !== "ODbL-1.0"
+      || index.summary?.feature_count !== index.tiles.reduce((sum, tile) => sum + tile.feature_count, 0)) {
+    throw new Error("Citywide building tile index provenance or aggregate counts are invalid.");
   }
   const ids = new Set<string>();
   for (const tile of index.tiles) {
@@ -251,12 +261,16 @@ export class CitywideBuildingTileStreamer {
       if (controller.signal.aborted || !this.desired.has(tile.tile_id)) return;
       if (geometry.type !== "STLPreviewBuildingTile" || geometry.schema_version !== "1.0.0"
           || geometry.tile_id !== tile.tile_id || geometry.feature_count !== tile.feature_count
+          || geometry.preview_frame?.status !== "temporary-simulation-frame-not-production-world-origin"
           || !Array.isArray(geometry.features) || geometry.features.length !== tile.feature_count
           || semantic.type !== "STLPreviewBuildingSemanticTile" || semantic.schema_version !== "1.0.0"
           || semantic.tile_id !== tile.tile_id || semantic.license !== "ODbL-1.0"
           || semantic.feature_count !== tile.feature_count || !Array.isArray(semantic.features)
           || semantic.features.length !== tile.feature_count) {
         throw new Error(tile.tile_id + " payload identity or feature counts are invalid.");
+      }
+      if (geometry.features.some(feature => typeof feature.id !== "string" || !feature.id.startsWith("microsoft:global:"))) {
+        throw new Error(tile.tile_id + " contains a feature without a stable Microsoft identity.");
       }
       const featureIds = new Set(geometry.features.map(feature => feature.id));
       if (featureIds.size !== geometry.features.length) throw new Error(tile.tile_id + " has duplicate geometry IDs.");
