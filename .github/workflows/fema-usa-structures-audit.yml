@@ -40,7 +40,7 @@ jobs:
       - name: Install pinned research query dependency
         run: python -m pip install duckdb==1.4.3
       - name: Run offline unit tests
-        run: python -m unittest tests.research.test_fema_usa_structures_audit -v
+        run: python -m unittest tests.research.test_fema_usa_structures_audit tests.research.test_fema_usa_structures_aoi -v
       - name: Query USA Structures near the test address
         env:
           ADDRESS: ${{ github.event.inputs.address || '2185 Clifton Ave, St. Louis, MO 63139' }}
