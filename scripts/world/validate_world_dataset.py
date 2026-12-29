@@ -11,7 +11,7 @@ from typing import Any
 SCHEMA_VERSION = "1.0.0"
 GEOMETRY_TYPES = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
 FEATURE_KINDS = {"building", "road", "terrain", "water", "vegetation", "landmark"}
-HEIGHT_METHODS = {"lidar_measured", "authoritative_source", "osm_overture_tag", "floor_count_estimate", "contextual_estimate", "unknown"}
+HEIGHT_METHODS = {"lidar_measured", "authoritative_source", "osm_overture_tag", "imagery_ml_estimate", "floor_count_estimate", "contextual_estimate", "unknown"}
 HEIGHT_CONFIDENCE = {"surveyed", "high", "medium", "low", "unknown"}
 REVIEW_STATES = {"unreviewed", "accepted", "quarantined", "rejected"}
 
@@ -146,8 +146,13 @@ def validate_dataset(data: Any) -> dict[str, int]:
                     _fail(f"{label}.height.metres must be positive")
                 if not isinstance(height.get("method_version"), str) or not height["method_version"].strip():
                     _fail(f"{label}.height.method_version is required")
-            if height["method"] in {"floor_count_estimate", "contextual_estimate"} and height["confidence"] in {"surveyed", "high"}:
+            if height["method"] in {"imagery_ml_estimate", "floor_count_estimate", "contextual_estimate"} and height["confidence"] in {"surveyed", "high"}:
                 _fail(f"{label}.estimated height cannot claim surveyed/high confidence")
+            if height["method"] == "imagery_ml_estimate":
+                if height["confidence"] not in {"low", "unknown"}:
+                    _fail(f"{label}.imagery_ml_estimate must use low or unknown confidence")
+                if height["review_state"] != "unreviewed":
+                    _fail(f"{label}.imagery_ml_estimate must remain unreviewed until independent validation")
     return {"feature_count": len(features), "unique_feature_count": len(seen), **{f"{k}_count": v for k, v in counts.items()}}
 
 
