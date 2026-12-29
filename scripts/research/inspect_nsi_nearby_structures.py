@@ -52,7 +52,7 @@ def summarize_nearby_features(
     latitude: float,
     radius_m: float = 50.0,
 ) -> dict:
-    transformer = Transformer.from_crs(4326, 26915, always_xy=True, allow_ballpark=False)
+    transformer = Transformer.from_crs(4326, 32615, always_xy=True, allow_ballpark=False)
     qx, qy = transformer.transform(longitude, latitude)
     nearby = []
     for feature in features:
