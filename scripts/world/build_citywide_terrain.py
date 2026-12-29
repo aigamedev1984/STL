@@ -26,7 +26,6 @@ from scripts.world.coordinate_transform import build_transform, configure_grid_d
 SERVICE_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer"
 SERVICE_AS_OF = "2026-12-21"
 TARGET_EPSG = 6344
-BUFFER_CRS = 26915
 DEFAULT_WIDTH = 1024
 DEFAULT_HEIGHT = 768
 DEFAULT_MARGIN_M = 1500.0
