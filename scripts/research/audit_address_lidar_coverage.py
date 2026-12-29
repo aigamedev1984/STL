@@ -8,12 +8,16 @@ downloaded temporarily, validated, summarized, and deleted.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 def build_aoi_feature(longitude: float, latitude: float, radius_m: float = 150.0) -> dict:
@@ -125,6 +129,131 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict) -> tuple[dict | None, lis
     return None, attempts
 
 
+def download_tile_without_content_length(url: str, destination: Path) -> dict:
+    """Stream and hash a LAZ tile when the server omits HEAD Content-Length."""
+    from scripts.research.inspect_usgs_lidar_points import (
+        DOWNLOAD_CHUNK_BYTES,
+        RETRYABLE_HTTP,
+        USER_AGENT,
+    )
+
+    request = Request(
+        url,
+        headers={"Accept-Encoding": "identity", "User-Agent": USER_AGENT},
+        method="GET",
+    )
+    for attempt in range(4):
+        digest = hashlib.sha256()
+        received = 0
+        try:
+            with urlopen(request, timeout=120) as response, destination.open("wb") as output:
+                status = response.status
+                while True:
+                    block = response.read(DOWNLOAD_CHUNK_BYTES)
+                    if not block:
+                        break
+                    output.write(block)
+                    digest.update(block)
+                    received += len(block)
+            if received <= 0:
+                raise ValueError("Downloaded LAZ tile is empty.")
+            return {
+                "httpStatus": status,
+                "bytes": received,
+                "sha256": digest.hexdigest(),
+                "sizeVerified": False,
+                "sizeVerification": "server omitted Content-Length; verified by LAS header and VPC point count",
+            }
+        except HTTPError as error:
+            destination.unlink(missing_ok=True)
+            if error.code not in RETRYABLE_HTTP or attempt == 3:
+                raise
+            retry_after = error.headers.get("Retry-After")
+            try:
+                delay = int(retry_after)
+            except (TypeError, ValueError):
+                delay = min(2 ** (attempt + 1), 20)
+            time.sleep(min(max(delay, 1), 30))
+        except (URLError, TimeoutError):
+            destination.unlink(missing_ok=True)
+            if attempt == 3:
+                raise
+            time.sleep(min(2 ** (attempt + 1), 20))
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise
+    raise RuntimeError("LAZ download retry budget exhausted.")
+
+
+def inspect_selected_tiles(candidate: dict, chunk_size: int, temporary_path: Path) -> dict:
+    """Validate and summarize the selected VPC tiles without requiring HEAD sizes."""
+    from collections import Counter
+    from datetime import datetime, timezone
+    from scripts.research.inspect_usgs_lidar_points import (
+        CLASSIFICATION_NAMES,
+        _counter_dict,
+        download_tile,
+        inspect_tile,
+        package_version,
+    )
+
+    tiles = (candidate.get("vpcInventory") or {}).get("intersectingTiles", [])
+    tile_results = []
+    for tile in tiles:
+        availability = tile.get("availability") or {}
+        content_length = availability.get("contentLength")
+        local_path = temporary_path / "{}.laz".format(tile["id"])
+        if content_length is not None and str(content_length).isdigit():
+            download = download_tile(tile["dataUrl"], local_path, int(content_length))
+            download["sizeVerified"] = True
+            download["sizeVerification"] = "download byte count matched HTTP Content-Length"
+        else:
+            download = download_tile_without_content_length(tile["dataUrl"], local_path)
+        result = inspect_tile(tile, local_path, download, chunk_size)
+        result["availabilityStatus"] = availability.get("status")
+        tile_results.append(result)
+        local_path.unlink(missing_ok=True)
+
+    total_points = sum(tile["las"]["pointCount"] for tile in tile_results)
+    total_bytes = sum(tile["download"]["bytes"] for tile in tile_results)
+    combined_classes = Counter()
+    for tile in tile_results:
+        for code, count in tile["classificationCounts"].items():
+            combined_classes[int(code)] += int(count)
+
+    return {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "provider": "U.S. Geological Survey 3D Elevation Program",
+        "project": candidate["project"],
+        "workunit": candidate["workunit"],
+        "horizontalCRS": candidate["horizontalCRS"],
+        "verticalCRS": candidate["verticalCRS"],
+        "geoid": candidate["geoid"],
+        "tileCount": len(tile_results),
+        "totalPointCount": total_points,
+        "totalDownloadedBytes": total_bytes,
+        "totalDownloadedMiB": round(total_bytes / (1024 * 1024), 3),
+        "combinedClassificationCounts": _counter_dict(combined_classes),
+        "classificationNames": {
+            code: CLASSIFICATION_NAMES.get(int(code), "User-defined or reserved")
+            for code in _counter_dict(combined_classes)
+        },
+        "tiles": tile_results,
+        "method": {
+            "reader": "laspy {} with lazrs {}".format(package_version("laspy"), package_version("lazrs")),
+            "versions": {
+                "laspy": package_version("laspy"),
+                "lazrs": package_version("lazrs"),
+                "pyproj": package_version("pyproj"),
+            },
+            "chunkSize": chunk_size,
+            "sourceData": "Intersecting LAZ tiles downloaded to a temporary directory and deleted after inspection.",
+            "output": "Aggregate metadata only; no source point records or LAZ files are retained.",
+            "sizeVerification": "HTTP Content-Length is checked when available; otherwise streamed SHA-256, LAS header, VPC point count, CRS, and bounds are validated.",
+        },
+    }
+
+
 def sanitize_point_inventory(point_inventory: dict, radius_m: float) -> dict:
     """Retain useful QA aggregates without address coordinates or raw point data."""
     candidate = {
@@ -143,6 +272,8 @@ def sanitize_point_inventory(point_inventory: dict, radius_m: float) -> dict:
             "pointCount": las.get("pointCount"),
             "downloadBytes": download.get("bytes"),
             "downloadSha256": download.get("sha256"),
+            "downloadSizeVerified": download.get("sizeVerified"),
+            "availabilityStatus": tile.get("availabilityStatus"),
             "classificationCounts": tile.get("classificationCounts"),
             "returnNumberCounts": tile.get("returnNumberCounts"),
             "numberOfReturnsCounts": tile.get("numberOfReturnsCounts"),
@@ -192,8 +323,6 @@ def sanitize_point_inventory(point_inventory: dict, radius_m: float) -> dict:
 def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk_size: int = 1_000_000) -> dict[str, Any]:
     from scripts.research.query_usgs_lidar import create_report as query_lidar
     from scripts.research.inspect_usgs_lidar_resources import create_report as inspect_resources
-    from scripts.research.inspect_usgs_lidar_points import inspect_inventory
-
     address_audit = json.loads(audit_json.read_text(encoding="utf-8"))
     query = address_audit.get("query") or {}
     longitude = float(query["longitude"])
@@ -271,15 +400,10 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
             )
             return report
 
-        inventory_path = temporary_path / "resource-inventory.json"
-        inventory_path.write_text(
-            json.dumps({"candidateResourceInspections": [candidate]}),
-            encoding="utf-8",
-        )
-        point_inventory = inspect_inventory(
-            inventory_path,
-            temporary_path / "point-inventory.json",
+        point_inventory = inspect_selected_tiles(
+            candidate,
             chunk_size,
+            temporary_path,
         )
         report = sanitize_point_inventory(point_inventory, radius_m)
         report["status"] = "2017-lidar-tiles-found-and-validated"
