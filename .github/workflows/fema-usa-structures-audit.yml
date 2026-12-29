@@ -1,0 +1,51 @@
+name: FEMA USA Structures residential gap audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: Saint Louis address to audit
+        required: true
+        default: "2185 Clifton Ave, St. Louis, MO 63139"
+        type: string
+      radius_m:
+        description: Neighborhood audit radius in metres
+        required: true
+        default: "250"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "scripts/research/audit_fema_usa_structures.py"
+      - "tests/research/test_fema_usa_structures_audit.py"
+      - ".github/workflows/fema-usa-structures-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline unit tests
+        run: python -m unittest tests.research.test_fema_usa_structures_audit -v
+      - name: Query USA Structures near the test address
+        env:
+          ADDRESS: ${{ github.event.inputs.address || '2185 Clifton Ave, St. Louis, MO 63139' }}
+          RADIUS_M: ${{ github.event.inputs.radius_m || '250' }}
+        run: |
+          python scripts/research/audit_fema_usa_structures.py \
+            --address "$ADDRESS" \
+            --radius-m "$RADIUS_M" \
+            --output artifacts/fema-usa-structures/audit.json
+      - name: Upload source audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: fema-usa-structures-address-audit
+          path: artifacts/fema-usa-structures/
+          retention-days: 30
