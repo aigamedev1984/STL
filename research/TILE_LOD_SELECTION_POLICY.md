@@ -20,7 +20,7 @@ It selects the coarsest level within the pixel-error budget. A hysteresis margin
 - This is a pinhole-camera approximation, not renderer-measured screen-space error.
 - The supplied distance must conservatively represent the nearest relevant geometry; tile AABB distance is a practical starting point.
 - It does not account for occlusion, camera orientation, material/texture detail, vertex displacement, animation, or screen-space derivatives.
-- Default LOD tolerances remain provisional and must be calibrated against real Saint Louis geometry and target hardware.
+- The current bake defaults are deliberately conservative: 0 m, 0.1 m, 0.25 m, and 0.5 m Hausdorff bounds. They apply to roads and building footprints as well as other geometry. LOD is allowed to remove redundant vertices, not alter the street network, intersections, building locations, or block layout. Validate package-size/performance trade-offs before changing these bounds.
 - It selects a resource ID only. It does not request, decode, transition, or dispose resources.
 
 ## Validation

@@ -17,6 +17,8 @@ class GeometryLODTests(unittest.TestCase):
         second=generate_geometry_lods(line)
         self.assertEqual(json.dumps(first,sort_keys=True),json.dumps(second,sort_keys=True))
         self.assertEqual([item["lod_id"] for item in first],["lod0","lod1","lod2","lod3"])
+        self.assertEqual([item["tolerance_m"] for item in first],[0.0,0.1,0.25,0.5])
+        self.assertLessEqual(max(item["tolerance_m"] for item in first),0.5)
         for item in first:
             self.assertLessEqual(item["hausdorff_distance_m"],item["tolerance_m"]+1e-9)
             self.assertEqual(item["geometry"]["type"],"LineString")

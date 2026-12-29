@@ -16,11 +16,15 @@ class GeometryLODError(ValueError):
     """Raised when an LOD cannot safely represent its source geometry."""
 
 
+# Geographic identity is important across the playable city. These are
+# deliberately conservative simplification bounds for source roads and
+# building footprints alike; LOD may reduce redundant vertices but must not
+# materially reshape streets, intersections, blocks, or building outlines.
 DEFAULT_LOD_LEVELS = (
     {"lod_id": "lod0", "tolerance_m": 0.0},
-    {"lod_id": "lod1", "tolerance_m": 0.5},
-    {"lod_id": "lod2", "tolerance_m": 2.0},
-    {"lod_id": "lod3", "tolerance_m": 8.0},
+    {"lod_id": "lod1", "tolerance_m": 0.1},
+    {"lod_id": "lod2", "tolerance_m": 0.25},
+    {"lod_id": "lod3", "tolerance_m": 0.5},
 )
 
 
