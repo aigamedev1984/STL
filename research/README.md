@@ -440,3 +440,9 @@ See [VISUAL_ACCURACY_BUDGET.md](VISUAL_ACCURACY_BUDGET.md) for the revised prior
 The current source investigation is documented in [RESIDENTIAL_FOOTPRINT_SOURCE_EXPANSION.md](RESIDENTIAL_FOOTPRINT_SOURCE_EXPANSION.md). It compares real-world game-world sourcing methods and evaluates FEMA/ORNL USA Structures, Overture lineage, Missouri 2023/2024 six-inch aerial imagery, USGS 3DEP LiDAR, NAIP, City Assessor/CityWorks restrictions, and real-estate vendor licensing. It records the address-area audit and the completed citywide ORNL Manual residential candidate package.
 
 The research-only candidate workflow is .github/workflows/fema-usa-structures-citywide-audit.yml. It reuses the latest successful Microsoft/OSM source artifact, extracts the FEMA/ORNL Missouri snapshot, and creates a separate provenance-preserving candidate package. It does not modify runtime geometry or deployed data. The 5,043 candidate polygons require municipal-boundary and imagery QA before any production use.
+
+## Building recovery and estimation
+
+See [BUILDING_RECOVERY_PIPELINE.md](BUILDING_RECOVERY_PIPELINE.md) for the current multi-source strategy: Missouri six-inch aerial imagery, USGS 2017 LiDAR, FEMA/ORNL Manual residential candidates, USACE NSI 2026, Open City Model, street-level imagery providers, model experiments, licensing boundaries, and the staged acceptance process. It explicitly separates source observations from model-derived candidates and prevents unverified geometry from entering runtime.
+
+The FEMA/ORNL workflow now performs exact polygon conflation against Microsoft and OSM after the initial centroid-based filter. It can optionally persist a separate 974-feature research-only citywide gap-candidate layer to research/results/; this is never a runtime layer.

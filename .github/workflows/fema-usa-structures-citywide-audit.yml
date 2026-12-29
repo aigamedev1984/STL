@@ -7,12 +7,25 @@ on:
         description: Optional successful Microsoft/OSM source workflow run ID (blank uses latest successful main run)
         required: false
         type: string
+      persist_to_repository:
+        description: Commit research-only footprint candidates and approximate residential attributes to research/results on main
+        required: false
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "scripts/research/extract_fema_usa_structures_aoi.py"
       - "scripts/research/conflate_fema_usa_structures.py"
       - "tests/research/test_fema_usa_structures_aoi.py"
       - "tests/research/test_conflate_fema_usa_structures.py"
+      - "scripts/research/refine_fema_residential_candidates.py"
+      - "tests/research/test_refine_fema_residential_candidates.py"
+      - "scripts/research/estimate_residential_building_attributes.py"
+      - "tests/research/test_residential_attribute_estimates.py"
+      - "scripts/research/refine_fema_residential_candidates.py"
+      - "tests/research/test_refine_fema_residential_candidates.py"
+      - "scripts/research/estimate_residential_building_attributes.py"
+      - "tests/research/test_residential_attribute_estimates.py"
       - ".github/workflows/fema-usa-structures-citywide-audit.yml"
   push:
     branches: [main]
@@ -21,6 +34,10 @@ on:
       - "scripts/research/conflate_fema_usa_structures.py"
       - "tests/research/test_fema_usa_structures_aoi.py"
       - "tests/research/test_conflate_fema_usa_structures.py"
+      - "scripts/research/refine_fema_residential_candidates.py"
+      - "tests/research/test_refine_fema_residential_candidates.py"
+      - "scripts/research/estimate_residential_building_attributes.py"
+      - "tests/research/test_residential_attribute_estimates.py"
       - ".github/workflows/fema-usa-structures-citywide-audit.yml"
 
 permissions:
@@ -44,6 +61,8 @@ jobs:
         run: |
           python -m unittest tests.research.test_fema_usa_structures_aoi -v
           python -m unittest tests.research.test_conflate_fema_usa_structures -v
+          python -m unittest tests.research.test_refine_fema_residential_candidates -v
+          python -m unittest tests.research.test_residential_attribute_estimates -v
       - name: Resolve latest successful main Microsoft/OSM source artifact
         id: source
         env:
@@ -81,6 +100,61 @@ jobs:
             --osm source-package/source/osm/features.geojsonl.gz \
             --output-dir artifacts/citywide-fema-candidates \
             --centroid-match-distance-m 3.0
+      - name: Refine city residential candidates using exact polygon geometry
+        run: python -m scripts.research.refine_fema_residential_candidates --candidates artifacts/citywide-fema-candidates/ornl-manual-residential-candidates.geojsonl.gz --microsoft source-package/source/microsoft/buildings.geojsonl.gz --osm source-package/source/osm/features.geojsonl.gz --output-dir artifacts/refined-citywide-residential-gap-candidates
+      - name: Add deterministic low-confidence residential rendering attributes
+        run: python -m scripts.research.estimate_residential_building_attributes --input artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-candidates.geojsonl.gz --output artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-estimated-attributes.geojsonl.gz --manifest artifacts/refined-citywide-residential-gap-candidates/estimated-attributes-manifest.json
+      - name: Validate exact-geometry residential gap candidate package
+        run: |
+          python - <<'PY'
+          import gzip, hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/refined-citywide-residential-gap-candidates")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["status"] == "research-only-not-approved-runtime-geometry"
+          assert manifest["candidate_asset"]["license"].startswith("ODbL-1.0")
+          asset = root / manifest["candidate_asset"]["path"]
+          assert hashlib.sha256(asset.read_bytes()).hexdigest() == manifest["candidate_asset"]["sha256"]
+          allowed = {"gap_candidate_5_to_10m", "gap_candidate_over_10m"}
+          count = 0
+          with gzip.open(asset, "rt", encoding="utf-8") as stream:
+              for line in stream:
+                  feature = json.loads(line)
+                  props = feature["properties"]
+                  assert props["geometry_review_status"] == "research_candidate_only_not_accepted"
+                  assert props["gap_review_class"] in allowed
+                  distance = props["nearest_existing_footprint_distance_m"]
+                  assert distance is None or distance > 5.0
+                  assert props["OCC_CLS"] == "Residential" and props["VAL_METHOD"] == "Manual"
+                  count += 1
+          assert count == manifest["candidate_asset"]["feature_count"]
+          assert count == manifest["summary"]["retained_gap_candidate_count"]
+          print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
+          PY
+      - name: Validate estimated residential attributes remain explicitly approximate
+        run: |
+          python - <<'PY'
+          import gzip, hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/refined-citywide-residential-gap-candidates")
+          manifest = json.loads((root / "estimated-attributes-manifest.json").read_text())
+          assert manifest["status"] == "research_only_not_measured_or_runtime_approved"
+          assert manifest["license"].startswith("ODbL-1.0")
+          asset = root / manifest["output"]
+          assert hashlib.sha256(asset.read_bytes()).hexdigest() == manifest["output_sha256"]
+          count = 0
+          with gzip.open(asset, "rt", encoding="utf-8") as stream:
+              for line in stream:
+                  feature = json.loads(line)
+                  props = feature["properties"]
+                  assert props["estimate_status"] == "research_only_not_measured"
+                  assert props["estimate_model_version"] == "residential-typology-priors-1.0.0"
+                  assert 3.4 <= props["estimated_height_m"] <= 12.0
+                  assert 0.0 < props["estimate_confidence"] <= 1.0
+                  count += 1
+          assert count == manifest["feature_count"] == 974
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
       - name: Validate FEMA candidate package provenance and checksums
         run: |
           python - <<'PY'
@@ -114,4 +188,37 @@ jobs:
           path: |
             artifacts/source/fema-usa-structures/
             artifacts/citywide-fema-candidates/
+            artifacts/refined-citywide-residential-gap-candidates/
           retention-days: 30
+
+  persist:
+    if: (github.event_name == 'workflow_dispatch' && inputs.persist_to_repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: candidates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Download generated candidate package
+        uses: actions/download-artifact@v4
+        with:
+          name: fema-usa-structures-citywide-candidates
+          path: artifacts
+      - name: Commit research-only candidate layer
+        run: |
+          mkdir -p research/results
+          cp artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/
+          cp artifacts/refined-citywide-residential-gap-candidates/manifest.json research/results/ornl-manual-residential-gap-candidates.manifest.json
+          cp artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-estimated-attributes.geojsonl.gz research/results/
+          cp artifacts/refined-citywide-residential-gap-candidates/estimated-attributes-manifest.json research/results/ornl-manual-residential-gap-estimated-attributes.manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/results/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/ornl-manual-residential-gap-candidates.manifest.json research/results/ornl-manual-residential-gap-estimated-attributes.geojsonl.gz research/results/ornl-manual-residential-gap-estimated-attributes.manifest.json
+          if git diff --cached --quiet; then
+            echo "Research candidate layer is already current."
+          else
+            git commit -m "Add research-only ORNL residential gap candidate layer"
+            git push origin HEAD:main
+          fi

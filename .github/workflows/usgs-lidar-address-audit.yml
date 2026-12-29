@@ -12,12 +12,22 @@ on:
     paths:
       - "scripts/research/audit_address_lidar_coverage.py"
       - "tests/research/test_address_lidar_coverage.py"
+      - "scripts/research/inspect_nsi_nearby_structures.py"
+      - "scripts/research/derive_unconstrained_lidar_roof_candidates.py"
+      - "tests/research/test_unconstrained_lidar_roof_candidates.py"
+      - "tests/research/test_nsi_nearby_structures.py"
+      - "scripts/research/inspect_kartaview_coverage.py"
+      - "tests/research/test_kartaview_coverage.py"
       - ".github/workflows/usgs-lidar-address-audit.yml"
   push:
     branches: [main]
     paths:
       - "scripts/research/audit_address_lidar_coverage.py"
       - "tests/research/test_address_lidar_coverage.py"
+      - "scripts/research/inspect_nsi_nearby_structures.py"
+      - "tests/research/test_nsi_nearby_structures.py"
+      - "scripts/research/inspect_kartaview_coverage.py"
+      - "tests/research/test_kartaview_coverage.py"
       - ".github/workflows/usgs-lidar-address-audit.yml"
 
 concurrency:
@@ -45,6 +55,9 @@ jobs:
         run: |
           python -m unittest \
             tests.research.test_address_lidar_coverage \
+            tests.research.test_kartaview_coverage \
+            tests.research.test_nsi_nearby_structures \
+            tests.research.test_unconstrained_lidar_roof_candidates \
             tests.research.test_usgs_lidar_points \
             tests.research.test_usgs_lidar_resources \
             tests.research.test_usgs_lidar_preflight -v
@@ -67,19 +80,45 @@ jobs:
           path: audit-package
           run-id: ${{ steps.address_audit.outputs.run_id }}
           github-token: ${{ github.token }}
+      - name: Discover nearby open KartaView street imagery for secondary QA
+        if: github.event_name != 'pull_request'
+        run: |
+          python -m scripts.research.inspect_kartaview_coverage \\
+            --audit-json audit-package/audit.json \\
+            --output-dir artifacts/kartaview-residential-qa \\
+            --radius-m 250 \\
+            --maximum 12
+          cat artifacts/kartaview-residential-qa/summary.json
+      - name: Query USACE NSI 2026 for nearby structure evidence
+        if: github.event_name != 'pull_request'
+        run: |
+          python -m scripts.research.inspect_nsi_nearby_structures \\
+            --audit-json audit-package/audit.json \\
+            --output artifacts/nsi-nearby-structures/summary.json \\
+            --radius-m 50
+          cat artifacts/nsi-nearby-structures/summary.json
       - name: Discover and inspect the intersecting 2017 LiDAR tile
         env:
           RADIUS_M: ${{ github.event.inputs.radius_m || '150' }}
+        run: python -m scripts.research.audit_address_lidar_coverage --audit-json audit-package/audit.json --output-dir artifacts/usgs-2017-lidar-address-audit --radius-m "$RADIUS_M" --retain-laz-dir artifacts/raw-laz
+      - name: Derive unconstrained roof-surface candidates from temporary LiDAR
         run: |
-          python -m scripts.research.audit_address_lidar_coverage \
-            --audit-json audit-package/audit.json \
-            --output-dir artifacts/usgs-2017-lidar-address-audit \
-            --radius-m "$RADIUS_M"
+          set -euo pipefail
+          trap 'rm -rf artifacts/raw-laz' EXIT
+          if [ -d artifacts/raw-laz ] && compgen -G "artifacts/raw-laz/*.laz" > /dev/null; then
+            python -m scripts.research.derive_unconstrained_lidar_roof_candidates --input-dir artifacts/raw-laz --output-dir artifacts/lidar-roof-candidates --resolution-m 1.0
+          else
+            echo "No validated temporary LAZ tiles were available for roof-surface extraction."
+          fi
       - name: Print sanitized LiDAR coverage summary
         run: cat artifacts/usgs-2017-lidar-address-audit/summary.json
       - name: Retain sanitized aggregate report only
         uses: actions/upload-artifact@v4
         with:
           name: usgs-2017-lidar-residential-address-audit
-          path: artifacts/usgs-2017-lidar-address-audit/summary.json
-          retention-days: 30
+          path: |
+            artifacts/usgs-2017-lidar-address-audit/summary.json
+            artifacts/kartaview-residential-qa/
+            artifacts/nsi-nearby-structures/summary.json
+            artifacts/lidar-roof-candidates/
+          retention-days: 7
