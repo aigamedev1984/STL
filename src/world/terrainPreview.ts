@@ -88,7 +88,11 @@ export function createTerrainPreview(
       positions[index * 3 + 2] = -north;
     }
   }
-  const indexValues: number[] = [];
+  // Preallocate the maximum index count in a typed array. A citywide 1024×768
+  // grid has millions of indices; a JS number[] would add substantial transient
+  // heap pressure before being copied into the GPU-ready Uint32Array.
+  const indices = new Uint32Array((width - 1) * (height - 1) * 6);
+  let indexCount = 0;
   for (let row = 0; row < height - 1; row += 1) {
     for (let col = 0; col < width - 1; col += 1) {
       const topLeft = row * width + col;
@@ -96,15 +100,19 @@ export function createTerrainPreview(
       const bottomLeft = topLeft + width;
       const bottomRight = bottomLeft + 1;
       if (![elevations[topLeft],elevations[bottomLeft],elevations[topRight],elevations[bottomRight]].every(Number.isFinite)) continue;
-      indexValues.push(topLeft,bottomLeft,topRight,topRight,bottomLeft,bottomRight);
+      indices[indexCount++] = topLeft;
+      indices[indexCount++] = bottomLeft;
+      indices[indexCount++] = topRight;
+      indices[indexCount++] = topRight;
+      indices[indexCount++] = bottomLeft;
+      indices[indexCount++] = bottomRight;
     }
   }
 
-  if (indexValues.length === 0) throw new Error("Terrain preview contains no complete valid mesh cells.");
-  const indices = new Uint32Array(indexValues);
+  if (indexCount === 0) throw new Error("Terrain preview contains no complete valid mesh cells.");
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setIndex(new Uint32BufferAttribute(indices, 1));
+  geometry.setIndex(new Uint32BufferAttribute(indices.subarray(0, indexCount), 1));
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
