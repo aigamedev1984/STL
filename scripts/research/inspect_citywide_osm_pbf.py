@@ -13,11 +13,15 @@ import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import hashlib
+import http.client
 import json
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
@@ -88,52 +92,93 @@ def validate_pbf_url(url: str) -> None:
         raise ValueError("PBF URL must use HTTPS on download.geofabrik.de")
 
 
-def download_pbf(url: str, destination: Path, timeout_seconds: int = 180) -> dict:
+def download_pbf(
+    url: str,
+    destination: Path,
+    timeout_seconds: int = 180,
+    max_attempts: int = 4,
+    backoff_seconds: float = 2.0,
+) -> dict:
+    """Download the public regional PBF with bounded retries for transient network faults."""
     validate_pbf_url(url)
+    if max_attempts < 1:
+        raise ValueError("max_attempts must be at least one")
     destination.parent.mkdir(parents=True, exist_ok=True)
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "STL-Citywide-Research/1.0 (+https://github.com/aigamedev1984/STL)"},
     )
-    digest = hashlib.sha256()
-    byte_count = 0
-    with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
-        headers = {key.lower(): value for key, value in response.headers.items()}
-        final_url = response.geturl()
-        validate_pbf_url(final_url)
-        if headers.get("content-length") and int(headers["content-length"]) > MAX_PBF_BYTES:
-            raise RuntimeError(f"Geofabrik PBF exceeds the {MAX_PBF_BYTES}-byte safety limit")
-        with destination.open("wb") as output:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                byte_count += len(chunk)
-                if byte_count > MAX_PBF_BYTES:
+    retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+    last_error: BaseException | None = None
+
+    for attempt in range(1, max_attempts + 1):
+        digest = hashlib.sha256()
+        byte_count = 0
+        destination.unlink(missing_ok=True)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+                headers = {key.lower(): value for key, value in response.headers.items()}
+                final_url = response.geturl()
+                validate_pbf_url(final_url)
+                expected_length = headers.get("content-length")
+                if expected_length and int(expected_length) > MAX_PBF_BYTES:
                     raise RuntimeError(f"Geofabrik PBF exceeds the {MAX_PBF_BYTES}-byte safety limit")
-                output.write(chunk)
-                digest.update(chunk)
+                with destination.open("wb") as output:
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        byte_count += len(chunk)
+                        if byte_count > MAX_PBF_BYTES:
+                            raise RuntimeError(f"Geofabrik PBF exceeds the {MAX_PBF_BYTES}-byte safety limit")
+                        output.write(chunk)
+                        digest.update(chunk)
 
-    expected_length = headers.get("content-length")
-    if expected_length and byte_count != int(expected_length):
-        raise RuntimeError(
-            f"Geofabrik PBF download was incomplete: expected {expected_length} bytes, received {byte_count}"
-        )
-    if byte_count < 1024 * 1024:
-        raise RuntimeError(f"Geofabrik PBF is unexpectedly small ({byte_count} bytes)")
+            if expected_length and byte_count != int(expected_length):
+                raise http.client.IncompleteRead(
+                    b"", int(expected_length) - byte_count
+                )
+            if byte_count < 1024 * 1024:
+                raise RuntimeError(f"Geofabrik PBF is unexpectedly small ({byte_count} bytes)")
 
-    return {
-        "url": final_url,
-        "requested_url": url,
-        "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
-        "last_modified": headers.get("last-modified"),
-        "etag": headers.get("etag"),
-        "content_length_header": expected_length,
-        "bytes": byte_count,
-        "sha256": digest.hexdigest(),
-        "filename": destination.name,
-        "license": "OpenStreetMap data, ODbL-1.0; Geofabrik extract omits contributor usernames, user IDs, and changeset IDs.",
-    }
+            return {
+                "url": final_url,
+                "requested_url": url,
+                "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
+                "last_modified": headers.get("last-modified"),
+                "etag": headers.get("etag"),
+                "content_length_header": expected_length,
+                "bytes": byte_count,
+                "sha256": digest.hexdigest(),
+                "filename": destination.name,
+                "download_attempts": attempt,
+                "license": "OpenStreetMap data, ODbL-1.0; Geofabrik extract omits contributor usernames, user IDs, and changeset IDs.",
+            }
+        except urllib.error.HTTPError as error:
+            destination.unlink(missing_ok=True)
+            if error.code not in retryable_http_statuses or attempt >= max_attempts:
+                raise
+            last_error = error
+        except (
+            urllib.error.URLError,
+            socket.timeout,
+            TimeoutError,
+            ConnectionError,
+            http.client.HTTPException,
+        ) as error:
+            destination.unlink(missing_ok=True)
+            if attempt >= max_attempts:
+                raise RuntimeError(
+                    f"Geofabrik PBF download failed after {attempt} attempts: {error}"
+                ) from error
+            last_error = error
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise
+
+        time.sleep(backoff_seconds * (2 ** (attempt - 1)))
+
+    raise RuntimeError(f"Geofabrik PBF download failed: {last_error}")
 
 
 def run_osmium_extract(
