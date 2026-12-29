@@ -266,6 +266,7 @@ def compile_citywide_tiles(
         }
         payload = (json.dumps(payload_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
         asset = _write_deterministic_gzip(output_dir / "tiles" / f"{tx}_{ty}.json.gz", payload)
+        asset["file"] = f"tiles/{asset['file']}"
         tile_index.append({
             "tile_id": tile_id,
             "tile_x": tx,
