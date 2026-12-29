@@ -1,0 +1,110 @@
+name: Citywide source reconciliation (research)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/citywide-building-reconciliation
+    paths:
+      - ".github/workflows/citywide-source-reconciliation.yml"
+      - "scripts/research/export_citywide_overture.py"
+      - "scripts/research/validate_citywide_overture_export.py"
+      - "scripts/research/export_citywide_osm.py"
+      - "scripts/research/validate_citywide_osm_export.py"
+      - "scripts/research/reconcile_citywide_buildings.py"
+      - "scripts/research/validate_citywide_building_reconciliation.py"
+      - "scripts/research/inspect_citywide_overture.py"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "tests/research/test_citywide_overture.py"
+      - "tests/research/test_export_citywide_overture.py"
+      - "tests/research/test_validate_citywide_overture_export.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "tests/research/test_export_citywide_osm.py"
+      - "tests/research/test_validate_citywide_osm_export.py"
+      - "tests/research/test_reconcile_citywide_buildings.py"
+      - "requirements-research-citywide.txt"
+      - "requirements-research-osm.txt"
+      - "research/CITYWIDE_BUILDING_RECONCILIATION.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stl-citywide-source-reconciliation
+  cancel-in-progress: true
+
+jobs:
+  build-and-reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Install Osmium and pinned public-data dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes osmium-tool
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt
+          python -m pip check
+          osmium --version
+
+      - name: Run source export and reconciliation unit tests
+        run: |
+          python -m unittest tests.research.test_citywide_overture -v
+          python -m unittest tests.research.test_export_citywide_overture -v
+          python -m unittest tests.research.test_validate_citywide_overture_export -v
+          python -m unittest tests.research.test_citywide_osm_pbf -v
+          python -m unittest tests.research.test_export_citywide_osm -v
+          python -m unittest tests.research.test_validate_citywide_osm_export -v
+          python -m unittest tests.research.test_reconcile_citywide_buildings -v
+
+      - name: Export and validate Overture buildings
+        run: |
+          python -m scripts.research.export_citywide_overture \
+            --release 2026-12-16.0 \
+            --boundary-year 2026 \
+            --context-margin-m 1500 \
+            --output-dir artifacts/source/overture
+          python -m scripts.research.validate_citywide_overture_export \
+            --input-dir artifacts/source/overture
+
+      - name: Export and validate OpenStreetMap geometry and topology
+        run: |
+          python -m scripts.research.export_citywide_osm \
+            --boundary-year 2026 \
+            --context-margin-m 1500 \
+            --output-dir artifacts/source/osm
+          python -m scripts.research.validate_citywide_osm_export \
+            --input-dir artifacts/source/osm
+
+      - name: Reconcile Overture and OSM building identities
+        run: |
+          python -m scripts.research.reconcile_citywide_buildings \
+            --overture-dir artifacts/source/overture \
+            --osm-dir artifacts/source/osm \
+            --output-dir artifacts/reconciliation
+
+      - name: Validate the complete source reconciliation package
+        run: |
+          python -m scripts.research.validate_citywide_building_reconciliation \
+            --input-dir artifacts/reconciliation \
+            --overture-dir artifacts/source/overture \
+            --osm-dir artifacts/source/osm
+
+      - name: Retain reproducible source snapshots and reconciliation outputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stl-citywide-source-reconciliation
+          path: |
+            artifacts/source/overture/
+            artifacts/source/osm/
+            artifacts/reconciliation/
+          if-no-files-found: error
+          retention-days: 14
