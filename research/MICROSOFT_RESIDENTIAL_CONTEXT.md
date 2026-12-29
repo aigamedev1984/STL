@@ -17,12 +17,17 @@ An initial full-source run found:
 | OSM building-area features | 57,717 |
 | OSM residential landuse polygons | 1,777 |
 | Microsoft footprints whose representative point lies in an OSM residential landuse polygon | 133,168 (87.448%) |
+| Inside-city Microsoft footprints in residential landuse context | 100,913 of 113,349 (89.029%) |
+| Boundary-crossing footprints in residential landuse context | 203 of 245 |
+| Context-only footprints in residential landuse context | 32,052 of 38,689 |
 | Mutual, unique Microsoft↔OSM building matches at IoU ≥ 0.8 | 14,712 |
 | Explicit residential building types among those matches | 2,756 |
 | Explicit non-residential building types | 707 |
 | Ancillary structures (e.g. garages and sheds) | 793 |
 | Generic/insufficient OSM building tags | 10,456 |
 | Microsoft footprints without a transferred OSM building classification | 137,571 |
+
+Inside the Census city polygon, the semantic sidecar records 2,562 explicit residential types, 644 non-residential types, 677 ancillary structures, 9,916 generic/unclassified matches, and 99,550 with no transferred building classification. No equal-best-match ambiguities were found in either direction in this snapshot.
 
 The landuse-context result means that a footprint lies in a mapped residential neighborhood. It does **not** mean that the individual building is residential. The semantic class remains unknown unless an explicit OSM building or building-use tag can be transferred through a mutual, unambiguous spatial match.
 
