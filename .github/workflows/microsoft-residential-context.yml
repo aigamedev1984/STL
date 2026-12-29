@@ -179,6 +179,8 @@ jobs:
         with:
           name: fema-usa-structures-citywide-candidates
           path: |
+            artifacts/source/fema-usa-structures/
+            artifacts/citywide-fema-candidates/
           retention-days: 30
 
       - name: Build conservative Microsoft-to-OSM residential semantic sidecar
@@ -273,8 +275,6 @@ jobs:
           path: |
             artifacts/source/microsoft/
             artifacts/source/osm/
-            artifacts/source/fema-usa-structures/
-            artifacts/citywide-fema-candidates/
             artifacts/residential-context/
             artifacts/citywide-building-tiles/
             artifacts/citywide-road-tiles/
