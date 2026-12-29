@@ -30,6 +30,8 @@ from shapely.errors import GEOSException
 from shapely.validation import explain_validity
 from pyproj.exceptions import ProjError
 
+from scripts.world.coordinate_transform import configure_proj_data_directory
+
 from scripts.research.inspect_citywide_overture import (
     CENSUS_GEOID,
     OVERTURE_COLLECTION_URL,
@@ -38,8 +40,9 @@ from scripts.research.inspect_citywide_overture import (
 )
 from scripts.research.inspect_citywide_overture import FeatureAccumulator
 
-PROJECT_CLIP_CRS = CRS.from_epsg(26915)  # NAD83 / UTM zone 15N
-MAX_ACCEPTED_OPERATION_ACCURACY_M = 5.0
+PROJECT_CLIP_CRS = CRS.from_epsg(6344)  # NAD83(2011) / UTM zone 15N
+MAX_ACCEPTED_OPERATION_ACCURACY_M = 2.0
+MAX_BOUNDARY_OPERATION_ACCURACY_M = 0.2
 PROVIDER = "Overture Maps Foundation"
 LICENSE = "ODbL-1.0"
 ATTRIBUTION = "© Overture Maps Foundation; includes data from OpenStreetMap contributors and other sources."
@@ -69,36 +72,43 @@ def _operation_accuracy(
     return accuracy
 
 
-def prepare_extract_aoi(year: int, margin_m: float) -> dict[str, Any]:
-    """Prepare the city and context polygons in one metric frame plus query bbox."""
+def prepare_extract_aoi(
+    year: int, margin_m: float, proj_data_dir: str | None = None
+) -> dict[str, Any]:
+    """Prepare city/context geometry and query bounds in the approved EPSG:6344 frame."""
+    configure_proj_data_directory(proj_data_dir)
     if not math.isfinite(margin_m) or margin_m < 0 or margin_m > 10000:
         raise CitywideExportError("context margin must be between 0 and 10,000 metres")
 
     boundary, source_crs, source_url = census_city_geometry(year)
+    geographic_crs = CRS.from_user_input("OGC:CRS84")
     boundary_transformer = Transformer.from_crs(
         source_crs, PROJECT_CLIP_CRS, always_xy=True,
         allow_ballpark=False, only_best=True,
     )
-    # The high-accuracy NAD83 grid (us_noaa_ilhpgn.tif) is not installed on
-    # standard GitHub runners. For this research extraction only, permit PROJ's
-    # documented 4 m NAD83/WGS84 fallback; record that uncertainty on every
-    # exported feature. Production EPSG:6344 transforms remain strict.
     source_transformer = Transformer.from_crs(
-        CRS.from_user_input("OGC:CRS84"), PROJECT_CLIP_CRS, always_xy=True,
-        allow_ballpark=True, only_best=False,
+        geographic_crs, PROJECT_CLIP_CRS, always_xy=True,
+        allow_ballpark=False, only_best=True,
     )
     inverse_transformer = Transformer.from_crs(
-        PROJECT_CLIP_CRS, CRS.from_user_input("OGC:CRS84"), always_xy=True,
-        allow_ballpark=True, only_best=False,
+        PROJECT_CLIP_CRS, geographic_crs, always_xy=True,
+        allow_ballpark=False, only_best=True,
     )
-    # EPSG:4269 -> EPSG:26915 is a same-datum map projection; PROJ may report
-    # accuracy=-1 because no datum-shift accuracy is applicable. Record that
-    # as unavailable, not as a failed transformation.
+
     boundary_accuracy = _operation_accuracy(
-        boundary_transformer, "Census boundary projection", allow_unknown=True
+        boundary_transformer, "Census boundary transformation"
     )
-    source_accuracy = _operation_accuracy(source_transformer, "Overture source projection")
-    query_accuracy = _operation_accuracy(inverse_transformer, "query bbox inverse projection")
+    source_accuracy = _operation_accuracy(
+        source_transformer, "WGS84 source geometry transformation"
+    )
+    query_accuracy = _operation_accuracy(
+        inverse_transformer, "EPSG:6344 query bbox inverse transformation"
+    )
+    if boundary_accuracy > MAX_BOUNDARY_OPERATION_ACCURACY_M:
+        raise CitywideExportError(
+            f"Census boundary transformation accuracy {boundary_accuracy:.3f} m exceeds "
+            f"{MAX_BOUNDARY_OPERATION_ACCURACY_M:.1f} m"
+        )
 
     city_projected = shapely_transform(
         boundary, boundary_transformer.transform, interleaved=False
@@ -106,10 +116,8 @@ def prepare_extract_aoi(year: int, margin_m: float) -> dict[str, Any]:
     if city_projected.is_empty or not city_projected.is_valid:
         raise CitywideExportError("projected Census city boundary is invalid")
     context_projected = city_projected.buffer(margin_m)
-    # Include the transform uncertainty in the broad acquisition bbox. Exact
-    # feature selection below still uses the metric polygons, not this bbox.
     query_projected = context_projected.buffer(
-        max(boundary_accuracy or 0.0, source_accuracy, query_accuracy)
+        max(boundary_accuracy, source_accuracy, query_accuracy)
     )
     context_geographic = shapely_transform(
         query_projected,
@@ -127,18 +135,19 @@ def prepare_extract_aoi(year: int, margin_m: float) -> dict[str, Any]:
         "boundary_source_url": source_url,
         "source_crs": source_crs.to_string(),
         "clip_crs": PROJECT_CLIP_CRS.to_string(),
+        "analysis_crs": PROJECT_CLIP_CRS.to_string(),
         "boundary_transformer": boundary_transformer,
         "source_transformer": source_transformer,
         "inverse_transformer": inverse_transformer,
         "boundary_transform_accuracy_m": boundary_accuracy,
         "source_transform_accuracy_m": source_accuracy,
         "query_bbox_transform_accuracy_m": query_accuracy,
+        "boundary_relation_uncertainty_m": max(boundary_accuracy, source_accuracy, query_accuracy),
         "context_margin_m": margin_m,
         "boundary_sha256": hashlib.sha256(
             json.dumps(mapping(city_projected), sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest(),
     }
-
 
 def schema_versions_from_batch(batch: Any) -> dict[str, str]:
     """Read the pinned Overture schema versions from GeoParquet Arrow metadata."""
@@ -256,6 +265,7 @@ def export_citywide(
     output_dir: Path,
     year: int = 2026,
     margin_m: float = 1500.0,
+    proj_data_dir: str | None = None,
 ) -> dict[str, Any]:
     try:
         from overturemaps import record_batch_reader
@@ -263,7 +273,7 @@ def export_citywide(
     except ImportError as error:
         raise RuntimeError("Install requirements-research-citywide.txt") from error
 
-    aoi = prepare_extract_aoi(year, margin_m)
+    aoi = prepare_extract_aoi(year, margin_m, proj_data_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = output_dir / "manifest.json"
     buildings_path = output_dir / "buildings.geojsonl.gz"
@@ -526,6 +536,7 @@ def main() -> int:
     parser.add_argument("--release", default="2026-12-16.0")
     parser.add_argument("--boundary-year", type=int, default=2026)
     parser.add_argument("--context-margin-m", type=float, default=1500.0)
+    parser.add_argument("--proj-data-dir", default=None, help="Directory containing pinned local PROJ grids")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     export_citywide(
@@ -533,6 +544,7 @@ def main() -> int:
         args.output_dir,
         year=args.boundary_year,
         margin_m=args.context_margin_m,
+        proj_data_dir=args.proj_data_dir,
     )
     return 0
 
