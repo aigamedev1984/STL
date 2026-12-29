@@ -233,7 +233,12 @@ class FeatureAccumulator:
         sources = [source for source in (record.get("sources") or []) if isinstance(source, dict)]
         for source in sources:
             dataset = str(source.get("dataset") or "unspecified")
-            property_path = str(source.get("property") or "<root-or-unspecified>")
+            raw_property_path = source.get("property")
+            property_path = (
+                "<missing>" if raw_property_path is None
+                else "<root>" if raw_property_path == ""
+                else str(raw_property_path)
+            )
             self.source_datasets[dataset] += 1
             self.source_properties[property_path] += 1
 
@@ -245,13 +250,13 @@ class FeatureAccumulator:
             # feature except fields with a dedicated source record.
             return [
                 source for source in sources
-                if source.get("property") in ("", None)
+                if source.get("property") == ""
             ]
 
         # Attribute provenance is field-specific; a dataset elsewhere in
         # the feature's source list must not be assumed to have supplied height.
         if isinstance(height, (int, float)) and not isinstance(height, bool) and math.isfinite(float(height)) and height > 0:
-            height_sources = sources_for_property("/height")
+            height_sources = sources_for_property("/properties/height")
             if height_sources:
                 for source in height_sources:
                     dataset = str(source.get("dataset") or "unspecified")
@@ -263,7 +268,7 @@ class FeatureAccumulator:
                 self.height_source_missing += 1
 
         if isinstance(floors, (int, float)) and not isinstance(floors, bool) and math.isfinite(float(floors)) and floors > 0:
-            floor_sources = sources_for_property("/num_floors")
+            floor_sources = sources_for_property("/properties/num_floors")
             if floor_sources:
                 for source in floor_sources:
                     self.floor_source_datasets[str(source.get("dataset") or "unspecified")] += 1
