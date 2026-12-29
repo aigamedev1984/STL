@@ -1,6 +1,6 @@
 # Building recovery and estimation pipeline
 
-**Status:** Research and candidate generation. No image-model or inferred building geometry is automatically approved for runtime.
+**Status:** Research and candidate generation. Residential footprints and dimensions may be approximate where direct source geometry is absent, provided placement is evidence-constrained, provenance and uncertainty are explicit, and the result preserves real block layout. Landmark and non-residential geometry remains more exacting. No candidate is silently promoted.
 
 ## Objective
 
@@ -82,6 +82,54 @@ Google's current Maps Platform terms prohibit extracting/scraping Google Maps co
 - A US-trained Mask R-CNN model trained on NAIP and Overture-derived labels produced zero candidates on the same chip. Its training labels are not independent of Overture and its local performance was not useful.
 - Next model experiment: SpaceNet 2 Mask R-CNN R50-FPN, trained on 30 cm imagery and tested across Las Vegas, Paris, Shanghai, and Khartoum. It may transfer better to our 0.3 m imagery, but St. Louis performance is unknown. Its weights and training data are CC BY-SA 4.0; any derived candidate layer must preserve attribution and share-alike obligations. Keep the output in research artifacts until local precision/recall is measured.
 - Do not use model benchmark scores from other cities as STL accuracy claims. Thresholds must be calibrated against manually reviewed St. Louis blocks.
+
+## Practical residential approximation model
+
+Residential coverage is a different accuracy tier from landmarks and street networks. The goal is a recognizable, geographically coherent housing fabric, not cadastral reconstruction of every detached house. A small footprint or height error is acceptable; a missing street, shifted block, wrong building cluster, or implausible housing density is not.
+
+### Evidence tiers
+
+1. **Tier A — directly sourced footprint:** Microsoft, OSM, ORNL Manual, or another explicitly licensed polygon. Preserve original source geometry and ID.
+2. **Tier B — image-supported estimate:** roof polygon extracted from the CC BY 4.0 Missouri six-inch imagery, or a simple orthogonalized/regularized outline derived from that roof. Store image acquisition date, model/version, confidence, and source tile. LiDAR/NSI/OSM/ORNL may corroborate but are not mandatory when the roof is visually unambiguous.
+3. **Tier C — block-pattern estimate:** where imagery is obscured or unavailable, generate a modest residential footprint only from strong spatial evidence: a residential parcel/block context, an existing row of neighboring houses, consistent setbacks/orientation/spacing, and a structure-presence signal (ORNL, NSI, historical footprint, permit/building record, or LiDAR roof-height cluster). Parcel geometry alone is never a building outline and cannot prove occupancy.
+4. **Tier D — unresolved:** no reliable evidence of a structure. Leave empty rather than inventing a building.
+
+### Footprint estimation
+
+- Start with image segmentation masks at 0.15 m imagery resolution; merge roof planes that belong to one building and split detached structures only where a visible gap or independent structure evidence exists.
+- Regularize roof masks to compact, mostly orthogonal residential outlines. Preserve genuine L-shaped, T-shaped, and attached-house shapes. Avoid smoothing that crosses property gaps or neighboring roofs.
+- For obscured roofs, estimate a footprint from a source point or weak polygon only when the local block's house rhythm is clear. Infer orientation from adjacent buildings and street/parcel axes; infer size from the local same-type neighborhood distribution, not a citywide average.
+- Keep a per-feature uncertainty envelope. Store the evidence geometry separately from the final approximate render geometry so later imagery/model improvements can replace the estimate without losing lineage.
+- Enforce non-overlap with road carriageways and obvious neighboring buildings; preserve attached walls where rowhouses or party walls are expected. Avoid forcing all houses into parcel centroids.
+
+### Height and roof estimation
+
+- Use LiDAR roof-minus-ground height where point coverage and roof/ground separation are adequate. Class-1 returns are candidate surfaces, not automatically buildings; reject tree-like roughness and vegetation-height outliers.
+- Otherwise estimate storeys from NSI story count, street-level facade evidence, and the local housing type. Default detached residential buildings to a conservative 1–2 storeys only when evidence supports that range; use 2–3 for multi-family only with corroboration.
+- Derive eave/ridge shape from aerial roof form where visible. If not, use a simple low-pitch gable/hip roof with small local variation. Avoid exact-looking false precision.
+- Height/roof uncertainty should not block footprint coverage: a plausible low-detail extruded mass is better than a missing house when the building's existence and approximate position are supported.
+
+### Procedural completion within a block
+
+For a block with missing footprints:
+1. Build a road-bounded block polygon from the preserved OSM road graph; do not treat every road centerline as a hard parcel boundary.
+2. Identify residential context and existing building rhythm from observed footprints, source points, and image roof masks.
+3. Estimate a buildable envelope using setbacks inferred from nearby observed buildings, terrain, road edges, and any public parcel boundaries used only as context.
+4. Place only the number of missing structures supported by imagery/structure evidence. Use nearest-neighbour distributions for frontage width, depth, rotation, spacing, and storey count, sampled deterministically from stable block/feature IDs.
+5. Clip to plausible envelopes, retain access gaps and alleys, and validate collision/road overlap. Do not fill every vacant parcel or every gap between houses.
+6. Mark every generated feature as `estimated_residential`, record the generating method/version and evidence references, and retain a confidence score. Regeneration with the same input versions and seed must be deterministic.
+
+### Production separation
+
+- Keep source-specific geometry packages separate by license. ODbL-derived data must remain clearly attributed and share-alike compliant; do not blend it into CDLA-only Microsoft assets.
+- Use a separate estimated-residential sidecar/package, with its own manifest, checksums, attribution, and stable IDs. Do not overwrite observed source footprints.
+- Runtime should resolve duplicates by source lineage and geometry overlap before rendering. Prefer observed polygons over estimates, and estimates over nothing; never render both a source polygon and its estimate.
+- Estimated residential geometry can be promoted to runtime after automated topology/coverage validation and representative visual QA. This is a lower evidence threshold than landmark promotion, not an absence of a threshold.
+- Keep source imagery, raw LiDAR, and restricted street imagery out of runtime. Persist only permitted derived geometry, minimal QA metrics, source IDs, dates, model/version, and attribution.
+
+### Citywide success measures
+
+Track per neighbourhood/tile: observed footprint count, estimated footprint count, unresolved candidate count, residential density, average frontage/depth distributions, overlap/road-collision rate, and percentage of estimates with image/structure corroboration. Audit spatial completeness by block and neighbourhood; do not use one address as a citywide accuracy proxy.
 
 ## Estimation and acceptance rules
 
