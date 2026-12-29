@@ -362,18 +362,33 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
         tiles = (candidate.get("vpcInventory") or {}).get("intersectingTiles", [])
         vpc_probe_attempts = []
         if not tiles:
-            recovered, vpc_probe_attempts = probe_vpc_catalog(
-                candidate, resources.get("aoiBbox") or {}
+            rate_limited = any(
+                "429" in str(candidate.get(key, ""))
+                for key in ("pointCloudDirectoryError", "vpcFileError")
             )
-            if recovered is not None:
-                candidate["vpcInventory"] = recovered["vpcInventory"]
-                candidate["vpcUrl"] = recovered["url"]
-                tiles = candidate["vpcInventory"].get("intersectingTiles", [])
+            if not rate_limited:
+                recovered, vpc_probe_attempts = probe_vpc_catalog(
+                    candidate, resources.get("aoiBbox") or {}
+                )
+                if recovered is not None:
+                    candidate["vpcInventory"] = recovered["vpcInventory"]
+                    candidate["vpcUrl"] = recovered["url"]
+                    tiles = candidate["vpcInventory"].get("intersectingTiles", [])
         if not tiles:
+            rate_limited = any(
+                "429" in str(candidate.get(key, ""))
+                for key in ("pointCloudDirectoryError", "vpcFileError")
+            )
+            metadata_matches = candidate.get("aoiIntersectingMetadataXml", [])
+            tile_grid_objects = candidate.get("tileGridObjects", [])
             report = {
                 "schemaVersion": "1.0.0",
                 "generatedAt": datetime.now(timezone.utc).isoformat(),
-                "status": "2017-workunit-found-no-intersecting-laz-tiles",
+                "status": (
+                    "2017-workunit-found-vpc-rate-limited"
+                    if rate_limited
+                    else "2017-workunit-found-no-intersecting-laz-tiles"
+                ),
                 "query": {"radiusMeters": radius_m, "coordinatesOmitted": True},
                 "source": {
                     "project": candidate.get("project"),
@@ -391,7 +406,33 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                     "metadataObjectCount": candidate.get("metadataObjectCount"),
                 },
                 "vpcProbeAttempts": vpc_probe_attempts,
-                "interpretation": "The work unit was found, but the VPC catalog could not be resolved or had no tile intersecting the discovery AOI.",
+                "metadataAoiMatches": [
+                    {
+                        "key": item.get("key"),
+                        "sizeBytes": item.get("sizeBytes"),
+                        "url": item.get("url"),
+                        "geographicBbox": item.get("geographicBbox"),
+                        "metadataDetails": item.get("metadataDetails"),
+                        "error": item.get("error"),
+                    }
+                    for item in metadata_matches
+                ],
+                "tileGridObjects": [
+                    {
+                        "key": item.get("key"),
+                        "sizeBytes": item.get("sizeBytes"),
+                        "lastModified": item.get("lastModified"),
+                        "url": item.get("url"),
+                    }
+                    for item in tile_grid_objects
+                ],
+                "interpretation": (
+                    "The 2017 work unit was found, but its VPC endpoint is currently rate-limited. "
+                    "Tile-level metadata and the project tile-grid index are retained for an alternate, "
+                    "lower-request route to the same source."
+                    if rate_limited
+                    else "The work unit was found, but the VPC catalog could not be resolved or had no tile intersecting the discovery AOI."
+                ),
             }
             (output_dir / "summary.json").write_text(
                 json.dumps(report, indent=2, sort_keys=True) + "\n",
