@@ -78,6 +78,7 @@ interface SemanticTile {
     source_license: "ODbL-1.0";
     source_attribution: string;
     source_validation_method: string;
+    source_tier: "ornl_manual_2024" | "legacy_nga_unverified_2012";
     source_image_date: string | null;
     occupancy_class: string;
     gap_review_class: string;
@@ -311,6 +312,7 @@ export class CitywideResidentialEstimateTileStreamer {
       for (const row of semantic.features) {
         if (!featureIds.has(row.feature_id) || semanticIds.has(row.feature_id)
             || "geometry" in row || row.source_license !== "ODbL-1.0"
+             || !["ornl_manual_2024", "legacy_nga_unverified_2012"].includes(row.source_tier)
             || row.estimate_status !== "approximate_not_measured"
             || !Number.isFinite(row.estimate_confidence) || row.estimate_confidence <= 0 || row.estimate_confidence > 1) {
           throw new Error(tile.tile_id + " residential estimate semantic sidecar is invalid or misaligned.");
