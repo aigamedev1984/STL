@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
 try:
     import pyproj  # noqa: F401
@@ -10,6 +12,7 @@ except ModuleNotFoundError:
 from scripts.world.coordinate_transform import (
     CoordinateTransformError,
     LocalOrigin,
+    configure_proj_data_directory,
     build_transform,
     origin_from_dataset,
     transform_to_local,
@@ -24,6 +27,16 @@ class CoordinateTransformTests(unittest.TestCase):
             horizontal_crs="EPSG:6344", vertical_crs="EPSG:5703",
             evidence=("survey:verified-origin",),
         )
+
+    def test_configure_proj_data_directory_adds_local_path_and_disables_network(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            configured = configure_proj_data_directory(temporary)
+            self.assertEqual(configured, str(Path(temporary).resolve()))
+            self.assertFalse(pyproj.network.is_network_enabled())
+
+    def test_configure_proj_data_directory_rejects_missing_path(self):
+        with self.assertRaisesRegex(CoordinateTransformError, "does not exist"):
+            configure_proj_data_directory("/path/that/does/not/exist/stl-proj")
 
     def test_geographic_axis_order_is_longitude_latitude(self):
         transformer, _ = build_transform("EPSG:4326")
