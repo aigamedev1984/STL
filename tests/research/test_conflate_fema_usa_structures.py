@@ -48,6 +48,17 @@ class FemaConflationTests(unittest.TestCase):
                 "UUID": "commercial", "SOURCE": "ORNL", "OCC_CLS": "Commercial",
                 "VAL_METHOD": "Manual", "IMAGE_DATE": "2024-10-09", "SQFEET": 900,
             }),
+            {
+                "type": "Feature", "id": "invalid-source",
+                "geometry": {"type": "Polygon", "coordinates": [[
+                    [-90.30, 38.62], [-90.2999, 38.6201], [-90.30, 38.6201],
+                    [-90.2999, 38.62], [-90.30, 38.62],
+                ]]},
+                "properties": {
+                    "UUID": "invalid-source", "SOURCE": "ORNL", "OCC_CLS": "Residential",
+                    "VAL_METHOD": "Manual", "IMAGE_DATE": "2024-10-09", "SQFEET": 900,
+                },
+            },
         ]
         microsoft = [
             feature("ms", center[0] + 0.001, center[1], {"source_provider": "Microsoft"})
@@ -57,7 +68,9 @@ class FemaConflationTests(unittest.TestCase):
         ]
         candidates, summary = build_candidates(fema, microsoft, osm, 3.0)
         self.assertEqual([item["id"] for item in candidates], ["fema-usa-structures:new-manual"])
-        self.assertEqual(summary["eligible_ornl_manual_residential_count"], 3)
+        self.assertEqual(summary["eligible_ornl_manual_residential_count"], 4)
+        self.assertEqual(summary["invalid_eligible_geometry_count"], 1)
+        self.assertEqual(summary["invalid_eligible_geometry_ids"], ["invalid-source"])
         self.assertEqual(summary["candidate_feature_count"], 1)
         self.assertEqual(candidates[0]["properties"]["source_validation_method"], "Manual")
         self.assertEqual(candidates[0]["properties"]["source_license"], "U.S. Government Works (Data.gov catalog)")
