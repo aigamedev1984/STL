@@ -140,6 +140,20 @@ def prepare_extract_aoi(year: int, margin_m: float) -> dict[str, Any]:
     }
 
 
+def schema_versions_from_batch(batch: Any) -> dict[str, str]:
+    """Read the pinned Overture schema versions from GeoParquet Arrow metadata."""
+    metadata = getattr(getattr(batch, "schema", None), "metadata", None) or {}
+    raw = metadata.get(b"schema_versions") or metadata.get("schema_versions")
+    if raw is None:
+        return {}
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8")
+    parsed = json.loads(raw)
+    if not isinstance(parsed, dict):
+        raise CitywideExportError("Arrow schema_versions metadata is not a JSON object")
+    return {str(key): str(value) for key, value in parsed.items()}
+
+
 def _source_geometry(value: Any):
     if hasattr(value, "geom_type"):
         return value
@@ -319,6 +333,12 @@ def export_citywide(
                 continue
 
             for batch in reader:
+                if not collections[feature_type].get("schema_versions"):
+                    schema_versions = schema_versions_from_batch(batch)
+                    if schema_versions:
+                        schema_version = schema_versions.get("overture-schema", schema_version)
+                        collections[feature_type]["schema_version"] = schema_version
+                        collections[feature_type]["schema_versions"] = schema_versions
                 for record in batch.to_pylist():
                     total_seen[feature_type] += 1
                     source_id = record.get("id")
