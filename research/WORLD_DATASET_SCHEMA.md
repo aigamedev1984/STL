@@ -14,6 +14,8 @@ The STL world dataset is the geographic source of truth consumed by future runti
 
 A dataset uses `type: "STLWorldDataset"`, `schema_version: "1.0.0"`, `coordinate_reference`, `local_origin`, and `features`. Every feature has a stable string ID, a domain kind, geometry, and at least one provenance record. Building features additionally carry a height state. Missing heights are explicit: `metres: null`, `method: "unknown"`, and `confidence: "unknown"`.
 
+Imagery-derived machine-learning heights use `method: "imagery_ml_estimate"` with a versioned model/dataset identifier. They must remain `review_state: "unreviewed"` and use only `confidence: "low"` or `"unknown"` until independently validated. The model's footprint-detection confidence must not be copied into height confidence: it is not a calibrated estimate of vertical accuracy. Microsoft ML heights may be used for provisional visual massing, but they are never labelled measured or accepted by this schema rule.
+
 Supported initial feature kinds are building, road, terrain, water, vegetation, and landmark. Geometry is GeoJSON-shaped, but positions are local 3D [east,north,up] metre tuples; the dataset is not advertised as RFC 7946 longitude/latitude GeoJSON.
 
 ## Validation
