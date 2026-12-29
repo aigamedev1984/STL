@@ -188,7 +188,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies required by repository-wide unit tests
-        run: python3 -m pip install --disable-pip-version-check numpy==1.26.4 rasterio==1.4.3 Pillow==13.0.0 shapely==2.2.0 -r requirements-research-projection.txt
+        run: python3 -m pip install --disable-pip-version-check numpy==1.26.4 scipy==1.15.3 rasterio==1.4.3 Pillow==13.0.0 shapely==2.2.0 -r requirements-research-projection.txt
 
       - name: Run repository-wide unit tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
