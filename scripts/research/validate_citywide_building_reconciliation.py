@@ -80,8 +80,8 @@ def validate_reconciliation(
         raise BuildingReconciliationValidationError("source boundary GEOIDs differ")
     if manifest["boundary_geoid"] != overture_manifest["boundary"]["geoid"]:
         raise BuildingReconciliationValidationError("reconciliation boundary GEOID differs")
-    if manifest.get("analysis_crs") != "EPSG:6344":
-        raise BuildingReconciliationValidationError("reconciliation analysis CRS must be EPSG:6344")
+    if manifest.get("analysis_crs") != "EPSG:6344" or manifest.get("clip_crs") != "EPSG:6344":
+        raise BuildingReconciliationValidationError("reconciliation analysis and clip CRS must be EPSG:6344")
     for source_name, source_manifest in (("Overture", overture_manifest), ("OSM", osm_manifest)):
         boundary = source_manifest.get("boundary", {})
         if boundary.get("clip_crs") != "EPSG:6344" or boundary.get("analysis_crs") != "EPSG:6344":
