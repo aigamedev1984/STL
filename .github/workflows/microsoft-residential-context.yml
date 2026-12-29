@@ -27,6 +27,7 @@ on:
       - "research/NADCON5_GRID_MANIFEST.json"
       - "tests/world/test_citywide_terrain.py"
       - "tests/world/test_citywide_terrain_validator.py"
+      - "tests/world/test_compare_citywide_downtown_terrain.py"
       - "requirements-research-citywide.txt"
       - "requirements-research-terrain.txt"
       - "requirements-research-osm.txt"
@@ -96,7 +97,7 @@ jobs:
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.world.test_citywide_microsoft_building_tiles -v
-          python -m unittest tests.world.test_citywide_terrain tests.world.test_citywide_terrain_validator -v
+          python -m unittest tests.world.test_citywide_terrain tests.world.test_citywide_terrain_validator tests.world.test_compare_citywide_downtown_terrain -v
 
       - name: Export SHA-256-pinned Microsoft building footprints
         run: |
