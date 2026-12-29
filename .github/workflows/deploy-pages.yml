@@ -17,8 +17,10 @@ on:
       - "scripts/world/package_map_assets.py"
       - "scripts/world/validate_citywide_terrain.py"
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
+      - "scripts/world/validate_citywide_osm_road_tiles.py"
       - "scripts/world/validate_map_assets.py"
       - "tests/world/test_map_asset_package.py"
+      - "tests/world/test_citywide_osm_road_tiles.py"
       - "requirements-research-overture.txt"
       - "requirements-research-terrain.txt"
   pull_request:
@@ -127,6 +129,16 @@ jobs:
           mkdir -p public/data/citywide-terrain public/data/citywide-building-tiles
           cp -a artifacts/citywide-source/citywide-terrain/. public/data/citywide-terrain/
           cp -a artifacts/citywide-source/citywide-building-tiles/. public/data/citywide-building-tiles/
+          if [ -d artifacts/citywide-source/citywide-road-tiles ]; then
+            mkdir -p public/data/citywide-road-tiles
+            cp -a artifacts/citywide-source/citywide-road-tiles/. public/data/citywide-road-tiles/
+            python -m scripts.world.validate_citywide_osm_road_tiles --package-dir public/data/citywide-road-tiles
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::This source artifact predates citywide road tiles; this PR preview will retain the downtown road fallback."
+          else
+            echo "::error::The latest successful citywide source artifact does not contain road tiles; refusing to publish without the validated Saint Louis street network."
+            exit 1
+          fi
           python -m scripts.world.validate_citywide_terrain public/data/citywide-terrain
           python -m scripts.world.validate_citywide_microsoft_building_tiles public/data/citywide-building-tiles
           test -s public/data/citywide-terrain/downtown-overlap-qa.json
@@ -138,7 +150,7 @@ jobs:
             echo "No generated local map package committed yet; deployment is a scaffold only."
           fi
       - name: Test geographic transformation and asset packaging rules
-        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.research.test_overture_roads -v
+        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.world.test_citywide_osm_road_tiles tests.research.test_overture_roads -v
       - name: Build static explorer
         run: npm run build
       - name: Run runtime unit tests
