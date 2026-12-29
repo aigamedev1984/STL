@@ -1,4 +1,5 @@
 import importlib.util
+import tempfile
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
