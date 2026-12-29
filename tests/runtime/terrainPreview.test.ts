@@ -5,7 +5,7 @@ import { createTerrainPreview, type PreviewTerrainHeader } from "../../src/world
 const header: PreviewTerrainHeader = {
   type:"STLPreviewTerrainGrid",schema_version:"0.1.0",width:3,height:3,
   origin_east:100,origin_north:200,spacing_east:4,spacing_north:4,
-  data_bytes:36,data_sha256:"test",no_data_count:0,
+  data_bytes:36,data_sha256:"test",anchor_elevation_metres:100,no_data_count:0,
   elevation_min_relative_metres:0,elevation_max_relative_metres:8,
 };
 describe("USGS terrain preview mesh", () => {
