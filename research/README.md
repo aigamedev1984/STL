@@ -430,6 +430,6 @@ The Overture inspector retains full parent-building geometries in its feature au
 The exporter sorts by stable Overture ID, preserves source records and available attributes, accepts only valid Polygon/MultiPolygon geometries, and refuses to omit or repair invalid geometry. The sidecar records release/schema, ODbL attribution, CRS84 axis order, AOI, feature-ID fingerprint, and exact GeoJSON SHA-256. AOI selection is bbox intersection, not clipping. This is benchmark input only, not accuracy-approved runtime geometry; Overture's mixed provenance and OSM overlap are not independent validation.
 
 
-## Player-visible geographic accuracy budget
+## Player-visible geographic fidelity policy
 
-See [VISUAL_ACCURACY_BUDGET.md](VISUAL_ACCURACY_BUDGET.md) for distance-aware visual error budgets, screen-space interpretation, terrain/building-specific guidance, cross-layer coherence checks, and interpretation of the current citywide terrain overlap metrics. These are game acceptance criteria, not survey claims.
+See [VISUAL_ACCURACY_BUDGET.md](VISUAL_ACCURACY_BUDGET.md) for the revised priority: faithful street routes/intersections/connectivity and general building footprints/distribution throughout the city; tolerance for small dimensional differences such as about one foot of street length or one metre of high-rise height; broad terrain/grade fidelity; and LOD that simplifies rendering detail without changing geographic identity.
