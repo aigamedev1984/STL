@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import warnings
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ TARGET_CRS = "EPSG:6344"
 SOURCE_CRSES = (
     "EPSG:4326",   # Overture / OSM GeoJSON longitude-latitude
     "EPSG:4269",   # NAD83 geographic, realization unspecified
+    "EPSG:4152",   # NAD83(HARN), used by two NGS Missouri control marks
     "EPSG:26915",  # NAD83 / UTM 15N (e.g. Missouri GRS layer metadata)
     "EPSG:4759",   # NAD83(NSRS2007), candidate for NADCON5 CONUS grids
     "EPSG:6318",   # NAD83(2011) geographic
@@ -33,6 +35,37 @@ AOI = AreaOfInterest(
     east_lon_degree=-90.14946765520892,
     north_lat_degree=38.78779295866304,
 )
+REQUIRED_GRID_NAMES_BY_SOURCE = {
+    "EPSG:4269": {
+        "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+        "us_noaa_nadcon5_nad83_harn_nad83_fbn_conus.tif",
+        "us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif",
+        "us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif",
+    },
+    "EPSG:4152": {
+        "us_noaa_nadcon5_nad83_harn_nad83_fbn_conus.tif",
+        "us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif",
+        "us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif",
+    },
+    "EPSG:26915": {
+        "us_noaa_nadcon5_nad83_1986_nad83_harn_conus.tif",
+        "us_noaa_nadcon5_nad83_harn_nad83_fbn_conus.tif",
+        "us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif",
+        "us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif",
+    },
+    "EPSG:4759": {
+        "us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif",
+    },
+}
+EXPECTED_OPERATION_ACCURACY_M = {
+    "EPSG:4326": 2.0,
+    "EPSG:4269": 0.2,
+    "EPSG:4152": 0.15,
+    "EPSG:26915": 0.2,
+    "EPSG:4759": 0.05,
+    "EPSG:6318": None,
+    "EPSG:3857": 2.0,
+}
 
 
 def _grid(grid: Any) -> dict[str, Any]:
@@ -118,6 +151,33 @@ def build_report(
             results.append(audit_source(source))
         except Exception as exc:  # preserve all CRS results even if one fails
             results.append({"source_crs": source, "error": f"{type(exc).__name__}: {exc}"})
+
+    if require_best_available:
+        for result in results:
+            source = result.get("source_crs")
+            if result.get("best_available") is not True or not result.get("available_operations"):
+                raise RuntimeError(f"No best available non-ballpark operation for {source}")
+            best = result["available_operations"][0]
+            expected_accuracy = EXPECTED_OPERATION_ACCURACY_M[source]
+            actual_accuracy = best.get("accuracy_m")
+            if expected_accuracy is None:
+                if actual_accuracy is not None:
+                    raise RuntimeError(f"Unexpected stated operation accuracy for {source}: {actual_accuracy}")
+            elif actual_accuracy is None or not math.isclose(actual_accuracy, expected_accuracy, abs_tol=1e-9):
+                raise RuntimeError(
+                    f"Unexpected operation accuracy for {source}: {actual_accuracy} != {expected_accuracy}"
+                )
+            used_grids = {
+                grid.get("short_name"): grid
+                for operation in best.get("operations", [])
+                for grid in operation.get("grids", [])
+            }
+            missing_grids = sorted(REQUIRED_GRID_NAMES_BY_SOURCE.get(source, set()) - set(used_grids))
+            if missing_grids:
+                raise RuntimeError(f"Selected operation for {source} is missing expected grids: {missing_grids}")
+            for grid_name, grid in used_grids.items():
+                if grid.get("available") is not True or grid.get("open_license") is not True:
+                    raise RuntimeError(f"Selected operation uses an unavailable or non-open grid: {grid_name}")
     return {
         "schema_version": 1,
         "purpose": "research-only source-CRS operation and grid-availability audit",
