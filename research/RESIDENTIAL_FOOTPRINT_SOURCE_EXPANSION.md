@@ -95,3 +95,29 @@ The research points to a consistent pattern: large-scale real-world game worlds 
 - USGS 3DEPPCC: https://www.usgs.gov/centers/community-for-data-integration-cdi/science/3deppcc-automated-dl-based-point-cloud
 - Regrid API terms: https://regrid.com/terms/api
 - Zillow API terms: https://www.zillowgroup.com/developers/terms/
+
+## 2185 Clifton Ave — first comparative audit (2026-12-29)
+
+The Census Geocoder placed the address at approximately 38.61634485, -90.29442526. This is an interpolated address-range location, not a surveyed rooftop point. It lies on/near the street access rather than necessarily at the building centroid; do not treat the address marker as the building's exact location.
+
+The 250 m FEMA/ORNL GeoParquet query returned 161 structures: 138 residential, 9 commercial, 13 industrial, and 1 unclassified. FEMA's current Missouri 2025-09-13 delivery was queried from the public GeoParquet mirror. The feature service's address fields are empty for the nearby residential candidates, so a direct address-to-UUID match is not possible.
+
+Important nearby candidates:
+- FEMA UUID 507b511c-dbca-46bb-bf42-b3237e5824ab: residential single-family, 763.94 sq ft, 4.28 m height, source NGA, imagery 2012-11-09, validation Unverified. Its nearest edge is about 29.9 m from the Census address point. It has no strong overlap with a nearby Microsoft footprint. Its area is close to public property-record living-area figures for 2185 Clifton (about 712 sq ft), but that is corroboration only, not proof of identity.
+- FEMA UUID 7c3b75ef-e425-4644-bbae-43b3d092703a: residential single-family, 980.09 sq ft, source NGA, imagery 2012-11-09, validation Unverified. It is about 31.3 m from the address point and has approximately 0.54 IoU with Microsoft footprint 1cbf50b025dae8a3a354d8ad875cfdf27219d2572fd3e78741815c9ae99c26cb. This is likely the same nearby building represented by both datasets, not an additional building.
+- The nearest explicit OSM building polygon is about 63 m away. There is no OSM building footprint directly matching the likely missing-home candidate.
+
+A 1024×1024 chip from the 2023/2024 6-inch MSDIS imagery was successfully exported around the geocoded address. The chip has approximately 19.5 cm per pixel due to the 200 m square export extent. FEMA outlines and Microsoft outlines were overlaid for inspection. This confirms that the sources have nearby geometry, but the 2012 NGA candidate is partly obscured by tree canopy in the newer image; the exact 2185 property-to-polygon match is not yet proven. Treat the 763.94 sq ft polygon as a high-priority candidate, not as automatically accepted production geometry.
+
+The audit reveals two separate QA lessons:
+1. An address marker can be on the street while its house footprint is 20–40 m away. Address navigation should distinguish the interpolated street point from the actual building/parcel location.
+2. FEMA can add candidate buildings that Microsoft and OSM omit, but older NGA Unverified geometry must be checked against current imagery before adoption. Source age and validation method matter.
+
+## Open-source image extraction model candidate
+
+- GeoAI publishes a U.S. building-footprint model checkpoint and an example pipeline for converting raster predictions into vector polygons. Its model repository is MIT-licensed.
+- An alternative WHU Building Dataset U-Net++ / EfficientNet-B4 model is Apache-2.0; its training dataset is CC BY 4.0 and uses 0.3 m aerial imagery. This is a promising starting point for inference on Missouri's 0.15 m aerial imagery.
+- The model's published test IoU is not a guarantee of accuracy in St. Louis. We must test on local blocks with known footprints, trees, shadows, garages, and attached houses. Predictions are candidate masks only; polygon boundaries need review and comparison with source outlines.
+- References: https://huggingface.co/giswqs/geoai (MIT model repository); https://huggingface.co/giswqs/whu-building-unetplusplus-efficientnet-b4 (Apache-2.0 checkpoint); https://huggingface.co/datasets/giswqs/WHU-Building-Dataset (CC BY 4.0 dataset); https://opengeoai.org/examples/building_footprints_usa/.
+
+The next research run extracts FEMA/ORNL polygons across the same citywide context bounds used by the Microsoft package. This will quantify source complementarity at city scale rather than infer completeness from one address.
