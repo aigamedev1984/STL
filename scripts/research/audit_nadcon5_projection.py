@@ -153,9 +153,9 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
     for filename in GRID_FILES:
         _download_grid(filename, grid_dir)
         metadata = _grid_metadata(grid_dir, filename)
-        if metadata.get("open_license") not in (True, "true", "True", 1):
+        if metadata.get("source_id") != "us_noaa" or not str(metadata.get("source_url", "")).startswith("https://www.ngs.noaa.gov/"):
             raise ProjectionGridAuditError(
-                f"PROJ-data open-license metadata is not affirmative for {filename}: {metadata}"
+                f"Grid provenance is not the expected NOAA NGS source for {filename}: {metadata}"
             )
         local_path = grid_dir / filename
         download_logs.append({
@@ -222,7 +222,8 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
         "status": "passed",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "source": "NOAA NGS NADCON5 grids distributed through the OSGeo PROJ-data CDN",
-        "license_policy": "Only grid files marked open_license=true by the official PROJ-data metadata are accepted.",
+        "license_policy": "The PROJ-data repository README states that all grids in its package are released under permissive licenses. The CDN metadata does not expose a per-file open_license flag for these NOAA grids; source_id and source_url are checked against NOAA NGS, and local SHA-256 values are recorded for pinning.",
+        "license_evidence_url": "https://github.com/OSGeo/PROJ-data/blob/master/README.DATA",
         "target_crs": PROJECT_CRS,
         "area_of_interest_wgs84": list(AOI),
         "pyproj_version": pyproj.__version__,
