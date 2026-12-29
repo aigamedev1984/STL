@@ -30,6 +30,7 @@ BUFFER_CRS = 26915
 DEFAULT_WIDTH = 1024
 DEFAULT_HEIGHT = 768
 DEFAULT_MARGIN_M = 1500.0
+MAX_ACCEPTED_TRANSFORM_ACCURACY_M = 5.0
 USER_AGENT = "STL-World-Preview/1.0 (USGS 3DEP terrain research)"
 
 
@@ -43,6 +44,16 @@ def _finite(value: object, label: str) -> float:
     return float(value)
 
 
+def _check_transform_accuracy(transformer: Transformer, label: str) -> float:
+    accuracy = float(transformer.accuracy)
+    if not math.isfinite(accuracy) or accuracy < 0 or accuracy > MAX_ACCEPTED_TRANSFORM_ACCURACY_M:
+        raise CitywideTerrainError(
+            f"{label} coordinate operation accuracy is unknown or exceeds "
+            f"{MAX_ACCEPTED_TRANSFORM_ACCURACY_M:.1f} m"
+        )
+    return accuracy
+
+
 def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) -> tuple[dict[str, float], dict]:
     if not math.isfinite(margin_m) or margin_m < 0 or margin_m > 10000:
         raise CitywideTerrainError("context margin must be between 0 and 10,000 metres")
@@ -54,6 +65,7 @@ def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) 
         source_crs, CRS.from_epsg(BUFFER_CRS), always_xy=True,
         allow_ballpark=False, only_best=True,
     )
+    buffer_accuracy = _check_transform_accuracy(to_buffer, "Census boundary to buffer CRS")
     city_buffer_crs = shapely_transform(boundary, to_buffer.transform, interleaved=False)
     if city_buffer_crs.is_empty or not city_buffer_crs.is_valid:
         raise CitywideTerrainError("Census city boundary is invalid after metric projection")
@@ -62,6 +74,7 @@ def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) 
         CRS.from_epsg(BUFFER_CRS), CRS.from_epsg(TARGET_EPSG), always_xy=True,
         allow_ballpark=False, only_best=True,
     )
+    world_accuracy = _check_transform_accuracy(to_world, "Buffered AOI to EPSG:6344")
     context_world = shapely_transform(context_buffer_crs, to_world.transform, interleaved=False)
     if context_world.is_empty or not context_world.is_valid:
         raise CitywideTerrainError("Buffered city AOI is invalid in the world coordinate frame")
@@ -83,8 +96,8 @@ def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) 
         "world_crs": f"EPSG:{TARGET_EPSG}",
         "context_margin_m": float(margin_m),
         "nadcon5_grid_directory": grid_directory,
-        "buffer_operation_accuracy_m": None if to_buffer.accuracy < 0 else float(to_buffer.accuracy),
-        "world_operation_accuracy_m": None if to_world.accuracy < 0 else float(to_world.accuracy),
+        "buffer_operation_accuracy_m": buffer_accuracy,
+        "world_operation_accuracy_m": world_accuracy,
         "projected_city_area_sq_km": float(city_buffer_crs.area / 1_000_000.0),
         "projected_context_bounds_m": bounds,
     }
@@ -188,6 +201,7 @@ def build_citywide_terrain(
         CRS.from_user_input("OGC:CRS84"), CRS.from_epsg(TARGET_EPSG),
         always_xy=True, allow_ballpark=False, only_best=True,
     )
+    _check_transform_accuracy(anchor_transformer, "Anchor to EPSG:6344")
     anchor_e, anchor_n = anchor_transformer.transform(ANCHOR["longitude"], ANCHOR["latitude"], errcheck=True)
     header, compressed = build_products(tiff, bounds, float(anchor_e), float(anchor_n), width, height)
 
