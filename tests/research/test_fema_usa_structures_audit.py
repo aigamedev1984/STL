@@ -35,23 +35,41 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
         self.assertIn("geometry", report["result"]["features"][0])
         self.assertEqual(report["source"]["documentedMinimumStructureAreaSquareFeet"], 450)
 
-    def test_query_structures_uses_bounded_radius_and_paginates_ids(self):
-        calls = []
-        def fake_json_request(url, timeout=45):
-            calls.append(url)
-            if len(calls) == 1:
-                return {"objectIds": list(range(1, 502))}
-            return {"features": [{"attributes": {"OBJECTID": int(value)}} for value in
-                    __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(
-                        __import__("urllib.parse", fromlist=["urlparse"]).urlparse(url).query
-                    )["objectIds"][0].split(",")]}
-        with patch.object(MODULE, "_json_request", side_effect=fake_json_request):
+    def test_query_structures_uses_local_envelope_against_geoparquet(self):
+        import sys
+        from types import SimpleNamespace
+
+        class FakeConnection:
+            def __init__(self):
+                self.rows = []
+                self.sql = []
+            def execute(self, statement, parameters=None):
+                self.sql.append((statement, parameters))
+                if statement.startswith("DESCRIBE"):
+                    self.rows = [(name,) for name in ["OCC_CLS", "PROP_ADDR", "SQFEET", "geometry"]]
+                else:
+                    self.rows = [("Residential", "2185 Clifton Ave", 1600.0,
+                                  '{"type":"Polygon","coordinates":[[[1,2],[2,2],[2,3],[1,2]]]}')]
+                return self
+            def fetchall(self):
+                return self.rows
+            def close(self):
+                pass
+
+        fake_connection = FakeConnection()
+        fake_module = SimpleNamespace(connect=lambda *_: fake_connection)
+        with patch.dict(sys.modules, {"duckdb": fake_module}):
             result = MODULE.query_structures(-90.3, 38.63, 300)
-        self.assertEqual(result["objectIdCount"], 501)
-        self.assertEqual(len(result["features"]), 501)
-        self.assertEqual(len(calls), 3)
-        self.assertIn("distance=300", calls[0])
-        self.assertIn("outSR=4326", calls[1])
+        self.assertEqual(result["objectIdCount"], 1)
+        self.assertEqual(result["sourceVintage"], "2025-09-13")
+        self.assertEqual(result["features"][0]["attributes"]["PROP_ADDR"], "2185 Clifton Ave")
+        self.assertEqual(result["features"][0]["geometry"]["type"], "Polygon")
+        query_sql, query_params = fake_connection.sql[-1]
+        self.assertIn("ST_MakeEnvelope", query_sql)
+        self.assertEqual(query_params[1:], [-90.3 - 300/(110500*__import__("math").cos(__import__("math").radians(38.63))),
+                                            38.63 - 300/110500,
+                                            -90.3 + 300/(110500*__import__("math").cos(__import__("math").radians(38.63))),
+                                            38.63 + 300/110500])
 
     def test_rejects_out_of_range_search_radius(self):
         # Guard is enforced by the CLI before network access.
