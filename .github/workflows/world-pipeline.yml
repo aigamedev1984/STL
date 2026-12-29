@@ -57,8 +57,14 @@ jobs:
       - name: Run world data contract and pipeline tests
         run: python -m unittest discover -s tests/world -v
 
-      - name: Audit source-specific PROJ operations and grid availability
-        run: python scripts/world/audit_coordinate_operations.py --output artifacts/coordinate-operation-audit.json
+      - name: Audit source-specific PROJ operations before grid acquisition
+        run: python scripts/world/audit_coordinate_operations.py --output artifacts/coordinate-operation-audit-baseline.json
+
+      - name: Acquire NOAA NADCON5 CONUS grids required for NAD83 to NAD83(2011)
+        run: python scripts/world/acquire_nadcon5_grids.py --output-dir artifacts/nadcon5-grids --manifest artifacts/nadcon5-grid-manifest.json
+
+      - name: Audit local NADCON5 operations and cross-check against NGS NCAT
+        run: python scripts/world/audit_coordinate_operations.py --grid-dir artifacts/nadcon5-grids --output artifacts/coordinate-operation-audit-with-grids.json
 
       - name: Benchmark local JSON, single-GLB, and tiled-GLB candidates
         run: python scripts/world/benchmark_runtime_geometry.py --data-dir public/data --output-dir artifacts/runtime-geometry-benchmark --tile-size 256
