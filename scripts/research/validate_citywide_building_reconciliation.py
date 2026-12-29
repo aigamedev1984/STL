@@ -100,7 +100,7 @@ def validate_reconciliation(
             layers = set(properties.get("layers", []))
             if "building_parts" in layers:
                 osm_part_ids.add(properties["source_feature_id"])
-            elif "buildings" in layers:
+            if "buildings" in layers:
                 osm_building_ids.add(properties["source_feature_id"])
 
     assets = manifest["assets"]
