@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - research/citywide-epsg6344-rebuild
       - research/citywide-building-reconciliation
     paths:
       - ".github/workflows/citywide-source-reconciliation.yml"
@@ -15,6 +16,9 @@ on:
       - "scripts/research/validate_citywide_building_reconciliation.py"
       - "scripts/research/inspect_citywide_overture.py"
       - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "scripts/world/coordinate_transform.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
       - "tests/research/test_citywide_overture.py"
       - "tests/research/test_export_citywide_overture.py"
       - "tests/research/test_validate_citywide_overture_export.py"
@@ -24,6 +28,7 @@ on:
       - "tests/research/test_reconcile_citywide_buildings.py"
       - "requirements-research-citywide.txt"
       - "requirements-research-osm.txt"
+      - "requirements-research-projection.txt"
       - "research/CITYWIDE_BUILDING_RECONCILIATION.md"
 
 permissions:
@@ -51,9 +56,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt
+          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt -r requirements-research-projection.txt
           python -m pip check
           osmium --version
+
+      - name: Acquire and verify pinned NADCON5 grids
+        run: |
+          python scripts/world/acquire_nadcon5_grids.py \
+            --output-dir artifacts/nadcon5-grids \
+            --manifest artifacts/nadcon5-grid-manifest.json \
+            --pinned-manifest research/NADCON5_GRID_MANIFEST.json
+          echo "STL_PROJ_DATA_DIR=$GITHUB_WORKSPACE/artifacts/nadcon5-grids" >> "$GITHUB_ENV"
 
       - name: Run source export and reconciliation unit tests
         run: |
@@ -71,6 +84,7 @@ jobs:
             --release 2026-12-16.0 \
             --boundary-year 2026 \
             --context-margin-m 1500 \
+            --proj-data-dir artifacts/nadcon5-grids \
             --output-dir artifacts/source/overture
           python -m scripts.research.validate_citywide_overture_export \
             --input-dir artifacts/source/overture
@@ -80,6 +94,7 @@ jobs:
           python -m scripts.research.export_citywide_osm \
             --boundary-year 2026 \
             --context-margin-m 1500 \
+            --proj-data-dir artifacts/nadcon5-grids \
             --output-dir artifacts/source/osm
           python -m scripts.research.validate_citywide_osm_export \
             --input-dir artifacts/source/osm
@@ -89,7 +104,8 @@ jobs:
           python -m scripts.research.reconcile_citywide_buildings \
             --overture-dir artifacts/source/overture \
             --osm-dir artifacts/source/osm \
-            --output-dir artifacts/reconciliation
+            --output-dir artifacts/reconciliation \
+            --proj-data-dir artifacts/nadcon5-grids
 
       - name: Validate the complete source reconciliation package
         run: |
@@ -98,13 +114,15 @@ jobs:
             --overture-dir artifacts/source/overture \
             --osm-dir artifacts/source/osm
 
-      - name: Retain reproducible source snapshots and reconciliation outputs
+      - name: Retain reproducible source snapshots, grids, and reconciliation outputs
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: stl-citywide-source-reconciliation
+          name: stl-citywide-source-reconciliation-epsg6344
           path: |
             artifacts/source/overture/
             artifacts/source/osm/
             artifacts/reconciliation/
+            artifacts/nadcon5-grids/
+            artifacts/nadcon5-grid-manifest.json
           if-no-files-found: error
           retention-days: 14
