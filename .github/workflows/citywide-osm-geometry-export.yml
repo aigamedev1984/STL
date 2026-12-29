@@ -1,0 +1,62 @@
+name: Citywide OSM geometry and topology export (research)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/citywide-osm-geometry-export
+    paths:
+      - ".github/workflows/citywide-osm-geometry-export.yml"
+      - "scripts/research/export_citywide_osm.py"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "scripts/research/export_citywide_overture.py"
+      - "tests/research/test_export_citywide_osm.py"
+      - "requirements-research-osm.txt"
+      - "requirements-research-citywide.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stl-citywide-osm-geometry-export
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Install Osmium and pinned public-data dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes osmium-tool
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt
+          python -m pip check
+          osmium --version
+
+      - name: Run OSM geometry and topology unit tests
+        run: python -m unittest tests.research.test_export_citywide_osm -v
+
+      - name: Export OSM city/context geometry and network relations
+        run: |
+          python -m scripts.research.export_citywide_osm \
+            --boundary-year 2026 \
+            --context-margin-m 1500 \
+            --output-dir artifacts/citywide-osm-export
+
+      - name: Retain OSM geometry, topology, and source manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stl-citywide-osm-geometry-snapshot
+          path: artifacts/citywide-osm-export/
+          if-no-files-found: error
+          retention-days: 14
