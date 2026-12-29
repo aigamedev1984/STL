@@ -28,22 +28,94 @@ At 1080p and a 60-degree vertical field of view, one metre of lateral error is a
 
 Suggested visual budgets below are engineering starting points. They require browser inspection and can be tuned for the actual camera, resolution, target hardware, and art direction.
 
-## Suggested budgets by feature and viewing scale
+## Geographic fidelity priorities
 
-These are starting points for browser review, not universal hard limits. The near field is deliberately stricter because even small world-space shifts occupy many screen pixels.
+Accuracy is not one distance-based slider for the entire city. The street network and general building geography should remain faithful throughout the playable city, including in distant views. Distance is relevant to rendering detail and tiny dimensional discrepancies, but it is not permission to move streets, omit blocks, or distort the city layout.
 
-| Feature | Immediate interaction (0–25m) | Near scene (25–100m) | City-scale (100–500m) | Distant background (500m+) |
-|---|---:|---:|---:|---:|
-| Building footprint placement | 0.1m target; investigate >0.25m | 0.25–0.5m | 1–2m | 3–5m |
-| Building height | 0.5m or 5% of height | 1m or 5–10% | 2–3m or about 10% | Preserve skyline silhouette and relative massing |
-| Road centreline / edge alignment | 0.1–0.25m target | 0.25–0.5m | 1–2m | 3–5m |
-| Terrain elevation | 0.1–0.25m target for playable ground; no abrupt steps | 0.25–0.5m | About 1m preferred | 2–3m can be acceptable if large landforms remain convincing |
-| Major landmark placement | 0.25m target | 0.5m | 1m | 2m |
-| Landmark silhouette | Keep high-contrast visible edges within roughly 2–3px where practical; hand-author/correct when needed | Preserve recognizable profile | Preserve recognizable profile | Silhouette and relative placement dominate |
+### 1. Streets and the street network — highest geographic priority
 
-The screen-space formula shows why even these near-field tolerances can remain visible: at 20m, 0.1m of lateral error is about 4.7 pixels. High-contrast silhouettes and landmark edges may need local correction below 0.1m to look registered. The world-space values are triage targets, not a promise that errors below them are invisible.
+Residents navigate by streets and intersections. Preserve the real network and its geometry as faithfully as available source data permits:
 
-A nearby building that visibly overlaps a road can fail even if its absolute position error is within a nominal tolerance. An isolated distant building can tolerate more. Numeric thresholds guide inspection; projected appearance and gameplay decide.
+- Correct street locations, routes, curves, block shapes, intersections, junctions, and connectivity.
+- Preserve the identity and continuity of streets across tile boundaries.
+- Keep intersections connected at the correct places. Do not introduce false junctions, disconnected endpoints, missing links, or shortcuts.
+- Preserve meaningful bends and alignment changes. LOD simplification may remove redundant vertices, but must not materially change the route or topology.
+- Keep street centre lines, road surfaces, sidewalks, and adjacent building frontages spatially coherent.
+- Retain real street names and classifications when licensing and source data support them; don't infer a street where the source has none.
+
+A local difference of about one foot (0.3m) in a street's length is normally immaterial. That does not mean a 0.3m shift of the whole street, an intersection, or a block is automatically acceptable. Length difference and geographic displacement are different errors. Small length changes should not accumulate across a long route or move a junction enough to change the street layout.
+
+**Do not relax street-network geographic fidelity simply because a street is distant from the camera.** Distant geometry may use fewer vertices or simpler road-surface meshes, but the route, block pattern, intersection placement, and overall alignment should remain recognizable and correct.
+
+### 2. General buildings — preserve the real city fabric
+
+Keep the building layer geographically faithful across the city:
+
+- Preserve source footprints, orientation, placement, building count, and block-by-block distribution wherever the source coverage supports them.
+- Avoid dropping buildings, moving them to neighboring parcels/blocks, merging unrelated buildings, or inventing large structures.
+- Preserve distinctive footprint shapes and the street frontage relationship.
+- Use source height where present, while retaining provenance and uncertainty. A high-rise being one metre taller or shorter is normally not a meaningful visual defect.
+- When height is unknown or unreliable, estimate massing conservatively and consistently; do not let uncertain height values distort the city's recognizable skyline.
+- Use simpler geometry, facade detail, and roof detail at distance, but retain the underlying building's location and footprint.
+
+The more consequential building errors are missing or misplaced structures, materially wrong footprints, incorrect block density, and a changed skyline silhouette—not small differences in an otherwise plausible building height.
+
+### 3. Terrain — preserve landforms and street-ground relationships
+
+Preserve the city's broad real-world landforms and the way roads, buildings, riverfronts, and neighborhoods sit on them. Small elevation residuals are acceptable when they do not create visible or gameplay defects.
+
+- Avoid misplaced hills, valleys, ridges, river bluffs, or major grade changes.
+- Roads should follow plausible real grades and remain coherent with the terrain.
+- Building bases must meet the ground without floating or burial.
+- Playable ground must support stable movement and avoid abrupt raster steps.
+- A coarse citywide DEM is a broad landform base, not a source of curbs, sidewalks, stairs, drainage, road crowns, or small retaining walls. Model those as separate detail geometry or higher-resolution local terrain.
+
+### 4. Landmarks and neighborhood character
+
+Preserve recognizable landmarks, parks, waterfronts, rail corridors, distinctive blocks, and neighborhood-scale patterns. Correct obvious source gaps or misclassifications with a separate authored layer when justified. Do not silently overwrite source geometry or provenance.
+
+## Dimensional tolerances versus geographic correctness
+
+The following examples describe the distinction, not universal numeric specifications:
+
+| Difference | Typical game-world significance |
+|---|---|
+| A street is about one foot shorter or longer, with its intersections and alignment still correct | Negligible |
+| A street or intersection is shifted onto the wrong alignment | Significant |
+| A street connection is missing or a false connection is added | Significant; can change navigation and neighborhood layout |
+| A high-rise is about one metre too tall | Usually negligible |
+| A building is missing, on the wrong block, or has a materially incorrect footprint | Significant |
+| A small terrain elevation difference with smooth road and building transitions | Usually acceptable |
+| A hill, bluff, valley, or road grade is visibly in the wrong place | Significant |
+| A distant building has simplified facade/roof geometry but retains its correct footprint and massing | Acceptable |
+| A distant street has fewer vertices but retains its actual route and intersections | Acceptable |
+
+The numeric error must be interpreted in context. A small displacement at a junction can matter more than a larger height error on a high-rise. Topology, identity, and spatial relationships often dominate raw measurement differences.
+
+## Rendering detail may vary; geographic identity should not
+
+Use LOD and streaming to control cost, not to progressively turn Saint Louis into a different city.
+
+- Road LOD can simplify tessellation and surface detail, but preserve route geometry, intersections, connectivity, and street continuity.
+- Building LOD can simplify facades, roof equipment, windows, and small appendages, but preserve footprints, location, orientation, and overall massing.
+- Terrain LOD can reduce mesh density, but preserve major landforms, road grades, and seamless tile boundaries.
+- Tile streaming must not create missing streets/buildings or temporary false gaps that are visible during normal play.
+- Cross-tile geometry and stable feature identity must be validated independently from visual mesh simplification.
+
+## Screen-space interpretation
+
+Screen-space projection remains useful for deciding how much mesh detail, facade detail, and small geometric variation the renderer needs. It must not be used as the sole geographic acceptance test for streets or building placement.
+
+For a perspective camera, approximate projected error using:
+
+`pixelsPerMetre = viewportHeightPx / (2 * distanceM * tan(verticalFovRadians / 2))`
+
+`projectedErrorPx = worldErrorM * pixelsPerMetre`
+
+At 1080p and a 60-degree vertical field of view, one metre of lateral error is approximately 46.8 pixels at 20m, 18.7 pixels at 50m, 9.4 pixels at 100m, and 1.9 pixels at 500m. This pinhole-camera approximation does not account for occlusion, orientation, geometry shape, antialiasing, or motion.
+
+Use screen-space error to choose tessellation, mesh detail, and when a small dimensional difference is perceptible. Do not use it to justify moving or removing city streets, changing intersections, or discarding building footprints just because they are far away. Reuse the existing screen-space LOD selection policy for resource detail, with topology and source geography preserved.
+
 
 ## Cross-layer coherence
 
