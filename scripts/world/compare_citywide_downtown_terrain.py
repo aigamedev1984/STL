@@ -35,6 +35,13 @@ def _load_grid(header_path: Path, data_path: Path) -> tuple[dict, np.ndarray]:
         value = header.get(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise TerrainOverlapError(f"{header_path} is missing finite {key}")
+    preview_frame = header.get("preview_frame")
+    if not isinstance(preview_frame, dict):
+        raise TerrainOverlapError(f"{header_path} is missing its projected preview frame")
+    for key in ("anchor_easting", "anchor_northing"):
+        value = preview_frame.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise TerrainOverlapError(f"{header_path} is missing finite preview_frame.{key}")
     if header["spacing_east"] <= 0 or header["spacing_north"] <= 0:
         raise TerrainOverlapError(f"{header_path} has invalid sample spacing")
     if header.get("coordinate_reference", {}).get("horizontal") != "EPSG:6344":
@@ -111,9 +118,15 @@ def compare_grids(citywide_header: dict, citywide: np.ndarray, downtown_header: 
     worst_col = int(downtown_cols[worst_index])
     worst_city_col = float(city_col[valid][samples_valid][worst_index])
     worst_city_row = float(city_row[valid][samples_valid][worst_index])
+    local_east = float(east[valid][samples_valid][worst_index])
+    local_north = float(north[valid][samples_valid][worst_index])
+    anchor_east = float(citywide_header["preview_frame"]["anchor_easting"])
+    anchor_north = float(citywide_header["preview_frame"]["anchor_northing"])
     worst_sample = {
-        "east_m": float(east[valid][samples_valid][worst_index]),
-        "north_m": float(north[valid][samples_valid][worst_index]),
+        "east_local_m": local_east,
+        "north_local_m": local_north,
+        "east_projected_m": anchor_east + local_east,
+        "north_projected_m": anchor_north + local_north,
         "downtown_row": worst_row,
         "downtown_column": worst_col,
         "citywide_row_fractional": worst_city_row,
