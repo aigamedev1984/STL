@@ -40,6 +40,7 @@ interface GeometryTile {
   schema_version: "1.0.0";
   tile_id: string;
   feature_count: number;
+  preview_frame: { status: string };
   features: Array<{
     id: string;
     geometry: PreviewBuildingFeature["geometry"];
