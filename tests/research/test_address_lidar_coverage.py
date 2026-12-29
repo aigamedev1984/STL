@@ -99,6 +99,39 @@ class AddressLidarCoverageTests(unittest.TestCase):
         self.assertEqual(recovered["vpcInventory"]["intersectingTileCount"], 1)
         self.assertEqual(len(attempts), 2)
 
+    def test_prefers_public_s3_vpc_mirror_before_rockyweb(self):
+        candidate = {
+            "pointCloudLink": (
+                "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/"
+                "Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017"
+            ),
+            "workunit": "MO_StLouis_2017",
+            "project": "MO_Saint_Louis_Lidar_2017_B17",
+        }
+        with patch(
+            "scripts.research.inspect_usgs_lidar_resources.head_file",
+            return_value={"status": 200, "contentLength": 100},
+        ) as head, patch(
+            "scripts.research.inspect_usgs_lidar_resources.inspect_vpc",
+            return_value={
+                "featureCount": 803,
+                "intersectingTileCount": 1,
+                "intersectingTiles": [{"id": "tile-residential"}],
+            },
+        ) as inspect:
+            recovered, attempts = MODULE.probe_vpc_catalog(
+                candidate,
+                {"west": -90.3, "south": 38.6, "east": -90.29, "north": 38.62},
+            )
+        self.assertEqual(head.call_count, 1)
+        self.assertEqual(inspect.call_count, 1)
+        self.assertTrue(recovered["url"].startswith("https://prd-tnm.s3.amazonaws.com/"))
+        self.assertIn(
+            "StagedProducts/Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017/MO_StLouis_2017.vpc",
+            recovered["url"],
+        )
+        self.assertEqual(len(attempts), 1)
+
     def test_stream_download_verifies_hash_when_content_length_is_missing(self):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
