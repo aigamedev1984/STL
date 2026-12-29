@@ -23,7 +23,7 @@ class FemaAoiExtractionTests(unittest.TestCase):
                     self.rows = [(name,) for name in ["UUID", "OCC_CLS", "SOURCE", "VAL_METHOD", "IMAGE_DATE", "geometry"]]
                 else:
                     self.rows = [(
-                        "uuid-1", "Residential", "ORNL", "Manual", "2024-10-09",
+                        "uuid-1", "Residential", "2024-10-09", "ORNL", "Manual",
                         '{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]}',
                     )]
                 return self
