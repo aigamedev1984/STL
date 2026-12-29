@@ -183,9 +183,17 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     geometry.setIndex(batch.indices);
     geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
     const style = STYLES[roadClass] ?? STYLES.unknown;
-    const material = new MeshStandardMaterial({ color: style.color, roughness: 0.94, metalness: 0 });
+    const material = new MeshStandardMaterial({
+      color: style.color,
+      roughness: 0.94,
+      metalness: 0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
     const mesh = new Mesh(geometry, material);
     mesh.name = `road-class-${roadClass}`;
+    mesh.renderOrder = Object.keys(STYLES).indexOf(roadClass) + 1;
     group.add(mesh);
   }
   return { group, roadCount, pathCount, classCounts, skippedEdgeCount };
