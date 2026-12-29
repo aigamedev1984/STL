@@ -546,7 +546,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         catalog[feature_id] = record
     if set(catalog) != set(ways):
         raise CitywideRoadTileError("feature catalog IDs do not match topology way IDs")
-    catalog_ids_sha = _sha256(("".join(feature_id + "\\n" for feature_id in sorted(catalog))).encode("utf-8"))
+    catalog_ids_sha = _sha256(("".join(feature_id + "\n" for feature_id in sorted(catalog))).encode("utf-8"))
     if catalog_ids_sha != (manifest.get("summary") or {}).get("feature_catalog_sha256"):
         raise CitywideRoadTileError("feature catalog ID fingerprint differs from manifest")
 
