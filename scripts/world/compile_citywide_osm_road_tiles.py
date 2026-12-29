@@ -620,11 +620,35 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         if source_manifest.get("extract", {}).get("sha256") != manifest.get("source", {}).get("extract_sha256"):
             raise CitywideRoadTileError("road package extract hash differs from source snapshot")
         source_ids = set()
+        source_transformer, source_anchor_e, source_anchor_n = _transformer()
         for feature in _iter_source_features(source_dir, source_manifest):
             properties = feature.get("properties") or {}
             tags = properties.get("tags") or {}
-            if properties.get("source_object_type") == "way" and properties.get("geometry_role") == "line" and "transportation" in (properties.get("layers") or []) and tags.get("highway"):
-                source_ids.add(f"osm:way:{properties.get('source_object_id')}")
+            if properties.get("source_object_type") != "way" or properties.get("geometry_role") != "line" or "transportation" not in (properties.get("layers") or []) or not tags.get("highway"):
+                continue
+            source_way_id = f"osm:way:{properties.get('source_object_id')}"
+            source_ids.add(source_way_id)
+            if source_way_id not in ways or source_way_id not in catalog:
+                raise CitywideRoadTileError(f"source highway way {source_way_id} is missing from topology/catalog")
+            if ways[source_way_id].get("node_ids") != properties.get("way_node_ids"):
+                raise CitywideRoadTileError(f"{source_way_id} source node ID sequence differs from topology sidecar")
+            if catalog[source_way_id].get("source_object_id") != properties.get("source_object_id"):
+                raise CitywideRoadTileError(f"{source_way_id} source object identity differs from feature catalog")
+            source_geometry = shape(feature.get("geometry") or {})
+            local_geometry = translate(
+                geometry_transform(source_transformer.transform, source_geometry),
+                xoff=-source_anchor_e, yoff=-source_anchor_n,
+            )
+            projected_nodes = _line_coordinates(local_geometry)
+            node_ids = properties.get("way_node_ids") or []
+            if len(projected_nodes) != len(node_ids):
+                raise CitywideRoadTileError(f"{source_way_id} projected node alignment changed")
+            for node_id, position in zip(node_ids, projected_nodes):
+                packaged_position = nodes.get(node_id)
+                if packaged_position is None or math.hypot(
+                    position[0] - packaged_position[0], position[1] - packaged_position[1]
+                ) > NODE_POSITION_TOLERANCE_M:
+                    raise CitywideRoadTileError(f"{source_way_id} projected node {node_id} differs from topology sidecar")
         if source_ids != set(catalog):
             raise CitywideRoadTileError("road tile package does not preserve every source highway way")
 
