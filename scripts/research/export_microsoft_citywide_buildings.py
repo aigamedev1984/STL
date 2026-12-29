@@ -336,8 +336,24 @@ def export_citywide(output_dir: Path, year: int = 2026, margin_m: float = 1500.0
     indexed_quadkeys = {row["quadkey"] for row in rows}
     missing_quadkeys = sorted(required_quadkeys - indexed_quadkeys)
     if not rows:
+        reader = csv.DictReader(index_payload.decode("utf-8-sig").splitlines())
+        locations = Counter((row.get("Location") or "").strip() for row in reader)
+        reader = csv.DictReader(index_payload.decode("utf-8-sig").splitlines())
+        matching_quadkeys = [
+            {
+                "location": row.get("Location"),
+                "quadkey": row.get("QuadKey"),
+                "url": row.get("Url"),
+                "size": row.get("Size"),
+            }
+            for row in reader
+            if (row.get("QuadKey") or "").strip() in required_quadkeys
+        ]
         raise MicrosoftExportError(
-            "Microsoft's current index contains no United States tiles intersecting the project AOI"
+            "No US tiles matched. "
+            f"Required quadkeys: {sorted(required_quadkeys)}. "
+            f"Matching rows regardless of location: {matching_quadkeys[:20]}. "
+            f"Index locations: {locations.most_common(30)}."
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
