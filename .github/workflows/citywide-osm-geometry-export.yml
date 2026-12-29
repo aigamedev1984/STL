@@ -5,15 +5,18 @@ on:
   push:
     branches:
       - research/citywide-osm-geometry-export
+      - research/citywide-osm-network-qa
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
       - "scripts/research/export_citywide_osm.py"
       - "scripts/research/inspect_citywide_osm_pbf.py"
       - "scripts/research/export_citywide_overture.py"
       - "scripts/research/validate_citywide_osm_export.py"
+      - "scripts/research/analyze_citywide_osm_road_network.py"
       - "tests/research/test_citywide_osm_pbf.py"
       - "tests/research/test_export_citywide_osm.py"
       - "tests/research/test_validate_citywide_osm_export.py"
+      - "tests/research/test_analyze_citywide_osm_road_network.py"
       - "requirements-research-osm.txt"
       - "requirements-research-citywide.txt"
 
@@ -50,6 +53,7 @@ jobs:
         run: |
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
+          python -m unittest tests.research.test_analyze_citywide_osm_road_network -v
 
       - name: Export OSM city/context geometry and network relations
         run: |
@@ -60,6 +64,12 @@ jobs:
 
       - name: Validate all OSM geometry, tags, topology, relations, and checksums
         run: python -m scripts.research.validate_citywide_osm_export --input-dir artifacts/citywide-osm-export
+
+      - name: Analyze citywide street coverage and node topology
+        run: >-
+          python -m scripts.research.analyze_citywide_osm_road_network
+          --input-dir artifacts/citywide-osm-export
+          --output artifacts/citywide-osm-export/road-network-qa.json
 
       - name: Retain OSM geometry, topology, and source manifest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
