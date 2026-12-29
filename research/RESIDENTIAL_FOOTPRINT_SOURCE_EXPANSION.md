@@ -1,0 +1,97 @@
+# Residential footprint source expansion research
+
+**Status:** Source research and a reproducible FEMA address-area audit are in progress. No new source is approved for production until coverage, positional quality, temporal currency, and redistribution rights are checked.
+
+## How real-world games and digital twins source cities
+
+The research points to a consistent pattern: large-scale real-world game worlds are not hand-modelled one building at a time. They combine source layers, pre-process them into local runtime assets, and use procedural generation or computer vision to fill different levels of detail.
+
+- **Microsoft Flight Simulator:** uses a tiered world pipeline: photogrammetry where available; DEM plus aerial imagery where not; and DEM plus synthesized ground textures as fallback. Microsoft's public developer explanation describes a large Bing Maps corpus and preprocessing of imagery, photogrammetry, vector data, and environmental masks. Blackshark.ai reconstructed building footprints from 2D satellite imagery with computer vision where photogrammetry did not exist. This is the most relevant pattern for STL: use the best direct geometry where available, then image-derived footprints with confidence and provenance, not arbitrary procedural boxes.
+- **The Division (Ubisoft):** reported use of photogrammetry to recreate significant portions of downtown Manhattan. Valuable for landmark and dense downtown fidelity, but not a practical citywide free-data solution.
+- **Cities: Skylines and GIS-driven serious games:** researchers import real topographic vectors and rasters, then use procedural rules to construct 3D objects. Other projects use lidar to separate terrain and structures, followed by extrusion and manual refinement of important assets.
+- **Spider-Man / OSM-based city generation:** published developer accounts describe using OSM building polygons as the geometric scaffold, then generating 3D building masses procedurally. This works where OSM coverage is dense, but OSM completeness remains variable.
+- **Common lesson:** use real footprints for plan geometry; use measured/estimated attributes for vertical massing; apply manual/high-fidelity treatment only to landmarks and places where recognizability warrants it. Keep provenance and uncertainty separate.
+
+## Candidate sources and current disposition
+
+### 1. FEMA / Oak Ridge National Laboratory USA Structures — highest-priority independent footprint candidate
+
+- National polygon inventory developed by FEMA and ORNL using commercial satellite imagery, high-performance computing, machine learning, and computer vision.
+- Includes occupancy, primary occupancy, address attributes, unique IDs, imagery date, validation method, area, and some height fields.
+- FEMA describes coverage of the United States and territories and an inclusion threshold of structures larger than 450 square feet. This means it can miss smaller sheds, garages, and accessory structures, but is relevant to most ordinary homes.
+- Data.gov catalogs the dataset as public and links the license to the U.S. Government Works policy. Preserve federal source attribution.
+- A public ArcGIS FeatureServer was discovered for a Missouri regional/state extract. Its layer metadata reports a data edit date of 2023-04-17, so it must not be assumed to be the newest state download. FEMA now updates state data in batches; use the latest state GDB where available after identifying the official current download link.
+- **Current action:** this PR adds a bounded address-area audit for 2185 Clifton Ave, retaining returned polygons, address/occupancy fields, imagery date, and validation method as a research artifact. It will establish whether USA Structures contains a footprint at this address and nearby homes. It is not wired into runtime.
+
+### 2. Overture Buildings — essential independent conflation check
+
+- Overture combines OSM, Esri Community Maps, Microsoft Global ML footprints, Google Open Buildings, and other compatible sources.
+- Its building theme is ODbL; compatible source licenses are checked before inclusion.
+- Overture gives OSM highest priority, then adds compatible sources where they do not overlap. Its documentation notes that ML detections can include false positives and that some true small structures may be filtered by area/geometry rules.
+- STL already has a citywide Overture research export/reconciliation pipeline. The current citywide runtime package is Microsoft + OSM; Overture has not yet been adopted as canonical production geometry.
+- **Action:** extract Overture around Clifton and compare its source attribution with Microsoft/OSM and USA Structures. Overture may add Esri Community Maps buildings, but it can also share Microsoft/OSM lineage; do not count shared provenance as independent evidence.
+
+### 3. Missouri 2023/2024 six-inch aerial imagery — highest-priority image source
+
+- MSDIS publishes statewide 2023/2024 leaf-off imagery at 6-inch (approximately 15 cm) resolution.
+- The AWS Open Data registry lists the Missouri Statewide Aerial Imagery Collection under CC BY 4.0. Missouri DNR and MSDIS describe the imagery as free to the public.
+- This is much more detailed than NAIP's typical 0.6m resolution and is a strong basis for roof/footprint segmentation and visual QA in Saint Louis.
+- The image service is a dynamic 2023/2024 statewide mosaic. Pin the exact imagery service/release, cite MSDIS, retain acquisition date and imagery vintage, and store only derived vector geometry plus required attribution. Confirm whether service terms impose any additional restrictions before producing distributable derivatives.
+- **Proposed use:** use imagery as a human-review/ML input, not as a direct raster runtime dependency. Generate candidate polygons with an open-source segmentation model; compare them to Microsoft, OSM, Overture, and FEMA. Review roof edges, tree occlusion, shadows, detached garages, and small accessory buildings.
+
+### 4. USGS 3DEP / St. Louis 2017 LiDAR — strong complementary geometry signal
+
+- The 2017 St. Louis QL2 collection covers approximately 626 square miles and has about 3.68 points/m² in the indexed project.
+- Downloaded city/downtown tiles contain 0 LAS class-6 building points; approximately 63.2% are class-1 unclassified, 30.9% class-2 ground, and 3.6% class-17 bridge deck.
+- A previous experiment tried footprint-constrained class-1 returns and demonstrated feasibility, but candidate roof heights were unreliable. It must not be treated as a validated footprint or height source.
+- USGS describes 3DEPPCC, an open-source deep-learning point-cloud classification initiative intended to improve 3DEP point-cloud classification.
+- **Proposed use:** combine point-cloud classification, DSM/DTM height differences, and high-resolution imagery. This can identify building-shaped elevated surfaces missing from vector datasets. It is a derived candidate source requiring validation; trees, bridges, vehicles, roof appendages, and shadows must be separated.
+
+### 5. NAIP imagery — lower-priority imagery fallback
+
+- USGS NAIP imagery is public-domain and generally around 0.6m resolution.
+- Useful for broader validation and older imagery comparisons, but Missouri's 6-inch imagery is much better for small urban house footprints.
+- Use NAIP only if finer Missouri imagery is unavailable or to compare temporal changes.
+
+### 6. City of St. Louis CityWorks / Assessor building polygons — strong QA reference, redistribution blocked
+
+- A City GIS CITYWORKS/CW_PRINT BUILDINGS polygon layer exposes address, building identifiers, construction/demolition dates, height, eave height, roof form, base elevation, and roof direction.
+- An existing downtown comparison found 167 City polygons and 124 one-to-one geometry matches with Overture, leaving 43 City polygons unmatched. This was a research diagnostic and did not export City geometry.
+- The Assessor GIS layer is valuable for QA and identifying missing buildings, but City GIS terms restrict redistribution without written permission. Do not add its polygons or attributes to the game without an applicable open license or explicit permission.
+- City parcel downloads are not a substitute: parcels represent land ownership boundaries, not building outlines.
+
+### 7. Real-estate data vendors — useful discovery/validation, not a free source
+
+- Regrid reports 134,971 St. Louis City parcels and 133,695 matched buildings; this suggests high building-to-parcel matching coverage, but the footprint add-on is paid and has contractual redistribution limits.
+- Zillow API access is approval-based; its terms prohibit bulk retention/extraction and third-party dataset enrichment. It is not suitable for a static world-data pipeline.
+- Listing sites, assessor aggregators, and property search maps are not open building-footprint datasets. Scraping their map imagery or listings would not create a lawful distributable geometry source.
+- Use real-estate portals only as leads for locating a property or checking whether a structure exists; never scrape them to build canonical geometry.
+
+### 8. Google Open Buildings
+
+- Google's well-known Open Buildings v3 footprint dataset focuses on Africa, South Asia, Southeast Asia, Latin America, and the Caribbean; it does not provide a suitable contiguous United States source for this St. Louis gap.
+- Overture can include Google Open Buildings where that source has geographic coverage, but it is not a meaningful direct US fallback here.
+
+## Multi-source strategy recommended for STL
+
+1. **Candidate generation:** Microsoft + OSM + Overture + FEMA USA Structures + licensed high-resolution imagery/LiDAR-derived candidates.
+2. **Source identity:** retain each original source feature ID and source release. Never use address strings or parcel IDs as the sole building identity.
+3. **Conflation:** exact source IDs first; geometry overlap and proximity only as review signals. Do not merge ambiguous matches automatically. Preserve competing geometries and lineage.
+4. **Geometry selection:** prefer validated high-quality outlines, but do not blindly privilege a provider. Measure footprint IoU, centroid displacement, area ratio, topology, roof/ground alignment, and imagery-date compatibility.
+5. **Small structures:** explicitly audit source minimum-area thresholds. FEMA's 450 sq ft minimum and Overture's ML filtering can omit sheds, porches, and detached garages. The 15 cm imagery is the most promising way to fill these gaps.
+6. **Temporal state:** compare imagery date, construction/demolition dates where lawfully available, and source capture dates. A building can be absent because it was built after the imagery or demolished before a newer source.
+7. **Uncertainty:** every footprint needs provenance and a confidence class. Inferred footprints remain distinguishable from direct source footprints and reviewable.
+8. **No fabricated filler:** never fill missing residential homes with randomly placed boxes or parcel-centroid extrusions.
+
+## Research references
+
+- Microsoft Flight Simulator SDK and developer architecture: https://docs.flightsimulator.com/html/Introduction/Using_The_SDK.htm and https://developer.microsoft.com/en-us/games/articles/2021/07/microsoft-flight-simulator-the-future-of-game-development/
+- Blackshark.ai / Flight Simulator satellite reconstruction: https://techcrunch.com/2020/08/17/meet-the-startup-that-helped-microsoft-build-the-world-of-flight-simulator/
+- OSM and Spider-Man-style procedural city generation: https://www.chrismccole.com/blog/city-builder-technical-challenges-of-simphl
+- Overture Buildings sources, filtering, conflation, and licensing: https://docs.overturemaps.org/guides/buildings/
+- FEMA USA Structures: https://gis-fema.hub.arcgis.com/pages/usa-structures and https://catalog.data.gov/dataset/usa-structures
+- Missouri aerial imagery license: https://registry.opendata.aws/mo-gis-imagery/
+- Missouri imagery service: https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer
+- USGS 3DEPPCC: https://www.usgs.gov/centers/community-for-data-integration-cdi/science/3deppcc-automated-dl-based-point-cloud
+- Regrid API terms: https://regrid.com/terms/api
+- Zillow API terms: https://www.zillowgroup.com/developers/terms/
