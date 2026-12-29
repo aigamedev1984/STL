@@ -184,7 +184,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run standard-library unit tests
+      - name: Install dependencies required by repository-wide unit tests
+        run: python3 -m pip install --disable-pip-version-check shapely==2.2.0
+
+      - name: Run repository-wide unit tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Inspect MSDIS metadata parser unit tests
