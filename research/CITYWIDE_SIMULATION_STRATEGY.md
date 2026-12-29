@@ -109,7 +109,7 @@ For the visual simulation, however, incomplete height attributes must not leave 
 
 Estimated heights may drive exterior rendering and coarse wall envelopes. They must not be treated as surveyed roof elevations, clearance measurements, floor-access geometry, or navigation truth. Preserve uncertainty and confidence in the world schema and debug tools. Calibrate estimates against independently usable evidence where available, but do not block citywide rendering on a perfect model.
 
-Open City Model (OCM) is an additional optional comparison source, not the preferred height source: its public US LOD1 data includes modelled heights derived in part from footprint-area regression against OSM data, and its own documentation warns that dense urban multi-storey buildings are a weak case. Its Missouri data is an older 2019 release. Do not substitute those modelled heights as authoritative truth.
+Open City Model (OCM) is an additional optional comparison source, not the preferred height source. Its public US data is LOD1 only; its Missouri index lists 149 files, about 591 MB compressed and 2.765 GB uncompressed. Its own documentation says modeled heights use footprint-area regression against a 4-million-building OSM sample and specifically warns that dense urban multi-storey buildings and skyscrapers are weak cases. The Missouri data is an older 2019 release. This makes OCM useful as a low-confidence cross-check, not a production runtime dependency or authoritative height source.
 
 ## Compilation and runtime architecture
 
