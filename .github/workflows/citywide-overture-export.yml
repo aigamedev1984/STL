@@ -10,7 +10,9 @@ on:
       - "scripts/research/export_citywide_overture.py"
       - "scripts/research/diagnose_overture_geometry.py"
       - "scripts/research/inspect_citywide_overture.py"
+      - "scripts/research/validate_citywide_overture_export.py"
       - "tests/research/test_export_citywide_overture.py"
+      - "tests/research/test_validate_citywide_overture_export.py"
       - "requirements-research-citywide.txt"
 
 permissions:
@@ -43,6 +45,7 @@ jobs:
         run: |
           python -m unittest tests.research.test_citywide_overture -v
           python -m unittest tests.research.test_export_citywide_overture -v
+          python -m unittest tests.research.test_validate_citywide_overture_export -v
 
       - name: Diagnose raw Overture geometry representation
         run: python -m scripts.research.diagnose_overture_geometry --limit 3
@@ -54,6 +57,9 @@ jobs:
             --boundary-year 2026 \
             --context-margin-m 1500 \
             --output-dir artifacts/citywide-overture-export
+
+      - name: Validate every exported feature, geometry, provenance record, and checksum
+        run: python -m scripts.research.validate_citywide_overture_export --input-dir artifacts/citywide-overture-export
 
       - name: Retain source snapshot, manifest, and quarantine report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
