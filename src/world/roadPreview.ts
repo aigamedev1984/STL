@@ -102,8 +102,8 @@ function drapedPath(path: number[][], halfWidth: number): RibbonPoint[] {
     const next = source[Math.min(source.length - 1, index + 1)];
     const prevLength = Math.hypot(point.east - previous.east, point.north - previous.north) || 1;
     const nextLength = Math.hypot(next.east - point.east, next.north - point.north) || 1;
-    const prevNormal = { east: -(point.north - previous.north) / prevLength, north: (point.east - previous.east) / prevLength };
-    const nextNormal = { east: -(next.north - point.north) / nextLength, north: (next.east - point.east) / nextLength };
+    const prevNormal = { east: (point.north - previous.north) / prevLength, north: -(point.east - previous.east) / prevLength };
+    const nextNormal = { east: (next.north - point.north) / nextLength, north: -(next.east - point.east) / nextLength };
     if (index === 0) return { ...point, offsetEast: nextNormal.east * halfWidth, offsetNorth: nextNormal.north * halfWidth };
     if (index === source.length - 1) return { ...point, offsetEast: prevNormal.east * halfWidth, offsetNorth: prevNormal.north * halfWidth };
     let miterEast = prevNormal.east + nextNormal.east;
