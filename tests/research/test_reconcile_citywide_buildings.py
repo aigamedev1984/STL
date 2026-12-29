@@ -118,7 +118,15 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
                 "release": "2026-12-16.0",
                 "license": "ODbL-1.0",
                 "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
-                "boundary": {"geoid": "29510", "context_margin_m": 1500.0},
+                "boundary": {
+                    "geoid": "29510",
+                    "context_margin_m": 1500.0,
+                    "clip_crs": "EPSG:6344",
+                    "analysis_crs": "EPSG:6344",
+                    "boundary_transform_accuracy_m": 0.2,
+                    "source_transform_accuracy_m": 2.0,
+                    "query_bbox_transform_accuracy_m": 2.0,
+                },
                 "collections": {
                     "building": {"schema_version": "2.1.0"},
                     "building_part": {"schema_version": "2.1.0"},
@@ -127,7 +135,15 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
             osm_manifest = {
                 "license": "ODbL-1.0",
                 "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
-                "boundary": {"geoid": "29510", "context_margin_m": 1500.0},
+                "boundary": {
+                    "geoid": "29510",
+                    "context_margin_m": 1500.0,
+                    "clip_crs": "EPSG:6344",
+                    "analysis_crs": "EPSG:6344",
+                    "boundary_transform_accuracy_m": 0.2,
+                    "source_transform_accuracy_m": 2.0,
+                    "query_bbox_transform_accuracy_m": 2.0,
+                },
                 "source": {"url": "https://download.geofabrik.de/test.osm.pbf", "sha256": "a" * 64},
                 "extract": {"sha256": "b" * 64},
             }
