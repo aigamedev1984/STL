@@ -12,16 +12,12 @@ import argparse
 import gzip
 import hashlib
 import json
-import math
-import statistics
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from pyproj import Transformer
-from shapely import transform as shapely_transform
-from shapely.geometry import shape
 from shapely.strtree import STRtree
 
 from scripts.research.compare_microsoft_overture_buildings import (
