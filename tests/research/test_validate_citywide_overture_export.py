@@ -34,7 +34,7 @@ class CitywideOvertureSnapshotValidationTests(unittest.TestCase):
             "inside",
             "release-1",
             "2.1.0",
-            boundary_relation_uncertainty_m=4.0,
+            boundary_relation_uncertainty_m=2.0,
         )
 
     def test_valid_feature_passes_geometry_and_provenance_contract(self):
