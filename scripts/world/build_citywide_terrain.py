@@ -13,7 +13,9 @@ import hashlib
 import json
 import math
 import os
+import time
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -31,6 +33,33 @@ DEFAULT_HEIGHT = 1536
 DEFAULT_MARGIN_M = 1500.0
 MAX_ACCEPTED_TRANSFORM_ACCURACY_M = 5.0
 USER_AGENT = "STL-World-Preview/1.0 (USGS 3DEP terrain research)"
+TRANSIENT_HTTP_STATUS = {408, 425, 429, 500, 502, 503, 504}
+REQUEST_RETRY_DELAYS_SECONDS = (1.0, 2.0, 4.0)
+
+
+def _open_with_retries(request: Request, timeout: int, label: str):
+    """Retry transient USGS service failures without hiding permanent errors."""
+    for attempt in range(len(REQUEST_RETRY_DELAYS_SECONDS) + 1):
+        try:
+            return urlopen(request, timeout=timeout)
+        except HTTPError as error:
+            if error.code not in TRANSIENT_HTTP_STATUS or attempt >= len(REQUEST_RETRY_DELAYS_SECONDS):
+                raise CitywideTerrainError(
+                    f"{label} failed after {attempt + 1} attempt(s): HTTP {error.code} {error.reason}"
+                ) from error
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            try:
+                delay = min(30.0, max(0.0, float(retry_after)))
+            except (TypeError, ValueError):
+                delay = REQUEST_RETRY_DELAYS_SECONDS[attempt]
+            time.sleep(delay)
+        except (URLError, TimeoutError) as error:
+            if attempt >= len(REQUEST_RETRY_DELAYS_SECONDS):
+                raise CitywideTerrainError(
+                    f"{label} failed after {attempt + 1} attempt(s): {error}"
+                ) from error
+            time.sleep(REQUEST_RETRY_DELAYS_SECONDS[attempt])
+    raise CitywideTerrainError(f"{label} failed after exhausting retry attempts.")
 
 
 class CitywideTerrainError(ValueError):
@@ -120,7 +149,7 @@ def catalog_query_url(bounds: dict[str, float]) -> str:
 
 def fetch_source_inventory(bounds: dict[str, float], timeout: int = 90) -> list[dict]:
     request = Request(catalog_query_url(bounds), headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urlopen(request, timeout=timeout) as response:
+    with _open_with_retries(request, timeout, "USGS 3DEP source inventory") as response:
         payload = json.loads(response.read().decode("utf-8"))
     if "error" in payload:
         raise CitywideTerrainError("USGS 3DEP source inventory query failed: " + json.dumps(payload["error"], sort_keys=True))
@@ -166,7 +195,7 @@ def export_dem(bounds: dict[str, float], width: int, height: int, timeout: int =
     }
     url = SERVICE_URL + "/exportImage?" + urlencode(params)
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "image/tiff,application/octet-stream"})
-    with urlopen(request, timeout=timeout) as response:
+    with _open_with_retries(request, timeout, "USGS 3DEP DEM export") as response:
         data = response.read()
         content_type = response.headers.get("Content-Type", "").lower()
     if not data or b"<html" in data[:256].lower() or b'"error"' in data[:512].lower():
