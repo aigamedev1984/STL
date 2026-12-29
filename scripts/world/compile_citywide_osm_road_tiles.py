@@ -204,6 +204,7 @@ def compile_citywide_road_tiles(
     topology_ways: list[dict[str, Any]] = []
     node_positions: dict[int, tuple[float, float]] = {}
     node_observations: Counter[int] = Counter()
+    node_road_references: dict[int, list[dict[str, Any]]] = defaultdict(list)
     class_counts: Counter[str] = Counter()
     boundary_counts: Counter[str] = Counter()
     seen_way_ids: set[str] = set()
@@ -714,7 +715,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         raise CitywideRoadTileError("road topology counts differ from package summary")
     if len(tile_by_id) != summary.get("tile_count") or len(fragment_ids) != summary.get("fragment_count"):
         raise CitywideRoadTileError("road tile/fragment counts differ from package summary")
-    if len(junction_ids) != summary.get("junction_count"):
+    if len(junction_ids) != summary.get("junction_count", 0):
         raise CitywideRoadTileError("road junction count differs from package summary")
 
     if source_dir is not None:
