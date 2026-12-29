@@ -70,15 +70,38 @@ def compare_grids(citywide_header: dict, citywide: np.ndarray, downtown_header: 
     if not samples_valid.any():
         raise TerrainOverlapError("the overlapping citywide samples are all NoData")
 
-    city_relative = (
-        a * (1 - fx) * (1 - fy) + b * fx * (1 - fy)
-        + c * (1 - fx) * fy + d * fx * fy
-    )[samples_valid]
+    # Match the runtime terrain mesh: each cell is split from top-right to
+    # bottom-left, so use barycentric interpolation on the same two triangles
+    # rather than bilinear interpolation over a different mathematical surface.
+    first_triangle = fx + fy <= 1.0
+    city_relative_grid = np.where(
+        first_triangle,
+        a * (1 - fx - fy) + b * fx + c * fy,
+        b * (1 - fy) + c * (1 - fx) + d * (fx + fy - 1),
+    )
+    city_relative = city_relative_grid[samples_valid]
     downtown_relative = downtown[valid][samples_valid].astype(np.float64)
     city_absolute = city_relative.astype(np.float64) + citywide_header["anchor_elevation_metres"]
     downtown_absolute = downtown_relative + downtown_header["anchor_elevation_metres"]
     differences = city_absolute - downtown_absolute
     absolute = np.abs(differences)
+
+    # Quantify agreement where the high-resolution downtown overlay meets
+    # NoData. This is the actual transition boundary where a coarse-base seam
+    # could become visible; interior outliers are normally hidden by the overlay.
+    overlap_valid = np.zeros(downtown.shape, dtype=bool)
+    valid_rows, valid_cols = np.where(valid)
+    overlap_valid[valid_rows[samples_valid], valid_cols[samples_valid]] = True
+    padded = np.pad(overlap_valid, 1, mode="constant", constant_values=False)
+    surrounded = (
+        padded[:-2, 1:-1] & padded[2:, 1:-1]
+        & padded[1:-1, :-2] & padded[1:-1, 2:]
+    )
+    boundary_mask = overlap_valid & ~surrounded
+    difference_grid = np.full(downtown.shape, np.nan, dtype=np.float64)
+    difference_grid[valid_rows[samples_valid], valid_cols[samples_valid]] = differences
+    boundary_differences = difference_grid[boundary_mask]
+    boundary_absolute = np.abs(boundary_differences)
     # Keep the maximum residual traceable to a projected location and to both
     # source grids. Summary statistics alone can hide a localized visible defect.
     worst_index = int(np.argmax(absolute))
@@ -115,6 +138,12 @@ def compare_grids(citywide_header: dict, citywide: np.ndarray, downtown_header: 
         "absolute_difference_p95_metres": float(np.percentile(absolute, 95)),
         "absolute_difference_p99_metres": float(np.percentile(absolute, 99)),
         "absolute_difference_max_metres": float(np.max(absolute)),
+        "downtown_overlap_boundary_sample_count": int(boundary_differences.size),
+        "boundary_bias_mean_metres": float(np.mean(boundary_differences)) if boundary_differences.size else None,
+        "boundary_rmse_metres": float(np.sqrt(np.mean(boundary_differences ** 2))) if boundary_differences.size else None,
+        "boundary_absolute_difference_p95_metres": float(np.percentile(boundary_absolute, 95)) if boundary_absolute.size else None,
+        "boundary_absolute_difference_max_metres": float(np.max(boundary_absolute)) if boundary_absolute.size else None,
+        "citywide_sample_interpolation": "piecewise_linear_on_runtime_top_right_to_bottom_left_triangle_diagonal",
         "worst_absolute_difference_sample": worst_sample,
         "difference_min_metres": float(np.min(differences)),
         "difference_max_metres": float(np.max(differences)),
