@@ -62,3 +62,29 @@ python -m scripts.world.validate_citywide_microsoft_building_tiles artifacts/cit
 - The citywide 2017 terrain surface is not yet generated; existing high-resolution terrain only covers the downtown preview AOI.
 - Microsoft heights are visual estimates, not surveyed or independently validated measurements.
 - Building identity migration, OSM building-part overlays, citywide roads, and camera-driven tile residency remain separate follow-on work.
+
+
+## First citywide build results (2026-12-29)
+
+The pinned CI run completed successfully and retained a 78.9 MiB source-and-output artifact. The validated tile package contains:
+
+| Measure | Result |
+|---|---:|
+| Microsoft building footprints | 152,283 |
+| Occupied 1 km tiles | 297 |
+| Compressed geometry tiles | 25,431,185 bytes |
+| Compressed semantic sidecars | 6,603,214 bytes |
+| Combined compressed tile assets | 32,034,399 bytes |
+| Uncompressed tile assets | 175,685,080 bytes |
+| Buildings with imagery-derived height values | 151,470 (99.47%) |
+| Buildings with unknown height | 813 |
+| Buildings in residential-landuse context | 133,168 (87.45%) |
+| Explicit OSM building semantic matches | 14,712 |
+
+All 152,283 geometry records are Polygon features in this snapshot. The busiest tile contains 2,153 buildings; the median occupied tile contains 430. These figures help size the future streaming/cache design but do not establish a safe GPU draw-call budget.
+
+The semantic sidecar class totals are 2,756 residential, 793 ancillary, 707 non-residential, and 10,456 unclassified among the 14,712 explicit OSM matches. The remaining records have no explicit building-class transfer. Residential landuse context is a separate neighborhood-level signal and must not be interpreted as individual building occupancy.
+
+The successful CI workflow completed the source/semantic contract tests, Microsoft export, OSM export and validation, semantic-sidecar build, deterministic tile compilation, tile-package validation, and source/sidecar checksum checks. The package's two tile layers total about 32.0 MB compressed, excluding the source snapshots and ancillary manifests/index. The retained workflow artifact is 82,713,974 bytes and expires after 14 days.
+
+**Interpretation:** this proves that a repeatable citywide building-tile package can be produced and validated from the selected open datasets. It does not yet prove browser streaming, visual alignment, height accuracy, or production-origin accuracy. The anchor remains provisional; the browser should not load all 297 tiles at once. The next engineering step is a small runtime integration using the existing spatial tile index, bounded request concurrency, camera-visible tile selection, and an LRU byte-budget cache, followed by a browser verification pass.
