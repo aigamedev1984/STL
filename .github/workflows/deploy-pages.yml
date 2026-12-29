@@ -93,6 +93,10 @@ jobs:
           fi
           ARTIFACT_COUNT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "stl-microsoft-osm-residential-context" and .expired == false)] | length')"
           if [[ "$ARTIFACT_COUNT" -lt 1 ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              echo "::warning::The latest citywide source artifact has expired; using the existing downtown fallback for this preview."
+              exit 0
+            fi
             echo "::error::The latest successful citywide source run has no unexpired runtime artifact; refusing to overwrite the deployed citywide site."
             exit 1
           fi
