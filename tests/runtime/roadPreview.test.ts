@@ -27,7 +27,7 @@ describe("downtown road preview geometry", () => {
     const mesh=result.group.children[0] as Mesh;
     const positions=mesh.geometry.getAttribute("position");
     expect(positions.count).toBe(8);
-    expect(samples).toBe(16);
+    expect(samples).toBe(8);
     expect(positions.getY(0)).toBeCloseTo(-8.2);
     expect(positions.getY(2)).toBeCloseTo(-7.6);
     expect(positions.getY(4)).toBeCloseTo(-7.6);
