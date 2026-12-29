@@ -1,0 +1,5 @@
+# Pinned dependencies for the offline OpenStreetMap PBF preflight.
+osmium==4.4.0
+pyproj==3.8.0
+shapely==2.2.0
+pyshp==2.3.1
