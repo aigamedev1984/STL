@@ -226,7 +226,7 @@ const loadLocalWorld = async ():Promise<void> => {
  }else previewStatus.citywide="citywide building package unavailable";
  if(residentialEstimateIndex&&citywideTerrain){
   citywideResidentialEstimateStreamer=new CitywideResidentialEstimateTileStreamer(world,residentialEstimateIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
-  previewStatus.residential=residentialEstimateIndex.summary.feature_count+" approximate residential buildings indexed; streaming near camera · FEMA/ORNL (ODbL-1.0)";
+  previewStatus.residential=residentialEstimateIndex.summary.feature_count+" approximate residential buildings indexed; streaming near camera · FEMA/NGA/ORNL (ODbL-1.0)";
  }else previewStatus.residential="no approximate residential package";
  if(citywideRoadIndex&&citywideTerrain){
   citywideRoadStreamer=new CitywideRoadTileStreamer(world,citywideRoadIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
@@ -408,7 +408,7 @@ const renderFrame = (now: number): void => {
   if(citywideResidentialEstimateStreamer){
     citywideResidentialEstimateStreamer.update(camera,now);
     const estimateStats=citywideResidentialEstimateStreamer.getStats();
-    previewStatus.residential=estimateStats.residentFeatures+" approximate homes / "+estimateStats.residentTiles+" streamed tiles · FEMA/ORNL (ODbL-1.0)";
+    previewStatus.residential=estimateStats.residentFeatures+" approximate homes / "+estimateStats.residentTiles+" streamed tiles · FEMA/NGA/ORNL (ODbL-1.0)";
     if(estimateStats.failedTiles>0)previewStatus.residential+=" / "+estimateStats.failedTiles+" failed";
     refreshPreviewStatus();
   }
