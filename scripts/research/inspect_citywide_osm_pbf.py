@@ -21,7 +21,10 @@ import sys
 import urllib.request
 from urllib.parse import urlparse
 
-from scripts.research.inspect_citywide_overture import build_city_aoi
+if __package__:
+    from .inspect_citywide_overture import build_city_aoi
+else:
+    from inspect_citywide_overture import build_city_aoi
 
 
 DEFAULT_PBF_URL = "https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf"

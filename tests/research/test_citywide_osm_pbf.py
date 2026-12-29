@@ -1,4 +1,7 @@
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 from scripts.research.inspect_citywide_osm_pbf import (
     build_report,
@@ -82,6 +85,20 @@ class CitywideOsmTagClassificationTests(unittest.TestCase):
 
 
 class CitywideOsmReportTests(unittest.TestCase):
+
+
+    def test_cli_help_runs_when_script_is_executed_directly(self):
+        repository_root = Path(__file__).resolve().parents[2]
+        script = repository_root / "scripts" / "research" / "inspect_citywide_osm_pbf.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            cwd=repository_root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OpenStreetMap PBF preflight", result.stdout)
 
     def test_pbf_url_must_use_geofabrik_https(self):
         validate_pbf_url("https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf")
