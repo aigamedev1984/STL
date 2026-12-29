@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "research" / "audit_address_lidar_coverage.py"
@@ -64,6 +65,36 @@ class AddressLidarCoverageTests(unittest.TestCase):
             ["tile-a", "tile-b"],
         )
         self.assertEqual(selected["vpcInventory"]["intersectingTileCount"], 2)
+
+    def test_probes_fallback_vpc_paths_when_directory_listing_is_unavailable(self):
+        candidate = {
+            "pointCloudLink": "https://example.test/project/workunit",
+            "workunit": "MO_StLouis_2017",
+            "project": "MO_Saint_Louis_Lidar_2017_B17",
+        }
+        with patch(
+            "scripts.research.inspect_usgs_lidar_resources.head_file",
+            side_effect=[{"status": 404}, {"status": 200}],
+        ) as head, patch(
+            "scripts.research.inspect_usgs_lidar_resources.inspect_vpc",
+            return_value={
+                "featureCount": 803,
+                "intersectingTileCount": 1,
+                "intersectingTiles": [{"id": "tile-residential"}],
+            },
+        ) as inspect:
+            recovered, attempts = MODULE.probe_vpc_catalog(
+                candidate,
+                {"west": -90.3, "south": 38.6, "east": -90.29, "north": 38.62},
+            )
+        self.assertEqual(head.call_count, 2)
+        self.assertEqual(inspect.call_count, 1)
+        self.assertEqual(
+            recovered["url"],
+            "https://example.test/project/workunit/MO_Saint_Louis_Lidar_2017_B17.vpc",
+        )
+        self.assertEqual(recovered["vpcInventory"]["intersectingTileCount"], 1)
+        self.assertEqual(len(attempts), 2)
 
     def test_sanitized_report_omits_address_coordinates(self):
         point_inventory = {
