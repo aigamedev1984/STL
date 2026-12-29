@@ -24,6 +24,7 @@ from typing import Any
 
 from pyproj import CRS, Transformer
 from shapely import transform as shapely_transform
+from shapely import wkb
 from shapely.geometry import mapping, shape
 from shapely.errors import GEOSException
 from shapely.validation import explain_validity
@@ -140,7 +141,14 @@ def _source_geometry(value: Any):
         return value
     if isinstance(value, dict):
         return shape(value)
-    raise CitywideExportError("source geometry is not a Shapely geometry or GeoJSON object")
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        try:
+            return wkb.loads(bytes(value))
+        except Exception as error:
+            raise CitywideExportError(f"source WKB geometry cannot be decoded: {error}") from error
+    raise CitywideExportError(
+        "source geometry is not a Shapely geometry, GeoJSON object, or WKB byte sequence"
+    )
 
 
 def classify_projected_geometry(geometry: Any, city: Any, context: Any) -> str | None:
