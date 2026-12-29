@@ -38,7 +38,6 @@ from shapely.errors import GEOSException
 from shapely.validation import explain_validity
 
 from scripts.research.export_citywide_overture import prepare_extract_aoi
-from scripts.research.inspect_citywide_osm_pbf import parse_args as parse_preflight_args
 from scripts.research.inspect_citywide_osm_pbf import run as run_osm_preflight
 
 PROVIDER = "OpenStreetMap contributors"
@@ -375,8 +374,6 @@ def export_citywide_osm(
     context_margin_m: float = 1500.0,
     osmium_executable: str = "osmium",
 ) -> dict[str, Any]:
-    import osmium
-
     if not shutil_which(osmium_executable):
         raise OSMExportError(f"Cannot find Osmium executable: {osmium_executable}")
 
