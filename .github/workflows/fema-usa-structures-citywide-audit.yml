@@ -20,6 +20,8 @@ on:
       - "tests/research/test_conflate_fema_usa_structures.py"
       - "scripts/research/refine_fema_residential_candidates.py"
       - "tests/research/test_refine_fema_residential_candidates.py"
+      - "scripts/research/refine_fema_residential_candidates.py"
+      - "tests/research/test_refine_fema_residential_candidates.py"
       - ".github/workflows/fema-usa-structures-citywide-audit.yml"
   push:
     branches: [main]
@@ -28,10 +30,12 @@ on:
       - "scripts/research/conflate_fema_usa_structures.py"
       - "tests/research/test_fema_usa_structures_aoi.py"
       - "tests/research/test_conflate_fema_usa_structures.py"
+      - "scripts/research/refine_fema_residential_candidates.py"
+      - "tests/research/test_refine_fema_residential_candidates.py"
       - ".github/workflows/fema-usa-structures-citywide-audit.yml"
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 jobs:
@@ -131,8 +135,23 @@ jobs:
             artifacts/citywide-fema-candidates/
             artifacts/refined-citywide-residential-gap-candidates/
           retention-days: 30
-      - name: Persist reviewed research candidate layer in repository
-        if: github.event_name == 'workflow_dispatch' && inputs.persist_to_repository
+
+  persist:
+    if: github.event_name == 'workflow_dispatch' && inputs.persist_to_repository
+    needs: candidates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Download generated candidate package
+        uses: actions/download-artifact@v4
+        with:
+          name: fema-usa-structures-citywide-candidates
+          path: artifacts
+      - name: Commit research-only candidate layer
         run: |
           mkdir -p research/results
           cp artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/
