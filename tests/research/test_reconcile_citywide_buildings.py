@@ -35,7 +35,7 @@ def overture_feature(feature_id, coordinates, source_id):
     }
 
 
-def osm_feature(object_id, coordinates, version=1):
+def osm_feature(object_id, coordinates, version=1, layers=None):
     return {
         "type": "Feature",
         "id": f"osm:way:{object_id}:area",
@@ -48,7 +48,7 @@ def osm_feature(object_id, coordinates, version=1):
             "source_object_id": str(object_id),
             "source_version": version,
             "source_timestamp": "2026-12-28T00:00:00Z",
-            "layers": ["buildings"],
+            "layers": layers or ["buildings"],
             "boundary_relation": "inside",
             "tags": {"building": "yes"},
         },
@@ -104,9 +104,11 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
                 overture_feature("overture:building:1", base, "w123@1"),
                 overture_feature("overture:building:2", stale, "w999@1"),
             ])
-            write_gzip_jsonl(overture_dir / "building-parts.geojsonl.gz", [])
+            write_gzip_jsonl(overture_dir / "building-parts.geojsonl.gz", [
+                overture_feature("overture:building-part:1", base, "w123@1"),
+            ])
             write_gzip_jsonl(osm_dir / "features.geojsonl.gz", [
-                osm_feature("123", base, version=1),
+                osm_feature("123", base, version=1, layers=["buildings", "building_parts"]),
                 osm_feature("456", partial, version=2),
                 osm_feature("789", separate, version=1),
             ])
@@ -135,6 +137,9 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
             self.assertEqual(manifest["counts"]["stale_overture_building_source_ids"], 1)
             self.assertEqual(manifest["counts"]["building_spatial_overlap_candidates"], 1)
             self.assertEqual(manifest["counts"]["building_supplemental_candidates"], 1)
+            self.assertEqual(manifest["counts"]["exact_building_part_id_matches"], 1)
+            self.assertEqual(manifest["counts"]["stale_overture_part_source_ids"], 0)
+            self.assertEqual(manifest["counts"]["osm_parts_without_exact_id_match"], 0)
 
             with gzip.open(output_dir / "building-enrichment.jsonl.gz", "rt", encoding="utf-8") as stream:
                 enrichment = [json.loads(line) for line in stream]
@@ -153,6 +158,7 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
             report = validate_reconciliation(output_dir, overture_dir, osm_dir)
             self.assertEqual(report["status"], "passed")
             self.assertEqual(report["automatic_spatial_merges"], 0)
+            self.assertEqual(report["observed_counts"]["exact_building_part_id_matches"], 1)
 
 
 if __name__ == "__main__":
