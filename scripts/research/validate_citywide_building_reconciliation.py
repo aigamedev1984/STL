@@ -80,6 +80,18 @@ def validate_reconciliation(
         raise BuildingReconciliationValidationError("source boundary GEOIDs differ")
     if manifest["boundary_geoid"] != overture_manifest["boundary"]["geoid"]:
         raise BuildingReconciliationValidationError("reconciliation boundary GEOID differs")
+    if manifest.get("analysis_crs") != "EPSG:6344":
+        raise BuildingReconciliationValidationError("reconciliation analysis CRS must be EPSG:6344")
+    for source_name, source_manifest in (("Overture", overture_manifest), ("OSM", osm_manifest)):
+        boundary = source_manifest.get("boundary", {})
+        if boundary.get("clip_crs") != "EPSG:6344" or boundary.get("analysis_crs") != "EPSG:6344":
+            raise BuildingReconciliationValidationError(f"{source_name} boundary classification is not in EPSG:6344")
+        if boundary.get("boundary_transform_accuracy_m") is None or boundary["boundary_transform_accuracy_m"] > 0.2:
+            raise BuildingReconciliationValidationError(f"{source_name} Census boundary operation exceeds 0.2 m")
+        if boundary.get("source_transform_accuracy_m") is None or boundary["source_transform_accuracy_m"] > 2.0:
+            raise BuildingReconciliationValidationError(f"{source_name} WGS84 source operation exceeds 2 m")
+        if boundary.get("query_bbox_transform_accuracy_m") is None or boundary["query_bbox_transform_accuracy_m"] > 2.0:
+            raise BuildingReconciliationValidationError(f"{source_name} query-bbox operation exceeds 2 m")
     if manifest["context_margin_m"] != overture_manifest["boundary"]["context_margin_m"] or manifest["context_margin_m"] != osm_manifest["boundary"]["context_margin_m"]:
         raise BuildingReconciliationValidationError("source context margins differ")
     if manifest["source_snapshots"]["overture"]["release"] != overture_manifest["release"]:
@@ -88,8 +100,8 @@ def validate_reconciliation(
         raise BuildingReconciliationValidationError("OSM PBF checksum metadata differs")
 
     uncertainty = manifest["coordinate_operation_accuracy_m"]
-    if not isinstance(uncertainty, (int, float)) or not math.isfinite(float(uncertainty)) or not 0 <= uncertainty <= 5:
-        raise BuildingReconciliationValidationError("coordinate-operation accuracy exceeds the research threshold")
+    if not isinstance(uncertainty, (int, float)) or not math.isfinite(float(uncertainty)) or not 0 <= uncertainty <= 2.0:
+        raise BuildingReconciliationValidationError("WGS84-to-EPSG:6344 coordinate-operation accuracy exceeds 2 m")
 
     overture_building_ids = _load_ids(overture_dir / "buildings.geojsonl.gz")
     overture_part_ids = _load_ids(overture_dir / "building-parts.geojsonl.gz")
@@ -296,6 +308,7 @@ def validate_reconciliation(
         "validation_schema_version": "1.0.0",
         "status": "passed",
         "boundary_geoid": manifest["boundary_geoid"],
+        "analysis_crs": manifest["analysis_crs"],
         "coordinate_operation_accuracy_m": uncertainty,
         "source_overture_release": manifest["source_snapshots"]["overture"]["release"],
         "source_osm_pbf_sha256": manifest["source_snapshots"]["osm"]["pbf_sha256"],
