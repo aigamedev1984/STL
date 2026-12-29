@@ -121,7 +121,17 @@ For a block with missing footprints:
 5. Clip to plausible envelopes, retain access gaps and alleys, and validate collision/road overlap. Do not fill every vacant parcel or every gap between houses.
 6. Mark every generated feature as `estimated_residential`, record the generating method/version and evidence references, and retain a confidence score. Regeneration with the same input versions and seed must be deterministic.
 
-### Production separation
+#### First runtime integration
+
+The first runtime path is implemented as a distinct ODbL tile package rather than merged into the Microsoft CDLA package:
+
+- `scripts/world/compile_citywide_residential_estimate_tiles.py` verifies the estimate file against its manifest, projects it into the same EPSG:6344 preview frame, and compiles separate 1 km geometry and semantic sidecars.
+- `src/world/citywideResidentialEstimateTiles.ts` verifies manifest/index and compressed/uncompressed asset hashes, checks exact geometry/semantic identity alignment, and streams only nearby tiles with bounded resident tiles/features and concurrency.
+- Estimated buildings use the explicit `estimated_residential` height state, a conservative 3.4–12 m render bound, and a visually distinct muted material. Their source layer remains separate from Microsoft observed footprints.
+- The Pages deployment compiles the local research/results sidecar into `public/data/citywide-residential-estimates/` whenever the committed source layer is available. Future deployments regenerate the package from the committed manifest-backed input rather than depending on a temporary Actions artifact.
+- Runtime geometry contains the source footprint polygon unchanged; only the massing height/roof attributes are estimated. No estimate is treated as a surveyed height or an authoritative footprint.
+
+## Production separation
 
 - Keep source-specific geometry packages separate by license. ODbL-derived data must remain clearly attributed and share-alike compliant; do not blend it into CDLA-only Microsoft assets.
 - Use a separate estimated-residential sidecar/package, with its own manifest, checksums, attribution, and stable IDs. Do not overwrite observed source footprints.
