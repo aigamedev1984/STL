@@ -174,17 +174,21 @@ const loadLocalWorld = async ():Promise<void> => {
   };
  }
  const archHalfSpan = gatewayArchDesignMetrics().halfSpanMetres;
- const northFootHeight = terrainSampler(0, archHalfSpan);
- const southFootHeight = terrainSampler(0, -archHalfSpan);
- if (northFootHeight !== null && southFootHeight !== null && arch.geometry.boundingBox) {
-  const averageFootGroundY = citywideBaseY + (northFootHeight + southFootHeight) / 2;
-  arch.position.y = averageFootGroundY - arch.geometry.boundingBox.min.y;
-  console.info("Gateway Arch aligned to the local terrain surface.", {
-   northFootHeight, southFootHeight, verticalPlacement: arch.position.y,
-   orientation: "north-south",
-  });
- } else {
-  console.warn("Gateway Arch ground alignment is unavailable; terrain samples at its feet were missing.");
+ try {
+  const northFootHeight = terrainSampler(0, archHalfSpan);
+  const southFootHeight = terrainSampler(0, -archHalfSpan);
+  if (northFootHeight !== null && southFootHeight !== null && arch.geometry.boundingBox) {
+   const averageFootGroundY = citywideBaseY + (northFootHeight + southFootHeight) / 2;
+   arch.position.y = averageFootGroundY - arch.geometry.boundingBox.min.y;
+   console.info("Gateway Arch aligned to the local terrain surface.", {
+    northFootHeight, southFootHeight, verticalPlacement: arch.position.y,
+    orientation: "north-south",
+   });
+  } else {
+   console.warn("Gateway Arch ground alignment is unavailable; terrain samples at its feet were missing.");
+  }
+ } catch (error) {
+  console.warn("Gateway Arch ground alignment could not sample the terrain.", error);
  }
  previewStatus.terrain=(citywideTerrain?"Citywide + downtown detail / ":"Downtown fallback / ")+terrain.width+"×"+terrain.height+" detail grid / "+terrain.minElevation.toFixed(1)+" to "+terrain.maxElevation.toFixed(1)+" m / "+terrain.noDataCount+" NoData";
  refreshPreviewStatus();
