@@ -433,3 +433,10 @@ The exporter sorts by stable Overture ID, preserves source records and available
 ## Player-visible geographic fidelity policy
 
 See [VISUAL_ACCURACY_BUDGET.md](VISUAL_ACCURACY_BUDGET.md) for the revised priority: faithful street routes/intersections/connectivity and general building footprints/distribution throughout the city; tolerance for small dimensional differences such as about one foot of street length or one metre of high-rise height; broad terrain/grade fidelity; and LOD that simplifies rendering detail without changing geographic identity.
+
+
+## Residential building-footprint source expansion
+
+The current source investigation is documented in [RESIDENTIAL_FOOTPRINT_SOURCE_EXPANSION.md](RESIDENTIAL_FOOTPRINT_SOURCE_EXPANSION.md). It compares real-world game-world sourcing methods and evaluates FEMA/ORNL USA Structures, Overture lineage, Missouri 2023/2024 six-inch aerial imagery, USGS 3DEP LiDAR, NAIP, City Assessor/CityWorks restrictions, and real-estate vendor licensing. It records the address-area audit and the completed citywide ORNL Manual residential candidate package.
+
+The research-only candidate workflow is .github/workflows/fema-usa-structures-citywide-audit.yml. It reuses the latest successful Microsoft/OSM source artifact, extracts the FEMA/ORNL Missouri snapshot, and creates a separate provenance-preserving candidate package. It does not modify runtime geometry or deployed data. The 5,043 candidate polygons require municipal-boundary and imagery QA before any production use.
