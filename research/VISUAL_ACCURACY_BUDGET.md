@@ -174,18 +174,37 @@ A small global RMSE can conceal a concentrated severe defect. A large maximum ca
 
 ## Application to the current citywide terrain comparison
 
-The current comparison against the existing downtown 2017 LiDAR terrain covers all 240,142 valid downtown reference samples. It reports median bias −0.042m, mean bias −0.222m, RMSE 0.706m, MAE 0.469m, 95th-percentile absolute difference 1.040m, 99th-percentile 1.966m, and maximum absolute difference 11.410m.
+The current comparison against the existing downtown 2017 LiDAR terrain covers all 240,142 valid downtown reference samples. The comparison now uses the same top-right-to-bottom-left triangle interpolation as the runtime terrain mesh, rather than bilinear interpolation. Current results are median bias −0.042m, mean bias −0.222m, RMSE 0.703m, MAE 0.468m, 95th-percentile absolute difference 1.040m, 99th-percentile 1.925m, and maximum absolute difference 11.526m.
 
-Interpretation:
+### Investigation of the maximum residual
 
-- The median bias is small and encouraging for broad terrain context.
-- The 0.706m RMSE is a reasonable city-context result, but does not certify close-up walkable ground.
-- The 95th-percentile result calls for local inspection wherever the player can approach the surface.
-- The 11.410m maximum must be spatially inspected and classified; do not dismiss it as harmless until its location and cause are known.
+The previous 11.410m maximum was located and inspected. After matching the runtime triangle interpolation, the maximum is 11.526m at downtown reference row 148, column 300:
+
+- Local preview-frame position: east +190.384m, north +490.364m from the provisional Arch anchor.
+- EPSG:6344 projected position: east 745,258.684m, north 4,279,360.922m.
+- Approximate WGS84 coordinate for inspection: 38.628884° N, 90.182557° W.
+- 2017 downtown reference elevation: 142.191m NAVD88.
+- Citywide 20m-grid elevation at the same point: 130.665m NAVD88.
+
+The high-resolution 2017 reference shows a narrow, steep terrain break at this location. The approximately 20.55m × 19.59m citywide grid smooths that feature. This is a resolution/landform-representation difference, not an anchor offset: the anchor difference is only 0.130m, and changing the comparison from bilinear to the runtime triangle surface changes this maximum by only about 0.12m.
+
+Importantly, this point is inside valid downtown 2017 terrain coverage. The runtime draws that high-resolution terrain as an overlay above the citywide base and the composite terrain sampler prefers the downtown surface wherever it is valid. Therefore, the 11.526m interior residual is not the surface the player should see at that location. Do not "correct" it by shifting the whole citywide DEM or applying a global vertical offset; that would damage the surrounding terrain.
+
+### Overlay boundary / transition check
+
+The comparison now separately measures valid downtown samples adjacent to NoData or the edge of the high-resolution grid. Across 1,967 boundary samples, the signed mean residual is −0.226m, RMSE 0.614m, 95th-percentile absolute difference 1.073m, and maximum absolute difference 2.501m.
+
+These boundary values are much smaller than the interior outlier, but a maximum 2.501m difference can still produce a visible transition in some locations. Keep the high-resolution overlay and citywide base separate; do not blend or vertically shift either dataset without a spatially controlled transition design and browser inspection. The boundary metric is now included in automated QA so future source refreshes can be compared consistently.
+
+### Interpretation and remaining limits
+
+- The median and mean biases remain small and encouraging for broad terrain context.
+- The 0.703m RMSE is a reasonable city-context result, but does not certify close-up walkable ground.
+- The maximum residual is now spatially classified as a narrow high-relief feature smoothed by the coarse citywide grid, within the high-resolution downtown overlay.
+- The overlay-boundary residuals are materially lower, but still require visual review before expanding the detailed/playable area.
 - This is a comparison between datasets, not independent survey truth. It does not establish absolute vertical accuracy.
-- The 20m-ish grid spacing independently limits what small terrain details it can represent, even if its elevation values were exact at the sample points.
-
-Keep the citywide grid as the broad terrain foundation. Retain higher-resolution downtown terrain where available, and expand playable-area detail progressively. Do not advertise the entire citywide surface as survey-accurate or fully walkable-detail terrain.
+- The approximately 20m citywide grid cannot represent small terrain details. As the playable area expands, add higher-resolution terrain selectively around major bluffs, steep grades, riverfront transitions, landmarks, and player-accessible ground. Prefer streamed terrain tiles over loading a much denser citywide mesh as one object.
+- Keep the citywide grid as the broad terrain foundation and retain the high-resolution downtown terrain where available. Do not advertise the entire citywide surface as survey-accurate or fully walkable-detail terrain.
 
 ## Acceptance principle
 
