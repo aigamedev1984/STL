@@ -17,6 +17,9 @@ on:
       - "tests/research/test_citywide_osm_pbf.py"
       - "tests/research/test_export_citywide_osm.py"
       - "tests/research/test_validate_citywide_osm_export.py"
+      - "scripts/world/compile_citywide_microsoft_building_tiles.py"
+      - "scripts/world/validate_citywide_microsoft_building_tiles.py"
+      - "tests/world/test_citywide_microsoft_building_tiles.py"
       - "requirements-research-citywide.txt"
       - "requirements-research-osm.txt"
   push:
@@ -73,6 +76,7 @@ jobs:
           python -m unittest tests.research.test_citywide_osm_pbf -v
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
+          python -m unittest tests.world.test_citywide_microsoft_building_tiles -v
 
       - name: Export SHA-256-pinned Microsoft building footprints
         run: |
@@ -96,6 +100,15 @@ jobs:
             --microsoft-dir artifacts/source/microsoft \
             --osm-dir artifacts/source/osm \
             --output-dir artifacts/residential-context
+
+      - name: Compile deterministic citywide Microsoft building tiles
+        run: |
+          python -m scripts.world.compile_citywide_microsoft_building_tiles \
+            --microsoft-dir artifacts/source/microsoft \
+            --semantic-dir artifacts/residential-context \
+            --output-dir artifacts/citywide-building-tiles \
+            --tile-size-m 1000
+          python -m scripts.world.validate_citywide_microsoft_building_tiles artifacts/citywide-building-tiles
 
       - name: Validate source and semantic sidecar checksums
         run: |
@@ -141,5 +154,6 @@ jobs:
             artifacts/source/microsoft/
             artifacts/source/osm/
             artifacts/residential-context/
+            artifacts/citywide-building-tiles/
           if-no-files-found: error
           retention-days: 14
