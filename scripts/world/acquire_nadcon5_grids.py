@@ -51,7 +51,7 @@ def download_grid(filename: str, output_dir: Path, retries: int = 3) -> dict[str
                 data = response.read(MAXIMUM_BYTES + 1)
             if len(data) < MINIMUM_BYTES or len(data) > MAXIMUM_BYTES:
                 raise RuntimeError(f"unexpected grid size: {len(data)} bytes")
-            if data[:4] not in (b"II*\\x00", b"MM\\x00*", b"II+\\x00", b"MM\\x00+"):
+            if data[:4] not in (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"):
                 raise RuntimeError(f"download does not have a recognized TIFF/BigTIFF signature: first16={data[:16].hex()} content_type={content_type!r} bytes={len(data)}")
             target.write_bytes(data)
             return {
