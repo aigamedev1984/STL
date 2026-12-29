@@ -10,15 +10,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
-GEOCODER = "https://nominatim.openstreetmap.org/search"
-LAYER = "https://services.arcgis.com/VhMjCzR3cIjEkh7L/ArcGIS/rest/services/USA_Structures/FeatureServer/0"
+GEOCODER = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
+PARQUET_URL = "https://parquetry.geomermaids.com/structures/latest/state=MO/structures.parquet"
 FIELDS = [
-    "OBJECTID", "BUILD_ID", "OCC_CLS", "PRIM_OCC", "SEC_OCC", "PROP_ADDR",
+    "OBJECTID", "BUILD_ID", "POP_MEDIAN", "POP_CI95_LOWER", "POP_CI95_UPPER", "OCC_CLS", "PRIM_OCC", "SEC_OCC", "PROP_ADDR",
     "PROP_CITY", "PROP_ST", "PROP_ZIP", "OUTBLDG", "HEIGHT", "SQMETERS",
     "SQFEET", "PROD_DATE", "SOURCE", "LONGITUDE", "LATITUDE", "IMAGE_NAME",
     "IMAGE_DATE", "VAL_METHOD", "REMARKS", "UUID", "STATE_FIPS",
@@ -51,69 +52,78 @@ def _json_request(url: str, timeout: int = 45) -> dict[str, Any]:
 
 def geocode_address(address: str) -> tuple[float, float, str]:
     params = urllib.parse.urlencode({
-        "q": address + ", St. Louis, Missouri, USA",
-        "format": "jsonv2",
-        "limit": "1",
-        "countrycodes": "us",
-        "viewbox": "-90.36,38.80,-90.13,38.50",
-        "bounded": "1",
-        "addressdetails": "1",
+        "address": address + ", St. Louis, MO 63139",
+        "benchmark": "Public_AR_Current",
+        "format": "json",
     })
-    request = urllib.request.Request(
-        GEOCODER + "?" + params,
-        headers={"User-Agent": "STL-geographic-research/1.0 (open-data completeness audit)", "Accept": "application/json"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            values = json.loads(response.read().decode("utf-8"))
-    except Exception as error:
-        raise SourceAuditError(f"Address geocoding failed: {error}") from error
-    if not isinstance(values, list) or not values:
-        raise SourceAuditError("Address could not be geocoded inside the St. Louis city bounds.")
-    item = values[0]
-    lat, lon = float(item["lat"]), float(item["lon"])
+    payload = _json_request(GEOCODER + "?" + params)
+    matches = payload.get("result", {}).get("addressMatches") or []
+    if not matches:
+        raise SourceAuditError("The Census Geocoder could not match this address.")
+    match = matches[0]
+    coordinates = match.get("coordinates") or {}
+    lon, lat = float(coordinates["x"]), float(coordinates["y"])
     if not (38.50 <= lat <= 38.80 and -90.36 <= lon <= -90.13):
-        raise SourceAuditError("Geocoder returned a point outside the St. Louis city search bounds.")
-    return lon, lat, str(item.get("display_name", address))
+        raise SourceAuditError("Census Geocoder returned a point outside St. Louis city bounds.")
+    return lon, lat, str(match.get("matchedAddress", address))
 
 
 def query_structures(longitude: float, latitude: float, radius_m: int = 250) -> dict[str, Any]:
-    params = {
-        "where": "1=1",
-        "geometry": json.dumps({"x": longitude, "y": latitude, "spatialReference": {"wkid": 4326}}, separators=(",", ":")),
-        "geometryType": "esriGeometryPoint",
-        "inSR": "4326",
-        "spatialRel": "esriSpatialRelIntersects",
-        "distance": str(radius_m),
-        "units": "esriSRUnit_Meter",
-        "returnIdsOnly": "true",
-        "returnGeometry": "false",
-        "f": "json",
-    }
-    url = LAYER + "/query?" + urllib.parse.urlencode(params)
-    ids_payload = _json_request(url)
-    object_ids = ids_payload.get("objectIds") or []
-    if not isinstance(object_ids, list):
-        raise SourceAuditError("USA Structures returned an invalid object ID list.")
+    try:
+        import duckdb
+    except ImportError as error:
+        raise SourceAuditError("DuckDB is required for the pinned Missouri USA Structures GeoParquet audit.") from error
 
-    features: list[dict[str, Any]] = []
-    for offset in range(0, len(object_ids), 500):
-        chunk = object_ids[offset:offset + 500]
-        feature_params = {
-            "objectIds": ",".join(str(int(value)) for value in chunk),
-            "outFields": ",".join(FIELDS),
-            "returnGeometry": "true",
-            "outSR": "4326",
-            "f": "json",
+    connection = duckdb.connect(":memory:")
+    try:
+        connection.execute("INSTALL httpfs")
+        connection.execute("LOAD httpfs")
+        connection.execute("INSTALL spatial")
+        connection.execute("LOAD spatial")
+        description = connection.execute(
+            "DESCRIBE SELECT * FROM read_parquet(?)", [PARQUET_URL]
+        ).fetchall()
+        columns = [row[0] for row in description]
+        geometry_column = next((name for name in columns if name.lower() in {"geometry", "geom", "wkb_geometry"}), None)
+        if geometry_column is None:
+            raise SourceAuditError("Missouri USA Structures GeoParquet has no recognized geometry column.")
+        lat_delta = radius_m / 110_500.0
+        lon_delta = radius_m / (110_500.0 * math.cos(math.radians(latitude)))
+        select_columns = [name for name in FIELDS if name in columns]
+        projection = ", ".join('"' + name.replace('"', '""') + '"' for name in select_columns)
+        geom_sql = '"' + geometry_column.replace('"', '""') + '"'
+        sql = f"""
+            SELECT {projection}, ST_AsGeoJSON(ST_GeomFromWKB({geom_sql})) AS geometry_geojson
+            FROM read_parquet(?)
+            WHERE ST_Intersects(
+              ST_GeomFromWKB({geom_sql}),
+              ST_MakeEnvelope(?, ?, ?, ?, 'OGC:CRS84')
+            )
+        """
+        rows = connection.execute(
+            sql,
+            [PARQUET_URL, longitude-lon_delta, latitude-lat_delta, longitude+lon_delta, latitude+lat_delta],
+        ).fetchall()
+        names = select_columns + ["geometry_geojson"]
+        features = []
+        for row in rows:
+            attrs = dict(zip(names, row))
+            geometry = json.loads(attrs.pop("geometry_geojson")) if attrs.get("geometry_geojson") else None
+            features.append({"attributes": attrs, "geometry": geometry})
+        return {
+            "objectIdCount": len(features),
+            "features": features,
+            "radiusMeters": radius_m,
+            "sourceVintage": "2025-09-13",
+            "sourceUrl": PARQUET_URL,
+            "schemaColumns": columns,
         }
-        payload = _json_request(LAYER + "/query?" + urllib.parse.urlencode(feature_params))
-        features.extend(payload.get("features") or [])
-
-    return {
-        "objectIdCount": len(object_ids),
-        "features": features,
-        "radiusMeters": radius_m,
-    }
+    except Exception as error:
+        if isinstance(error, SourceAuditError):
+            raise
+        raise SourceAuditError("Missouri USA Structures GeoParquet query failed: " + str(error)) from error
+    finally:
+        connection.close()
 
 
 def summarize(address: str, longitude: float, latitude: float, display_name: str, result: dict[str, Any]) -> dict[str, Any]:
@@ -131,11 +141,11 @@ def summarize(address: str, longitude: float, latitude: float, display_name: str
         "schemaVersion": "1.0.0",
         "source": {
             "name": "FEMA/ORNL USA Structures",
-            "service": LAYER,
+            "service": PARQUET_URL,
             "licenseReference": "https://catalog.data.gov/dataset/usa-structures",
             "copyright": "Oak Ridge National Laboratory (ORNL); FEMA Geospatial Response Office",
             "documentedMinimumStructureAreaSquareFeet": 450,
-            "serviceDataLastEdit": "2023-04-17 (service metadata; verify against current state download before production)",
+            "serviceDataLastEdit": "Missouri state delivery 2025-09-13 (GeoParquet mirror; verify against the official FEMA state GDB before production)",
             "limitations": [
                 "The 450 sq ft minimum omits smaller structures by design.",
                 "Feature-service vintage may lag current FEMA state downloads.",
@@ -152,6 +162,8 @@ def summarize(address: str, longitude: float, latitude: float, display_name: str
         },
         "result": {
             "featureCount": len(features),
+            "sourceVintage": result.get("sourceVintage"),
+            "sourceUrl": result.get("sourceUrl"),
             "occupancyCounts": dict(sorted(by_occupancy.items())),
             "addressAttributeMatches": address_matches,
             "features": features,
