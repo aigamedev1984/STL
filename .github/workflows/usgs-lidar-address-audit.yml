@@ -104,7 +104,8 @@ jobs:
           python -m scripts.research.audit_address_lidar_coverage \
             --audit-json audit-package/audit.json \
             --output-dir artifacts/usgs-2017-lidar-address-audit \
-            --radius-m "$RADIUS_M"
+            --radius-m "$RADIUS_M" \\
+            --retain-laz-dir artifacts/raw-laz
       - name: Derive unconstrained roof-surface candidates from temporary LiDAR
         run: |
           set -euo pipefail
