@@ -86,7 +86,7 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
             with patch.object(MODULE.urllib.request, "urlopen", return_value=FakeResponse()):
                 metadata = MODULE.export_aerial_imagery(-90.2944, 38.6163, output)
             self.assertTrue(output.exists())
-            self.assertEqual(output.read_bytes()[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+            self.assertEqual(output.read_bytes()[:8], bytes([137, 80, 78, 71, 13, 10, 26, 10]))
             self.assertEqual(metadata["license"], "CC BY 4.0")
             self.assertEqual(metadata["width"], 1024)
 
