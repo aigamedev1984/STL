@@ -245,6 +245,10 @@ def validate_reconciliation(
     for key, value in observed.items():
         if counts.get(key) != value:
             raise BuildingReconciliationValidationError(f"{key} differs from manifest")
+    if counts.get("exact_building_enrichment_records") != exact_building_count:
+        raise BuildingReconciliationValidationError("exact building enrichment record count differs from manifest")
+    if counts.get("exact_building_part_enrichment_records") != exact_part_count:
+        raise BuildingReconciliationValidationError("exact building-part enrichment record count differs from manifest")
     report = {
         "validation_schema_version": "1.0.0",
         "status": "passed",
