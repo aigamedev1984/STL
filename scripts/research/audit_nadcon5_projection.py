@@ -135,6 +135,21 @@ def _operation_report(
             f"{source_crs} to {PROJECT_CRS} operation accuracy exceeds {max_accuracy_m} m: {transformer.accuracy}"
         )
     definition = transformer.definition
+    used_grids = []
+    for operation in transformer.operations:
+        for grid in operation.grids:
+            detail = {
+                "short_name": grid.short_name,
+                "available": grid.available,
+                "open_license": grid.open_license,
+                "url": grid.url,
+                "source_operation": operation.name,
+            }
+            if not grid.available:
+                raise ProjectionGridAuditError(f"Selected operation still lacks grid {grid.short_name}")
+            if grid.open_license is not True:
+                raise ProjectionGridAuditError(f"Selected operation grid is not marked open-license: {grid.short_name}")
+            used_grids.append(detail)
     return {
         "source_crs": source_crs,
         "target_crs": PROJECT_CRS,
@@ -143,6 +158,7 @@ def _operation_report(
         "operation": transformer.description,
         "operation_accuracy_m": transformer.accuracy,
         "operation_definition": definition,
+        "used_grids": used_grids,
         "unavailable_operation_count": len(group.unavailable_operations),
     }, transformer
 
@@ -184,7 +200,12 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
     }
     for source_crs, required in required_by_source.items():
         definition = transformers[source_crs].definition
-        missing = sorted(filename for filename in required if filename not in definition)
+        used_names = {
+            grid.short_name
+            for operation in transformers[source_crs].operations
+            for grid in operation.grids
+        }
+        missing = sorted(filename for filename in required if filename not in definition or filename not in used_names)
         if missing:
             raise ProjectionGridAuditError(
                 f"{source_crs} operation does not use all expected NADCON5 grids: {missing}"
