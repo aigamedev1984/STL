@@ -248,20 +248,19 @@ class FeatureAccumulator:
                 if source.get("property") in ("", None)
             ]
 
-        if self.height_values and self.count:
-            # Attribute provenance is field-specific; a dataset elsewhere in
-            # the feature's source list must not be assumed to have supplied height.
-            if isinstance(height, (int, float)) and not isinstance(height, bool) and math.isfinite(float(height)) and height > 0:
-                height_sources = sources_for_property("/height")
-                if height_sources:
-                    for source in height_sources:
-                        dataset = str(source.get("dataset") or "unspecified")
-                        self.height_source_datasets[dataset] += 1
-                        confidence = source.get("confidence")
-                        if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and math.isfinite(float(confidence)):
-                            self.height_source_confidences[dataset].append(float(confidence))
-                else:
-                    self.height_source_missing += 1
+        # Attribute provenance is field-specific; a dataset elsewhere in
+        # the feature's source list must not be assumed to have supplied height.
+        if isinstance(height, (int, float)) and not isinstance(height, bool) and math.isfinite(float(height)) and height > 0:
+            height_sources = sources_for_property("/height")
+            if height_sources:
+                for source in height_sources:
+                    dataset = str(source.get("dataset") or "unspecified")
+                    self.height_source_datasets[dataset] += 1
+                    confidence = source.get("confidence")
+                    if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and math.isfinite(float(confidence)):
+                        self.height_source_confidences[dataset].append(float(confidence))
+            else:
+                self.height_source_missing += 1
 
         if isinstance(floors, (int, float)) and not isinstance(floors, bool) and math.isfinite(float(floors)) and floors > 0:
             floor_sources = sources_for_property("/num_floors")
