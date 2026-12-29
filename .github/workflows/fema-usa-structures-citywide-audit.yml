@@ -62,6 +62,7 @@ jobs:
           python -m unittest tests.research.test_fema_usa_structures_aoi -v
           python -m unittest tests.research.test_conflate_fema_usa_structures -v
           python -m unittest tests.research.test_refine_fema_residential_candidates -v
+          python -m unittest tests.research.test_residential_attribute_estimates -v
       - name: Resolve latest successful main Microsoft/OSM source artifact
         id: source
         env:
