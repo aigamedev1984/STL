@@ -116,8 +116,11 @@ class CitywideAoiProjectionTests(unittest.TestCase):
         ):
             aoi = build_city_aoi(2026, 1500.0)
         self.assertEqual(aoi["properties"]["census_geoid"], "29510")
-        self.assertEqual(aoi["properties"]["buffer_crs"], "EPSG:26915")
+        self.assertEqual(aoi["properties"]["buffer_crs"], "EPSG:6344")
         self.assertEqual(aoi["properties"]["production_project_crs"], "EPSG:6344")
+        self.assertEqual(aoi["properties"]["boundary_transform_accuracy_m"], 0.2)
+        self.assertEqual(aoi["properties"]["bbox_transform_accuracy_m"], 2.0)
+        self.assertEqual(aoi["properties"]["query_buffer_extra_m"], 2.0)
         self.assertTrue(all(math.isfinite(value) for value in aoi["bbox_wgs84"]))
         self.assertLess(aoi["bbox_wgs84"][0], -90.30)
         self.assertGreater(aoi["bbox_wgs84"][2], -90.10)
