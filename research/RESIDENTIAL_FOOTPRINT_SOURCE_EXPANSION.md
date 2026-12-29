@@ -21,7 +21,7 @@ The research points to a consistent pattern: large-scale real-world game worlds 
 - FEMA describes coverage of the United States and territories and an inclusion threshold of structures larger than 450 square feet. This means it can miss smaller sheds, garages, and accessory structures, but is relevant to most ordinary homes.
 - Data.gov catalogs the dataset as public and links the license to the U.S. Government Works policy. Preserve federal source attribution.
 - A public ArcGIS FeatureServer was discovered for a Missouri regional/state extract. Its layer metadata reports a data edit date of 2023-04-17, so it must not be assumed to be the newest state download. FEMA now updates state data in batches; use the latest state GDB where available after identifying the official current download link.
-- **Current action:** this PR adds a bounded address-area audit for 2185 Clifton Ave, retaining returned polygons, address/occupancy fields, imagery date, and validation method as a research artifact. It will establish whether USA Structures contains a footprint at this address and nearby homes. It is not wired into runtime.
+- **Current action:** this PR adds a bounded address-area audit for the residential QA location, retaining returned polygons, address/occupancy fields, imagery date, and validation method as a research artifact. It will establish whether USA Structures contains a footprint at this address and nearby homes. It is not wired into runtime.
 
 ### 2. Overture Buildings — essential independent conflation check
 
@@ -96,7 +96,7 @@ The research points to a consistent pattern: large-scale real-world game worlds 
 - Regrid API terms: https://regrid.com/terms/api
 - Zillow API terms: https://www.zillowgroup.com/developers/terms/
 
-## 2185 Clifton Ave — first comparative audit (2026-12-29)
+## the residential QA location — first comparative audit (2026-12-29)
 
 The Census Geocoder placed the address at approximately 38.61634485, -90.29442526. This is an interpolated address-range location, not a surveyed rooftop point. It lies on/near the street access rather than necessarily at the building centroid; do not treat the address marker as the building's exact location.
 
