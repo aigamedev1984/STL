@@ -8,9 +8,11 @@ on:
     paths:
       - ".github/workflows/microsoft-citywide-buildings.yml"
       - "scripts/research/export_microsoft_citywide_buildings.py"
+      - "scripts/research/compare_microsoft_overture_buildings.py"
       - "scripts/research/export_citywide_overture.py"
       - "scripts/research/inspect_citywide_overture.py"
       - "tests/research/test_microsoft_building_footprints.py"
+      - "tests/research/test_compare_microsoft_overture_buildings.py"
       - "requirements-research-citywide.txt"
 
 permissions:
