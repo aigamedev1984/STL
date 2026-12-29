@@ -538,7 +538,7 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 
 ## Residential footprint completeness investigation (2026-12-29)
 
-- User browser verification confirms address navigation works and identifies a missing residential building at 2185 Clifton Ave, St. Louis, MO 63139.
+- User browser verification confirms address navigation works and identifies a missing residential building at the residential QA location, St. Louis, MO 63139.
 - Inspected the latest successful Microsoft/OSM source artifact (workflow run 52556267509; artifact 18159404389; Microsoft 2026-11-12 release). The citywide package contains 152,283 Microsoft footprints across 1,025 500m tiles. In the tile intersecting the approximate address-marker location, the nearest Microsoft polygon is about 54m away; the next nearest are about 57m and 63m. This is consistent with a local source coverage gap, subject to the caveat that the Nominatim address marker is not a surveyed building centroid and the screenshot readout only gives camera position.
 - Inspected OSM features in the same approximate 120m area. The extract contains nearby landuse/transportation/natural features but no OSM building polygon. Thus current Microsoft + OSM source package does not provide a clear footprint for this particular home.
 - The City of St. Louis Assessor Public Parcels ArcGIS service exposes a Buildings polygon layer (layer 9) with attributes including BLDGHEIGHT, EAVEHEIGHT, ROOFFORM, BASEELEV, ROOFDIR, SITEADDR, construction/demolition dates, and parcel/building identifiers. This is a promising independent QA/source candidate.
@@ -549,7 +549,7 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 
 - PR #239 merged as `05d992ff469fa1d0d1085c0d2d26339317ec4c40`.
 - Added research-only FEMA/ORNL USA Structures address audit and a citywide AOI extraction workflow. No production runtime or geometry was changed.
-- Added a repeatable address-area audit for 2185 Clifton Ave. The Census Geocoder point is an interpolated street address, not a rooftop centroid. The 250m FEMA query returned 161 features: 138 residential, 9 commercial, 13 industrial, 1 unclassified.
+- Added a repeatable address-area audit for the residential QA location. The Census Geocoder point is an interpolated street address, not a rooftop centroid. The 250m FEMA query returned 161 features: 138 residential, 9 commercial, 13 industrial, 1 unclassified.
 - FEMA UUID `507b511c-dbca-46bb-bf42-b3237e5824ab` is a 763.94 sq ft residential single-family candidate approximately 29.9m from the interpolated address point, with no strong Microsoft overlap. Its footprint area is close to public property-record area for the named address, but the exact match is not proven; source is NGA, imagery 2012-11-09, validation Unverified.
 - FEMA UUID `7c3b75ef-e425-4644-bbae-43b3d092703a` is a 980.09 sq ft residential candidate approximately 31.3m away and overlaps a Microsoft footprint at IoU ~0.54, likely the same building already in Microsoft. The nearest OSM building polygon is approximately 63m from the address point.
 - Exported a 1024x1024 chip from MSDIS Missouri 2023/2024 6-inch imagery (CC BY 4.0), about 19.5cm/pixel for the 200m export. Overlaid FEMA and Microsoft candidates for visual QA. The 2012 NGA candidate is partly obscured by tree canopy in newer imagery and remains unapproved.
