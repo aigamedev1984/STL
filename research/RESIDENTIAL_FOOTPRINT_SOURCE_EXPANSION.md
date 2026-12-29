@@ -121,3 +121,18 @@ The audit reveals two separate QA lessons:
 - References: https://huggingface.co/giswqs/geoai (MIT model repository); https://huggingface.co/giswqs/whu-building-unetplusplus-efficientnet-b4 (Apache-2.0 checkpoint); https://huggingface.co/datasets/giswqs/WHU-Building-Dataset (CC BY 4.0 dataset); https://opengeoai.org/examples/building_footprints_usa/.
 
 The next research run extracts FEMA/ORNL polygons across the same citywide context bounds used by the Microsoft package. This will quantify source complementarity at city scale rather than infer completeness from one address.
+
+## Citywide FEMA-to-Microsoft/OSM comparison (2026-12-29)
+
+The full FEMA/ORNL extraction used the same WGS84 bounding context window as the current Microsoft source package (the city boundary plus its 1.5 km context margin). It is therefore a citywide-context comparison, not an exact municipal-boundary-only count.
+
+- FEMA/ORNL returned 230,659 valid polygon features in this AOI: 212,017 residential, 10,513 commercial, 3,194 industrial, and the remaining occupancy classes.
+- Source lineage: 209,792 NGA features are marked Unverified and carry 2012-11-09 imagery; 20,867 are ORNL features, including 14,745 Manual and 6,122 Automated validation methods.
+- ORNL residential subset: 17,812 features, including 13,293 Manual (12,983 from 2024-10-09 imagery and 310 from 2024-04-15) and 4,519 Automated (2017 imagery).
+- Comparison used projected EPSG:26915 geometries and a 3 m centroid-neighbourhood candidate screen. The first broad FEMA-vs-Microsoft comparison found 104,175 features with a Microsoft centroid within 3 m; IoU bands were 5,041 at >=0.8, 77,466 at 0.5–0.8, 21,383 at 0.2–0.5, 285 below 0.2, and 126,484 with no Microsoft centroid within 3 m. This includes all FEMA source classes and is a descriptive comparison, not an accuracy verdict.
+- Within the 17,812 ORNL residential subset, 13,293 Manual features were compared against Microsoft and OSM building polygons. 5,043 have no Microsoft or OSM building centroid within 3 m. A further 39 have a nearby centroid but low geometry overlap and should remain a separate review set.
+- The 4,519 ORNL Automated residential features are older (2017 imagery); 4,159 have no Microsoft or OSM building centroid within 3 m. They are lower priority than the 2024 Manual features.
+- ORNL Manual features have no usable HEIGHT values in this release; they are footprint candidates only. Height recovery must be treated separately, ideally using 3DEP point-cloud/DSM analysis or another independently licensed height source.
+- The 5,043 Manual candidates are not yet an approved city-only production count: the shared AOI includes a 1.5 km context margin, and the centroid test is not proof of unique building identity. They need city-boundary classification, imagery validation, and geometry QA before runtime integration.
+
+This strongly supports a multi-source approach: use Microsoft as one source, then add only well-validated, source-distinct ORNL Manual residential candidates; keep old NGA Unverified and 2017 Automated features out of the initial production candidate set.
