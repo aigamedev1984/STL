@@ -60,6 +60,7 @@ class CitywideOvertureExportTests(unittest.TestCase):
             "inside",
             "2026-12-16.0",
             "v2.1.0",
+            boundary_relation_uncertainty_m=4.0,
         )
         self.assertEqual(feature["id"], "overture:building_part:part-123")
         self.assertEqual(feature["properties"]["building_id"], "parent-456")
@@ -70,6 +71,7 @@ class CitywideOvertureExportTests(unittest.TestCase):
         )
         self.assertEqual(feature["properties"]["sources"][0]["confidence"], 0.93)
         self.assertEqual(feature["properties"]["boundary_relation"], "inside")
+        self.assertEqual(feature["properties"]["boundary_relation_uncertainty_m"], 4.0)
 
     def test_parent_and_part_identifiers_are_namespaced(self):
         polygon = Polygon([
