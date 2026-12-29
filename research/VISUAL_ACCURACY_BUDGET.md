@@ -30,16 +30,20 @@ Suggested visual budgets below are engineering starting points. They require bro
 
 ## Suggested budgets by feature and viewing scale
 
-| Feature | Close gameplay (roughly 0–50m) | City-scale view (roughly 50–500m) | Distant background (roughly 500m+) |
-|---|---:|---:|---:|
-| Building footprint placement | 0.25–0.5m preferred; investigate >1m | 1–2m | 3–5m |
-| Building height | 1m or 5–10% of height, whichever is larger | 2–3m or about 10% | Prioritize skyline silhouette and relative massing |
-| Road centreline / edge alignment | 0.5m preferred; investigate >1m | 1–2m | 3–5m |
-| Terrain elevation | 0.25–0.5m preferred for the playable surface | About 1m preferred | 2–3m can be acceptable if the skyline and large landforms remain convincing |
-| Major landmark placement | 0.5m preferred | 1m preferred | 2m |
-| Major landmark silhouette | Preserve recognizable proportions and profile; hand-author or correct when necessary | Preserve recognizable profile | Silhouette and relative placement dominate |
+These are starting points for browser review, not universal hard limits. The near field is deliberately stricter because even small world-space shifts occupy many screen pixels.
 
-These are not universal hard limits. For example, an isolated background building can tolerate more error than a nearby building that must meet a road edge. A visually obvious overlap or floating structure is a failure even if every individual feature falls within its numeric budget.
+| Feature | Immediate interaction (0–25m) | Near scene (25–100m) | City-scale (100–500m) | Distant background (500m+) |
+|---|---:|---:|---:|---:|
+| Building footprint placement | 0.1m target; investigate >0.25m | 0.25–0.5m | 1–2m | 3–5m |
+| Building height | 0.5m or 5% of height | 1m or 5–10% | 2–3m or about 10% | Preserve skyline silhouette and relative massing |
+| Road centreline / edge alignment | 0.1–0.25m target | 0.25–0.5m | 1–2m | 3–5m |
+| Terrain elevation | 0.1–0.25m target for playable ground; no abrupt steps | 0.25–0.5m | About 1m preferred | 2–3m can be acceptable if large landforms remain convincing |
+| Major landmark placement | 0.25m target | 0.5m | 1m | 2m |
+| Landmark silhouette | Keep high-contrast visible edges within roughly 2–3px where practical; hand-author/correct when needed | Preserve recognizable profile | Preserve recognizable profile | Silhouette and relative placement dominate |
+
+The screen-space formula shows why even these near-field tolerances can remain visible: at 20m, 0.1m of lateral error is about 4.7 pixels. High-contrast silhouettes and landmark edges may need local correction below 0.1m to look registered. The world-space values are triage targets, not a promise that errors below them are invisible.
+
+A nearby building that visibly overlaps a road can fail even if its absolute position error is within a nominal tolerance. An isolated distant building can tolerate more. Numeric thresholds guide inspection; projected appearance and gameplay decide.
 
 ## Cross-layer coherence
 
