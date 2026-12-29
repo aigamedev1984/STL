@@ -100,6 +100,33 @@ jobs:
             --microsoft source-package/source/microsoft/buildings.geojsonl.gz \\
             --osm source-package/source/osm/features.geojsonl.gz \\
             --output-dir artifacts/refined-citywide-residential-gap-candidates
+      - name: Validate exact-geometry residential gap candidate package
+        run: |
+          python - <<'PY'
+          import gzip, hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/refined-citywide-residential-gap-candidates")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["status"] == "research-only-not-approved-runtime-geometry"
+          assert manifest["candidate_asset"]["license"].startswith("ODbL-1.0")
+          asset = root / manifest["candidate_asset"]["path"]
+          assert hashlib.sha256(asset.read_bytes()).hexdigest() == manifest["candidate_asset"]["sha256"]
+          allowed = {"gap_candidate_5_to_10m", "gap_candidate_over_10m"}
+          count = 0
+          with gzip.open(asset, "rt", encoding="utf-8") as stream:
+              for line in stream:
+                  feature = json.loads(line)
+                  props = feature["properties"]
+                  assert props["geometry_review_status"] == "research_candidate_only_not_accepted"
+                  assert props["gap_review_class"] in allowed
+                  distance = props["nearest_existing_footprint_distance_m"]
+                  assert distance is None or distance > 5.0
+                  assert props["OCC_CLS"] == "Residential" and props["VAL_METHOD"] == "Manual"
+                  count += 1
+          assert count == manifest["candidate_asset"]["feature_count"]
+          assert count == manifest["summary"]["retained_gap_candidate_count"]
+          print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
+          PY
       - name: Validate FEMA candidate package provenance and checksums
         run: |
           python - <<'PY'
