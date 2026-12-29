@@ -49,7 +49,8 @@ jobs:
           python scripts/research/audit_fema_usa_structures.py \
             --address "$ADDRESS" \
             --radius-m "$RADIUS_M" \
-            --output artifacts/fema-usa-structures/audit.json
+            --output artifacts/fema-usa-structures/audit.json \
+            --imagery-output artifacts/fema-usa-structures/clifton-6inch-aerial.png
       - name: Upload source audit report
         uses: actions/upload-artifact@v4
         with:
