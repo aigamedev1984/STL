@@ -19,7 +19,7 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
                 {
                     "attributes": {
                         "OBJECTID": 11, "OCC_CLS": "Residential",
-                        "PROP_ADDR": "2185 Clifton Ave", "IMAGE_DATE": 1700000000000,
+                        "PROP_ADDR": "4750 Hamburg Ave, St. Louis, MO 63123", "IMAGE_DATE": 1700000000000,
                     },
                     "geometry": {"rings": [[[1, 2], [2, 2], [2, 3], [1, 2]]]},
                 },
@@ -27,7 +27,7 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
             ],
         }
         report = MODULE.summarize(
-            "2185 Clifton Ave", -90.3, 38.63, "2185 Clifton Ave, St. Louis, MO", result
+            "4750 Hamburg Ave, St. Louis, MO 63123", -90.3, 38.63, "4750 Hamburg Ave, St. Louis, MO 63123, St. Louis, MO", result
         )
         self.assertEqual(report["result"]["featureCount"], 2)
         self.assertEqual(report["result"]["occupancyCounts"], {"Commercial": 1, "Residential": 1})
@@ -48,7 +48,7 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
                 if statement.startswith("DESCRIBE"):
                     self.rows = [(name,) for name in ["OCC_CLS", "PROP_ADDR", "SQFEET", "geometry"]]
                 else:
-                    self.rows = [("Residential", "2185 Clifton Ave", 1600.0,
+                    self.rows = [("Residential", "4750 Hamburg Ave, St. Louis, MO 63123", 1600.0,
                                   '{"type":"Polygon","coordinates":[[[1,2],[2,2],[2,3],[1,2]]]}')]
                 return self
             def fetchall(self):
@@ -62,7 +62,7 @@ class FemaUsaStructuresAuditTests(unittest.TestCase):
             result = MODULE.query_structures(-90.3, 38.63, 300)
         self.assertEqual(result["objectIdCount"], 1)
         self.assertEqual(result["sourceVintage"], "2025-09-13")
-        self.assertEqual(result["features"][0]["attributes"]["PROP_ADDR"], "2185 Clifton Ave")
+        self.assertEqual(result["features"][0]["attributes"]["PROP_ADDR"], "4750 Hamburg Ave, St. Louis, MO 63123")
         self.assertEqual(result["features"][0]["geometry"]["type"], "Polygon")
         query_sql, query_params = fake_connection.sql[-1]
         self.assertIn("ST_MakeEnvelope", query_sql)
