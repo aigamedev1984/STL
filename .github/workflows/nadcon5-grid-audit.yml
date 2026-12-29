@@ -11,6 +11,7 @@ on:
       - "scripts/world/coordinate_transform.py"
       - "tests/world/test_coordinate_transform.py"
       - "requirements-research-projection.txt"
+      - "research/NADCON5_GRID_MANIFEST.json"
       - "research/results/ngs-control-ncat-summary.json"
       - "research/results/ngs-control-datasheet-summary.json"
 
