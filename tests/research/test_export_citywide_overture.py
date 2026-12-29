@@ -34,10 +34,13 @@ class CitywideOvertureExportTests(unittest.TestCase):
             "https://example.test/tl_2026_us_county.zip",
         ),
     )
-    def test_source_projection_uses_finite_bounded_datum_fallback(self, _mock_boundary):
+    def test_source_projection_uses_strict_epsg6344_operations(self, _mock_boundary):
         aoi = prepare_extract_aoi(2026, 1500.0)
-        self.assertEqual(aoi["source_transform_accuracy_m"], 4.0)
-        self.assertEqual(aoi["query_bbox_transform_accuracy_m"], 4.0)
+        self.assertEqual(aoi["clip_crs"], "EPSG:6344")
+        self.assertEqual(aoi["analysis_crs"], "EPSG:6344")
+        self.assertEqual(aoi["boundary_transform_accuracy_m"], 0.2)
+        self.assertEqual(aoi["source_transform_accuracy_m"], 2.0)
+        self.assertEqual(aoi["query_bbox_transform_accuracy_m"], 2.0)
         x, y = aoi["source_transformer"].transform(-90.2, 38.6, errcheck=True)
         self.assertTrue(math.isfinite(x))
         self.assertTrue(math.isfinite(y))
@@ -84,7 +87,7 @@ class CitywideOvertureExportTests(unittest.TestCase):
             "inside",
             "2026-12-16.0",
             "v2.1.0",
-            boundary_relation_uncertainty_m=4.0,
+            boundary_relation_uncertainty_m=2.0,
         )
         self.assertEqual(feature["id"], "overture:building_part:part-123")
         self.assertEqual(feature["properties"]["building_id"], "parent-456")
@@ -95,7 +98,7 @@ class CitywideOvertureExportTests(unittest.TestCase):
         )
         self.assertEqual(feature["properties"]["sources"][0]["confidence"], 0.93)
         self.assertEqual(feature["properties"]["boundary_relation"], "inside")
-        self.assertEqual(feature["properties"]["boundary_relation_uncertainty_m"], 4.0)
+        self.assertEqual(feature["properties"]["boundary_relation_uncertainty_m"], 2.0)
 
     def test_overture_wkb_geometry_is_decoded_for_export(self):
         polygon = Polygon([
