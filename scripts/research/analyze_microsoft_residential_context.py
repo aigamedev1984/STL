@@ -342,7 +342,8 @@ def analyze_snapshots(
     manifest = {
         "schema_version": "1.0.0",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "coordinate_reference_system": "linked source identities; no geometry copied",
+        "coordinate_reference_system": None,
+        "geometry_included": False,
         "comparison_crs": COMPARISON_CRS,
         "comparison_transform_accuracy_m": transformer.accuracy,
         "sources": {
@@ -355,7 +356,9 @@ def analyze_snapshots(
                 ).hexdigest(),
             },
             "osm": {
-                "timestamp": osm_manifest.get("source_timestamp"),
+                "downloaded_at_utc": (osm_manifest.get("source") or {}).get("downloaded_at_utc"),
+                "source_last_modified": (osm_manifest.get("source") or {}).get("last_modified"),
+                "source_pbf_sha256": (osm_manifest.get("source") or {}).get("sha256"),
                 "license": osm_manifest.get("license"),
                 "feature_count": len(osm),
                 "manifest_sha256": hashlib.sha256(
