@@ -8,7 +8,7 @@ class NSINearbySummaryTests(unittest.TestCase):
         features = [
             {
                 "type": "Feature",
-                "geometry": {"type": "Point", "coordinates": [-90.294425, 38.616345]},
+                "geometry": {"type": "Point", "coordinates": [0.0, 0.0]},
                 "properties": {
                     "ftprntsrc": "NGA",
                     "ftprntid": "MO_123",
@@ -19,7 +19,7 @@ class NSINearbySummaryTests(unittest.TestCase):
                 },
             }
         ]
-        result = summarize_nearby_features(features, -90.294425, 38.616345)
+        result = summarize_nearby_features(features, 0.0, 0.0)
         self.assertEqual(result["nearby_record_count"], 1)
         self.assertEqual(result["nearby_unique_footprint_count"], 1)
         self.assertEqual(result["nearest_structures"][0]["footprint_source"], "NGA")
@@ -29,10 +29,10 @@ class NSINearbySummaryTests(unittest.TestCase):
     def test_excludes_points_outside_radius(self):
         features = [{
             "type": "Feature",
-            "geometry": {"type": "Point", "coordinates": [-90.0, 38.0]},
+            "geometry": {"type": "Point", "coordinates": [1.0, 1.0]},
             "properties": {"ftprntsrc": "Bing"},
         }]
-        result = summarize_nearby_features(features, -90.294425, 38.616345, radius_m=50)
+        result = summarize_nearby_features(features, 0.0, 0.0, radius_m=50)
         self.assertEqual(result["nearby_record_count"], 0)
 
     def test_deduplicates_multiple_records_sharing_footprint_id(self):
@@ -40,10 +40,10 @@ class NSINearbySummaryTests(unittest.TestCase):
         for n in range(2):
             features.append({
                 "type": "Feature",
-                "geometry": {"type": "Point", "coordinates": [-90.294425, 38.616345]},
+                "geometry": {"type": "Point", "coordinates": [0.0, 0.0]},
                 "properties": {"ftprntid": "shared", "num_story": n + 1},
             })
-        result = summarize_nearby_features(features, -90.294425, 38.616345)
+        result = summarize_nearby_features(features, 0.0, 0.0)
         self.assertEqual(result["nearby_record_count"], 2)
         self.assertEqual(result["nearby_unique_footprint_count"], 1)
 
