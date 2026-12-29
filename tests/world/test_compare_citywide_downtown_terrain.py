@@ -16,6 +16,7 @@ def header(origin_east=0.0, origin_north=2.0, spacing_east=1.0, spacing_north=1.
         "anchor_elevation_metres": anchor,
         "coordinate_reference": {"horizontal": "EPSG:6344", "vertical": "EPSG:5703"},
         "source": {"vertical_datums": ["NAVD88"]},
+        "preview_frame": {"anchor_easting": 1000.0, "anchor_northing": 2000.0},
     }
 
 
@@ -48,8 +49,10 @@ class TerrainOverlapComparisonTests(unittest.TestCase):
         worst = report["worst_absolute_difference_sample"]
         self.assertEqual(worst["downtown_row"], 2)
         self.assertEqual(worst["downtown_column"], 1)
-        self.assertAlmostEqual(worst["east_m"], 1.0)
-        self.assertAlmostEqual(worst["north_m"], 0.0)
+        self.assertAlmostEqual(worst["east_local_m"], 1.0)
+        self.assertAlmostEqual(worst["east_projected_m"], 1001.0)
+        self.assertAlmostEqual(worst["north_local_m"], 0.0)
+        self.assertAlmostEqual(worst["north_projected_m"], 2000.0)
         self.assertAlmostEqual(worst["citywide_absolute_elevation_m"], 110.0)
         self.assertAlmostEqual(worst["downtown_absolute_elevation_m"], 100.0)
         self.assertAlmostEqual(worst["signed_difference_m"], 10.0)
