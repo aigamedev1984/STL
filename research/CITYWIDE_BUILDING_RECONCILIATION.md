@@ -3,7 +3,7 @@
 **Status:** research pipeline verified; source geometry is not promoted to the production runtime.  
 **Boundary:** U.S. Census TIGER/Line 2026 St. Louis city, GEOID `29510`, plus a 1,500 m context margin.  
 **Sources:** Overture Buildings release `2026-12-16.0`; Geofabrik Missouri OpenStreetMap PBF snapshot dated 2026-12-28.  
-**Horizontal research operation:** EPSG:26915, with a recorded 4 m coordinate-operation uncertainty. This is not accepted as production placement accuracy.
+**Temporary comparison projection:** EPSG:26915. The 4.0 m value in the source-acquisition inventory belongs to the temporary AOI bounding-box inverse-projection/acquisition calculation; it is not a measured error for Overture/OSM building geometry. Source-specific operations into EPSG:6344 are 2.0 m for the WGS84 ensemble used by Overture/OSM and 0.2 m for a verified EPSG:4269 NAD83 source after the four NADCON5 grids are installed. Pairwise overlap results in this report are relative source comparisons, not absolute positional validation.
 
 ## Purpose and safety rules
 
@@ -95,7 +95,7 @@ This classification means “not present in this pinned PBF snapshot”; it does
 
 ## Coordinate and production limitations
 
-The source exports use the Census 2026 boundary and a 1,500 m context margin. The source reconciliation records a 4 m coordinate-operation uncertainty for the research projection into EPSG:26915. This is acceptable only for broad source matching and candidate ranking. It is not adequate evidence for final feature placement, exact city-boundary clipping, parcel-level alignment, or the approved project coordinate frame EPSG:6344.
+The source exports use the Census 2026 boundary and a 1,500 m context margin. EPSG:26915 is used here as a temporary common comparison projection. The 4 m value recorded in the acquisition inventory describes the AOI bounding-box inverse-projection/acquisition calculation, not the accuracy of the source building geometries. For final project placement, use the source-specific operation into EPSG:6344: WGS84 ensemble to NAD83(2011) is stated by PROJ as 2.0 m, while a verified NAD83 EPSG:4269 source can use the 0.2 m NADCON5 chain after the required grids are installed. Neither operation accuracy establishes the positional accuracy of the underlying source features.
 
 This pipeline does not resolve the Gateway Arch midpoint, independently validate building footprint accuracy, validate roof heights, or construct a pedestrian/vehicle routing graph. It does not modify canonical world assets or browser runtime files.
 
