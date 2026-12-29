@@ -72,5 +72,53 @@ class WhuSegmentationResearchTests(unittest.TestCase):
             self.assertEqual(feature["properties"]["status"], "research-candidate-not-approved-runtime-geometry")
 
 
+    def test_correlates_image_candidates_with_fema_footprints(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            geojson = root / "candidates.geojson"
+            audit = root / "audit.json"
+            polygon = {
+                "type": "Polygon",
+                "coordinates": [[
+                    [-90.29445, 38.61632],
+                    [-90.29440, 38.61632],
+                    [-90.29440, 38.61637],
+                    [-90.29445, 38.61637],
+                    [-90.29445, 38.61632],
+                ]],
+            }
+            geojson.write_text(json.dumps({
+                "type": "FeatureCollection",
+                "features": [{
+                    "type": "Feature",
+                    "id": "candidate-1",
+                    "geometry": polygon,
+                    "properties": {"area_m2": 20.0},
+                }],
+            }))
+            audit.write_text(json.dumps({
+                "query": {"longitude": -90.294425, "latitude": 38.616345},
+                "result": {"features": [{
+                    "geometry": polygon,
+                    "attributes": {
+                        "UUID": "test-fema-uuid",
+                        "SOURCE": "ORNL",
+                        "VAL_METHOD": "Manual",
+                        "IMAGE_DATE": "2024-10-09",
+                    },
+                }]},
+            }))
+            summary = MODULE.compare_with_fema_candidates(geojson, audit)
+            collection = json.loads(geojson.read_text())
+            properties = collection["features"][0]["properties"]
+            self.assertEqual(summary["fema_feature_count"], 1)
+            self.assertEqual(summary["image_candidate_count"], 1)
+            self.assertEqual(properties["nearest_fema_uuid"], "test-fema-uuid")
+            self.assertEqual(properties["nearest_fema_source"], "ORNL")
+            self.assertEqual(properties["nearest_fema_validation_method"], "Manual")
+            self.assertAlmostEqual(properties["nearest_fema_distance_m"], 0.0, places=5)
+            self.assertAlmostEqual(properties["best_fema_iou"], 1.0, places=5)
+
+
 if __name__ == "__main__":
     unittest.main()
