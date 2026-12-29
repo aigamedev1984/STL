@@ -71,7 +71,7 @@ jobs:
           node-version: 22
       - name: Resolve successful citywide source run
         id: citywide-source
-        if: github.event_name == 'push' || github.event_name == 'workflow_run'
+        if: github.event_name == 'push' || github.event_name == 'workflow_run' || github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
@@ -84,6 +84,10 @@ jobs:
             RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/microsoft-residential-context.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty')"
           fi
           if [[ -z "$RUN_ID" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              echo "::warning::No successful main-branch citywide source artifact is available yet; using the existing downtown fallback for this preview."
+              exit 0
+            fi
             echo "::error::No successful main-branch citywide source run is available; refusing to publish a site without citywide data."
             exit 1
           fi
