@@ -105,15 +105,22 @@ def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
         source_crs, buffer_crs, always_xy=True,
         allow_ballpark=False, only_best=True,
     )
+    # This inverse transform is only used to form a broad Overture query bbox
+    # and a QA AOI. Allow PROJ's documented NAD83-to-WGS84 fallback because
+    # some hosted runners lack optional high-accuracy datum grids. The measured
+    # operation accuracy is recorded below; the production bake still uses
+    # the repository's strict EPSG:6344 transformation.
     to_geographic = Transformer.from_crs(
         buffer_crs, CRS.from_epsg(4326), always_xy=True,
-        allow_ballpark=False, only_best=True,
+        allow_ballpark=True, only_best=False,
     )
     projected = shapely_transform(boundary, to_project.transform, interleaved=False)
     if not projected.is_valid or projected.is_empty:
         raise ValueError("Census St. Louis boundary became invalid during projection")
     buffered = projected.buffer(margin_m) if margin_m else projected
-    geographic = shapely_transform(buffered, to_geographic.transform, interleaved=False)
+    def geographic_transform(x, y):
+        return to_geographic.transform(x, y, errcheck=True)
+    geographic = shapely_transform(buffered, geographic_transform, interleaved=False)
     west, south, east, north = geographic.bounds
     if not all(math.isfinite(value) for value in (west, south, east, north)):
         raise ValueError(
