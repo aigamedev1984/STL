@@ -6,7 +6,7 @@ on:
       address:
         description: Saint Louis address to audit
         required: true
-        default: "2185 Clifton Ave, St. Louis, MO 63139"
+        default: "4750 Hamburg Ave, St. Louis, MO 63123"
         type: string
       radius_m:
         description: Neighborhood audit radius in metres
@@ -43,7 +43,7 @@ jobs:
         run: python -m unittest tests.research.test_fema_usa_structures_audit tests.research.test_fema_usa_structures_aoi -v
       - name: Query USA Structures near the test address
         env:
-          ADDRESS: ${{ github.event.inputs.address || '2185 Clifton Ave, St. Louis, MO 63139' }}
+          ADDRESS: ${{ github.event.inputs.address || '4750 Hamburg Ave, St. Louis, MO 63123' }}
           RADIUS_M: ${{ github.event.inputs.radius_m || '250' }}
         run: |
           python scripts/research/audit_fema_usa_structures.py \
