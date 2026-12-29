@@ -10,7 +10,9 @@ on:
       - "scripts/research/export_citywide_osm.py"
       - "scripts/research/inspect_citywide_osm_pbf.py"
       - "scripts/research/export_citywide_overture.py"
+      - "scripts/research/validate_citywide_osm_export.py"
       - "tests/research/test_export_citywide_osm.py"
+      - "tests/research/test_validate_citywide_osm_export.py"
       - "requirements-research-osm.txt"
       - "requirements-research-citywide.txt"
 
@@ -44,7 +46,9 @@ jobs:
           osmium --version
 
       - name: Run OSM geometry and topology unit tests
-        run: python -m unittest tests.research.test_export_citywide_osm -v
+        run: |
+          python -m unittest tests.research.test_export_citywide_osm -v
+          python -m unittest tests.research.test_validate_citywide_osm_export -v
 
       - name: Export OSM city/context geometry and network relations
         run: |
@@ -52,6 +56,9 @@ jobs:
             --boundary-year 2026 \
             --context-margin-m 1500 \
             --output-dir artifacts/citywide-osm-export
+
+      - name: Validate all OSM geometry, tags, topology, relations, and checksums
+        run: python -m scripts.research.validate_citywide_osm_export --input-dir artifacts/citywide-osm-export
 
       - name: Retain OSM geometry, topology, and source manifest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
