@@ -15,6 +15,7 @@ import io
 import json
 import math
 import statistics
+import warnings
 import zipfile
 from collections import Counter
 from datetime import datetime, timezone
@@ -90,12 +91,16 @@ def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
         raise ValueError("context margin must be between 0 and 10,000 metres")
 
     boundary, source_crs, source_url = census_city_geometry(year)
+    # Buffer in NAD83 / UTM 15N, the Census source's metre-based regional
+    # projection. This is only AOI construction; the production world bake
+    # still uses the repository's strict EPSG:6344 coordinate contract.
+    buffer_crs = CRS.from_epsg(26915)
     to_project = Transformer.from_crs(
-        source_crs, CRS.from_epsg(6344), always_xy=True,
+        source_crs, buffer_crs, always_xy=True,
         allow_ballpark=False, only_best=True,
     )
     to_geographic = Transformer.from_crs(
-        CRS.from_epsg(6344), CRS.from_epsg(4326), always_xy=True,
+        buffer_crs, CRS.from_epsg(4326), always_xy=True,
         allow_ballpark=False, only_best=True,
     )
     projected = transform(to_project.transform, boundary)
@@ -116,8 +121,11 @@ def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
             "boundary_source": "U.S. Census Bureau TIGER/Line",
             "boundary_source_url": source_url,
             "source_crs_wkt": source_crs.to_wkt(),
-            "project_crs": "EPSG:6344",
+            "buffer_crs": "EPSG:26915",
+            "production_project_crs": "EPSG:6344",
             "context_margin_m": margin_m,
+            "bbox_transform_operation": to_geographic.description,
+            "bbox_transform_accuracy_m": to_geographic.accuracy if to_geographic.accuracy >= 0 else None,
             "geometry_sha256": hashlib.sha256(canonical).hexdigest(),
         },
         "geometry": canonical_geometry,
@@ -276,8 +284,8 @@ def inspect_overture(release: str, bbox: tuple[float, float, float, float]) -> d
         }
 
         accumulator = FeatureAccumulator(feature_type)
-        with __import__("warnings").catch_warnings():
-            __import__("warnings").simplefilter("error", StacIndexWarning)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", StacIndexWarning)
             reader = record_batch_reader(
                 feature_type, bbox=bbox, release=release, stac=True,
                 connect_timeout=30, request_timeout=180,
@@ -335,7 +343,10 @@ def main() -> int:
         "context_margin_m": aoi["properties"]["context_margin_m"],
         "geometry_sha256": aoi["properties"]["geometry_sha256"],
         "source_url": aoi["properties"]["boundary_source_url"],
-        "project_crs": aoi["properties"]["project_crs"],
+        "buffer_crs": aoi["properties"]["buffer_crs"],
+        "production_project_crs": aoi["properties"]["production_project_crs"],
+        "bbox_transform_operation": aoi["properties"]["bbox_transform_operation"],
+        "bbox_transform_accuracy_m": aoi["properties"]["bbox_transform_accuracy_m"],
     }
 
     output = Path(args.output)
