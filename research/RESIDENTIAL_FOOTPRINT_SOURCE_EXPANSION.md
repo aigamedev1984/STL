@@ -120,7 +120,7 @@ The audit reveals two separate QA lessons:
 - The model's published test IoU is not a guarantee of accuracy in St. Louis. We must test on local blocks with known footprints, trees, shadows, garages, and attached houses. Predictions are candidate masks only; polygon boundaries need review and comparison with source outlines.
 - References: https://huggingface.co/giswqs/geoai (MIT model repository); https://huggingface.co/giswqs/whu-building-unetplusplus-efficientnet-b4 (Apache-2.0 checkpoint); https://huggingface.co/datasets/giswqs/WHU-Building-Dataset (CC BY 4.0 dataset); https://opengeoai.org/examples/building_footprints_usa/.
 
-The next research run extracts FEMA/ORNL polygons across the same citywide context bounds used by the Microsoft package. This will quantify source complementarity at city scale rather than infer completeness from one address.
+The citywide FEMA/ORNL extraction and Microsoft/OSM comparison are complete; results and candidate counts are documented below. The address-area audit remains a targeted QA case, not a citywide completeness verdict.
 
 ## Citywide FEMA-to-Microsoft/OSM comparison (2026-12-29)
 
@@ -151,3 +151,26 @@ The reproducible candidate workflow completed successfully against the latest su
 - Median recorded footprint area is 599.4 sq ft; min 393.6 sq ft; max 29,739.1 sq ft. The source's approximate 450 sq ft inclusion threshold is not a strict lower bound in the returned polygons.
 - The package includes source UUID, release, imagery date, validation method, source/license attribution, input SHA-256 hashes, candidate asset SHA-256, and the exact selection policy.
 - The artifact is explicitly marked `research-candidates-not-approved-runtime-source`. No candidate has been added to production runtime.
+
+## MSDIS St. Louis 3D Buildings and 2022 impervious surfaces — high-value candidate, license unresolved
+
+A newly indexed MSDIS archive folder contains three substantial St. Louis data products:
+
+- `MSDStLouisImperviousSurfaceBldgs3Dusing2017lidar.gdb.zip` — approximately 690 MB.
+- `MSDStLouisImperviousSurfaceBldgs3Dusing2017lidar.slpk` — approximately 612 MB.
+- `StLouis_2022_ImperviousSurfaces.gdb.zip` — approximately 472 MB.
+
+The MGISAC meeting minutes describe the 3D buildings geodatabase as based on 2022 impervious-surface data and 2017 LiDAR, and credit Esri contributor Arthur Crawford. The files are publicly listed in the MSDIS archive under `Missouri_Vector_Data/ImperviousSurfaces/`.
+
+**Why it matters:** this is a potentially independent, city-scale building dataset that combines recent surface mapping with LiDAR-derived vertical information. It may provide a strong completeness cross-check and could identify individual homes missing from Microsoft/OSM.
+
+**Disposition:** research-only candidate. The archive listing does not state a redistribution license or explicit derivative-data terms. Public download availability is not, by itself, permission to redistribute geometry in STL. Do not import its footprints, heights, or scene package into runtime until the embedded metadata and applicable license are established. No external outreach is planned. Automated download of the large archive files was unavailable in the current research environment, so no geometry has been inspected or retained.
+
+References: https://msdis-archive.missouri.edu/archive/Missouri_Vector_Data/ImperviousSurfaces/ ; MGISAC meeting minutes, December 2026.
+
+## MSDIS 2017 LiDAR metadata archive
+
+The MSDIS LiDAR metadata archive separately lists `StLouis2017_1meter.zip` (approximately 1.1 MB), alongside older St. Louis LiDAR metadata packages. This is a small, promising route to inspect the 2017 tile grid and delivery metadata without downloading the full point-cloud collection. It is not yet confirmed whether the archive contains the exact LAZ tile index needed for the residential QA area.
+
+Reference: https://msdis-archive.missouri.edu/archive/Missouri_LiDAR_Metadata/
+
