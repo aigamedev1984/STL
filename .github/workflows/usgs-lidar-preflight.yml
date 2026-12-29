@@ -79,6 +79,8 @@ on:
       - "scripts/research/export_msdis_qa_sample.py"
       - "tests/research/test_msdis_qa_export.py"
       - "requirements-research-projection.txt"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
       - "scripts/research/inspect_msdis_footprint_alignment.py"
       - "scripts/research/query_osm_parent_relations.py"
       - "tests/research/test_osm_parent_relations_cli.py"
@@ -149,6 +151,8 @@ on:
       - "scripts/research/export_msdis_qa_sample.py"
       - "tests/research/test_msdis_qa_export.py"
       - "requirements-research-projection.txt"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
       - "scripts/research/inspect_msdis_footprint_alignment.py"
       - "scripts/research/query_osm_parent_relations.py"
       - "tests/research/test_osm_parent_relations_cli.py"
@@ -186,6 +190,14 @@ jobs:
 
       - name: Install dependencies required by repository-wide unit tests
         run: python3 -m pip install --disable-pip-version-check shapely==2.2.0 -r requirements-research-projection.txt
+
+      - name: Acquire pinned NADCON5 grids for citywide CRS tests
+        run: |
+          python3 scripts/world/acquire_nadcon5_grids.py \\
+            --output-dir artifacts/nadcon5-grids \\
+            --manifest artifacts/nadcon5-grid-manifest.json \\
+            --pinned-manifest research/NADCON5_GRID_MANIFEST.json
+          echo "STL_PROJ_DATA_DIR=$GITHUB_WORKSPACE/artifacts/nadcon5-grids" >> "$GITHUB_ENV"
 
       - name: Run repository-wide unit tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
