@@ -40,6 +40,21 @@ class TerrainOverlapComparisonTests(unittest.TestCase):
         self.assertEqual(report["sample_count"], 8)
         self.assertEqual(report["downtown_valid_sample_count"], 8)
 
+    def test_reports_projected_location_and_values_for_worst_residual(self):
+        citywide = np.full((3, 3), 10.0, dtype=np.float32)
+        downtown = np.full((3, 3), 10.0, dtype=np.float32)
+        downtown[2, 1] = 0.0
+        report = compare_grids(header(), citywide, header(), downtown)
+        worst = report["worst_absolute_difference_sample"]
+        self.assertEqual(worst["downtown_row"], 2)
+        self.assertEqual(worst["downtown_column"], 1)
+        self.assertAlmostEqual(worst["east_m"], 1.0)
+        self.assertAlmostEqual(worst["north_m"], 0.0)
+        self.assertAlmostEqual(worst["citywide_absolute_elevation_m"], 110.0)
+        self.assertAlmostEqual(worst["downtown_absolute_elevation_m"], 100.0)
+        self.assertAlmostEqual(worst["signed_difference_m"], 10.0)
+        self.assertAlmostEqual(worst["absolute_difference_m"], 10.0)
+
     def test_rejects_non_overlapping_grids(self):
         citywide = np.full((3, 3), 10.0, dtype=np.float32)
         downtown = np.full((3, 3), 10.0, dtype=np.float32)
