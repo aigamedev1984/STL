@@ -39,7 +39,7 @@ def main() -> int:
 
     source_transformer = Transformer.from_crs(
         "OGC:CRS84", "EPSG:26915", always_xy=True,
-        allow_ballpark=False, only_best=True,
+        allow_ballpark=True, only_best=False,
     )
     print(json.dumps({
         "release": args.release,
