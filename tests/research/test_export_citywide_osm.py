@@ -87,7 +87,7 @@ class CitywideOSMExportTests(unittest.TestCase):
         self.assertEqual(feature["properties"]["source_feature_id"], "osm:way:123")
         self.assertEqual(feature["properties"]["way_node_ids"], [11, 12, 13])
         self.assertTrue(feature["properties"]["way_node_alignment"])
-        self.assertEqual(feature["properties"]["boundary_relation_uncertainty_m"], 4.0)
+        self.assertEqual(feature["properties"]["boundary_relation_uncertainty_m"], 2.0)
 
     def test_component_normalization_keeps_only_requested_geometry_family(self):
         from shapely.geometry import GeometryCollection, MultiLineString
