@@ -1,6 +1,14 @@
+import math
 import unittest
+from unittest.mock import patch
 
-from scripts.research.inspect_citywide_overture import FeatureAccumulator
+from pyproj import CRS
+from shapely.geometry import Polygon
+
+from scripts.research.inspect_citywide_overture import (
+    FeatureAccumulator,
+    build_city_aoi,
+)
 
 
 class CitywideOvertureAccumulatorTests(unittest.TestCase):
@@ -31,6 +39,31 @@ class CitywideOvertureAccumulatorTests(unittest.TestCase):
         acc.add({"id": "part-1", "building_id": "parent-1", "geometry": None})
         self.assertEqual(acc.part_parent_ids, {"parent-1"})
         self.assertEqual(acc.summary()["geometry_count"], 0)
+
+
+    @patch(
+        "scripts.research.inspect_citywide_overture.census_city_geometry",
+        return_value=(
+            Polygon([
+                (-90.30, 38.50), (-90.10, 38.50), (-90.10, 38.70),
+                (-90.30, 38.70), (-90.30, 38.50),
+            ]),
+            CRS.from_epsg(4269),
+            "https://example.test/tl_2026_us_county.zip",
+        ),
+    )
+    def test_city_aoi_buffer_produces_finite_wgs84_bounds(self, _mock_boundary):
+        aoi = build_city_aoi(2026, 1500.0)
+        self.assertEqual(aoi["properties"]["census_geoid"], "29510")
+        self.assertEqual(aoi["properties"]["buffer_crs"], "EPSG:26915")
+        self.assertEqual(aoi["properties"]["production_project_crs"], "EPSG:6344")
+        self.assertTrue(all(math.isfinite(value) for value in aoi["bbox_wgs84"]))
+        self.assertLess(aoi["bbox_wgs84"][0], -90.30)
+        self.assertGreater(aoi["bbox_wgs84"][2], -90.10)
+
+    def test_city_aoi_rejects_unreasonable_context_margin(self):
+        with self.assertRaisesRegex(ValueError, "context margin"):
+            build_city_aoi(2026, 20000.0)
 
     def test_invalid_or_missing_heights_are_not_counted(self):
         acc = FeatureAccumulator("building")
