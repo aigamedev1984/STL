@@ -17,7 +17,7 @@ import math
 import statistics
 import warnings
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -176,6 +176,13 @@ class FeatureAccumulator:
         self.parent_ids = set()
         self.part_parent_ids = set()
         self.source_datasets = Counter()
+        self.source_properties = Counter()
+        self.height_source_datasets = Counter()
+        self.floor_source_datasets = Counter()
+        self.geometry_source_datasets = Counter()
+        self.height_source_confidences = defaultdict(list)
+        self.height_source_missing = 0
+        self.floor_source_missing = 0
         self.subtypes = Counter()
         self.classes = Counter()
         self.roof_shapes = Counter()
@@ -223,9 +230,51 @@ class FeatureAccumulator:
         if record.get("roof_shape"):
             self.roof_shapes[str(record["roof_shape"])] += 1
 
-        for source in record.get("sources") or []:
-            if isinstance(source, dict):
-                self.source_datasets[str(source.get("dataset") or "unspecified")] += 1
+        sources = [source for source in (record.get("sources") or []) if isinstance(source, dict)]
+        for source in sources:
+            dataset = str(source.get("dataset") or "unspecified")
+            property_path = str(source.get("property") or "<root-or-unspecified>")
+            self.source_datasets[dataset] += 1
+            self.source_properties[property_path] += 1
+
+        def sources_for_property(property_path: str) -> list[dict]:
+            dedicated = [source for source in sources if source.get("property") == property_path]
+            if dedicated:
+                return dedicated
+            # Overture defines an empty JSON Pointer as applying to the whole
+            # feature except fields with a dedicated source record.
+            return [
+                source for source in sources
+                if source.get("property") in ("", None)
+            ]
+
+        if self.height_values and self.count:
+            # Attribute provenance is field-specific; a dataset elsewhere in
+            # the feature's source list must not be assumed to have supplied height.
+            if isinstance(height, (int, float)) and not isinstance(height, bool) and math.isfinite(float(height)) and height > 0:
+                height_sources = sources_for_property("/height")
+                if height_sources:
+                    for source in height_sources:
+                        dataset = str(source.get("dataset") or "unspecified")
+                        self.height_source_datasets[dataset] += 1
+                        confidence = source.get("confidence")
+                        if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and math.isfinite(float(confidence)):
+                            self.height_source_confidences[dataset].append(float(confidence))
+                else:
+                    self.height_source_missing += 1
+
+        if isinstance(floors, (int, float)) and not isinstance(floors, bool) and math.isfinite(float(floors)) and floors > 0:
+            floor_sources = sources_for_property("/num_floors")
+            if floor_sources:
+                for source in floor_sources:
+                    self.floor_source_datasets[str(source.get("dataset") or "unspecified")] += 1
+            else:
+                self.floor_source_missing += 1
+
+        if geometry is not None:
+            geometry_sources = sources_for_property("/geometry")
+            for source in geometry_sources:
+                self.geometry_source_datasets[str(source.get("dataset") or "unspecified")] += 1
 
         if self.feature_type == "building":
             if feature_id is not None:
@@ -261,23 +310,33 @@ class FeatureAccumulator:
             "feature_count": self.count,
             "geometry_count": self.geometry_count,
             "bbox_count": self.bbox_count,
-            "explicit_height": {
+            "height_attribute": {
                 "count": len(self.height_values),
                 "coverage_percent": round(100 * len(self.height_values) / self.count, 3) if self.count else 0,
                 "metres": self._stats(self.height_values),
                 "below_1m_count": self.height_below_one_m,
                 "above_150m_count": self.height_above_150_m,
+                "source_dataset_record_counts": dict(self.height_source_datasets.most_common()),
+                "source_confidence_by_dataset": {
+                    dataset: self._stats(values)
+                    for dataset, values in sorted(self.height_source_confidences.items())
+                },
+                "unattributed_feature_count": self.height_source_missing,
             },
-            "explicit_floors": {
+            "floor_attribute": {
                 "count": len(self.floor_values),
                 "coverage_percent": round(100 * len(self.floor_values) / self.count, 3) if self.count else 0,
                 "floors": self._stats(self.floor_values),
                 "above_50_count": self.floors_above_50,
+                "source_dataset_record_counts": dict(self.floor_source_datasets.most_common()),
+                "unattributed_feature_count": self.floor_source_missing,
             },
+            "geometry_source_dataset_record_counts": dict(self.geometry_source_datasets.most_common()),
             "roof_height_count": self.roof_height_count,
             "duplicate_ids": self.duplicate_ids,
             "geometry_types": dict(self.geometry_types.most_common()),
             "source_dataset_record_counts": dict(self.source_datasets.most_common()),
+            "source_property_record_counts": dict(self.source_properties.most_common()),
             "subtype_counts": dict(self.subtypes.most_common()),
             "class_counts": dict(self.classes.most_common()),
             "roof_shape_counts": dict(self.roof_shapes.most_common()),
@@ -342,7 +401,8 @@ def inspect_overture(release: str, bbox: tuple[float, float, float, float]) -> d
         "limitations": [
             "Selection is a WGS84 bounding-box query; exact city-boundary clipping occurs in a later geometry build.",
             "Overture is mixed-source conflated data; source records are counted but agreement between contributing sources is not independent accuracy validation.",
-            "Explicit source heights and floor counts are not automatically surveyed or independently verified.",
+            "Height and floor coverage counts are attribute presence only; per-property source records and confidence must be used to distinguish community-mapped, LiDAR-derived, and ML-derived values.",
+            "Even a community-mapped height is not automatically a surveyed measurement or independently verified."
             "This report contains aggregate statistics only and no raw feature records, identifiers, addresses, or source geometries.",
         ],
     }
