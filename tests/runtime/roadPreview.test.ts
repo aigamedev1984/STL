@@ -54,6 +54,33 @@ describe("downtown road preview geometry", () => {
     mesh.geometry.dispose();
     (mesh.material as import("three").Material).dispose();
   });
+  it("adds a terrain-draped shared junction cap above overlapping connected road ribbons", () => {
+    const layer: PreviewRoadLayer = {
+      type: "STLPreviewRoadLayer", schema_version: "1.0.0", feature_count: 2,
+      features: [
+        { id: "north-south", geometry: { type: "LineString", coordinates: [[0, -12], [0, 12]] }, road_class: "residential" },
+        { id: "east-west", geometry: { type: "LineString", coordinates: [[-12, 0], [12, 0]] }, road_class: "service" },
+      ],
+      junctions: [{
+        id: "osm:junction:42", position_local_m: [0, 0], radius_m: 3,
+        road_class: "residential", source_node_id: 42, connecting_way_count: 2,
+      }],
+    };
+    const result = createRoadPreview(layer, -8.5, () => 2);
+    const junction = result.group.children.find(child => child.name === "road-junctions-residential") as Mesh;
+    expect(junction).toBeDefined();
+    expect(junction.renderOrder).toBe(100);
+    expect(junction.geometry.getAttribute("position").count).toBe(17);
+    expect(junction.geometry.getIndex()?.count).toBe(48);
+    expect(junction.geometry.getAttribute("position").getY(0)).toBeCloseTo(-6.185);
+    result.group.traverse(object => {
+      if (object instanceof Mesh) {
+        object.geometry.dispose();
+        (object.material as import("three").Material).dispose();
+      }
+    });
+  });
+
   it("uses mapped width and lane metadata before class defaults", () => {
     const explicit:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"1.0.0",feature_count:1,
       features:[{id:"wide",geometry:{type:"LineString",coordinates:[[0,0],[0,10]]},road_class:"residential",width:"12 m"}]};
