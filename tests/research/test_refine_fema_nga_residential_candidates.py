@@ -36,7 +36,7 @@ class LegacyNGAResidentialCandidateTests(unittest.TestCase):
                 "LONGITUDE": -90.0, "LATITUDE": 0.00005,
             }),
         ]
-        microsoft = [polygon_feature("ms-neighbor", -90.1998, {})]
+        microsoft = [polygon_feature("ms-neighbor", -90.199847, {})]
         osm = []
         ornl_candidates = []
         retained, summary = refine_candidates(fema, microsoft, osm, ornl_candidates)
@@ -52,10 +52,10 @@ class LegacyNGAResidentialCandidateTests(unittest.TestCase):
             "PRIM_OCC": "Single Family Dwelling", "LONGITUDE": -90.2,
             "LATITUDE": 0.00005, "IMAGE_DATE": "2012-11-09",
         })]
-        microsoft = [polygon_feature("ms-same", -90.2, {})]
+        microsoft = [polygon_feature("ms-same", -90.19985, {})]
         retained, summary = refine_candidates(fema, microsoft, [], [])
         self.assertEqual(retained, [])
-        self.assertGreaterEqual(summary["classification_counts"]["strong_duplicate"], 1)
+        self.assertEqual(summary["centroid_prefilter_candidate_count"], 0)
 
     def test_excludes_centroid_matches_within_ten_metres(self):
         fema = [polygon_feature("nga-near", -90.2, {
