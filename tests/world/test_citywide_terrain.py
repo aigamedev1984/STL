@@ -28,9 +28,9 @@ class CitywideTerrainTests(unittest.TestCase):
             def transform(x, y):
                 return x * 1000.0, y * 1000.0
 
-        with patch.object(terrain, "census_city_geometry", return_value=(boundary, CRS.from_epsg(4269), "https://census.example/boundary.zip")), \\
-             patch.object(terrain, "build_transform", return_value=(FakeTransformer(), CRS.from_epsg(4269))) as build_transform:
-            bounds, metadata = terrain.projected_city_bounds(2026, 1500)
+        with patch.object(terrain, "census_city_geometry", return_value=(boundary, CRS.from_epsg(4269), "https://census.example/boundary.zip")):
+            with patch.object(terrain, "build_transform", return_value=(FakeTransformer(), CRS.from_epsg(4269))) as build_transform:
+                bounds, metadata = terrain.projected_city_bounds(2026, 1500)
         build_transform.assert_called_once_with("EPSG:4269", grid_dir=None)
         self.assertLess(bounds["xmin"], bounds["xmax"])
         self.assertLess(bounds["ymin"], bounds["ymax"])
