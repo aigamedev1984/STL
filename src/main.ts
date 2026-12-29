@@ -127,7 +127,7 @@ const loadLocalWorld = async ():Promise<void> => {
  world.add(roads.group);
  previewStatus.roads=roads.roadCount+" centerlines / "+roads.skippedEdgeCount+" edges over NoData";
  if(citywideIndex){
-  citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5);
+  citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
   previewStatus.citywide=citywideIndex.tiles.length+" tiles indexed; streaming near camera";
  }else previewStatus.citywide="tile package unavailable";
  refreshPreviewStatus();
