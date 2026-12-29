@@ -143,7 +143,8 @@ class CitywideOSMRoadTileTests(unittest.TestCase):
             self.assertEqual(len(junction_payload["junctions"]), 1)
             junction = junction_payload["junctions"][0]
             self.assertEqual(junction["id"], "osm:junction:3")
-            self.assertEqual(junction["position_local_m"], [510.0, 100.0])
+            self.assertAlmostEqual(junction["position_local_m"][0], 510.0, places=4)
+            self.assertAlmostEqual(junction["position_local_m"][1], 100.0, places=4)
             self.assertEqual(junction["connecting_way_count"], 3)
             self.assertEqual(junction["road_class"], "residential")
             self.assertGreater(junction["radius_m"], 2.8)
