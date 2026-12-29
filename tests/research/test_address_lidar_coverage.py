@@ -174,30 +174,38 @@ class AddressLidarCoverageTests(unittest.TestCase):
         )
         self.assertEqual(len(attempts), 1)
 
-    def test_mirrors_rockyweb_laz_tile_to_public_s3(self):
+    def test_resolves_s3_vpc_tile_to_official_rockyweb_laz_url(self):
+        candidate = {
+            "pointCloudLink": (
+                "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/"
+                "Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/MO_StLouis_2017"
+            ),
+        }
         inventory = {
             "intersectingTiles": [{
-                "id": "tile-residential",
+                "id": "USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7343_4277",
                 "dataUrl": (
-                    "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/"
+                    "https://prd-tnm.s3.amazonaws.com/StagedProducts/"
                     "Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/"
-                    "MO_StLouis_2017/LAZ/tile-residential.laz"
+                    "MO_StLouis_2017/LAZ/incorrect-mirror-path.laz"
                 ),
-                "availability": {"status": 429},
+                "availability": {"status": 404},
             }],
         }
         with patch(
             "scripts.research.inspect_usgs_lidar_resources.head_file",
-            return_value={"status": 200, "contentLength": "12345"},
+            return_value={"status": 200, "contentLength": "43187994"},
         ) as head:
-            attempts = MODULE.mirror_vpc_tiles_to_s3(inventory)
+            attempts = MODULE.resolve_vpc_tiles_to_rockyweb(inventory, candidate)
         tile = inventory["intersectingTiles"][0]
         self.assertEqual(head.call_count, 1)
-        self.assertEqual(tile["availability"]["contentLength"], "12345")
-        self.assertEqual(tile["sourceMirror"], "public-national-map-s3")
-        self.assertTrue(tile["dataUrl"].startswith("https://prd-tnm.s3.amazonaws.com/"))
-        self.assertIn("/StagedProducts/Elevation/LPC/Projects/", tile["dataUrl"])
-        self.assertEqual(attempts[0]["tileId"], "tile-residential")
+        self.assertEqual(tile["availability"]["contentLength"], "43187994")
+        self.assertEqual(tile["sourceMirror"], "usgs-rockyweb")
+        self.assertEqual(
+            tile["dataUrl"],
+            candidate["pointCloudLink"] + "/LAZ/USGS_LPC_MO_Saint_Louis_Lidar_2017_B17_7343_4277.laz",
+        )
+        self.assertEqual(attempts[0]["tileId"], tile["id"])
 
     def test_stream_download_verifies_hash_when_content_length_is_missing(self):
         class Handler(BaseHTTPRequestHandler):
