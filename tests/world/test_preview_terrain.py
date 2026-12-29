@@ -1,11 +1,22 @@
 import gzip
+import importlib.util
 import json
 import unittest
-import numpy as np
-from rasterio.io import MemoryFile
-from rasterio.transform import from_origin
-from scripts.world.build_preview_terrain import build_products, bilinear_sample, TerrainPreviewError
 
+try:
+    import numpy as np
+    from rasterio.io import MemoryFile
+    from rasterio.transform import from_origin
+    from scripts.world.build_preview_terrain import build_products, bilinear_sample, TerrainPreviewError
+    TERRAIN_DEPENDENCIES_AVAILABLE = True
+except ImportError:
+    TERRAIN_DEPENDENCIES_AVAILABLE = False
+
+
+@unittest.skipUnless(
+    TERRAIN_DEPENDENCIES_AVAILABLE,
+    "NumPy and Rasterio are required for terrain preview tests",
+)
 class TerrainPreviewPipelineTests(unittest.TestCase):
     def test_bilinear_anchor_sample(self):
         array=np.array([[10,20],[30,40]],dtype=np.float64)
