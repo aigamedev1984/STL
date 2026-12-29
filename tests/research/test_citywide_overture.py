@@ -28,11 +28,40 @@ class CitywideOvertureAccumulatorTests(unittest.TestCase):
         })
         result = acc.summary()
         self.assertEqual(result["feature_count"], 1)
-        self.assertEqual(result["explicit_height"]["coverage_percent"], 100.0)
-        self.assertEqual(result["explicit_height"]["metres"]["median"], 12.5)
-        self.assertEqual(result["explicit_floors"]["floors"]["median"], 4.0)
+        self.assertEqual(result["height_attribute"]["coverage_percent"], 100.0)
+        self.assertEqual(result["height_attribute"]["metres"]["median"], 12.5)
+        self.assertEqual(result["floor_attribute"]["floors"]["median"], 4.0)
+        self.assertEqual(result["height_attribute"]["source_dataset_record_counts"]["OpenStreetMap"], 1)
+        self.assertEqual(result["height_attribute"]["source_dataset_record_counts"]["Microsoft ML Buildings"], 1)
         self.assertEqual(result["source_dataset_record_counts"]["OpenStreetMap"], 1)
         self.assertEqual(result["source_dataset_record_counts"]["Microsoft ML Buildings"], 1)
+
+    def test_property_specific_height_source_overrides_feature_wide_source(self):
+        acc = FeatureAccumulator("building")
+        acc.add({
+            "id": "b-2",
+            "height": 42.0,
+            "num_floors": 12,
+            "geometry": {"type": "Polygon", "coordinates": []},
+            "sources": [
+                {"property": "", "dataset": "Microsoft ML Buildings", "confidence": 0.81},
+                {"property": "/height", "dataset": "OpenStreetMap"},
+                {"property": "/geometry", "dataset": "Microsoft ML Buildings"},
+            ],
+        })
+        result = acc.summary()
+        self.assertEqual(
+            result["height_attribute"]["source_dataset_record_counts"],
+            {"OpenStreetMap": 1},
+        )
+        self.assertEqual(
+            result["floor_attribute"]["source_dataset_record_counts"],
+            {"Microsoft ML Buildings": 1},
+        )
+        self.assertEqual(
+            result["geometry_source_dataset_record_counts"],
+            {"Microsoft ML Buildings": 1},
+        )
 
     def test_building_part_summary_tracks_parent_ids_without_retaining_records(self):
         acc = FeatureAccumulator("building_part")
@@ -69,7 +98,7 @@ class CitywideOvertureAccumulatorTests(unittest.TestCase):
         acc = FeatureAccumulator("building")
         for value in (None, 0, -2, float("nan"), "12"):
             acc.add({"id": f"b-{acc.count}", "height": value})
-        self.assertEqual(acc.summary()["explicit_height"]["count"], 0)
+        self.assertEqual(acc.summary()["height_attribute"]["count"], 0)
 
 
 if __name__ == "__main__":
