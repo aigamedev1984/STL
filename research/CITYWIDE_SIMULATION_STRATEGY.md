@@ -125,6 +125,30 @@ Microsoft's public Global ML Building Footprints project is an additional no-cos
 
 Open City Model (OCM) is an additional optional comparison source, not the preferred height source. Its public US data is LOD1 only; its Missouri index lists 149 files, about 591 MB compressed and 2.765 GB uncompressed. Its own documentation says modeled heights use footprint-area regression against a 4-million-building OSM sample and specifically warns that dense urban multi-storey buildings and skyscrapers are weak cases. The Missouri data is an older 2019 release. This makes OCM useful as a low-confidence cross-check, not a production runtime dependency or authoritative height source.
 
+
+## Citywide source preflight results (2026-12-28)
+
+The first buffered acquisition inventory is complete. A durable aggregate-only snapshot is committed at `research/results/citywide-data-inventory-2026-12-28.json`; the raw PBF and raw Overture features are not committed.
+
+**Overture Maps Foundation, release 2026-12-16.0 (ODbL-1.0):**
+- 241,767 parent building features and 300 building-part features were found in the buffered query area.
+- 218,759 parent features contain a positive numeric height field (90.483%), but 218,501 are attributed to Microsoft ML Buildings and only 258 to OpenStreetMap. Treat the former as model-derived visual massing, not surveyed heights.
+- 4,117 parent features have OSM-sourced floor counts.
+- The 300 building parts include 143 OSM-sourced heights and 195 OSM-sourced floor counts; 96 parent IDs match within the query area.
+- Microsoft source confidence is unavailable in this pinned release. When present in other Microsoft datasets, the published confidence semantics concern footprint detection, not height accuracy.
+
+**Geofabrik Missouri OSM PBF, data timestamp 2026-12-28T21:21:02Z (ODbL-1.0):**
+- The 202,867,146-byte state PBF was reduced to a 10,030,281-byte buffered extract using Osmium's three-pass `smart` strategy.
+- PyOsmium inventoried 1,185,842 nodes, 175,204 ways, 3,005 relations, and 91,547 area objects.
+- The extract contains 57,734 building areas, 284 building-part areas, 70,052 highway ways (including 35,769 footways and 2,363 pedestrian ways), 1,323 railway ways, 13,193 landuse areas, 7,583 leisure areas, 3,835 natural areas, 304 water areas, and 65,153 tree nodes.
+- OSM building metadata includes 206 building height tags and 3,917 floor-level tags; building parts include 144 height tags and 173 floor-level tags.
+- `osmium check-refs` passed with zero missing way-node references. Seventeen area objects had ring-quality warnings and remain explicit QA candidates.
+- Osmium's smart extraction peaked at approximately 4.1 GB memory on the GitHub runner. The full PBF is temporary; only the aggregate report and checksums are retained.
+
+The OSM extract is Missouri-only. The 1.5 km context margin crosses into Illinois; Overture supplies cross-border building/transport context, but detailed OSM coverage east of the river is incomplete. Add an Illinois extract only if later visual QA shows that East St. Louis context materially matters.
+
+These counts are for the buffered acquisition and are not exact City-limits counts. Osmium makes ways and relevant multipolygon relations reference-complete but does not geometrically clip objects. The production compiler must still clip against the exact Census polygon, use the strict project coordinate operation, reconcile duplicates, and preserve source provenance. The 4.0 m inverse-projection operation is only used to acquire a generous buffer.
+
 ## Compilation and runtime architecture
 
 1. Acquire a pinned Overture release and a dated Geofabrik PBF; acquire the Census city boundary and appropriate 3DEP tiles.
@@ -165,13 +189,15 @@ The NASA renderer issue history is a useful example of measuring rather than gue
 
 ## Implementation sequence
 
-1. Expand the source inventory to the City of St. Louis boundary plus a context margin.
-2. Run a bounded citywide Overture feature/properties/height coverage audit and a Geofabrik PBF extraction audit; store aggregate reports, not raw source dumps.
-3. Generate a citywide visual-only bake using the provisional frame anchor and explicit simulated-height provenance.
-4. Compare JSON against quantized binary tiles on a representative downtown + residential + industrial sample.
-5. Integrate citywide tile streaming into the existing Three.js runtime, retaining the existing identity, scheduler, cache, and semantic systems.
-6. Add dedicated landmark geometry in parallel; Gateway Arch as-built survey control is no longer a prerequisite for citywide progress.
-7. Run CI and automated visual QA; request browser testing only when a new runtime build reaches a stable user-verification checkpoint.
+1. Expand the source inventory to the City of St. Louis boundary plus a context margin. **Complete.**
+2. Run a bounded citywide Overture feature/properties/height coverage audit and a Geofabrik PBF extraction audit; store aggregate reports, not raw source dumps. **Complete.**
+3. Build the exact Census-polygon clipper and citywide source compiler, preserving source-specific height semantics and provenance.
+4. Integrate 3DEP terrain: use the best available citywide elevation surface as the base and higher-resolution downtown LiDAR as a local refinement.
+5. Generate a citywide visual-only bake using the provisional frame anchor and explicit simulated-height provenance.
+6. Compare JSON against quantized binary tiles on representative downtown, residential, industrial, riverfront, and park samples.
+7. Integrate citywide tile streaming into the existing Three.js runtime, retaining the existing identity, scheduler, cache, and semantic systems.
+8. Add dedicated landmark geometry in parallel; Gateway Arch survey control is not a prerequisite for citywide progress.
+9. Run CI and automated visual QA; request browser testing only when a new runtime build reaches a stable user-verification checkpoint.
 
 ## Primary public references
 
