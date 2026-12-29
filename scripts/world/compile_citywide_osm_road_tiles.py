@@ -372,6 +372,9 @@ def compile_citywide_road_tiles(
     nodes_asset = _write_jsonl_gzip(topology_root / "nodes.jsonl.gz", nodes)
     ways_asset = _write_jsonl_gzip(topology_root / "ways.jsonl.gz", ways)
     catalog_asset = _write_jsonl_gzip(topology_root / "feature-catalog.jsonl.gz", catalog)
+    nodes_asset["file"] = "topology/" + nodes_asset["file"]
+    ways_asset["file"] = "topology/" + ways_asset["file"]
+    catalog_asset["file"] = "topology/" + catalog_asset["file"]
     feature_ids_sha = _sha256(("".join(item["id"] + "\n" for item in catalog)).encode("utf-8"))
 
     index = {
@@ -543,12 +546,16 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         catalog[feature_id] = record
     if set(catalog) != set(ways):
         raise CitywideRoadTileError("feature catalog IDs do not match topology way IDs")
+    catalog_ids_sha = _sha256(("".join(feature_id + "\\n" for feature_id in sorted(catalog))).encode("utf-8"))
+    if catalog_ids_sha != (manifest.get("summary") or {}).get("feature_catalog_sha256"):
+        raise CitywideRoadTileError("feature catalog ID fingerprint differs from manifest")
 
     tile_by_id: dict[str, dict[str, Any]] = {}
     fragment_ids: set[str] = set()
     fragments_by_way: Counter[str] = Counter()
     tiles_by_way: dict[str, set[str]] = defaultdict(set)
     owner_by_way: dict[str, str] = {}
+    owner_counts = Counter(record.get("owner_tile_id") for record in catalog.values())
     for tile in manifest.get("tiles") or []:
         tile_id = tile.get("tile_id")
         if not isinstance(tile_id, str) or tile_id in tile_by_id:
@@ -560,6 +567,8 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
             raise CitywideRoadTileError(f"{tile_id} payload type/schema is invalid")
         if payload.get("tile_id") != tile_id or payload.get("bounds_local_m") != tile.get("bounds_local_m"):
             raise CitywideRoadTileError(f"{tile_id} payload identity/bounds mismatch")
+        if payload.get("source_way_count") != tile.get("source_way_count"):
+            raise CitywideRoadTileError(f"{tile_id} source way count differs from its index")
         if not isinstance(payload.get("features"), list) or len(payload["features"]) != tile.get("fragment_count"):
             raise CitywideRoadTileError(f"{tile_id} fragment count mismatch")
         west, south, east, north = tile["bounds_local_m"]
@@ -585,6 +594,8 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
             owner_by_way[source_way_id] = fragment.get("owner_tile_id")
         if len(source_way_ids) != tile.get("source_way_count"):
             raise CitywideRoadTileError(f"{tile_id} source way count mismatch")
+        if owner_counts[tile_id] != tile.get("owned_feature_count"):
+            raise CitywideRoadTileError(f"{tile_id} canonical owner feature count mismatch")
 
     if set(fragments_by_way) != set(catalog):
         raise CitywideRoadTileError("road geometry fragments do not cover every source way")
