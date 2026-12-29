@@ -18,6 +18,7 @@ from typing import Any
 
 GEOCODER = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress"
 PARQUET_URL = "https://parquetry.geomermaids.com/structures/latest/state=MO/structures.parquet"
+IMAGERY_SERVICE = "https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer"
 FIELDS = [
     "OBJECTID", "BUILD_ID", "POP_MEDIAN", "POP_CI95_LOWER", "POP_CI95_UPPER", "OCC_CLS", "PRIM_OCC", "SEC_OCC", "PROP_ADDR",
     "PROP_CITY", "PROP_ST", "PROP_ZIP", "OUTBLDG", "HEIGHT", "SQMETERS",
@@ -126,6 +127,50 @@ def query_structures(longitude: float, latitude: float, radius_m: int = 250) -> 
         connection.close()
 
 
+
+def export_aerial_imagery(longitude: float, latitude: float, output: Path, half_width_m: int = 100) -> dict[str, Any]:
+    """Export a small, high-resolution QA chip from Missouri's CC BY 4.0 imagery."""
+    lat_delta = half_width_m / 110_500.0
+    lon_delta = half_width_m / (110_500.0 * math.cos(math.radians(latitude)))
+    params = urllib.parse.urlencode({
+        "bbox": ",".join(str(value) for value in (
+            longitude - lon_delta, latitude - lat_delta,
+            longitude + lon_delta, latitude + lat_delta,
+        )),
+        "bboxSR": "4326",
+        "imageSR": "4326",
+        "size": "1024,1024",
+        "format": "png",
+        "f": "image",
+    })
+    request = urllib.request.Request(
+        IMAGERY_SERVICE + "/exportImage?" + params,
+        headers={"User-Agent": "STL-geographic-research/1.0 (open-data footprint QA)", "Accept": "image/png"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            content_type = response.headers.get("Content-Type", "")
+            image_bytes = response.read()
+    except Exception as error:
+        raise SourceAuditError("Missouri aerial imagery export failed: " + str(error)) from error
+    if "image/" not in content_type or not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        raise SourceAuditError("Missouri imagery service did not return a valid PNG image.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(image_bytes)
+    return {
+        "service": IMAGERY_SERVICE,
+        "license": "CC BY 4.0",
+        "attribution": "Missouri Spatial Data Information Service (MSDIS), 2023/2024 6-inch statewide aerial imagery",
+        "halfWidthMeters": half_width_m,
+        "requestedPixelSizeMetersApprox": round((2 * half_width_m) / 1024, 4),
+        "width": 1024,
+        "height": 1024,
+        "contentType": content_type,
+        "bytes": len(image_bytes),
+        "file": output.name,
+    }
+
+
 def summarize(address: str, longitude: float, latitude: float, display_name: str, result: dict[str, Any]) -> dict[str, Any]:
     features = result["features"]
     by_occupancy: dict[str, int] = {}
@@ -176,12 +221,15 @@ def main() -> int:
     parser.add_argument("--address", required=True)
     parser.add_argument("--radius-m", type=int, default=250)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--imagery-output", type=Path, required=True)
     args = parser.parse_args()
     if not 25 <= args.radius_m <= 1000:
         raise SystemExit("--radius-m must be between 25 and 1000.")
     lon, lat, display = geocode_address(args.address)
     result = query_structures(lon, lat, args.radius_m)
+    imagery = export_aerial_imagery(lon, lat, args.imagery_output)
     report = summarize(args.address, lon, lat, display, result)
+    report["imagery"] = imagery
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
     print(json.dumps({
