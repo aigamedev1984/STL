@@ -29,7 +29,18 @@ The current source inventory includes materially different cases:
 
 The 4.0 m value in `research/results/citywide-data-inventory-2026-12-28.json` describes the temporary AOI bounding-box inverse-projection/acquisition calculation in EPSG:26915. It is not a measured error for Overture/OSM building geometry and is not an allowed production geometry transformation. The inventory explicitly limits that operation to buffered acquisition.
 
-An earlier interim note suggesting a 0.2 m transformation for the project must not be treated as established. The repository's existing NCAT research reports local transformation-error estimates for specific NGS marks (for example, roughly 0.02 m for the JC0188 NAD83(1986)-to-NAD83(2011) operation), but those values are datum- and station-specific and do not establish a general 0.2 m operation for WGS 84, NAD83, OSM, or Overture.
+The initial CI audit confirms that a 0.2 m operation **does exist for the generic NAD83 source CRS (EPSG:4269) and its projected form EPSG:26915** into EPSG:6344. PROJ selects a NADCON5 chain through NAD83(HARN), NAD83(FBN), NAD83(NSRS2007), and NAD83(2011). That chain requires four CONUS grids, all of which were absent from the pinned pyproj/PROJ environment at baseline. The 0.2 m figure is the stated operation accuracy, not a promise about the accuracy of source features.
+
+For comparison, the audit reports:
+- EPSG:4326 WGS 84 (Overture/OSM): a no-grid operation with stated accuracy 2.0 m.
+- EPSG:3857 Web Mercator (CityWorks): inverse projection plus the same WGS 84-to-NAD83(2011) operation, stated accuracy 2.0 m.
+- EPSG:4269 NAD83 and EPSG:26915 NAD83 / UTM 15N: the 0.2 m NADCON5 chain, unavailable until its four grids are installed.
+- EPSG:4759 NAD83(NSRS2007): a 0.05 m NADCON5 operation requiring the NAD83(2007)-to-NAD83(2011) CONUS grid.
+- EPSG:6318 NAD83(2011): direct projection to EPSG:6344, with no datum-shift grid required.
+
+Therefore the 0.2 m chain is relevant to a source whose **actual datum is NAD83 (1986)**, such as a verified EPSG:4269 Census boundary. It is not the correct transformation for WGS 84 Overture/OSM data. The Missouri GRS service advertises EPSG:26915 but does not identify the datum realization; do not apply the NAD83(1986) chain until MDA/NGS metadata confirms that realization.
+
+The NOAA NCAT research already in the repository reports local transformation-error estimates around 0.02 m for the specific JC0188 NAD83(1986)-to-NAD83(2011) operation. This is a separate, point-specific validation reference. The new grid-enabled CI run also compares the PROJ result with the published NCAT transformed coordinate; the monument's source horizontal position remains approximately +/- 3 m and is not a precise horizontal control point.
 
 The source-specific audit script `scripts/world/audit_coordinate_operations.py` uses pyproj's `TransformerGroup` over the St. Louis AOI, rejects ballpark-only candidates, and reports:
 - all available operation candidates and their stated accuracies;
