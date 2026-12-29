@@ -35,7 +35,7 @@ def overture_feature(feature_id, coordinates, source_id):
     }
 
 
-def osm_feature(object_id, coordinates, version=1, layers=None):
+def osm_feature(object_id, coordinates, version=1, layers=None, tags=None):
     return {
         "type": "Feature",
         "id": f"osm:way:{object_id}:area",
@@ -50,7 +50,7 @@ def osm_feature(object_id, coordinates, version=1, layers=None):
             "source_timestamp": "2026-12-28T00:00:00Z",
             "layers": layers or ["buildings"],
             "boundary_relation": "inside",
-            "tags": {"building": "yes"},
+            "tags": tags or {"building": "yes"},
         },
         "geometry": {"type": "Polygon", "coordinates": [coordinates]},
     }
@@ -103,6 +103,7 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
             write_gzip_jsonl(overture_dir / "buildings.geojsonl.gz", [
                 overture_feature("overture:building:1", base, "w123@1"),
                 overture_feature("overture:building:2", stale, "w999@1"),
+                overture_feature("overture:building:3", stale, "w998@1"),
             ])
             write_gzip_jsonl(overture_dir / "building-parts.geojsonl.gz", [
                 overture_feature("overture:building-part:1", base, "w123@1"),
@@ -111,6 +112,7 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
                 osm_feature("123", base, version=1, layers=["buildings", "building_parts"]),
                 osm_feature("456", partial, version=2),
                 osm_feature("789", separate, version=1),
+                osm_feature("999", stale, version=1, layers=["amenities"], tags={"amenity": "place_of_worship"}),
             ])
             overture_manifest = {
                 "release": "2026-12-16.0",
@@ -134,7 +136,9 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
 
             manifest = reconcile_snapshots(overture_dir, osm_dir, output_dir)
             self.assertEqual(manifest["counts"]["exact_building_id_matches"], 1)
-            self.assertEqual(manifest["counts"]["stale_overture_building_source_ids"], 1)
+            self.assertEqual(manifest["counts"]["stale_overture_building_source_ids"], 2)
+            self.assertEqual(manifest["counts"]["stale_building_sources_present_in_current_osm_extract"], 1)
+            self.assertEqual(manifest["counts"]["stale_building_sources_absent_from_current_osm_extract"], 1)
             self.assertEqual(manifest["counts"]["building_spatial_overlap_candidates"], 1)
             self.assertEqual(manifest["counts"]["building_supplemental_candidates"], 1)
             self.assertEqual(manifest["counts"]["exact_building_part_id_matches"], 1)
@@ -159,6 +163,8 @@ class CitywideBuildingReconciliationTests(unittest.TestCase):
             self.assertEqual(report["status"], "passed")
             self.assertEqual(report["automatic_spatial_merges"], 0)
             self.assertEqual(report["observed_counts"]["exact_building_part_id_matches"], 1)
+            self.assertEqual(report["observed_counts"]["stale_building_sources_present_in_current_osm_extract"], 1)
+            self.assertEqual(report["observed_counts"]["stale_building_sources_absent_from_current_osm_extract"], 1)
 
 
 if __name__ == "__main__":
