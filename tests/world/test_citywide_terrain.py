@@ -21,13 +21,22 @@ class FakeResponse(io.BytesIO):
 class CitywideTerrainTests(unittest.TestCase):
     def test_city_boundary_is_buffered_and_projected_into_world_frame(self):
         boundary = box(-90.34, 38.52, -90.15, 38.79)
-        with patch.object(terrain, "census_city_geometry", return_value=(boundary, CRS.from_epsg(4269), "https://census.example/boundary.zip")), \
-             patch.object(terrain, "_check_transform_accuracy", return_value=1.0), \
-             patch.object(terrain, "configure_grid_directory", return_value=None):
+        class FakeTransformer:
+            accuracy = 1.0
+
+            @staticmethod
+            def transform(x, y):
+                return x * 1000.0, y * 1000.0
+
+        with patch.object(terrain, "census_city_geometry", return_value=(boundary, CRS.from_epsg(4269), "https://census.example/boundary.zip")), \\
+             patch.object(terrain, "build_transform", return_value=(FakeTransformer(), CRS.from_epsg(4269))) as build_transform:
             bounds, metadata = terrain.projected_city_bounds(2026, 1500)
+        build_transform.assert_called_once_with("EPSG:4269", grid_dir=None)
         self.assertLess(bounds["xmin"], bounds["xmax"])
         self.assertLess(bounds["ymin"], bounds["ymax"])
         self.assertEqual(metadata["world_crs"], "EPSG:6344")
+        self.assertEqual(metadata["buffer_crs"], "EPSG:6344")
+        self.assertEqual(metadata["boundary_to_world_operation_accuracy_m"], 1.0)
         self.assertEqual(metadata["context_margin_m"], 1500)
         self.assertEqual(metadata["boundary_geoid"], "29510")
         self.assertEqual(metadata["boundary_source_url"], "https://census.example/boundary.zip")
