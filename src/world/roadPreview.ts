@@ -191,7 +191,8 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
         || !Array.isArray(junction.position_local_m) || junction.position_local_m.length !== 2
         || !Number.isFinite(junction.position_local_m[0]) || !Number.isFinite(junction.position_local_m[1])
         || !Number.isFinite(junction.radius_m) || junction.radius_m < 1 || junction.radius_m > 40
-        || !Number.isSafeInteger(junction.source_node_id) || junction.connecting_way_count < 2) {
+        || !Number.isSafeInteger(junction.source_node_id) || !Number.isSafeInteger(junction.connecting_way_count)
+        || junction.connecting_way_count < 2) {
       throw new Error("Road junction metadata is invalid.");
     }
     const roadClass = STYLES[junction.road_class] ? junction.road_class : "unknown";
@@ -203,7 +204,6 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     const segments = 16;
     const base = batch.positions.length / 3;
     batch.positions.push(east, baseY + centerHeight + ROAD_SURFACE_CLEARANCE_M + 0.015, -north);
-    const ring: Array<[number, number]> = [];
     let valid = true;
     for (let step = 0; step < segments; step += 1) {
       const angle = (step / segments) * Math.PI * 2;
@@ -211,7 +211,6 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
       const ringNorth = north + Math.sin(angle) * junction.radius_m;
       const height = safeTerrainSample(ringEast, ringNorth);
       if (height === null) { valid = false; break; }
-      ring.push([ringEast, ringNorth]);
       batch.positions.push(ringEast, baseY + height + ROAD_SURFACE_CLEARANCE_M + 0.015, -ringNorth);
     }
     if (!valid) {
