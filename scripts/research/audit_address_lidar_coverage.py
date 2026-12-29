@@ -264,7 +264,7 @@ def download_tile_without_content_length(url: str, destination: Path) -> dict:
     raise RuntimeError("LAZ download retry budget exhausted.")
 
 
-def inspect_selected_tiles(candidate: dict, chunk_size: int, temporary_path: Path) -> dict:
+def inspect_selected_tiles(candidate: dict, chunk_size: int, temporary_path: Path, retain_laz_dir: Path | None = None) -> dict:
     """Validate and summarize the selected VPC tiles without requiring HEAD sizes."""
     from collections import Counter
     from datetime import datetime, timezone
@@ -278,10 +278,12 @@ def inspect_selected_tiles(candidate: dict, chunk_size: int, temporary_path: Pat
 
     tiles = (candidate.get("vpcInventory") or {}).get("intersectingTiles", [])
     tile_results = []
+    local_dir = retain_laz_dir or temporary_path
+    local_dir.mkdir(parents=True, exist_ok=True)
     for tile in tiles:
         availability = tile.get("availability") or {}
         content_length = availability.get("contentLength")
-        local_path = temporary_path / "{}.laz".format(tile["id"])
+        local_path = local_dir / "{}.laz".format(tile["id"])
         if content_length is not None and str(content_length).isdigit():
             download = download_tile(tile["dataUrl"], local_path, int(content_length))
             download["sizeVerified"] = True
@@ -292,7 +294,8 @@ def inspect_selected_tiles(candidate: dict, chunk_size: int, temporary_path: Pat
         result["availabilityStatus"] = availability.get("status")
         result["sourceMirror"] = tile.get("sourceMirror") or urlparse(tile.get("dataUrl", "")).netloc
         tile_results.append(result)
-        local_path.unlink(missing_ok=True)
+        if retain_laz_dir is None:
+            local_path.unlink(missing_ok=True)
 
     total_points = sum(tile["las"]["pointCount"] for tile in tile_results)
     total_bytes = sum(tile["download"]["bytes"] for tile in tile_results)
@@ -401,7 +404,7 @@ def sanitize_point_inventory(point_inventory: dict, radius_m: float) -> dict:
     }
 
 
-def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk_size: int = 1_000_000) -> dict[str, Any]:
+def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk_size: int = 1_000_000, retain_laz_dir: Path | None = None) -> dict[str, Any]:
     from scripts.research.query_usgs_lidar import create_report as query_lidar
     from scripts.research.inspect_usgs_lidar_resources import aoi_bbox_from_report
     address_audit = json.loads(audit_json.read_text(encoding="utf-8"))
@@ -537,6 +540,7 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                 candidate,
                 chunk_size,
                 temporary_path,
+                retain_laz_dir,
             )
         except HTTPError as error:
             failed_url = urlparse(error.url or "")
@@ -582,6 +586,9 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
             print(json.dumps(report, indent=2, sort_keys=True))
             return report
         report = sanitize_point_inventory(point_inventory, radius_m)
+        if retain_laz_dir is not None:
+            report["processing"]["sourceData"] = "LAZ files were temporarily retained only for the immediately following roof-surface candidate extraction and must be deleted before artifact upload."
+            report["processing"]["output"] = "Aggregate metadata and separate research-only roof-surface candidates; raw LAZ files and point records are not retained."
         report["status"] = "2017-lidar-tiles-found-and-validated"
         report["source"]["tileIds"] = [tile.get("id") for tile in tiles]
         report["source"]["vpcCatalogUrl"] = candidate.get("vpcUrl")
@@ -612,8 +619,9 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--radius-m", type=float, default=150.0)
     parser.add_argument("--chunk-size", type=int, default=1_000_000)
+    parser.add_argument("--retain-laz-dir", type=Path, default=None, help="Temporary directory for immediate derived analysis; delete before uploading artifacts.")
     args = parser.parse_args()
-    run_audit(args.audit_json, args.output_dir, args.radius_m, args.chunk_size)
+    run_audit(args.audit_json, args.output_dir, args.radius_m, args.chunk_size, args.retain_laz_dir)
     return 0
 
 
