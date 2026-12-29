@@ -90,54 +90,26 @@ def select_2017_candidate_resources(resource_report: dict) -> dict | None:
     }
 
 
-def mirror_vpc_tiles_to_s3(inventory: dict) -> list[dict]:
-    """Rewrite official rockyweb LAZ links to the equivalent public S3 objects."""
-    from scripts.research.inspect_usgs_lidar_resources import S3_BUCKET_URL, head_file
+def resolve_vpc_tiles_to_rockyweb(inventory: dict, candidate: dict) -> list[dict]:
+    """Resolve VPC tile IDs to their official USGS LAZ delivery URLs."""
+    from urllib.parse import urljoin
+    from scripts.research.inspect_usgs_lidar_resources import head_file
 
+    base = str(candidate.get("pointCloudLink") or "").rstrip("/") + "/"
     attempts = []
     for tile in (inventory.get("intersectingTiles") or []):
-        original_url = str(tile.get("dataUrl") or "")
-        parsed = urlparse(original_url)
-        marker = "/Datasets/Staged/"
-        if marker not in parsed.path or parsed.netloc.lower() != "rockyweb.usgs.gov":
-            continue
-        relative_key = parsed.path.split(marker, 1)[1].lstrip("/")
-        s3_url = S3_BUCKET_URL + quote("StagedProducts/" + relative_key, safe="/")
-        availability = head_file(s3_url)
+        url = urljoin(base, "LAZ/{}.laz".format(tile["id"]))
+        availability = head_file(url)
         attempts.append({
             "tileId": tile.get("id"),
-            "source": "public-national-map-s3",
-            "url": s3_url,
+            "source": "usgs-rockyweb",
+            "url": url,
             "availability": availability,
         })
-        if availability.get("status") == 200:
-            tile["dataUrl"] = s3_url
-            tile["availability"] = availability
-            tile["sourceMirror"] = "public-national-map-s3"
-        else:
-            tile["s3MirrorError"] = availability
+        tile["dataUrl"] = url
+        tile["availability"] = availability
+        tile["sourceMirror"] = "usgs-rockyweb"
     return attempts
-
-
-def candidate_from_preflight(preflight: dict) -> dict:
-    """Extract the small set of fields needed to locate the 2017 VPC catalog."""
-    candidates = preflight.get("candidate2017StLouisFeatures") or []
-    if not candidates:
-        raise RuntimeError("No 2017 St. Louis work unit intersects the address discovery AOI.")
-    attributes = candidates[0].get("attributes") or {}
-    candidate = {
-        "project": attributes.get("project"),
-        "workunit": attributes.get("workunit"),
-        "horizontalCRS": attributes.get("horiz_crs"),
-        "verticalCRS": attributes.get("vert_crs"),
-        "geoid": attributes.get("geoid"),
-        "pointCloudLink": attributes.get("lpc_link"),
-        "warnings": [],
-    }
-    missing = [key for key, value in candidate.items() if key != "warnings" and not value]
-    if missing:
-        raise RuntimeError("The work-unit index omitted required fields: {}".format(", ".join(missing)))
-    return candidate
 
 
 def probe_vpc_catalog(candidate: dict, aoi_bbox: dict, allow_rockyweb: bool = True) -> tuple[dict | None, list[dict]]:
@@ -538,7 +510,7 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
             print(json.dumps(report, indent=2, sort_keys=True))
             return report
 
-        tile_mirror_attempts = mirror_vpc_tiles_to_s3(candidate["vpcInventory"])
+        tile_url_resolution_attempts = resolve_vpc_tiles_to_rockyweb(candidate["vpcInventory"], candidate)
         try:
             point_inventory = inspect_selected_tiles(
                 candidate,
@@ -572,7 +544,7 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                         }
                         for tile in tiles
                     ],
-                    "tileMirrorAttempts": tile_mirror_attempts,
+                    "tileUrlResolutionAttempts": tile_url_resolution_attempts,
                 },
                 "downloadError": {
                     "httpStatus": error.code,
@@ -592,8 +564,8 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
         report["status"] = "2017-lidar-tiles-found-and-validated"
         report["source"]["tileIds"] = [tile.get("id") for tile in tiles]
         report["source"]["vpcCatalogUrl"] = candidate.get("vpcUrl")
-        report["source"]["tileMirrorAttempts"] = tile_mirror_attempts
-        report["source"]["tileSourceMirrors"] = sorted({
+        report["source"]["tileUrlResolutionAttempts"] = tile_url_resolution_attempts
+        report["source"]["tileSourceHosts"] = sorted({
             str(tile.get("sourceMirror") or urlparse(tile.get("dataUrl", "")).netloc)
             for tile in tiles
         })
