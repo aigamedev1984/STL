@@ -46,7 +46,9 @@ def _finite(value: object, label: str) -> float:
 def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) -> tuple[dict[str, float], dict]:
     if not math.isfinite(margin_m) or margin_m < 0 or margin_m > 10000:
         raise CitywideTerrainError("context margin must be between 0 and 10,000 metres")
-    grid_directory = configure_grid_directory(os.environ.get("STL_NADCON5_GRID_DIR"))
+    grid_directory = os.environ.get("STL_NADCON5_GRID_DIR")
+    if grid_directory:
+        configure_grid_directory(grid_directory)
     boundary, source_crs, boundary_url = census_city_geometry(year)
     to_buffer = Transformer.from_crs(
         source_crs, CRS.from_epsg(BUFFER_CRS), always_xy=True,
@@ -175,6 +177,10 @@ def build_citywide_terrain(
     width: int = DEFAULT_WIDTH,
     height: int = DEFAULT_HEIGHT,
 ) -> dict:
+    grid_directory = os.environ.get("STL_NADCON5_GRID_DIR")
+    if not grid_directory:
+        raise CitywideTerrainError("STL_NADCON5_GRID_DIR is required; pinned NADCON5 grids must be acquired before production-frame reprojection")
+    configure_grid_directory(grid_directory)
     bounds, aoi = projected_city_bounds(year, margin_m)
     inventory = fetch_source_inventory(bounds)
     tiff, request_info = export_dem(bounds, width, height)
