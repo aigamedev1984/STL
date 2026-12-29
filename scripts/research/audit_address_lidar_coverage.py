@@ -85,6 +85,46 @@ def select_2017_candidate_resources(resource_report: dict) -> dict | None:
     }
 
 
+def probe_vpc_catalog(candidate: dict, aoi_bbox: dict) -> tuple[dict | None, list[dict]]:
+    """Try deterministic VPC filename variants when directory browsing is blocked."""
+    from urllib.parse import urljoin
+    from scripts.research.inspect_usgs_lidar_resources import head_file, inspect_vpc
+
+    base = str(candidate.get("pointCloudLink") or "").rstrip("/") + "/"
+    workunit = str(candidate.get("workunit") or "")
+    project = str(candidate.get("project") or "")
+    filenames = [
+        workunit + ".vpc",
+        project + ".vpc",
+        "USGS_LPC_" + project + ".vpc",
+    ]
+    attempts = []
+    seen = set()
+    for subdirectory in ("", "VPC/", "LAZ/"):
+        for filename in filenames:
+            url = urljoin(base, subdirectory + filename)
+            if url in seen:
+                continue
+            seen.add(url)
+            availability = head_file(url)
+            attempt = {"url": url, "availability": availability}
+            attempts.append(attempt)
+            if availability.get("status") != 200:
+                continue
+            try:
+                inventory = inspect_vpc(url, aoi_bbox)
+                attempt["vpcFeatureCount"] = inventory.get("featureCount")
+                attempt["intersectingTileCount"] = inventory.get("intersectingTileCount")
+                if inventory.get("featureCount", 0) > 0:
+                    return {
+                        "url": url,
+                        "vpcInventory": inventory,
+                    }, attempts
+            except (OSError, ValueError, TimeoutError) as error:
+                attempt["inspectionError"] = str(error)
+    return None, attempts
+
+
 def sanitize_point_inventory(point_inventory: dict, radius_m: float) -> dict:
     """Retain useful QA aggregates without address coordinates or raw point data."""
     candidate = {
@@ -192,6 +232,15 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
         if candidate is None:
             raise RuntimeError("The 2017 work-unit resources could not be resolved.")
         tiles = (candidate.get("vpcInventory") or {}).get("intersectingTiles", [])
+        vpc_probe_attempts = []
+        if not tiles:
+            recovered, vpc_probe_attempts = probe_vpc_catalog(
+                candidate, resources.get("aoiBbox") or {}
+            )
+            if recovered is not None:
+                candidate["vpcInventory"] = recovered["vpcInventory"]
+                candidate["vpcUrl"] = recovered["url"]
+                tiles = candidate["vpcInventory"].get("intersectingTiles", [])
         if not tiles:
             report = {
                 "schemaVersion": "1.0.0",
@@ -206,7 +255,15 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                     "geoid": candidate.get("geoid"),
                 },
                 "warnings": candidate.get("warnings", []),
-                "interpretation": "The work unit was found, but its VPC catalog did not return a tile intersecting the discovery AOI.",
+                "resourceInspection": {
+                    "pointCloudDirectoryError": candidate.get("pointCloudDirectoryError"),
+                    "vpcFileError": candidate.get("vpcFileError"),
+                    "vpcUrlSource": candidate.get("vpcUrlSource"),
+                    "metadataListingError": candidate.get("metadataListingError"),
+                    "metadataObjectCount": candidate.get("metadataObjectCount"),
+                },
+                "vpcProbeAttempts": vpc_probe_attempts,
+                "interpretation": "The work unit was found, but the VPC catalog could not be resolved or had no tile intersecting the discovery AOI.",
             }
             (output_dir / "summary.json").write_text(
                 json.dumps(report, indent=2, sort_keys=True) + "\n",
