@@ -77,7 +77,7 @@ class CitywideOvertureAccumulatorTests(unittest.TestCase):
         })
         height = acc.summary()["height_attribute"]
         self.assertEqual(height["source_dataset_record_counts"], {"Microsoft ML Buildings": 1})
-        self.assertEqual(height["source_confidence_by_dataset"]["Microsoft ML Buildings"]["median"], 0.81)
+        self.assertEqual(height["source_record_confidence_by_dataset"]["Microsoft ML Buildings"]["median"], 0.81)
 
     def test_building_part_summary_tracks_parent_ids_without_retaining_records(self):
         acc = FeatureAccumulator("building_part")
