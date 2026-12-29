@@ -49,13 +49,13 @@ class LegacyNGAResidentialCandidateTests(unittest.TestCase):
         fema = [polygon_feature("nga-overlap", -90.2, {
             "UUID": "nga-overlap", "CENSUSCODE": "29510100100", "SOURCE": "NGA",
             "VAL_METHOD": "Unverified", "OCC_CLS": "Residential",
-            "PRIM_OCC": "Single Family Dwelling", "LONGITUDE": -90.2,
-            "LONGITUDE": -90.199775, "LATITUDE": 0.00005, "IMAGE_DATE": "2012-11-09",
+            "PRIM_OCC": "Single Family Dwelling", "LONGITUDE": -90.199775, "LATITUDE": 0.00005, "IMAGE_DATE": "2012-11-09",
         }, width=0.00045)]
         microsoft = [polygon_feature("ms-same", -90.19989, {}, width=0.00045)]
         retained, summary = refine_candidates(fema, microsoft, [], [])
         self.assertEqual(retained, [])
-        self.assertEqual(summary["centroid_prefilter_candidate_count"], 0)
+        self.assertEqual(summary["centroid_prefilter_candidate_count"], 1)
+        self.assertGreaterEqual(summary["classification_counts"]["strong_duplicate"], 1)
 
     def test_excludes_centroid_matches_within_ten_metres(self):
         fema = [polygon_feature("nga-near", -90.2, {
