@@ -28,7 +28,7 @@ export interface PreviewBuildingLayer {
   schema_version: string;
   feature_count: number;
   features: PreviewBuildingFeature[];
-  source?: { attribution?: string; release?: string };
+  source?: { attribution?: string; release?: string; kind?: "observed" | "estimated_residential" };
   preview_frame?: { status?: string };
 }
 export interface BuildingPreviewResult {
