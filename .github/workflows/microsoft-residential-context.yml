@@ -20,10 +20,20 @@ on:
       - "scripts/world/compile_citywide_microsoft_building_tiles.py"
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
       - "tests/world/test_citywide_microsoft_building_tiles.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/compare_citywide_downtown_terrain.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
+      - "tests/world/test_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain_validator.py"
+      - "tests/world/test_compare_citywide_downtown_terrain.py"
       - "requirements-research-citywide.txt"
+      - "requirements-research-terrain.txt"
       - "requirements-research-osm.txt"
   push:
     branches:
+      - main
       - research/microsoft-residential-semantics
     paths:
       - ".github/workflows/microsoft-residential-context.yml"
@@ -37,8 +47,18 @@ on:
       - "tests/research/test_citywide_osm_pbf.py"
       - "tests/research/test_export_citywide_osm.py"
       - "tests/research/test_validate_citywide_osm_export.py"
+      - "scripts/world/compile_citywide_microsoft_building_tiles.py"
+      - "scripts/world/validate_citywide_microsoft_building_tiles.py"
+      - "tests/world/test_citywide_microsoft_building_tiles.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
+      - "tests/world/test_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain_validator.py"
       - "requirements-research-citywide.txt"
       - "requirements-research-osm.txt"
+      - "requirements-research-terrain.txt"
 
 permissions:
   contents: read
@@ -65,7 +85,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt
+          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt -r requirements-research-terrain.txt
           python -m pip check
           osmium --version
 
@@ -77,6 +97,7 @@ jobs:
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.world.test_citywide_microsoft_building_tiles -v
+          python -m unittest tests.world.test_citywide_terrain tests.world.test_citywide_terrain_validator tests.world.test_compare_citywide_downtown_terrain -v
 
       - name: Export SHA-256-pinned Microsoft building footprints
         run: |
@@ -107,8 +128,31 @@ jobs:
             --microsoft-dir artifacts/source/microsoft \
             --semantic-dir artifacts/residential-context \
             --output-dir artifacts/citywide-building-tiles \
-            --tile-size-m 1000
+            --tile-size-m 500
           python -m scripts.world.validate_citywide_microsoft_building_tiles artifacts/citywide-building-tiles
+
+      - name: Acquire pinned NOAA NADCON5 grids for EPSG:6344 transforms
+        run: |
+          python scripts/world/acquire_nadcon5_grids.py \
+            --output-dir artifacts/nadcon5-grids \
+            --manifest artifacts/nadcon5-grid-manifest.json \
+            --pinned-manifest research/NADCON5_GRID_MANIFEST.json
+
+      - name: Build and validate citywide USGS 3DEP terrain grid
+        env:
+          STL_NADCON5_GRID_DIR: artifacts/nadcon5-grids
+        run: |
+          python -m scripts.world.build_citywide_terrain \
+            --output-dir artifacts/citywide-terrain \
+            --boundary-year 2026 \
+            --context-margin-m 1500 \
+            --width 768 \
+            --height 1536
+          python -m scripts.world.validate_citywide_terrain artifacts/citywide-terrain
+          python -m scripts.world.compare_citywide_downtown_terrain \
+            --citywide-dir artifacts/citywide-terrain \
+            --downtown-data-dir public/data \
+            --output artifacts/citywide-terrain/downtown-overlap-qa.json
 
       - name: Validate source and semantic sidecar checksums
         run: |
@@ -155,5 +199,6 @@ jobs:
             artifacts/source/osm/
             artifacts/residential-context/
             artifacts/citywide-building-tiles/
+            artifacts/citywide-terrain/
           if-no-files-found: error
           retention-days: 14
