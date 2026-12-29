@@ -12,6 +12,7 @@ from scripts.research.export_citywide_overture import (
     build_feature_record,
     classify_projected_geometry,
     prepare_extract_aoi,
+    schema_versions_from_batch,
 )
 
 
@@ -122,6 +123,20 @@ class CitywideOvertureExportTests(unittest.TestCase):
         parent = build_feature_record(base, "building", "inside", "r", "s")
         part = build_feature_record(base, "building_part", "inside", "r", "s")
         self.assertNotEqual(parent["id"], part["id"])
+
+    def test_schema_versions_are_read_from_arrow_metadata(self):
+        class FakeSchema:
+            metadata = {
+                b"schema_versions": b'{"overture-schema":"2.1.0","overture-schema-cli":"2.1.0"}'
+            }
+
+        class FakeBatch:
+            schema = FakeSchema()
+
+        self.assertEqual(
+            schema_versions_from_batch(FakeBatch()),
+            {"overture-schema": "2.1.0", "overture-schema-cli": "2.1.0"},
+        )
 
     def test_canonical_json_is_deterministic_and_rejects_nan(self):
         self.assertEqual(
