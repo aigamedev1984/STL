@@ -31,6 +31,27 @@ TAG_KEYS = (
     "waterway",
     "building",
     "building:part",
+    "height",
+    "building:levels",
+    "building:levels:underground",
+    "min_height",
+    "roof:height",
+    "roof:shape",
+    "roof:levels",
+    "building:material",
+    "building:colour",
+    "building:use",
+    "building:architecture",
+    "lanes",
+    "width",
+    "surface",
+    "maxspeed",
+    "sidewalk",
+    "lit",
+    "bridge",
+    "tunnel",
+    "layer",
+    "access",
     "landuse",
     "leisure",
     "natural",
@@ -275,6 +296,18 @@ def scan_clipped_pbf(path: Path) -> dict:
 
             for category in classify_tagged_object("area", tags):
                 feature_counts[category] += 1
+
+            is_building = _tag_is_present(tags, "building")
+            is_part = _tag_is_present(tags, "building:part")
+            if is_building or is_part:
+                prefix = "building_part" if is_part else "building"
+                feature_counts[f"{prefix}_areas_with_height_tag"] += int(_tag_is_present(tags, "height"))
+                feature_counts[f"{prefix}_areas_with_levels_tag"] += int(_tag_is_present(tags, "building:levels"))
+                feature_counts[f"{prefix}_areas_with_min_height_tag"] += int(_tag_is_present(tags, "min_height"))
+                feature_counts[f"{prefix}_areas_with_roof_shape_tag"] += int(_tag_is_present(tags, "roof:shape"))
+                feature_counts[f"{prefix}_areas_with_roof_height_tag"] += int(_tag_is_present(tags, "roof:height"))
+                feature_counts[f"{prefix}_areas_with_material_tag"] += int(_tag_is_present(tags, "building:material"))
+                feature_counts[f"{prefix}_areas_with_colour_tag"] += int(_tag_is_present(tags, "building:colour"))
 
             rings, nodes, invalid = _ring_quality(obj)
             geometry_quality["area_outer_rings"] += rings
