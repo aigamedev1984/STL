@@ -13,7 +13,9 @@ on:
     branches: [main]
     paths:
       - "scripts/research/run_whu_building_segmentation.py"
+      - "scripts/research/run_usa_maskrcnn_buildings.py"
       - "tests/research/test_whu_building_segmentation.py"
+      - "tests/research/test_usa_maskrcnn_buildings.py"
       - ".github/workflows/whu-aerial-building-segmentation.yml"
 
 permissions:
@@ -45,7 +47,7 @@ jobs:
             numpy==1.26.4 \
             Pillow==11.1.0
       - name: Run segmentation utility tests
-        run: python -m unittest tests.research.test_whu_building_segmentation -v
+        run: python -m unittest tests.research.test_whu_building_segmentation tests.research.test_usa_maskrcnn_buildings -v
       - name: Resolve latest successful main aerial address-audit artifact
         id: audit
         env:
