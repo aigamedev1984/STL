@@ -31,6 +31,20 @@ class ResidentialAttributeEstimateTests(unittest.TestCase):
         self.assertEqual(result["estimated_storeys"], 3)
         self.assertEqual(result["estimated_roof_type"], "flat_or_low_slope")
 
+    def test_legacy_nga_prior_is_lower_confidence(self):
+        feature = self.feature("nga:1", "Single Family Dwelling", 90)
+        feature["id"] = "fema-usa-structures:nga:1"
+        feature["properties"].update({
+            "SOURCE": "NGA",
+            "VAL_METHOD": "Unverified",
+            "source_tier": "legacy_nga_unverified_2012",
+        })
+        legacy = estimate_attributes(feature)
+        modern = estimate_attributes(self.feature("ornl:1", "Single Family Dwelling", 90))
+        self.assertLess(legacy["estimate_confidence"], modern["estimate_confidence"])
+        self.assertEqual(legacy["estimate_method"], "legacy_nga_unverified_single_family_prior")
+        self.assertEqual(legacy["source_tier"], "legacy_nga_unverified_2012")
+
     def test_rejects_unverified_or_nonresidential_candidates(self):
         feature = self.feature()
         feature["properties"]["VAL_METHOD"] = "Unverified"
