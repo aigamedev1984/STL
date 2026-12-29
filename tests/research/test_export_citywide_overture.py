@@ -1,6 +1,8 @@
 import math
 import unittest
+from unittest.mock import patch
 
+from pyproj import CRS
 from shapely import wkb
 from shapely.geometry import Polygon
 
@@ -9,6 +11,7 @@ from scripts.research.export_citywide_overture import (
     _canonical_json,
     build_feature_record,
     classify_projected_geometry,
+    prepare_extract_aoi,
 )
 
 
@@ -18,6 +21,25 @@ class CitywideOvertureExportTests(unittest.TestCase):
             (0, 0), (100, 0), (100, 100), (0, 100), (0, 0)
         ])
         self.context = self.city.buffer(25)
+
+    @patch(
+        "scripts.research.export_citywide_overture.census_city_geometry",
+        return_value=(
+            Polygon([
+                (-90.30, 38.50), (-90.10, 38.50), (-90.10, 38.70),
+                (-90.30, 38.70), (-90.30, 38.50),
+            ]),
+            CRS.from_epsg(4269),
+            "https://example.test/tl_2026_us_county.zip",
+        ),
+    )
+    def test_source_projection_uses_finite_bounded_datum_fallback(self, _mock_boundary):
+        aoi = prepare_extract_aoi(2026, 1500.0)
+        self.assertEqual(aoi["source_transform_accuracy_m"], 4.0)
+        self.assertEqual(aoi["query_bbox_transform_accuracy_m"], 4.0)
+        x, y = aoi["source_transformer"].transform(-90.2, 38.6, errcheck=True)
+        self.assertTrue(math.isfinite(x))
+        self.assertTrue(math.isfinite(y))
 
     def test_classifies_inside_crossing_context_and_outside_features(self):
         inside = Polygon([(20, 20), (30, 20), (30, 30), (20, 30), (20, 20)])
