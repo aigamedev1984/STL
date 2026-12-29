@@ -10,10 +10,14 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
+  SphereGeometry,
+  MeshBasicMaterial,
   WebGLRenderer,
   Vector3,
 } from "three";
-import { createGatewayArchGeometry } from "./world/gatewayArchGeometry";
+import { createGatewayArchGeometry, gatewayArchDesignMetrics } from "./world/gatewayArchGeometry";
+import { geocodeStLouisAddress, projectWgs84ToLocalFrame } from "./world/addressNavigation";
+import type { TerrainHeightSampler } from "./world/terrainPreview";
 import { worldLightingAt } from "./world/WorldClock";
 import { createBuildingPreview } from "./world/buildingPreview";
 import { createRoadPreview } from "./world/roadPreview";
@@ -30,7 +34,12 @@ const fpsReadout = document.querySelector<HTMLElement>("#fps-readout");
 const dataStatus = document.querySelector<HTMLElement>("#data-status");
 const timeInput = document.querySelector<HTMLInputElement>("#time-of-day");
 const timeLabel = document.querySelector<HTMLOutputElement>("#time-label");
-if (!root || !positionReadout || !fpsReadout || !dataStatus || !timeInput || !timeLabel) {
+const addressForm = document.querySelector<HTMLFormElement>("#address-form");
+const addressInput = document.querySelector<HTMLInputElement>("#address-input");
+const addressStatus = document.querySelector<HTMLElement>("#address-status");
+const addressSubmit = document.querySelector<HTMLButtonElement>("#address-submit");
+if (!root || !positionReadout || !fpsReadout || !dataStatus || !timeInput || !timeLabel
+    || !addressForm || !addressInput || !addressStatus || !addressSubmit) {
   throw new Error("Required explorer UI elements are missing.");
 }
 
@@ -64,6 +73,15 @@ scene.add(sun);
 const world = new Group();
 scene.add(world);
 
+const addressMarker = new Mesh(
+  new SphereGeometry(2.2, 12, 8),
+  new MeshBasicMaterial({ color: 0xffcf70, depthTest: false }),
+);
+addressMarker.name = "address-navigation-marker";
+addressMarker.visible = false;
+addressMarker.renderOrder = 10;
+world.add(addressMarker);
+
 const archMaterial = new MeshStandardMaterial({
   color: 0xc4c9c8,
   metalness: 0.62,
@@ -71,6 +89,7 @@ const archMaterial = new MeshStandardMaterial({
 });
 const arch = new Mesh(createGatewayArchGeometry(), archMaterial);
 arch.name = "gateway-arch-design-reference";
+arch.rotation.y = Math.PI / 2;
 world.add(arch);
 
 const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading", citywide:"loading" };
@@ -81,6 +100,13 @@ let legacyBuildingGroup: Group | null = null;
 let legacyRoadGroup: Group | null = null;
 let citywideBuildingsActivated = false;
 let citywideRoadsActivated = false;
+let addressNavigationFrame: {
+  anchorEasting: number;
+  anchorNorthing: number;
+  terrainSampler: TerrainHeightSampler;
+  baseY: number;
+} | null = null;
+const geocoderEndpointOverride = new URLSearchParams(window.location.search).get("geocoder") ?? undefined;
 const disposeBuildingGroup = (group: Group):void => {
  group.traverse(object => {
   if (object instanceof Mesh || object instanceof LineSegments) {
@@ -139,6 +165,27 @@ const loadLocalWorld = async ():Promise<void> => {
   terrain.sampleHeight,citywideTerrain?.sampleHeight??null,
   downtownAnchorElevation,citywideAnchorElevation,
  );
+ if (citywideTerrain) {
+  addressNavigationFrame = {
+   anchorEasting: citywideTerrain.header.preview_frame.anchor_easting,
+   anchorNorthing: citywideTerrain.header.preview_frame.anchor_northing,
+   terrainSampler,
+   baseY: citywideBaseY,
+  };
+ }
+ const archHalfSpan = gatewayArchDesignMetrics().halfSpanMetres;
+ const northFootHeight = terrainSampler(0, archHalfSpan);
+ const southFootHeight = terrainSampler(0, -archHalfSpan);
+ if (northFootHeight !== null && southFootHeight !== null && arch.geometry.boundingBox) {
+  const averageFootGroundY = citywideBaseY + (northFootHeight + southFootHeight) / 2;
+  arch.position.y = averageFootGroundY - arch.geometry.boundingBox.min.y;
+  console.info("Gateway Arch aligned to the local terrain surface.", {
+   northFootHeight, southFootHeight, verticalPlacement: arch.position.y,
+   orientation: "north-south",
+  });
+ } else {
+  console.warn("Gateway Arch ground alignment is unavailable; terrain samples at its feet were missing.");
+ }
  previewStatus.terrain=(citywideTerrain?"Citywide + downtown detail / ":"Downtown fallback / ")+terrain.width+"×"+terrain.height+" detail grid / "+terrain.minElevation.toFixed(1)+" to "+terrain.maxElevation.toFixed(1)+" m / "+terrain.noDataCount+" NoData";
  refreshPreviewStatus();
  const buildings=createBuildingPreview(assets.buildings,-8.5,terrainSampler);
@@ -208,6 +255,9 @@ timeInput.addEventListener("input", updateTimeLabel);
 updateTimeLabel();
 
 const onKeyDown = (event: KeyboardEvent): void => {
+  const target = event.target;
+  if (target instanceof HTMLElement
+      && (target.isContentEditable || target.closest("input, textarea, select, button"))) return;
   const key = event.key.toLowerCase();
   if (["w", "a", "s", "d", "q", "e", "shift"].includes(key)) {
     event.preventDefault();
@@ -218,6 +268,51 @@ const onKeyUp = (event: KeyboardEvent): void => { keyState.delete(event.key.toLo
 window.addEventListener("keydown", onKeyDown);
 window.addEventListener("keyup", onKeyUp);
 window.addEventListener("blur", () => keyState.clear());
+
+addressForm.addEventListener("submit", async (event: SubmitEvent) => {
+  event.preventDefault();
+  const query = addressInput.value.trim();
+  if (!query) {
+    addressStatus.textContent = "Enter a Saint Louis street address.";
+    return;
+  }
+  if (!addressNavigationFrame) {
+    addressStatus.textContent = "The citywide map is still loading. Try again when terrain is ready.";
+    return;
+  }
+
+  addressSubmit.disabled = true;
+  addressStatus.textContent = "Looking up address…";
+  try {
+    const result = await geocodeStLouisAddress(query, geocoderEndpointOverride ?? undefined);
+    const frame = addressNavigationFrame;
+    if (!frame) throw new Error("The citywide navigation frame is not ready.");
+    const local = projectWgs84ToLocalFrame(
+      result.longitude, result.latitude, frame.anchorEasting, frame.anchorNorthing,
+    );
+    let terrainHeight: number | null = null;
+    try {
+      terrainHeight = frame.terrainSampler(local.east, local.north);
+    } catch {
+      terrainHeight = null;
+    }
+    const groundY = frame.baseY + (terrainHeight ?? 0);
+    const cameraHeight = 145;
+    const cameraOffset = 210;
+    keyState.clear();
+    camera.position.set(local.east, groundY + cameraHeight, -local.north + cameraOffset);
+    yaw = 0;
+    pitch = -Math.atan2(cameraHeight, cameraOffset);
+    addressMarker.position.set(local.east, groundY + 2.2, -local.north);
+    addressMarker.visible = true;
+    addressStatus.textContent = "Located: " + result.displayName
+      + (terrainHeight === null ? " · terrain sample unavailable" : " · camera moved");
+  } catch (error) {
+    addressStatus.textContent = error instanceof Error ? error.message : "Address lookup failed.";
+  } finally {
+    addressSubmit.disabled = false;
+  }
+});
 
 renderer.domElement.addEventListener("pointerdown", (event: PointerEvent) => {
   dragging = true;
