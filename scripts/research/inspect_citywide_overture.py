@@ -406,7 +406,7 @@ def inspect_overture(release: str, bbox: tuple[float, float, float, float]) -> d
             "Selection is a WGS84 bounding-box query; exact city-boundary clipping occurs in a later geometry build.",
             "Overture is mixed-source conflated data; source records are counted but agreement between contributing sources is not independent accuracy validation.",
             "Height and floor coverage counts are attribute presence only; per-property source records and confidence must be used to distinguish community-mapped, LiDAR-derived, and ML-derived values.",
-            "Even a community-mapped height is not automatically a surveyed measurement or independently verified."
+            "Even a community-mapped height is not automatically a surveyed measurement or independently verified.",
             "This report contains aggregate statistics only and no raw feature records, identifiers, addresses, or source geometries.",
         ],
     }
