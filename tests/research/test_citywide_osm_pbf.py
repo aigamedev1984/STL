@@ -3,6 +3,7 @@ import unittest
 from scripts.research.inspect_citywide_osm_pbf import (
     build_report,
     classify_tagged_object,
+    validate_pbf_url,
 )
 
 
@@ -81,6 +82,14 @@ class CitywideOsmTagClassificationTests(unittest.TestCase):
 
 
 class CitywideOsmReportTests(unittest.TestCase):
+
+    def test_pbf_url_must_use_geofabrik_https(self):
+        validate_pbf_url("https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf")
+        with self.assertRaisesRegex(ValueError, "HTTPS on download.geofabrik.de"):
+            validate_pbf_url("http://download.geofabrik.de/missouri-latest.osm.pbf")
+        with self.assertRaisesRegex(ValueError, "HTTPS on download.geofabrik.de"):
+            validate_pbf_url("https://example.com/missouri-latest.osm.pbf")
+
     def test_report_marks_smart_extract_as_unclipped_and_records_source_hash(self):
         source = {
             "url": "https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf",
