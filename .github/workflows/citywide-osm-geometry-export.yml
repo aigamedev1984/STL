@@ -11,6 +11,7 @@ on:
       - "scripts/research/inspect_citywide_osm_pbf.py"
       - "scripts/research/export_citywide_overture.py"
       - "scripts/research/validate_citywide_osm_export.py"
+      - "tests/research/test_citywide_osm_pbf.py"
       - "tests/research/test_export_citywide_osm.py"
       - "tests/research/test_validate_citywide_osm_export.py"
       - "requirements-research-osm.txt"
