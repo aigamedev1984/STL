@@ -13,6 +13,8 @@ on:
       - "scripts/research/audit_address_lidar_coverage.py"
       - "tests/research/test_address_lidar_coverage.py"
       - "scripts/research/inspect_nsi_nearby_structures.py"
+      - "scripts/research/derive_unconstrained_lidar_roof_candidates.py"
+      - "tests/research/test_unconstrained_lidar_roof_candidates.py"
       - "tests/research/test_nsi_nearby_structures.py"
       - "scripts/research/inspect_kartaview_coverage.py"
       - "tests/research/test_kartaview_coverage.py"
@@ -55,6 +57,7 @@ jobs:
             tests.research.test_address_lidar_coverage \
             tests.research.test_kartaview_coverage \
             tests.research.test_nsi_nearby_structures \
+            tests.research.test_unconstrained_lidar_roof_candidates \
             tests.research.test_usgs_lidar_points \
             tests.research.test_usgs_lidar_resources \
             tests.research.test_usgs_lidar_preflight -v
@@ -102,6 +105,18 @@ jobs:
             --audit-json audit-package/audit.json \
             --output-dir artifacts/usgs-2017-lidar-address-audit \
             --radius-m "$RADIUS_M"
+      - name: Derive unconstrained roof-surface candidates from temporary LiDAR
+        run: |
+          set -euo pipefail
+          trap 'rm -rf artifacts/raw-laz' EXIT
+          if [ -d artifacts/raw-laz ] && compgen -G "artifacts/raw-laz/*.laz" > /dev/null; then
+            python -m scripts.research.derive_unconstrained_lidar_roof_candidates \\
+              --input-dir artifacts/raw-laz \\
+              --output-dir artifacts/lidar-roof-candidates \\
+              --resolution-m 1.0
+          else
+            echo "No validated temporary LAZ tiles were available for roof-surface extraction."
+          fi
       - name: Print sanitized LiDAR coverage summary
         run: cat artifacts/usgs-2017-lidar-address-audit/summary.json
       - name: Retain sanitized aggregate report only
@@ -112,4 +127,5 @@ jobs:
             artifacts/usgs-2017-lidar-address-audit/summary.json
             artifacts/kartaview-residential-qa/
             artifacts/nsi-nearby-structures/summary.json
+            artifacts/lidar-roof-candidates/
           retention-days: 7
