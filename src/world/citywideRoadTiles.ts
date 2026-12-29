@@ -113,11 +113,13 @@ export async function loadCitywideRoadTileIndex(): Promise<CitywideRoadTileIndex
   if (manifest.type !== "STLPreviewRoadTileIndex" || manifest.schema_version !== "1.0.0"
       || manifest.coordinate_reference?.projected !== "EPSG:6344"
       || manifest.preview_frame?.status !== "temporary-simulation-frame-not-production-world-origin"
+      || manifest.source?.provider !== "OpenStreetMap contributors"
       || manifest.source?.license !== "ODbL-1.0"
       || !Number.isFinite(manifest.tile_size_m) || manifest.tile_size_m < 250
       || !Array.isArray(manifest.tiles) || manifest.tiles.length === 0
       || manifest.tiles.length !== manifest.summary?.tile_count
       || !Number.isSafeInteger(manifest.summary?.source_way_count) || manifest.summary.source_way_count <= 0
+      || !Number.isSafeInteger(manifest.summary?.unique_osm_node_count) || manifest.summary.unique_osm_node_count <= 0
       || !Number.isSafeInteger(manifest.summary?.fragment_count) || manifest.summary.fragment_count <= 0
       || !Array.isArray(manifest.preview_frame.anchor_projected_m)
       || manifest.preview_frame.anchor_projected_m.length !== 2
