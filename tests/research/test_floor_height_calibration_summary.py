@@ -15,6 +15,10 @@ class FloorHeightCalibrationSummaryTests(unittest.TestCase):
         self.assertFalse(SUMMARY["qualityGate"]["candidateGenerationEnabled"])
         self.assertEqual(SUMMARY["qualityGate"]["floorOnlyRejectedByQualityGateCount"], 193)
         self.assertEqual(SUMMARY["qualityGate"]["candidateEstimateCount"], 0)
+        self.assertEqual(SUMMARY["coverage"]["floorOnlyRejectedByQualityGateCount"], 193)
+        self.assertEqual(SUMMARY["source"]["qualityGateVerification"]["workflowRunId"], 52357216040)
+        self.assertEqual(SUMMARY["source"]["qualityGateVerification"]["featureDataSha256"],
+                         SUMMARY["source"]["featureDataSha256"])
         self.assertGreater(SUMMARY["overallLeaveOneOut"]["meanAbsoluteErrorMeters"],
                            SUMMARY["qualityGate"]["thresholds"]["maxMeanAbsoluteErrorMeters"])
         self.assertGreater(SUMMARY["overallLeaveOneOut"]["p90AbsoluteErrorMeters"],

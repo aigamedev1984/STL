@@ -383,7 +383,7 @@ Do not begin production city-data baking or runtime integration until source, ac
 - [x] Exclude mixed-source records, the Gateway Arch, and parent records replaced by available building parts.
 - [x] Report robust overall/subtype metres-per-floor models and leave-one-out internal consistency.
 - [x] Emit only low-confidence, unreviewed candidate estimates with empirical ranges; never mark them production-eligible.
-- **Limit:** calibration uses OSM-derived source attributes and is not independent validation. Actual pinned-snapshot results must be reviewed before considering this fallback. See research/FLOOR_COUNT_HEIGHT_CALIBRATION.md.
+- **Limit:** calibration uses OSM-derived source attributes and is not independent validation. Actual pinned-snapshot results must be reviewed before considering this fallback. See research/FLOOR_COUNT_HEIGHT_CALIBRATION.md and research/results/floor-height-calibration-summary.json.
 
 
 ### Floor-count calibration result — fallback rejected for current AOI (2026-12-28)
@@ -398,7 +398,7 @@ Do not begin production city-data baking or runtime integration until source, ac
 ### Committed floor-height audit summary and quality gate
 - [x] Preserve the pinned input hash, workflow/artifact provenance, coverage, overall and subtype leave-one-out metrics in research/results/floor-height-calibration-summary.json.
 - [x] Add source-input SHA-256 to generated audit reports.
-- [x] Verify the next pinned Overture refresh against the committed summary; fail closed if the input hash, calibration sample, error metrics, or zero-candidate decision changes.
+- [x] Verify the follow-up pinned Overture refresh against the committed summary; stable feature-data hash, calibration sample, error metrics, failed model gates, and zero-candidate decision all matched. Future source drift fails closed.
 - **Decision remains:** no floor-count height fallback for the current downtown AOI.
 
 
