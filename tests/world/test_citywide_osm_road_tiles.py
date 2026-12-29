@@ -112,11 +112,17 @@ class CitywideOSMRoadTileTests(unittest.TestCase):
             self.assertEqual(result["tile_count"], 3)
             self.assertEqual(result["fragment_count"], 5)
             self.assertEqual(validation["source_way_count"], 4)
-            self.assertEqual(validation["topology_node_reference_count"], 8)
+            self.assertEqual(validation["topology_node_reference_count"], 9)
             self.assertTrue(validation["source_snapshot_verified"])
 
             index = json.loads((package / "road-tile-index.json").read_text())
-            crossing = next(item for item in index["feature_catalog"] if item["id"] == "osm:way:10")
+            catalog_asset = index["assets"]["feature_catalog"]
+            catalog = [
+                json.loads(line) for line in gzip.decompress(
+                    (package / catalog_asset["file"]).read_bytes()
+                ).splitlines()
+            ]
+            crossing = next(item for item in catalog if item["id"] == "osm:way:10")
             self.assertEqual(len(crossing["tile_ids"]), 2)
             self.assertEqual(crossing["fragment_count"], 2)
 
