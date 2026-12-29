@@ -40,16 +40,27 @@ For comparison, the audit reports:
 
 Therefore the 0.2 m chain is relevant to a source whose **actual datum is NAD83 (1986)**, such as a verified EPSG:4269 Census boundary. It is not the correct transformation for WGS 84 Overture/OSM data. The Missouri GRS service advertises EPSG:26915 but does not identify the datum realization; do not apply the NAD83(1986) chain until MDA/NGS metadata confirms that realization.
 
-The NOAA NCAT research already in the repository reports local transformation-error estimates around 0.02 m for the specific JC0188 NAD83(1986)-to-NAD83(2011) operation. This is a separate, point-specific validation reference. The new grid-enabled CI run also compares the PROJ result with the published NCAT transformed coordinate; the monument's source horizontal position remains approximately +/- 3 m and is not a precise horizontal control point.
+The pinned grid bundle is defined in `research/NADCON5_GRID_MANIFEST.json`. It contains four NOAA NGS NADCON5 CONUS grids totalling 95,308,700 bytes. CI downloads them from the PROJ-data CDN and validates the TIFF signature, exact byte size, SHA-256, and NOAA source provenance. The subsequent PROJ audit verifies that the selected operation uses the required grids and that PROJ marks them open-license. The binary grids are not committed to the repository or loaded by the browser; they are retained in a 14-day GitHub Actions artifact.
+
+The grid-enabled audit compares PROJ results from the original source-frame coordinates with published NOAA NGS NCAT target coordinates for three controls:
+
+| PID | Source frame | PROJ-to-NCAT residual | Source-position limitation |
+|---|---|---:|---|
+| JC0188 | NAD83(1986), EPSG:4269 | 0.000582 m | Datasheet horizontal position estimate +/- 3 m |
+| JC1598 | NAD83(HARN), EPSG:4152 | 0.000272 m | Third-order position; no numeric local/network accuracy published |
+| JC1590 | NAD83(HARN), EPSG:4152 | 0.000337 m | Third-order position; no numeric local/network accuracy published |
+
+These sub-millimetre residuals validate that the local PROJ transformations reproduce the NGS NCAT transformations for the same input coordinates. They do **not** establish sub-millimetre monument accuracy or source-feature positional accuracy. The JC0188 mark remains approximately +/- 3 m horizontally; the two HARN marks have third-order classifications without numeric local/network accuracy in their datasheets.
 
 The source-specific audit script `scripts/world/audit_coordinate_operations.py` uses pyproj's `TransformerGroup` over the St. Louis AOI, rejects ballpark-only candidates, and reports:
 - all available operation candidates and their stated accuracies;
 - unavailable candidates and the grid files they require;
-- each required grid's availability, URL, and download/license metadata where supplied;
+- each required grid's availability, URL, and open-license metadata;
 - the pyproj/PROJ versions and PROJ data directory;
-- whether PROJ network access was enabled.
+- whether PROJ network access was enabled;
+- the three NGS NCAT comparison residuals.
 
-The audit is metadata-only. It does not download missing grids, transform source data, choose a source datum by guess, or change production assets. Its CI report is retained as a workflow artifact. A grid may be pinned only after the correct operation is matched to a verified source realization and its official provenance/license/checksum are recorded.
+The world pipeline first records the no-grid baseline, acquires the four pinned grids, then repeats the operation audit with network access disabled and requires every listed source CRS to have a best available non-ballpark operation. It does not transform or rewrite production geometry, choose a source datum by guess, perform vertical conversion, or change browser assets.
 
 ## Operation provenance
 
