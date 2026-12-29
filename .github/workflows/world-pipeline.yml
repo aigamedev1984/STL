@@ -10,14 +10,20 @@ on:
       - "tests/world/**"
       - "public/data/**"
       - "tests/research/test_overture_roads.py"
+      - "scripts/research/inspect_citywide_overture.py"
+      - "tests/research/test_citywide_overture.py"
       - "requirements-research-projection.txt"
       - "requirements-research-terrain.txt"
+      - "requirements-research-citywide.txt"
       - ".github/workflows/world-pipeline.yml"
   pull_request:
     paths:
       - "scripts/world/**"
+      - "scripts/research/inspect_citywide_overture.py"
       - "tests/world/**"
+      - "tests/research/test_citywide_overture.py"
       - "requirements-research-projection.txt"
+      - "requirements-research-citywide.txt"
       - ".github/workflows/world-pipeline.yml"
 
 concurrency:
@@ -39,14 +45,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Node.js for the isolated Meshopt research tool
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: "22"
-
-      - name: Install pinned glTF Transform research CLI
-        run: npm install --global --no-audit --no-fund @gltf-transform/cli@4.5.1
-
       - name: Install pinned geometry and projection dependencies
         run: python -m pip install shapely==2.2.0 pyproj==3.8.0 -r requirements-research-terrain.txt
 
@@ -56,13 +54,24 @@ jobs:
       - name: Benchmark local JSON, single-GLB, and tiled-GLB candidates
         run: python scripts/world/benchmark_runtime_geometry.py --data-dir public/data --output-dir artifacts/runtime-geometry-benchmark --tile-size 256
 
-      - name: Benchmark Meshopt-compressed GLB candidates and validate metadata
-        run: python scripts/world/benchmark_meshopt_geometry.py --input-dir artifacts/runtime-geometry-benchmark --output-dir artifacts/meshopt-runtime-geometry-benchmark
+      - name: Install citywide public-data preflight dependencies
+        run: python -m pip install -r requirements-research-citywide.txt
+
+      - name: Inventory citywide Overture building and building-part coverage
+        run: |
+          python scripts/research/inspect_citywide_overture.py \
+            --release 2026-12-16.0 \
+            --context-margin-m 1500 \
+            --output artifacts/citywide-overture-inventory.json \
+            --aoi-output artifacts/stl-city-aoi.geojson
+
+      - name: Test citywide Overture inventory accumulator
+        run: python -m unittest tests.research.test_citywide_overture -v
 
       - name: Retain format benchmark reports and candidate assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: stl-runtime-geometry-meshopt-benchmark
+          name: stl-world-data-preflight-artifacts
           path: artifacts/
           if-no-files-found: error
           retention-days: 14

@@ -32,7 +32,7 @@ class OvertureBuildingSummaryTests(unittest.TestCase):
                 "geometry": b"wkb",
                 "bbox": {"xmin": -90.1, "ymin": 38.6, "xmax": -90.0, "ymax": 38.7},
                 "sources": [
-                    {"dataset": "OpenStreetMap", "record_id": "w100", "update_time": "2026-12-01T00:00:00Z"}
+                    {"dataset": "OpenStreetMap", "property": "/properties/height", "record_id": "w100", "update_time": "2026-12-01T00:00:00Z"}
                 ],
             },
             {
@@ -66,6 +66,7 @@ class OvertureBuildingSummaryTests(unittest.TestCase):
         self.assertEqual(summary["featureCount"], 3)
         self.assertEqual(summary["geometryPresentCount"], 2)
         self.assertEqual(summary["featureAudit"][0]["geometry"], {"format": "wkb_hex", "data": "776b62"})
+        self.assertEqual(summary["featureAudit"][0]["sources"][0]["property"], "/properties/height")
         self.assertEqual(summary["bboxPresentCount"], 1)
         self.assertEqual(summary["height"]["presentCount"], 2)
         self.assertAlmostEqual(summary["height"]["coveragePercent"], 66.667)
@@ -101,7 +102,7 @@ class OvertureBuildingSummaryTests(unittest.TestCase):
                 "num_floors": 63,
                 "roof_height": 200.0,
                 "bbox": {"xmin": -90.19, "ymin": 38.62, "xmax": -90.18, "ymax": 38.63},
-                "sources": [{"dataset": "OpenStreetMap", "record_id": "w1"}],
+                "sources": [{"dataset": "OpenStreetMap", "property": "/properties/height", "record_id": "w1"}],
             },
         ]
         summary = summarize_records(records, "building_part", ["id", "bbox", "height"])
@@ -112,6 +113,7 @@ class OvertureBuildingSummaryTests(unittest.TestCase):
         self.assertEqual(summary["featureAudit"][0]["bboxWgs84"]["xmin"], -90.2)
         self.assertEqual(summary["featureAudit"][1]["id"], "tall")
         self.assertEqual(summary["featureAudit"][1]["sources"][0]["record_id"], "w1")
+        self.assertEqual(summary["featureAudit"][1]["sources"][0]["property"], "/properties/height")
 
     def test_empty_aoi_result_has_zero_coverage(self):
         summary = summarize_records([], "building", [])

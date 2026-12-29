@@ -1,4 +1,5 @@
 import gzip
+import importlib.util
 import json
 import tempfile
 import unittest
@@ -27,6 +28,7 @@ class RuntimeGeometryBenchmarkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"magic/header"):
             validate_glb(b"not-a-glb")
 
+    @unittest.skipUnless(importlib.util.find_spec("shapely"), "Shapely is required for geometry meshing tests")
     def test_building_geometry_preserves_unknown_footprint_as_outline(self):
         feature={"geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]},"height_m":None}
         positions,indices,mode=_building_mesh(feature)
@@ -34,6 +36,7 @@ class RuntimeGeometryBenchmarkTests(unittest.TestCase):
         self.assertEqual(len(indices),8)
         self.assertEqual(len(positions),15)
 
+    @unittest.skipUnless(importlib.util.find_spec("shapely"), "Shapely is required for geometry meshing tests")
     def test_building_geometry_extrudes_tagged_footprint(self):
         feature={"geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]},"height_m":12}
         positions,indices,mode=_building_mesh(feature)
@@ -41,6 +44,7 @@ class RuntimeGeometryBenchmarkTests(unittest.TestCase):
         self.assertGreater(len(indices),12)
         self.assertEqual(max(positions[1::3]),12)
 
+    @unittest.skipUnless(importlib.util.find_spec("shapely"), "Shapely is required for geometry meshing tests")
     def test_road_geometry_is_ribbon_mesh(self):
         feature={"geometry":{"type":"LineString","coordinates":[[0,0],[10,0]]},"road_class":"primary"}
         positions,indices,mode=_road_mesh(feature)

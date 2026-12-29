@@ -1,0 +1,5 @@
+# Citywide source preflight only; never imported by the browser runtime.
+overturemaps==2.2.0
+shapely==2.2.0
+pyproj==3.8.0
+pyshp==2.3.1

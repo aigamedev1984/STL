@@ -7,7 +7,7 @@ class PreviewBuildingLayerTests(unittest.TestCase):
     def fixture(self):
         return (
             {"type":"FeatureCollection","features":[
-                {"type":"Feature","id":"b2","properties":{"height_m":210,"sources":[{"dataset":"OpenStreetMap","record_id":"way/2"}]},"geometry":{"type":"Polygon","coordinates":[[[-90.1849,38.6245],[-90.1848,38.6245],[-90.1848,38.6246],[-90.1849,38.6246],[-90.1849,38.6245]]]}},
+                {"type":"Feature","id":"b2","properties":{"height_m":210,"sources":[{"dataset":"OpenStreetMap","property":"/properties/height","record_id":"way/2","confidence":0.94}]},"geometry":{"type":"Polygon","coordinates":[[[-90.1849,38.6245],[-90.1848,38.6245],[-90.1848,38.6246],[-90.1849,38.6246],[-90.1849,38.6245]]]}},
                 {"type":"Feature","id":"b1","properties":{"height_m":12.5},"geometry":{"type":"Polygon","coordinates":[[[-90.1850,38.6245],[-90.1849,38.6245],[-90.1849,38.6246],[-90.1850,38.6246],[-90.1850,38.6245]]]}}
             ]},
             {"license":"ODbL-1.0","release":"2026-12-16.0","provider":"Overture Maps Foundation","schema_version_source":"v2.1.0",
@@ -26,6 +26,8 @@ class PreviewBuildingLayerTests(unittest.TestCase):
         self.assertEqual(layer["features"][1]["height_status"], "quarantined_outlier")
         self.assertTrue(any(abs(v) > 0 for v in layer["features"][0]["geometry"]["coordinates"][0][0]))
         self.assertEqual(layer["features"][1]["sources"][0]["record_id"], "way/2")
+        self.assertEqual(layer["features"][1]["sources"][0]["property"], "/properties/height")
+        self.assertEqual(layer["features"][1]["sources"][0]["confidence"], 0.94)
         self.assertIn("not-production-world-origin", layer["preview_frame"]["status"])
 
     def test_rejects_unreviewed_license(self):
