@@ -72,6 +72,25 @@ AA8574 is the strongest nearby downtown horizontal candidate because it combines
 
 Other network-accuracy marks with good but older recovery include DE9188 (1.48 cm, stability B, 2007), DF7916 (0.96 cm, stability C, 2012), and several CSL marks last recovered in 2010–2011. Exclude marks explicitly reported MARK NOT FOUND or POOR (including AA8562, AA8569, AA8571, AA8576, AA8578, DE9187, and JC0163). JC0160 is second-order but last recovered in 1968; the first-order JC1594/JC1600 records also have older recoveries and no comparable numeric network accuracy.
 
+### Downtown NAVD 88 vertical-control network
+
+The 10 km NGS search also returned 87 first-order, 37 second-order, and 1 third-order vertical-control classifications. Several nearby marks have recent recovery histories and are set in substantial structures. These are valuable for terrain and elevation validation, but their horizontal positions often come from handheld GPS and must not be treated as horizontal control.
+
+| PID / designation | Distance from JC0188 locator | NAVD 88 height | Vertical order | Stability / condition | Last recovered | Physical description |
+|---|---:|---:|---|---|---|---|
+| JC0188 / A 311 | 0 m | 136.310 m | First, class I | C / GOOD | 2026-07-29 | On Gateway Arch grounds, in the east end of the concrete headwall of the pedestrian subway connecting the Arch legs; about 75 ft north of the north corner of the south leg. 2015 NGS location photo shows the Arch leg and mark. |
+| JC0044 / A 226 | 590 m | 138.167 m | First, class I | B / GOOD | 2026-05-16 | Set vertically in the south face of the west abutment of the Eads Bridge approach over Second Street; set in a massive structure. 2026 NGS recovery photo shows the intact disk. |
+| JC0192 / V 205 | 1.11 km | 142.695 m | First, class I | B / GOOD | 2024-09-11 | Set vertically in the north wall of the U.S. Courthouse and Custom House at Market Street and 11th Street; set in a massive structure. 2024 NGS photo confirms the mark. |
+| JC0193 / B 311 | 1.32 km | 141.929 m | First, class I | B / GOOD | 2016-07-30 | Copper-clad steel rod without sleeve, at the southwest corner of City Hall. |
+| JC0043 / J 3 | 623 m | 125.988 m | First, class II | B / GOOD | 2016-07-29 | Bronze plate in the south face of the first Eads Bridge land pier west of the water's edge. |
+| JC1152 / T 283 | 999 m | 129.814 m | First, class II | B / GOOD | 2019-12-17 | Set horizontally in the base of a concrete pier at the east end of the Eads Bridge. |
+| JC0110 / T 58 | 1.22 km | 128.537 m | First, class II | B / GOOD | 2016-07-29 | Set in the west face of the east pillar of the north concrete pier of the Municipal Bridge viaduct. |
+| JC1140 / D 284 | 8.45 km | 131.172 m | First, class II | B / GOOD | 2019-04-17 | Stainless-steel rod in sleeve; horizontal position source is "NO CHECK", but the vertical height is from differential leveling. |
+
+JC0188 is the most important local vertical reference because its published station description physically ties it to the Gateway Arch pedestrian subway and it was recovered in 2026. JC0044 is an especially strong nearby companion: first-order class I, stability B, set in a massive Eads Bridge structure, and recovered in 2026. JC0192 adds a recent first-order class I mark at the U.S. Courthouse. These three provide a strong local NAVD 88 vertical-check framework.
+
+The vertical benchmark sheets identify the horizontal positions for JC0188, JC0044, JC0192, JC0193, JC0043, JC0110, and JC1152 as handheld-GPS or otherwise approximate positions (for example, JC0188 is explicitly about ±3 m). Use their published NAVD 88 heights and precise physical descriptions for vertical validation only; do not use their approximate horizontal coordinates as horizontal checkpoints. The Arch origin still requires a separate high-accuracy horizontal tie from an authoritative site survey/as-built record.
+
 ## Acceptance criteria before any point is used
 
 1. Verify the individual station detail record/PDF, station identity, monument description, recovery status, condition, survey date, and published coordinate reference frame/epoch.
