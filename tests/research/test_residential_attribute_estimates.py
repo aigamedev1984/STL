@@ -51,6 +51,31 @@ class ResidentialAttributeEstimateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             estimate_attributes(feature)
 
+    def test_run_combines_multiple_source_tiers_without_losing_lineage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ornl_path = root / "ornl.jsonl.gz"
+            nga_path = root / "nga.jsonl.gz"
+            output = root / "combined.jsonl.gz"
+            manifest_path = root / "manifest.json"
+            ornl_feature = self.feature("ornl:1")
+            nga_feature = self.feature("nga:1")
+            nga_feature["id"] = "fema-usa-structures:nga:1"
+            nga_feature["properties"].update({
+                "SOURCE": "NGA",
+                "VAL_METHOD": "Unverified",
+                "source_tier": "legacy_nga_unverified_2012",
+            })
+            for path, item in ((ornl_path, ornl_feature), (nga_path, nga_feature)):
+                with gzip.open(path, "wt", encoding="utf-8") as stream:
+                    stream.write(json.dumps(item) + "\n")
+            result = run([ornl_path, nga_path], output, manifest_path)
+            self.assertEqual(result["feature_count"], 2)
+            self.assertEqual(result["source_tier_counts"], {
+                "legacy_nga_unverified_2012": 1,
+                "ornl_manual_2024": 1,
+            })
+
     def test_run_preserves_geometry_and_writes_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
