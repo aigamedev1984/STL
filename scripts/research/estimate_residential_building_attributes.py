@@ -94,6 +94,8 @@ def run(input_path: Path, output_path: Path, manifest_path: Path) -> dict[str, A
         "package_type": "STLResidentialEstimatedAttributes",
         "schema_version": "1.0.0",
         "status": "research_only_not_measured_or_runtime_approved",
+        "license": "ODbL-1.0 (conservative share-alike for the conflated source-derived candidate database)",
+        "source_attribution": "Oak Ridge National Laboratory; FEMA Geospatial Response Office",
         "input": input_path.name,
         "output": output_path.name,
         "output_sha256": digest,
