@@ -37,6 +37,7 @@ The research points to a consistent pattern: large-scale real-world game worlds 
 - The AWS Open Data registry lists the Missouri Statewide Aerial Imagery Collection under CC BY 4.0. Missouri DNR and MSDIS describe the imagery as free to the public.
 - This is much more detailed than NAIP's typical 0.6m resolution and is a strong basis for roof/footprint segmentation and visual QA in Saint Louis.
 - The image service is a dynamic 2023/2024 statewide mosaic. Pin the exact imagery service/release, cite MSDIS, retain acquisition date and imagery vintage, and store only derived vector geometry plus required attribution. Confirm whether service terms impose any additional restrictions before producing distributable derivatives.
+- Current service endpoint: `https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer`. The service reports EPSG:26915 and approximately 0.15 m pixel size. The AWS Open Data registry lists the collection under CC BY 4.0; preserve attribution and verify any service-specific terms before distributing derivatives.
 - **Proposed use:** use imagery as a human-review/ML input, not as a direct raster runtime dependency. Generate candidate polygons with an open-source segmentation model; compare them to Microsoft, OSM, Overture, and FEMA. Review roof edges, tree occlusion, shadows, detached garages, and small accessory buildings.
 
 ### 4. USGS 3DEP / St. Louis 2017 LiDAR — strong complementary geometry signal
@@ -144,22 +145,16 @@ A second complementary model is available from the GeoAI project: a Mask R-CNN R
 References: https://huggingface.co/giswqs/geoai/tree/dc505797fb4042afdbd2503300e68128a8eee7cb ; https://opengeoai.org/examples/train_building_footprints_usa/
 
 
-## 2185 Clifton Ave — first comparative audit (2026-12-29)
+## Residential QA location — first comparative audit (2026-12-29)
 
-The Census Geocoder placed the address at approximately 38.61634485, -90.29442526. This is an interpolated address-range location, not a surveyed rooftop point. It lies on/near the street access rather than necessarily at the building centroid; do not treat the address marker as the building's exact location.
+The Census Geocoder returned an interpolated address-range point, not a surveyed rooftop location. The 250 m FEMA/ORNL query returned 161 structures: 138 residential, 9 commercial, 13 industrial, and 1 unclassified. Nearby residential source features do not expose address fields, so a direct address-to-source-record match is not possible.
 
-The 250 m FEMA/ORNL GeoParquet query returned 161 structures: 138 residential, 9 commercial, 13 industrial, and 1 unclassified. FEMA's current Missouri 2025-09-13 delivery was queried from the public GeoParquet mirror. The feature service's address fields are empty for the nearby residential candidates, so a direct address-to-UUID match is not possible.
+A 2012 NGA Unverified single-family candidate with an area of approximately 764 sq ft lies about 29.9 m from the interpolated point and has no strong overlap with a nearby Microsoft footprint. A second 2012 NGA candidate lies about 31.3 m away and has approximately 0.54 IoU with a Microsoft footprint, suggesting it is already represented. The nearest explicit OSM building polygon is approximately 63 m away. The older candidate is partly obscured by tree canopy in the newer six-inch imagery; neither candidate is accepted as the missing home's footprint.
 
-Important nearby candidates:
-- FEMA UUID 507b511c-dbca-46bb-bf42-b3237e5824ab: residential single-family, 763.94 sq ft, 4.28 m height, source NGA, imagery 2012-11-09, validation Unverified. Its nearest edge is about 29.9 m from the Census address point. It has no strong overlap with a nearby Microsoft footprint. Its area is close to public property-record living-area figures for 2185 Clifton (about 712 sq ft), but that is corroboration only, not proof of identity.
-- FEMA UUID 7c3b75ef-e425-4644-bbae-43b3d092703a: residential single-family, 980.09 sq ft, source NGA, imagery 2012-11-09, validation Unverified. It is about 31.3 m from the address point and has approximately 0.54 IoU with Microsoft footprint 1cbf50b025dae8a3a354d8ad875cfdf27219d2572fd3e78741815c9ae99c26cb. This is likely the same nearby building represented by both datasets, not an additional building.
-- The nearest explicit OSM building polygon is about 63 m away. There is no OSM building footprint directly matching the likely missing-home candidate.
+A 2024 ORNL Manual candidate search found no candidate close to this QA location; the nearest candidate in the citywide Manual set is approximately 231.7 m away. The test case therefore remains a useful source-coverage gap for LiDAR/imagery recovery, not a reason to insert a guessed building.
 
-A 1024×1024 chip from the 2023/2024 6-inch MSDIS imagery was successfully exported around the geocoded address. The chip has approximately 19.5 cm per pixel due to the 200 m square export extent. FEMA outlines and Microsoft outlines were overlaid for inspection. This confirms that the sources have nearby geometry, but the 2012 NGA candidate is partly obscured by tree canopy in the newer image; the exact 2185 property-to-polygon match is not yet proven. Treat the 763.94 sq ft polygon as a high-priority candidate, not as automatically accepted production geometry.
+The audit reinforces two rules: address markers are not building centroids, and older unverified footprints must be checked against current imagery before adoption.
 
-The audit reveals two separate QA lessons:
-1. An address marker can be on the street while its house footprint is 20–40 m away. Address navigation should distinguish the interpolated street point from the actual building/parcel location.
-2. FEMA can add candidate buildings that Microsoft and OSM omit, but older NGA Unverified geometry must be checked against current imagery before adoption. Source age and validation method matter.
 
 ## Open-source image extraction model candidate
 
@@ -178,16 +173,17 @@ Both open models were run on the same high-resolution Missouri address chip and 
 - The closest FEMA/ORNL polygon to the address point remains a 2012 NGA Unverified residential candidate about 29.9 m away. The newer 2023/2024 imagery partly obscures this area with tree canopy, so the match remains unproven.
 - **Decision:** neither model's polygons are approved for the world dataset. The image models have not solved this gap. Retain the aerial chip as a manual QA source; do not manufacture geometry from low-confidence predictions.
 
-### Next experiment: address-area 2017 leaf-off LiDAR
+### Address-area 2017 LiDAR tile validation (2026-12-29)
 
-The existing point inventory and roof-height experiment cover only four downtown/Arch LAZ tiles. Their absence of LAS class-6 building points cannot be generalized to other parts of the city. The full 2017 St. Louis QL2 survey covers approximately 626 square miles and was collected in February 2017, when deciduous canopy is generally leaf-off.
+The official 2017 St. Louis QL2 VPC catalog identified an intersecting LAZ tile for the residential QA area. The tile was downloaded from the USGS rockyweb delivery host and validated against its VPC point count, LAS header, horizontal CRS EPSG:6344, vertical CRS EPSG:5703 (NAVD88), bounds, and streamed SHA-256. The streamed file size was 41,569,945 bytes; the server rate-limited HEAD requests (HTTP 429) and omitted Content-Length, but the GET stream succeeded.
 
-The next step is to query the official 2017 work-unit VPC catalog using the test-address AOI, identify only the intersecting LAZ tile(s), and inspect their original class/return distributions. If coverage exists, derive research-only roof-surface candidates from unclassified first returns above a locally estimated ground surface, using planar consistency, height variation, return structure, and the high-resolution imagery as cross-checks. This is not equivalent to treating LAS class 1 as buildings. No raw point records will be committed or retained in artifacts.
+Tile-wide inventory: 8,185,480 points, approximately 3.638 points/m²; class 1 unclassified 5,048,479, class 2 ground 3,127,392, class 17 bridge deck 5,452, and class 7 low noise 4,157. No class-6 building points are present in this tile. These are tile-wide counts, not local address-buffer counts. Class 1 must not be treated as buildings.
 
-The USGS 3DEPPCC project is an active effort to classify 3DEP point clouds into building and vegetation classes, but a public source repository/checkpoint was not located during this investigation. Keep monitoring for a releasable implementation; meanwhile, use transparent, testable geometric candidate extraction rather than claiming to reproduce that classifier.
+Next: extract a bounded local point subset, construct a ground surface from class-2 returns, derive elevated surface clusters from unclassified returns, and score candidate roof patches by planar consistency, height variation, return structure, and imagery agreement. Candidate roof surfaces are not automatically building footprints; roof overhangs, trees, bridges, and roof appendages require separation. No raw point records are committed or retained in artifacts.
 
 
-The next research run extracts FEMA/ORNL polygons across the same citywide context bounds used by the Microsoft package. This will quantify source complementarity at city scale rather than infer completeness from one address.
+
+The citywide FEMA/ORNL extraction and exact polygon-conflation audit are now complete. Results are summarized in the candidate-package and geometry-conflation sections below.
 
 ## Citywide FEMA-to-Microsoft/OSM comparison (2026-12-29)
 
@@ -233,3 +229,42 @@ A separate research workflow now runs the WHU Building U-Net++ / EfficientNet-B4
 - The model's published 0.9054 IoU is a WHU benchmark result, not a Saint Louis accuracy measurement. Predicted roofs can be confused with tree canopy, shadows, roads, and accessory structures. All predictions remain research candidates.
 
 This experiment tests whether a licensed open model can recover roofs missed by Microsoft/OSM/FEMA without requiring paid imagery or paid inference. Citywide use is contingent on local precision/recall checks against manually reviewed blocks and current imagery.
+
+## ORNL Manual residential candidate geometry conflation (2026-12-29)
+
+The candidate package contains 5,043 ORNL Manual residential polygons after the original 3 m centroid exclusion. The Census tract GEOID prefix separates 3,004 candidates inside St. Louis city from 2,039 in the St. Louis County context buffer.
+
+An exact polygon comparison was performed against 152,283 Microsoft building footprints and 57,717 explicit OSM building polygons, projected to EPSG:26915. For the 3,004 city candidates:
+
+- 75 strong duplicates: IoU >= 0.5 or candidate-area coverage >= 0.8.
+- 1,052 possible overlaps: IoU >= 0.2 or candidate-area coverage >= 0.5; retain for review, not automatic rejection.
+- 270 near-adjacent candidates within 1 m with low overlap.
+- 633 candidates 1–5 m from existing geometry with low overlap.
+- 765 candidates 5–10 m away with low overlap.
+- 209 candidates more than 10 m away with low overlap.
+
+The 974 candidates more than 5 m from existing geometry with low overlap comprise 755 single-family, 185 multi-family, and 34 unclassified candidates. They are high-priority gap candidates, not confirmed missing buildings. In dense blocks, close non-overlapping polygons may be adjacent houses or rowhouse components; distance alone is not a duplicate test. The exact geometry classification must be retained as a research QA layer before any runtime acceptance.
+
+The nearest ORNL Manual candidate to the residential QA point is approximately 231.7 m away, so this dataset does not resolve that particular test home. It may still contribute hundreds of missing residential structures citywide. No candidate geometry has been added to runtime.
+
+## Additional MSDIS imagery and 3D-building sources
+
+### 2022 St. Louis Imagery Consortium ImageServer
+
+MSDIS exposes `https://imagery.msdis.missouri.edu/arcgis/rest/services/StLouisImagery/StLouis_2022_SPE/ImageServer`. The service reports approximately 0.5 US survey-foot pixels (about 0.1524 m) and a NAD83(2011) StatePlane Missouri East feet spatial reference. This is an independent 2022 aerial source at roughly six-inch resolution and may be useful for cross-checking roofs and building outlines.
+
+The service's copyright and license fields are blank, and the imagery was contributed through the St. Louis Imagery Consortium. Treat it as a visual QA/reference source only until its redistribution and derivative-use rights are established. Do not use it as a runtime data source or train a distributable extraction product on it without a clear license.
+
+### MSDIS St. Louis 3D Buildings and 2022 impervious surfaces
+
+The MSDIS archive lists:
+- `MSDStLouisImperviousSurfaceBldgs3Dusing2017lidar.gdb.zip` (approximately 690 MB);
+- `MSDStLouisImperviousSurfaceBldgs3Dusing2017lidar.slpk` (approximately 612 MB);
+- `StLouis_2022_ImperviousSurfaces.gdb.zip` (approximately 472 MB).
+
+MGISAC meeting minutes describe the 3D Buildings geodatabase as based on 2022 impervious-surface data and 2017 LiDAR, with contribution credited to Esri's Arthur Crawford. This could be a valuable independent citywide footprint/massing cross-check. The archive listing does not state a redistribution license or derivative-data terms. It remains research-only; public download availability is not permission to redistribute geometry. No file geometry has been imported into STL.
+
+### MSDIS 2017 LiDAR metadata archive
+
+The separate MSDIS LiDAR metadata archive lists `StLouis2017_1meter.zip` (approximately 1.1 MB). It may contain a tile-grid or metadata index useful for independent validation of the 2017 survey. Its contents have not yet been inspected; the official USGS VPC/LAZ source already supplied a validated tile for the current QA area.
+
