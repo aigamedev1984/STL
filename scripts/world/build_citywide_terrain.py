@@ -21,7 +21,7 @@ from pyproj import CRS, Transformer
 from shapely import transform as shapely_transform
 from scripts.research.inspect_citywide_overture import census_city_geometry
 from scripts.world.build_preview_terrain import ANCHOR, build_products
-from scripts.world.coordinate_transform import configure_grid_directory
+from scripts.world.coordinate_transform import build_transform, configure_grid_directory
 
 SERVICE_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer"
 SERVICE_AS_OF = "2026-12-21"
@@ -61,21 +61,16 @@ def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) 
     if grid_directory:
         configure_grid_directory(grid_directory)
     boundary, source_crs, boundary_url = census_city_geometry(year)
-    to_buffer = Transformer.from_crs(
-        source_crs, CRS.from_epsg(BUFFER_CRS), always_xy=True,
-        allow_ballpark=False, only_best=True,
-    )
-    buffer_accuracy = _check_transform_accuracy(to_buffer, "Census boundary to buffer CRS")
-    city_buffer_crs = shapely_transform(boundary, to_buffer.transform, interleaved=False)
-    if city_buffer_crs.is_empty or not city_buffer_crs.is_valid:
-        raise CitywideTerrainError("Census city boundary is invalid after metric projection")
-    context_buffer_crs = city_buffer_crs.buffer(margin_m) if margin_m else city_buffer_crs
-    to_world = Transformer.from_crs(
-        CRS.from_epsg(BUFFER_CRS), CRS.from_epsg(TARGET_EPSG), always_xy=True,
-        allow_ballpark=False, only_best=True,
-    )
-    world_accuracy = _check_transform_accuracy(to_world, "Buffered AOI to EPSG:6344")
-    context_world = shapely_transform(context_buffer_crs, to_world.transform, interleaved=False)
+    # Transform the Census NAD83 boundary directly into the project's NAD83(2011)
+    # projected CRS using the same AOI-aware, grid-verified operation policy as
+    # the rest of the world pipeline. The former intermediate EPSG:26915 step
+    # had no explicit area of interest and PROJ reported unknown accuracy.
+    to_world, _ = build_transform(source_crs.to_string(), grid_dir=grid_directory)
+    world_accuracy = _check_transform_accuracy(to_world, "Census boundary to EPSG:6344")
+    city_world = shapely_transform(boundary, to_world.transform, interleaved=False)
+    if city_world.is_empty or not city_world.is_valid:
+        raise CitywideTerrainError("Census city boundary is invalid in the world coordinate frame")
+    context_world = city_world.buffer(margin_m) if margin_m else city_world
     if context_world.is_empty or not context_world.is_valid:
         raise CitywideTerrainError("Buffered city AOI is invalid in the world coordinate frame")
     west, south, east, north = context_world.bounds
@@ -92,13 +87,13 @@ def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) 
         "boundary_source_url": boundary_url,
         "boundary_geoid": "29510",
         "boundary_source_crs": source_crs.to_string(),
-        "buffer_crs": f"EPSG:{BUFFER_CRS}",
+        "buffer_crs": f"EPSG:{TARGET_EPSG}",
         "world_crs": f"EPSG:{TARGET_EPSG}",
         "context_margin_m": float(margin_m),
         "nadcon5_grid_directory": grid_directory,
-        "buffer_operation_accuracy_m": buffer_accuracy,
+        "boundary_to_world_operation_accuracy_m": world_accuracy,
         "world_operation_accuracy_m": world_accuracy,
-        "projected_city_area_sq_km": float(city_buffer_crs.area / 1_000_000.0),
+        "projected_city_area_sq_km": float(city_world.area / 1_000_000.0),
         "projected_context_bounds_m": bounds,
     }
 
