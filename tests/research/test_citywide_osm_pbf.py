@@ -1,11 +1,16 @@
+import hashlib
 import subprocess
 import sys
+import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.research.inspect_citywide_osm_pbf import (
     build_report,
     classify_tagged_object,
+    download_pbf,
     validate_pbf_url,
 )
 
@@ -106,6 +111,47 @@ class CitywideOsmReportTests(unittest.TestCase):
             validate_pbf_url("http://download.geofabrik.de/missouri-latest.osm.pbf")
         with self.assertRaisesRegex(ValueError, "HTTPS on download.geofabrik.de"):
             validate_pbf_url("https://example.com/missouri-latest.osm.pbf")
+
+
+    def test_pbf_download_retries_transient_network_failure(self):
+        payload = b"x" * (1024 * 1024)
+        url = "https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf"
+
+        class FakeResponse:
+            headers = {"Content-Length": str(len(payload)), "Last-Modified": "Sun, 28 Dec 2026 23:59:29 GMT"}
+
+            def __init__(self):
+                self.read_count = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def geturl(self):
+                return url
+
+            def read(self, _size):
+                self.read_count += 1
+                return payload if self.read_count == 1 else b""
+
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "missouri.osm.pbf"
+            with patch(
+                "scripts.research.inspect_citywide_osm_pbf.urllib.request.urlopen",
+                side_effect=[
+                    urllib.error.URLError(OSError(101, "Network is unreachable")),
+                    FakeResponse(),
+                ],
+            ), patch("scripts.research.inspect_citywide_osm_pbf.time.sleep") as sleep:
+                metadata = download_pbf(url, destination)
+
+            self.assertEqual(metadata["download_attempts"], 2)
+            self.assertEqual(metadata["bytes"], len(payload))
+            self.assertEqual(metadata["sha256"], hashlib.sha256(payload).hexdigest())
+            self.assertEqual(destination.read_bytes(), payload)
+            sleep.assert_called_once_with(2.0)
 
     def test_report_marks_smart_extract_as_unclipped_and_records_source_hash(self):
         source = {
