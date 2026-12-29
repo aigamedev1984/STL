@@ -41,6 +41,28 @@ class WorldDatasetValidationTests(unittest.TestCase):
         self.assertEqual(report["feature_count"], 1)
         self.assertEqual(report["building_count"], 1)
 
+
+    def test_accepts_property_level_provenance_and_confidence(self):
+        data = sample_dataset()
+        data["features"][0]["provenance"][0].update({
+            "property": "/properties/height",
+            "confidence": 0.92,
+            "update_time": "2026-12-01T00:00:00Z",
+        })
+        self.assertEqual(validate_dataset(data)["feature_count"], 1)
+
+    def test_rejects_invalid_property_pointer(self):
+        data = sample_dataset()
+        data["features"][0]["provenance"][0]["property"] = "properties/height"
+        with self.assertRaisesRegex(ValueError, "JSON Pointer"):
+            validate_dataset(data)
+
+    def test_rejects_source_confidence_outside_unit_interval(self):
+        data = sample_dataset()
+        data["features"][0]["provenance"][0]["confidence"] = 1.2
+        with self.assertRaisesRegex(ValueError, "between 0 and 1"):
+            validate_dataset(data)
+
     def test_rejects_guessed_origin_coordinates(self):
         data = sample_dataset()
         data["local_origin"]["projected_easting_northing_m"] = [743000, 4276000]
