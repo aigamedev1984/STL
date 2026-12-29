@@ -77,14 +77,20 @@ def census_city_geometry(year: int = 2026):
             f"Expected one Census county-equivalent feature for GEOID {CENSUS_GEOID}; "
             f"found {len(matches)}"
         )
-    source_crs = CRS.from_wkt(archive.read(f"{stem}.prj").decode("utf-8"))
+    declared_crs = CRS.from_wkt(archive.read(f"{stem}.prj").decode("utf-8"))
+    if not declared_crs.is_geographic or declared_crs.to_epsg() != 4269:
+        raise ValueError(
+            "Unexpected Census TIGER county source CRS; expected geographic NAD83 / EPSG:4269, "
+            f"received {declared_crs.to_string()}"
+        )
+    source_crs = CRS.from_epsg(4269)
     return unary_union(matches), source_crs, url
 
 
 def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
     """Build a buffered City AOI and return a CRS84 GeoJSON Feature + bbox."""
     from pyproj import CRS, Transformer
-    from shapely.ops import transform
+    from shapely import transform as shapely_transform
     from shapely.geometry import mapping
 
     if not math.isfinite(margin_m) or margin_m < 0 or margin_m > 10000:
@@ -103,10 +109,17 @@ def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
         buffer_crs, CRS.from_epsg(4326), always_xy=True,
         allow_ballpark=False, only_best=True,
     )
-    projected = transform(to_project.transform, boundary)
+    projected = shapely_transform(boundary, to_project.transform, interleaved=False)
+    if not projected.is_valid or projected.is_empty:
+        raise ValueError("Census St. Louis boundary became invalid during projection")
     buffered = projected.buffer(margin_m) if margin_m else projected
-    geographic = transform(to_geographic.transform, buffered)
+    geographic = shapely_transform(buffered, to_geographic.transform, interleaved=False)
     west, south, east, north = geographic.bounds
+    if not all(math.isfinite(value) for value in (west, south, east, north)):
+        raise ValueError(
+            "Census AOI transform produced non-finite bounds: "
+            f"source={boundary.bounds}, projected={projected.bounds}, geographic={geographic.bounds}"
+        )
     canonical_geometry = mapping(geographic)
     canonical = json.dumps(
         canonical_geometry, sort_keys=True, separators=(",", ":"),
@@ -125,7 +138,11 @@ def build_city_aoi(year: int = 2026, margin_m: float = 1500.0) -> dict:
             "production_project_crs": "EPSG:6344",
             "context_margin_m": margin_m,
             "bbox_transform_operation": to_geographic.description,
-            "bbox_transform_accuracy_m": to_geographic.accuracy if to_geographic.accuracy >= 0 else None,
+            "bbox_transform_accuracy_m": (
+                float(to_geographic.accuracy)
+                if math.isfinite(to_geographic.accuracy) and to_geographic.accuracy >= 0
+                else None
+            ),
             "geometry_sha256": hashlib.sha256(canonical).hexdigest(),
         },
         "geometry": canonical_geometry,
