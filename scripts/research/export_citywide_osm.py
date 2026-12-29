@@ -632,7 +632,7 @@ def export_citywide_osm(
                 "Non-network line and non-building polygon features are clipped to the 1,500 m context polygon.",
                 "The OSM smart extract is reference-complete for ways and multipolygon relations; route and turn-restriction relation member completeness is measured separately.",
                 "Invalid geometries omitted by osmium export are reported through its warning count and stderr hash; parser-level failures are retained in quarantine.",
-                "The output is a research semantic source snapshot, not yet the canonical EPSG:6344 world dataset or production tile package.",
+                "The output is a research semantic source snapshot, not yet the canonical world dataset or production tile package.",
             ],
         }
         manifest_path.write_bytes(_canonical_json(manifest) + b"\n")
@@ -656,6 +656,7 @@ def main() -> int:
     parser.add_argument("--pbf-url", default="https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf")
     parser.add_argument("--boundary-year", type=int, default=2026)
     parser.add_argument("--context-margin-m", type=float, default=1500.0)
+    parser.add_argument("--proj-data-dir", default=None, help="Directory containing pinned local PROJ grids")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--osmium-executable", default="osmium")
     args = parser.parse_args()
