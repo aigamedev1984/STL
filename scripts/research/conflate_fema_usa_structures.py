@@ -256,7 +256,7 @@ def write_candidate_package(
         "limitations": [
             "A 3m centroid exclusion is a conservative first-pass conflation rule, not a proof of unique physical building identity.",
             "Candidates require city-boundary, current-imagery, geometry, and topology validation before production use.",
-            "FEMA/ORNL 450 sq ft minimum omits smaller buildings and accessories.",
+            "The source documentation describes an approximate 450 sq ft inclusion threshold; some returned polygons have smaller recorded areas, and small structures/accessories may be underrepresented.",
             "No building height is inferred from this footprint-only candidate package.",
         ],
     }
