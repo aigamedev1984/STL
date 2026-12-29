@@ -524,3 +524,9 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - The prior runtime composed relative samples without converting frames. The fix exposes and validates `anchor_elevation_metres`, converts downtown samples into the citywide frame for road/building placement, and positions the high-resolution overlay using the anchor correction plus only 0.05m clearance.
 - Downtown-only fallback remains unchanged. Browser runtime type-check/build and all unit tests passed; Pages preview build and runtime tests passed. This changes only a small vertical alignment (about 0.13m); source geometry, road routes, footprints, and terrain source values are unchanged.
 - Production deployment and browser visual verification are pending.
+
+## USGS terrain source retry hardening (2026-12-29)
+
+- The full citywide source build associated with PR #235 reached the terrain build but the USGS 3DEP ImageServer source-inventory request returned HTTP 502 Bad Gateway. All source/semantic compilation and pinned coordinate-operation checks before that step passed; this was an upstream transient service response, not a terrain validator or code-contract failure.
+- This branch adds bounded exponential retries (1s, 2s, 4s) for transient HTTP 408/425/429/500/502/503/504 and URL/timeout failures in both catalog inventory and GeoTIFF export. It honors numeric Retry-After values up to 30s and fails immediately on permanent HTTP errors.
+- Tests cover inventory retry, DEM export retry, and no retry for a permanent 404.
