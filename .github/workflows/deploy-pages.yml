@@ -52,7 +52,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
