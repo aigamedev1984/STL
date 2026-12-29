@@ -571,3 +571,13 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Real-estate vendors such as Regrid are paid/licensed rather than a no-cost redistributable source. City Assessor/CityWorks geometry has redistribution restrictions and is not incorporated. No scraping or external permission outreach is used.
 - Next research steps: run a pinned open-source U-Net++ building segmentation model against the high-resolution MSDIS imagery; test 3DEP LiDAR-derived height recovery for unknown-height candidate footprints; classify candidates against the exact municipal boundary and imagery before any production integration.
 - No runtime, deployed world geometry, or browser behavior changed in this work. No user browser verification is needed yet.
+
+## Residential footprint source expansion update (2026-12-29)
+
+- The exact residential test address has been removed from project documentation; ongoing QA uses a generic address-area reference.
+- The public MSDIS archive lists a St. Louis 3D Buildings geodatabase and scene package derived from 2022 impervious-surface data and 2017 LiDAR, plus the underlying 2022 impervious-surface geodatabase. The archive listing does not specify redistribution rights. This is a research candidate only; no geometry or attributes are approved for runtime.
+- The MSDIS LiDAR metadata archive also lists a small `StLouis2017_1meter.zip` metadata package that may expose the tile index.
+- The official 2017 St. Louis VPC catalog has identified an intersecting LAZ tile for the residential QA area. The VPC manifest is available through the public National Map S3 mirror, while the point-cloud LAZ delivery links resolve to the USGS rockyweb host. The research audit now resolves the tile ID to the official delivery URL and validates the LAS header, CRS, point count, bounds, and classification statistics before retaining aggregate results.
+- The first S3-relative LAZ URL returned 404 because the point-cloud tiles are not hosted at the VPC manifest's S3-relative path. The URL resolver has been corrected; final tile download and validation are in progress.
+- No LiDAR-derived footprint, image-model prediction, or MSDIS 3D Buildings geometry has been added to the runtime. Existing Microsoft/OSM production geometry is unchanged. Browser verification is not required for this research-only work.
+
