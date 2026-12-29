@@ -67,10 +67,10 @@ jobs:
 
       - name: Inventory citywide Overture building and building-part coverage
         run: |
-          python scripts/research/inspect_citywide_overture.py \\
-            --release 2026-12-16.0 \\
-            --context-margin-m 1500 \\
-            --output artifacts/citywide-overture-inventory.json \\
+          python scripts/research/inspect_citywide_overture.py \
+            --release 2026-12-16.0 \
+            --context-margin-m 1500 \
+            --output artifacts/citywide-overture-inventory.json \
             --aoi-output artifacts/stl-city-aoi.geojson
 
       - name: Test citywide Overture inventory accumulator
