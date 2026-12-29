@@ -137,10 +137,6 @@ def probe_vpc_catalog(candidate: dict, aoi_bbox: dict) -> tuple[dict | None, lis
             except (OSError, ValueError, TimeoutError) as error:
                 attempt["inspectionError"] = str(error)
 
-        workunit + ".vpc",
-        project + ".vpc",
-        "USGS_LPC_" + project + ".vpc",
-    ]
     seen = set()
     for filename in filenames:
         url = urljoin(base, filename)
