@@ -21,6 +21,7 @@ import { createTerrainPreview, type TerrainHeightSampler } from "./world/terrain
 import { loadLocalMapAssets } from "./world/mapAssets";
 import { loadCitywideTerrain } from "./world/citywideAssets";
 import { CitywideBuildingTileStreamer, loadCitywideBuildingTileIndex } from "./world/citywideBuildingTiles";
+import { CitywideRoadTileStreamer, loadCitywideRoadTileIndex } from "./world/citywideRoadTiles";
 
 const root = document.querySelector<HTMLElement>("#scene-root");
 const positionReadout = document.querySelector<HTMLElement>("#position-readout");
@@ -74,8 +75,11 @@ world.add(arch);
 const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading", citywide:"loading" };
 const refreshPreviewStatus = ():void => { dataStatus.textContent="Terrain: "+previewStatus.terrain+" · Buildings: "+previewStatus.buildings+" · Roads: "+previewStatus.roads+" · Citywide: "+previewStatus.citywide; };
 let citywideStreamer: CitywideBuildingTileStreamer | null = null;
+let citywideRoadStreamer: CitywideRoadTileStreamer | null = null;
 let legacyBuildingGroup: Group | null = null;
+let legacyRoadGroup: Group | null = null;
 let citywideBuildingsActivated = false;
+let citywideRoadsActivated = false;
 const disposeBuildingGroup = (group: Group):void => {
  group.traverse(object => {
   if (object instanceof Mesh || object instanceof LineSegments) {
@@ -93,11 +97,13 @@ const compositeTerrainSampler = (downtown:TerrainHeightSampler, citywide:Terrain
 };
 const loadLocalWorld = async ():Promise<void> => {
  const assets=await loadLocalMapAssets();
- const [citywideTerrain,indexResult]=await Promise.all([
+ const [citywideTerrain,indexResult,roadIndexResult]=await Promise.all([
   loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
   loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
+  loadCitywideRoadTileIndex().catch((error:unknown)=>{console.warn("Citywide OSM road tiles unavailable; retaining downtown roads.",error);return null;}),
  ]);
  let citywideIndex=indexResult;
+ let citywideRoadIndex=roadIndexResult;
  if(citywideTerrain&&citywideIndex){
   const [tileAnchorEast,tileAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
   const terrainAnchorEast=citywideTerrain.header.preview_frame.anchor_easting;
@@ -112,6 +118,19 @@ const loadLocalWorld = async ():Promise<void> => {
   console.warn("Citywide building tiles require the matching citywide terrain; retaining downtown buildings.");
   citywideIndex=null;
  }
+ if(citywideRoadIndex&&citywideTerrain&&citywideIndex){
+  const [roadAnchorEast,roadAnchorNorth]=citywideRoadIndex.preview_frame.anchor_projected_m;
+  const [buildingAnchorEast,buildingAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
+  if(citywideRoadIndex.tile_size_m!==citywideIndex.tile_size_m
+      ||Math.abs(roadAnchorEast-buildingAnchorEast)>0.01
+      ||Math.abs(roadAnchorNorth-buildingAnchorNorth)>0.01){
+    console.error("Citywide OSM roads and building tiles use different projected frames; disabling citywide roads.");
+    citywideRoadIndex=null;
+  }
+ }else if(citywideRoadIndex){
+  console.warn("Citywide OSM roads require the matching citywide terrain/building frame; retaining downtown roads.");
+  citywideRoadIndex=null;
+ }
  if(citywideTerrain)world.add(citywideTerrain.group);
  const terrain=createTerrainPreview(assets.terrainHeader,assets.terrainElevations,citywideTerrain?-8.45:-8.5);
  world.add(terrain.group);
@@ -125,11 +144,16 @@ const loadLocalWorld = async ():Promise<void> => {
  refreshPreviewStatus();
  const roads=createRoadPreview(assets.roads,-8.5,terrainSampler);
  world.add(roads.group);
- previewStatus.roads=roads.roadCount+" centerlines / "+roads.skippedEdgeCount+" edges over NoData";
+ legacyRoadGroup=roads.group;
+ previewStatus.roads=roads.roadCount+" downtown fallback centerlines / "+roads.skippedEdgeCount+" edges over NoData";
  if(citywideIndex&&citywideTerrain){
   citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
-  previewStatus.citywide=citywideIndex.tiles.length+" tiles indexed; streaming near camera";
- }else previewStatus.citywide="tile package unavailable";
+  previewStatus.citywide=citywideIndex.tiles.length+" building tiles indexed; streaming near camera";
+ }else previewStatus.citywide="citywide building package unavailable";
+ if(citywideRoadIndex&&citywideTerrain){
+  citywideRoadStreamer=new CitywideRoadTileStreamer(world,citywideRoadIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
+  previewStatus.roads+=" / "+citywideRoadIndex.summary.source_way_count+" OSM ways indexed";
+ }
  refreshPreviewStatus();
  console.info("Loaded local STL map snapshot.",assets.manifest.summary);
 };
@@ -241,6 +265,20 @@ const renderFrame = (now: number): void => {
     camera.position.addScaledVector(movement, speed * delta);
   }
 
+  if(citywideRoadStreamer){
+    citywideRoadStreamer.update(camera,now);
+    const roadStats=citywideRoadStreamer.getStats();
+    if(roadStats.residentTiles>0&&!citywideRoadsActivated){
+      citywideRoadsActivated=true;
+      if(legacyRoadGroup){world.remove(legacyRoadGroup);disposeBuildingGroup(legacyRoadGroup);legacyRoadGroup=null;}
+      previewStatus.roads=roadStats.residentFragments+" citywide OSM road fragments / "+roadStats.residentTiles+" streamed tiles";
+      refreshPreviewStatus();
+    }else if(citywideRoadsActivated){
+      previewStatus.roads=roadStats.residentFragments+" citywide OSM road fragments / "+roadStats.residentTiles+" resident tiles / "+roadStats.skippedNoDataEdges+" NoData edges skipped";
+      if(roadStats.failedTiles>0)previewStatus.roads+=" / "+roadStats.failedTiles+" failed";
+    }
+  }
+
   if(citywideStreamer){
     citywideStreamer.update(camera,now);
     const stats=citywideStreamer.getStats();
@@ -272,6 +310,7 @@ requestAnimationFrame(renderFrame);
 window.addEventListener("beforeunload", () => {
   resizeObserver.disconnect();
   citywideStreamer?.dispose();
+  citywideRoadStreamer?.dispose();
   renderer.dispose();
   world.traverse((object) => { if (object instanceof Mesh) { object.geometry.dispose(); const material=object.material; if(Array.isArray(material)) material.forEach((item)=>item.dispose()); else material.dispose(); } });
 });

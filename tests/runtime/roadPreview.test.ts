@@ -12,12 +12,31 @@ describe("downtown road preview geometry", () => {
     expect(result.roadCount).toBe(2); expect(result.pathCount).toBe(2);
     expect(result.group.children).toHaveLength(2);
     expect(result.classCounts).toEqual({primary:1,residential:1});
-    const mesh=result.group.children.find(child=>child.name==="overture-road-class-primary") as Mesh;
+    const mesh=result.group.children.find(child=>child.name==="road-class-primary") as Mesh;
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox?.max.y).toBeCloseTo(-8.26);
     expect(mesh.geometry.getIndex()?.count).toBe(12);
     expect(mesh.geometry.getAttribute("normal").getY(0)).toBeGreaterThan(0.99);
     result.group.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();(object.material as import("three").Material).dispose();}});
+  });
+  it("uses mapped width and lane metadata before class defaults", () => {
+    const explicit:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"1.0.0",feature_count:1,
+      features:[{id:"wide",geometry:{type:"LineString",coordinates:[[0,0],[0,10]]},road_class:"residential",width:"12 m"}]};
+    const explicitResult=createRoadPreview(explicit);
+    const explicitMesh=explicitResult.group.children[0] as Mesh;
+    explicitMesh.geometry.computeBoundingBox();
+    expect(explicitMesh.geometry.boundingBox?.max.x).toBeCloseTo(6);
+    expect(explicitMesh.geometry.boundingBox?.min.x).toBeCloseTo(-6);
+    explicitMesh.geometry.dispose(); (explicitMesh.material as import("three").Material).dispose();
+
+    const lanes:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"1.0.0",feature_count:1,
+      features:[{id:"lanes",geometry:{type:"LineString",coordinates:[[0,0],[0,10]]},road_class:"residential",lanes:"2"}]};
+    const lanesResult=createRoadPreview(lanes);
+    const lanesMesh=lanesResult.group.children[0] as Mesh;
+    lanesMesh.geometry.computeBoundingBox();
+    expect(lanesMesh.geometry.boundingBox?.max.x).toBeCloseTo(3.2);
+    expect(lanesMesh.geometry.boundingBox?.min.x).toBeCloseTo(-3.2);
+    lanesMesh.geometry.dispose(); (lanesMesh.material as import("three").Material).dispose();
   });
   it("omits road edges that cross terrain NoData", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
