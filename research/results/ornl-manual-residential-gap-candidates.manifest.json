@@ -1,0 +1,82 @@
+{
+  "candidate_asset": {
+    "feature_count": 974,
+    "license": "ODbL-1.0 (conservative share-alike for the conflated candidate database); FEMA/ORNL source attribution retained",
+    "path": "ornl-manual-residential-gap-candidates.geojsonl.gz",
+    "sha256": "7f79c7ca81045eab6371e858d4c6c27e4d5e6d5814e0591cf17c2f27e04b6270"
+  },
+  "comparison_crs": "EPSG:26915",
+  "comparison_sources": {
+    "microsoft": {
+      "license": "CDLA-Permissive-2.0",
+      "release": "2026-11-12"
+    },
+    "osm": {
+      "feature_filter": "explicit building tag on polygonal features",
+      "license": "ODbL-1.0"
+    }
+  },
+  "coordinate_reference_system": "EPSG:4326",
+  "inputs": {
+    "candidate_package_sha256": "b524a572c373c93477d73380c24e00ab67d1387b28b5b981432e2e7eb21722d2",
+    "microsoft_geojsonl_sha256": "b0cc8d4dd77800bd57f90fbde2f82f20c576d7d19f657c4b80931669eb456c85",
+    "osm_geojsonl_sha256": "1631d77c56bdf6f9e6feb54b68da9bcbccfbd45fa9ca48e03f897e0fec24d0bc"
+  },
+  "limitations": [
+    "Distance is not proof of a missing building; adjacent homes, rowhouses, additions, and detached structures require review.",
+    "FEMA/ORNL Manual footprints are image-derived and not cadastral or survey geometry.",
+    "The ORNL source provides no usable building height in this release; height recovery is separate.",
+    "All retained features are research candidates, not accepted production geometry.",
+    "Do not use this layer as a runtime source until imagery, LiDAR, identity, and topology QA are complete."
+  ],
+  "package_type": "STLResidentialGapCandidateLayer",
+  "schema_version": "1.0.0",
+  "selection": {
+    "automatic_acceptance": false,
+    "duplicate_rule": "IoU >= 0.5 or candidate polygon coverage >= 0.8",
+    "eligible_source_filter": "ORNL + Residential + Manual",
+    "municipality_geoid_prefix": "29510",
+    "possible_overlap_rule": "IoU >= 0.2 or candidate polygon coverage >= 0.5",
+    "retained_rule": "low overlap and nearest existing polygon > 5m",
+    "search_distance_m": 10.0
+  },
+  "source": {
+    "attribution": "Oak Ridge National Laboratory; FEMA Geospatial Response Office",
+    "imagery_vintages": [
+      "2024-04-15",
+      "2024-10-09"
+    ],
+    "license": "U.S. Government Works (Data.gov catalog)",
+    "provider": "FEMA / Oak Ridge National Laboratory USA Structures",
+    "release": "2025-09-13"
+  },
+  "status": "research-only-not-approved-runtime-geometry",
+  "summary": {
+    "candidate_input_count": 5043,
+    "city_candidate_count": 3004,
+    "classification_counts": {
+      "gap_candidate_5_to_10m": 765,
+      "gap_candidate_over_10m": 209,
+      "near_adjacent_1_to_5m": 633,
+      "near_adjacent_under_1m": 270,
+      "possible_overlap_review": 1052,
+      "strong_duplicate": 75
+    },
+    "comparison_source_counts": {
+      "microsoft": 152283,
+      "osm": 57717
+    },
+    "invalid_city_candidate_ids": [],
+    "retained_area_square_meters": {
+      "maximum": 387.563232421875,
+      "median": 47.25055503845215,
+      "minimum": 39.37453842163086
+    },
+    "retained_gap_candidate_count": 974,
+    "retained_image_date_counts": {
+      "2024-04-15 00:00:00": 15,
+      "2024-10-09 00:00:00": 959
+    },
+    "valid_city_candidate_count": 3004
+  }
+}

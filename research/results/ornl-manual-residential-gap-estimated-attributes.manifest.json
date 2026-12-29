@@ -1,0 +1,23 @@
+{
+  "feature_count": 974,
+  "input": "ornl-manual-residential-gap-candidates.geojsonl.gz",
+  "license": "ODbL-1.0 (conservative share-alike for the conflated source-derived candidate database)",
+  "method_counts": {
+    "generic_residential_typology_prior": 34,
+    "multifamily_typology_prior": 185,
+    "single_family_typology_prior": 755
+  },
+  "output": "ornl-manual-residential-gap-estimated-attributes.geojsonl.gz",
+  "output_sha256": "2c8d7b072abc7f3c2a53c8ac9c21e1699b1eec1a585b3d0ec6576bf44b5bddce",
+  "package_type": "STLResidentialEstimatedAttributes",
+  "policy": {
+    "automatic_runtime_approval": false,
+    "geometry": "unchanged ORNL Manual residential candidate polygon",
+    "height": "deterministic typology prior; not measured",
+    "roof": "broad residential style prior; not imagery-derived",
+    "source_attribution": "Oak Ridge National Laboratory; FEMA Geospatial Response Office"
+  },
+  "schema_version": "1.0.0",
+  "source_attribution": "Oak Ridge National Laboratory; FEMA Geospatial Response Office",
+  "status": "research_only_not_measured_or_runtime_approved"
+}
