@@ -81,7 +81,7 @@ jobs:
           if [[ "$EVENT_NAME" == "workflow_run" && "$SOURCE_WORKFLOW_NAME" == "Microsoft residential semantic context (research)" ]]; then
             RUN_ID="$SOURCE_WORKFLOW_RUN_ID"
           else
-            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/microsoft-residential-context.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty')"
+            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/microsoft-residential-context.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty' || true)"
           fi
           if [[ -z "$RUN_ID" ]]; then
             if [[ "$EVENT_NAME" == "pull_request" ]]; then
@@ -91,7 +91,7 @@ jobs:
             echo "::error::No successful main-branch citywide source run is available; refusing to publish a site without citywide data."
             exit 1
           fi
-          ARTIFACT_COUNT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "stl-microsoft-osm-residential-context" and .expired == false)] | length')"
+          ARTIFACT_COUNT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "stl-microsoft-osm-residential-context" and .expired == false)] | length' || echo 0)"
           if [[ "$ARTIFACT_COUNT" -lt 1 ]]; then
             if [[ "$EVENT_NAME" == "pull_request" ]]; then
               echo "::warning::The latest citywide source artifact has expired; using the existing downtown fallback for this preview."
