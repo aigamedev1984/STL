@@ -93,10 +93,10 @@ def query_structures(longitude: float, latitude: float, radius_m: int = 250) -> 
         projection = ", ".join('"' + name.replace('"', '""') + '"' for name in select_columns)
         geom_sql = '"' + geometry_column.replace('"', '""') + '"'
         sql = f"""
-            SELECT {projection}, ST_AsGeoJSON(ST_GeomFromWKB({geom_sql})) AS geometry_geojson
+            SELECT {projection}, ST_AsGeoJSON({geom_sql}) AS geometry_geojson
             FROM read_parquet(?)
             WHERE ST_Intersects(
-              ST_GeomFromWKB({geom_sql}),
+              {geom_sql},
               ST_MakeEnvelope(?, ?, ?, ?, 'OGC:CRS84')
             )
         """
