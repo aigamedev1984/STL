@@ -105,7 +105,7 @@ def extract_aoi(output: Path, summary_path: Path) -> dict[str, Any]:
             },
             "limitations": [
                 "This AOI includes the 1.5 km context margin and is not clipped to the municipal boundary.",
-                "FEMA excludes structures smaller than 450 square feet.",
+                "The source documentation describes an approximate 450 sq ft inclusion threshold; some returned polygons have smaller recorded areas, and small structures may be underrepresented.",
                 "Some features have older imagery dates or unverified validation methods.",
                 "This extraction is a research comparison layer, not approved production geometry.",
             ],
