@@ -5,6 +5,7 @@ import {
   DirectionalLight,
   Fog,
   Group,
+  LineSegments,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -16,8 +17,10 @@ import { createGatewayArchGeometry } from "./world/gatewayArchGeometry";
 import { worldLightingAt } from "./world/WorldClock";
 import { createBuildingPreview } from "./world/buildingPreview";
 import { createRoadPreview } from "./world/roadPreview";
-import { createTerrainPreview } from "./world/terrainPreview";
+import { createTerrainPreview, type TerrainHeightSampler } from "./world/terrainPreview";
 import { loadLocalMapAssets } from "./world/mapAssets";
+import { loadCitywideTerrain } from "./world/citywideAssets";
+import { CitywideBuildingTileStreamer, loadCitywideBuildingTileIndex } from "./world/citywideBuildingTiles";
 
 const root = document.querySelector<HTMLElement>("#scene-root");
 const positionReadout = document.querySelector<HTMLElement>("#position-readout");
@@ -68,25 +71,69 @@ const arch = new Mesh(createGatewayArchGeometry(), archMaterial);
 arch.name = "gateway-arch-design-reference";
 world.add(arch);
 
-const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading" };
-const refreshPreviewStatus = ():void => { dataStatus.textContent="Terrain: "+previewStatus.terrain+" · Buildings: "+previewStatus.buildings+" · Roads: "+previewStatus.roads; };
+const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading", citywide:"loading" };
+const refreshPreviewStatus = ():void => { dataStatus.textContent="Terrain: "+previewStatus.terrain+" · Buildings: "+previewStatus.buildings+" · Roads: "+previewStatus.roads+" · Citywide: "+previewStatus.citywide; };
+let citywideStreamer: CitywideBuildingTileStreamer | null = null;
+let legacyBuildingGroup: Group | null = null;
+let citywideBuildingsActivated = false;
+const disposeBuildingGroup = (group: Group):void => {
+ group.traverse(object => {
+  if (object instanceof Mesh || object instanceof LineSegments) {
+   object.geometry.dispose();
+   const materials=Array.isArray(object.material)?object.material:[object.material];
+   materials.forEach(material=>material.dispose());
+  }
+ });
+};
+const compositeTerrainSampler = (downtown:TerrainHeightSampler, citywide:TerrainHeightSampler | null):TerrainHeightSampler => (east,north) => {
+ const outside=(error:unknown):boolean => error instanceof Error && error.message.includes("outside the preview grid");
+ try { const high=downtown(east,north); if(high!==null)return high; } catch(error) { if(!outside(error))throw error; }
+ if(!citywide)return null;
+ try { return citywide(east,north); } catch(error) { if(outside(error))return null; throw error; }
+};
 const loadLocalWorld = async ():Promise<void> => {
  const assets=await loadLocalMapAssets();
- const terrain=createTerrainPreview(assets.terrainHeader,assets.terrainElevations,-8.5);
+ const [citywideTerrain,indexResult]=await Promise.all([
+  loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
+  loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
+ ]);
+ let citywideIndex=indexResult;
+ if(citywideTerrain&&citywideIndex){
+  const [tileAnchorEast,tileAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
+  const terrainAnchorEast=citywideTerrain.header.preview_frame.anchor_easting;
+  const terrainAnchorNorth=citywideTerrain.header.preview_frame.anchor_northing;
+  if(!Number.isFinite(tileAnchorEast)||!Number.isFinite(tileAnchorNorth)
+      ||Math.abs(tileAnchorEast-terrainAnchorEast)>0.01
+      ||Math.abs(tileAnchorNorth-terrainAnchorNorth)>0.01){
+    console.error("Citywide terrain and building tiles use different projected preview anchors; disabling citywide buildings.");
+    citywideIndex=null;
+  }
+ }else if(citywideIndex){
+  console.warn("Citywide building tiles require the matching citywide terrain; retaining downtown buildings.");
+  citywideIndex=null;
+ }
+ if(citywideTerrain)world.add(citywideTerrain.group);
+ const terrain=createTerrainPreview(assets.terrainHeader,assets.terrainElevations,citywideTerrain?-8.45:-8.5);
  world.add(terrain.group);
- previewStatus.terrain=terrain.width+"×"+terrain.height+" grid / "+terrain.minElevation.toFixed(1)+" to "+terrain.maxElevation.toFixed(1)+" m relief / "+terrain.noDataCount+" NoData";
+ const terrainSampler=compositeTerrainSampler(terrain.sampleHeight,citywideTerrain?.sampleHeight??null);
+ previewStatus.terrain=(citywideTerrain?"Citywide + downtown detail / ":"Downtown fallback / ")+terrain.width+"×"+terrain.height+" detail grid / "+terrain.minElevation.toFixed(1)+" to "+terrain.maxElevation.toFixed(1)+" m / "+terrain.noDataCount+" NoData";
  refreshPreviewStatus();
- const buildings=createBuildingPreview(assets.buildings,-8.5,terrain.sampleHeight);
+ const buildings=createBuildingPreview(assets.buildings,-8.5,terrainSampler);
  world.add(buildings.group);
- previewStatus.buildings=buildings.footprintCount+" footprints / "+buildings.extrudedBuildingCount+" tagged heights / "+buildings.skippedTerrainPolygonCount+" outside/NoData";
+ legacyBuildingGroup=buildings.group;
+ previewStatus.buildings=buildings.footprintCount+" fallback footprints / "+buildings.extrudedBuildingCount+" tagged heights";
  refreshPreviewStatus();
- const roads=createRoadPreview(assets.roads,-8.5,terrain.sampleHeight);
+ const roads=createRoadPreview(assets.roads,-8.5,terrainSampler);
  world.add(roads.group);
  previewStatus.roads=roads.roadCount+" centerlines / "+roads.skippedEdgeCount+" edges over NoData";
+ if(citywideIndex&&citywideTerrain){
+  citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
+  previewStatus.citywide=citywideIndex.tiles.length+" tiles indexed; streaming near camera";
+ }else previewStatus.citywide="tile package unavailable";
  refreshPreviewStatus();
  console.info("Loaded local STL map snapshot.",assets.manifest.summary);
 };
-void loadLocalWorld().catch((error:unknown)=>{previewStatus.terrain="map assets unavailable";previewStatus.buildings="not loaded";previewStatus.roads="not loaded";refreshPreviewStatus();console.error("Unable to load locally generated STL map assets.",error);});
+void loadLocalWorld().catch((error:unknown)=>{previewStatus.terrain="map assets unavailable";previewStatus.buildings="not loaded";previewStatus.roads="not loaded";previewStatus.citywide="not loaded";refreshPreviewStatus();console.error("Unable to load locally generated STL map assets.",error);});
 
 const keyState = new Set<string>();
 let dragging = false;
@@ -194,6 +241,21 @@ const renderFrame = (now: number): void => {
     camera.position.addScaledVector(movement, speed * delta);
   }
 
+  if(citywideStreamer){
+    citywideStreamer.update(camera,now);
+    const stats=citywideStreamer.getStats();
+    if(stats.residentTiles>0&&!citywideBuildingsActivated){
+      citywideBuildingsActivated=true;
+      if(legacyBuildingGroup){world.remove(legacyBuildingGroup);disposeBuildingGroup(legacyBuildingGroup);legacyBuildingGroup=null;}
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles";
+      previewStatus.citywide="active / "+stats.residentTiles+" resident tiles / "+stats.inFlight+" loading";
+      refreshPreviewStatus();
+    }else if(citywideBuildingsActivated){
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles";
+      previewStatus.citywide=stats.residentTiles+" resident / "+stats.inFlight+" loading / "+stats.failedTiles+" failed";
+    }
+  }
+
   const lookDirection = new Vector3(
     -Math.sin(yaw) * Math.cos(pitch),
     Math.sin(pitch),
@@ -209,6 +271,7 @@ requestAnimationFrame(renderFrame);
 
 window.addEventListener("beforeunload", () => {
   resizeObserver.disconnect();
+  citywideStreamer?.dispose();
   renderer.dispose();
   world.traverse((object) => { if (object instanceof Mesh) { object.geometry.dispose(); const material=object.material; if(Array.isArray(material)) material.forEach((item)=>item.dispose()); else material.dispose(); } });
 });

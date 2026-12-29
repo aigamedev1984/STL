@@ -15,6 +15,8 @@ on:
       - ".github/workflows/refresh-map-data.yml"
       - "public/data/**"
       - "scripts/world/package_map_assets.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/validate_citywide_microsoft_building_tiles.py"
       - "scripts/world/validate_map_assets.py"
       - "tests/world/test_map_asset_package.py"
       - "requirements-research-overture.txt"
@@ -39,20 +41,24 @@ on:
       - "tests/research/test_overture_roads.py"
   workflow_dispatch:
   workflow_run:
-    workflows: ["Refresh local map datasets"]
+    workflows:
+      - "Refresh local map datasets"
+      - "Microsoft residential semantic context (research)"
     types: [completed]
     branches: [main]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: github-pages
   cancel-in-progress: true
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       pages: write
     steps:
       - name: Check out current repository snapshot
@@ -63,6 +69,16 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+      - name: Download successful citywide source package
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.name == 'Microsoft residential semantic context (research)'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stl-microsoft-osm-residential-context
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: artifacts/citywide-source
+
       - name: Generate dependency lock
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
@@ -73,6 +89,15 @@ jobs:
           python-version: "3.12"
       - name: Install pinned validation dependencies
         run: python -m pip install pyproj==3.8.0 -r requirements-research-overture.txt -r requirements-research-terrain.txt
+      - name: Stage and validate citywide runtime data
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.name == 'Microsoft residential semantic context (research)'
+        run: |
+          mkdir -p public/data/citywide-terrain public/data/citywide-building-tiles
+          cp -a artifacts/citywide-source/citywide-terrain/. public/data/citywide-terrain/
+          cp -a artifacts/citywide-source/citywide-building-tiles/. public/data/citywide-building-tiles/
+          python -m scripts.world.validate_citywide_terrain public/data/citywide-terrain
+          python -m scripts.world.validate_citywide_microsoft_building_tiles public/data/citywide-building-tiles
+          test -s public/data/citywide-terrain/downtown-overlap-qa.json
       - name: Validate committed local map assets when available
         run: |
           if [ -f public/data/map-manifest.json ]; then
