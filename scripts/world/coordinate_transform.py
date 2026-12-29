@@ -21,6 +21,9 @@ class CoordinateTransformError(ValueError):
     """Raised when a coordinate transform cannot be performed safely."""
 
 
+_CONFIGURED_PROJ_DATA_DIRS: set[str] = set()
+
+
 def configure_proj_data_directory(path: str | Path | None = None) -> str | None:
     """Add a local, pinned PROJ grid directory and disable network grid access.
 
@@ -33,8 +36,10 @@ def configure_proj_data_directory(path: str | Path | None = None) -> str | None:
         directory = Path(configured).expanduser().resolve()
         if not directory.is_dir():
             raise CoordinateTransformError(f"PROJ data directory does not exist: {directory}")
-        pyproj.datadir.append_data_dir(str(directory))
         configured_path = str(directory)
+        if configured_path not in _CONFIGURED_PROJ_DATA_DIRS:
+            pyproj.datadir.append_data_dir(configured_path)
+            _CONFIGURED_PROJ_DATA_DIRS.add(configured_path)
     else:
         configured_path = None
     pyproj.network.set_network_enabled(False)
