@@ -77,8 +77,8 @@ jobs:
         run: |
           python -m scripts.research.conflate_fema_usa_structures \
             --fema artifacts/source/fema-usa-structures/fema-structures.geojsonl.gz \
-            --microsoft source-package/artifacts/source/microsoft/buildings.geojsonl.gz \
-            --osm source-package/artifacts/source/osm/features.geojsonl.gz \
+            --microsoft source-package/source/microsoft/buildings.geojsonl.gz \
+            --osm source-package/source/osm/features.geojsonl.gz \
             --output-dir artifacts/citywide-fema-candidates \
             --centroid-match-distance-m 3.0
       - name: Validate FEMA candidate package provenance and checksums
