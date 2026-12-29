@@ -47,11 +47,14 @@ def build_aoi_feature(longitude: float, latitude: float, radius_m: float = 150.0
 
 def select_2017_candidate_resources(resource_report: dict) -> dict | None:
     """Combine all matching St. Louis 2017 work-unit tiles deterministically."""
-    candidates = [
-        item for item in resource_report.get("candidateResourceInspections", [])
-        if "stlouis" in str(item.get("project", "")).lower().replace("_", "")
-        and "2017" in str(item.get("project", "")).lower()
-    ]
+    candidates = []
+    for item in resource_report.get("candidateResourceInspections", []):
+        project = "".join(
+            character for character in str(item.get("project", "")).lower()
+            if character.isalnum()
+        )
+        if ("stlouis" in project or "saintlouis" in project) and "2017" in project:
+            candidates.append(item)
     if not candidates:
         return None
     first = candidates[0]
