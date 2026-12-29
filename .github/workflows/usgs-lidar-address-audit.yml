@@ -1,0 +1,85 @@
+name: USGS 2017 LiDAR residential address audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      radius_m:
+        description: Source-index discovery radius in metres
+        required: true
+        default: "150"
+        type: string
+  pull_request:
+    paths:
+      - "scripts/research/audit_address_lidar_coverage.py"
+      - "tests/research/test_address_lidar_coverage.py"
+      - ".github/workflows/usgs-lidar-address-audit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/research/audit_address_lidar_coverage.py"
+      - "tests/research/test_address_lidar_coverage.py"
+      - ".github/workflows/usgs-lidar-address-audit.yml"
+
+concurrency:
+  group: usgs-lidar-address-audit
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned LiDAR inspection dependencies
+        run: python -m pip install -r requirements-research-lidar.txt
+      - name: Run address-audit and LiDAR source utility tests
+        run: |
+          python -m unittest \
+            tests.research.test_address_lidar_coverage \
+            tests.research.test_usgs_lidar_points \
+            tests.research.test_usgs_lidar_resources \
+            tests.research.test_usgs_lidar_preflight -v
+      - name: Resolve latest successful main residential address-audit artifact
+        id: address_audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id="$(gh run list --workflow fema-usa-structures-audit.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "No successful main residential address-audit artifact was found." >&2
+            exit 1
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "Using residential address-audit workflow run $run_id"
+      - name: Download address audit coordinates for temporary source discovery
+        uses: actions/download-artifact@v4
+        with:
+          name: fema-usa-structures-address-audit
+          path: audit-package
+          run-id: ${{ steps.address_audit.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Discover and inspect the intersecting 2017 LiDAR tile
+        env:
+          RADIUS_M: ${{ github.event.inputs.radius_m || '150' }}
+        run: |
+          python -m scripts.research.audit_address_lidar_coverage \
+            --audit-json audit-package/audit.json \
+            --output-dir artifacts/usgs-2017-lidar-address-audit \
+            --radius-m "$RADIUS_M"
+      - name: Print sanitized LiDAR coverage summary
+        run: cat artifacts/usgs-2017-lidar-address-audit/summary.json
+      - name: Retain sanitized aggregate report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: usgs-2017-lidar-residential-address-audit
+          path: artifacts/usgs-2017-lidar-address-audit/summary.json
+          retention-days: 30
