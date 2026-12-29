@@ -379,10 +379,7 @@ def export_citywide(
                             continue
                         feature = build_feature_record(
                             record, feature_type, relation, release, schema_version,
-                            boundary_relation_uncertainty_m=max(
-                                aoi["boundary_transform_accuracy_m"] or 0.0,
-                                aoi["source_transform_accuracy_m"],
-                            ),
+                            boundary_relation_uncertainty_m=aoi["boundary_relation_uncertainty_m"],
                         )
                         payload = _canonical_json(feature).decode("utf-8")
                         connection.execute(
@@ -462,6 +459,7 @@ def export_citywide(
             "provider": PROVIDER,
             "source_url": SOURCE_URL,
             "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
+            "analysis_crs": aoi["analysis_crs"],
             "release": release,
             "license": LICENSE,
             "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
@@ -473,6 +471,7 @@ def export_citywide(
                 "source_url": aoi["boundary_source_url"],
                 "source_crs": aoi["source_crs"],
                 "clip_crs": aoi["clip_crs"],
+                "analysis_crs": aoi["analysis_crs"],
                 "context_margin_m": margin_m,
                 "boundary_transform_accuracy_m": aoi["boundary_transform_accuracy_m"],
                 "source_transform_accuracy_m": aoi["source_transform_accuracy_m"],
