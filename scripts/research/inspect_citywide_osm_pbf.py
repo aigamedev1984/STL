@@ -150,13 +150,18 @@ def _tag_value(tags, key: str):
 
 
 
+def _tag_is_present(tags, key: str) -> bool:
+    value = _tag_value(tags, key)
+    return bool(value) and str(value).strip().lower() not in {"no", "false", "0", "none"}
+
+
 def classify_tagged_object(object_kind: str, tags) -> list[str]:
     """Return aggregate feature categories for one OSM object without retaining it."""
     categories = []
     if object_kind == "area":
-        if _tag_value(tags, "building"):
+        if _tag_is_present(tags, "building"):
             categories.append("building_areas")
-        if _tag_value(tags, "building:part"):
+        if _tag_is_present(tags, "building:part"):
             categories.append("building_part_areas")
         for key in (
             "landuse", "leisure", "natural", "water", "amenity",
@@ -297,7 +302,7 @@ def scan_clipped_pbf(path: Path) -> dict:
             for category in classify_tagged_object("way", tags):
                 feature_counts[category] += 1
 
-            if _tag_value(tags, "highway"):
+            if _tag_is_present(tags, "highway"):
                 valid_nodes, invalid_nodes = _valid_way_node_counts(obj)
                 geometry_quality["highway_way_nodes"] += valid_nodes + invalid_nodes
                 geometry_quality["highway_way_invalid_nodes"] += invalid_nodes
@@ -367,7 +372,11 @@ def run(args: argparse.Namespace) -> dict:
 
     aoi = build_city_aoi(args.boundary_year, args.context_margin_m)
     aoi_output_path.parent.mkdir(parents=True, exist_ok=True)
-    aoi_document = {"type": "FeatureCollection", "features": [aoi]}
+    aoi_feature = {
+        key: value for key, value in aoi.items()
+        if key in {"type", "id", "geometry", "properties"}
+    }
+    aoi_document = {"type": "FeatureCollection", "features": [aoi_feature]}
     aoi_output_path.write_text(json.dumps(aoi_document, separators=(",", ":")) + "\n", encoding="utf-8")
 
     pbf_metadata = download_pbf(args.pbf_url, raw_path)
