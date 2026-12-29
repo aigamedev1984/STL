@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from pathlib import Path
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -39,6 +40,7 @@ class TransformReport:
     pyproj_version: str
     proj_version: str
     vertical_operation: str
+    grid_directory: str | None
 
 
 def _finite(value: Any, label: str) -> float:
@@ -85,9 +87,35 @@ def origin_from_dataset(dataset: dict[str, Any]) -> LocalOrigin:
     return result
 
 
-def build_transform(source_crs: str) -> tuple[Transformer, CRS]:
+_CONFIGURED_GRID_DIRS: set[str] = set()
+
+
+def configure_grid_directory(grid_dir: str | None) -> str | None:
+    """Register a local, checksum-verified PROJ grid directory.
+
+    Network access is disabled so a missing grid fails closed instead of being
+    fetched or replaced implicitly. The caller must verify the bundle against
+    the repository's pinned manifest before passing it here.
+    """
+    pyproj.network.set_network_enabled(False)
+    if grid_dir is None:
+        return None
+    if not isinstance(grid_dir, str) or not grid_dir.strip():
+        raise CoordinateTransformError("grid_dir must be a non-empty directory path")
+    directory = Path(grid_dir).expanduser().resolve()
+    if not directory.is_dir():
+        raise CoordinateTransformError(f"PROJ grid directory does not exist: {directory}")
+    value = str(directory)
+    if value not in _CONFIGURED_GRID_DIRS:
+        pyproj.datadir.append_data_dir(value)
+        _CONFIGURED_GRID_DIRS.add(value)
+    return value
+
+
+def build_transform(source_crs: str, *, grid_dir: str | None = None) -> tuple[Transformer, CRS]:
     if not isinstance(source_crs, str) or not source_crs.strip():
         raise CoordinateTransformError("source_crs is required; implicit CRS assumptions are prohibited")
+    configure_grid_directory(grid_dir)
     try:
         source = CRS.from_user_input(source_crs)
         target = CRS.from_user_input(PROJECT_CRS)
@@ -108,7 +136,7 @@ def _check_vertical(source_vertical_crs: str, origin: LocalOrigin) -> None:
         raise CoordinateTransformError("source and origin vertical CRS must match; vertical conversion is not implemented")
 
 
-def _report(transformer: Transformer, source: CRS) -> TransformReport:
+def _report(transformer: Transformer, source: CRS, grid_dir: str | None = None) -> TransformReport:
     accuracy = transformer.accuracy
     return TransformReport(
         source_crs=source.to_string(), target_crs=PROJECT_CRS,
@@ -117,17 +145,19 @@ def _report(transformer: Transformer, source: CRS) -> TransformReport:
         operation_accuracy_m=None if accuracy is None or accuracy < 0 else float(accuracy),
         pyproj_version=pyproj.__version__, proj_version=pyproj.proj_version_str,
         vertical_operation="none; exact source/origin vertical CRS match required",
+        grid_directory=configure_grid_directory(grid_dir),
     )
 
 
 def transform_to_local(
-    x: float, y: float, z: float, *, source_crs: str, source_vertical_crs: str, origin: LocalOrigin
+    x: float, y: float, z: float, *, source_crs: str, source_vertical_crs: str, origin: LocalOrigin,
+    grid_dir: str | None = None,
 ) -> tuple[tuple[float, float, float], TransformReport]:
     """Transform one x/y/z position; z is only offset, never vertically transformed."""
     _validate_origin(origin)
     _check_vertical(source_vertical_crs, origin)
     x_value, y_value, z_value = _finite(x, "x"), _finite(y, "y"), _finite(z, "z")
-    transformer, source = build_transform(source_crs)
+    transformer, source = build_transform(source_crs, grid_dir=grid_dir)
     try:
         east, north = transformer.transform(x_value, y_value, errcheck=True)
     except Exception as exc:
@@ -136,7 +166,7 @@ def transform_to_local(
     local = (east-origin.easting_m, north-origin.northing_m, z_value-origin.elevation_m)
     if not all(math.isfinite(value) for value in local):
         raise CoordinateTransformError("local coordinate result is non-finite")
-    return local, _report(transformer, source)
+    return local, _report(transformer, source, grid_dir)
 
 
 def _flatten_positions(coords: Any, depth: int, output: list[tuple[float, float, float]], label: str) -> None:
@@ -160,7 +190,8 @@ def _rebuild_positions(coords: Any, depth: int, values: Any, cursor: list[int]) 
 
 
 def transform_geometry(
-    geometry: dict[str, Any], *, source_crs: str, source_vertical_crs: str, origin: LocalOrigin
+    geometry: dict[str, Any], *, source_crs: str, source_vertical_crs: str, origin: LocalOrigin,
+    grid_dir: str | None = None,
 ) -> tuple[dict[str, Any], TransformReport]:
     """Vector-transform a GeoJSON-shaped 3D geometry into local [east,north,up] metres.
 
@@ -174,7 +205,7 @@ def transform_geometry(
     depth = GEOMETRY_DEPTHS[geometry["type"]]
     positions: list[tuple[float, float, float]] = []
     _flatten_positions(geometry.get("coordinates"), depth, positions, "geometry.coordinates")
-    transformer, source = build_transform(source_crs)
+    transformer, source = build_transform(source_crs, grid_dir=grid_dir)
     try:
         east_values, north_values = transformer.transform(
             [position[0] for position in positions],
@@ -192,7 +223,7 @@ def transform_geometry(
         raise CoordinateTransformError("transformed geometry contains non-finite local coordinates")
     result = dict(geometry)
     result["coordinates"] = _rebuild_positions(geometry["coordinates"], depth, converted, [0])
-    return result, _report(transformer, source)
+    return result, _report(transformer, source, grid_dir)
 
 
 def main() -> int:
@@ -200,13 +231,15 @@ def main() -> int:
     parser.add_argument("--dataset", required=True, help="STL dataset JSON containing a resolved local_origin")
     parser.add_argument("--source-crs", required=True)
     parser.add_argument("--source-vertical-crs", required=True)
+    parser.add_argument("--grid-dir", default=None, help="Local directory of checksum-verified PROJ datum grids")
     parser.add_argument("--coordinate", nargs=3, type=float, required=True, metavar=("X", "Y", "Z"))
     args = parser.parse_args()
     with open(args.dataset, encoding="utf-8") as handle:
         dataset = json.load(handle)
     origin = origin_from_dataset(dataset)
     local, report = transform_to_local(*args.coordinate, source_crs=args.source_crs,
-                                       source_vertical_crs=args.source_vertical_crs, origin=origin)
+                                       source_vertical_crs=args.source_vertical_crs, origin=origin,
+                                       grid_dir=args.grid_dir)
     print(json.dumps({"local_enu_m": local, "transform": asdict(report)}, sort_keys=True))
     return 0
 
