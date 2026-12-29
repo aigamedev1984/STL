@@ -168,6 +168,25 @@ The audit reveals two separate QA lessons:
 - The model's published test IoU is not a guarantee of accuracy in St. Louis. We must test on local blocks with known footprints, trees, shadows, garages, and attached houses. Predictions are candidate masks only; polygon boundaries need review and comparison with source outlines.
 - References: https://huggingface.co/giswqs/whu-building-unetplusplus-efficientnet-b4 (Apache-2.0 checkpoint and documented direct PyTorch loading); https://huggingface.co/datasets/giswqs/WHU-Building-Dataset (CC BY 4.0 dataset); https://opengeoai.org/examples/building_footprints_usa/.
 
+
+### Local model comparison results — 2026-12-29
+
+Both open models were run on the same high-resolution Missouri address chip and their predictions were compared with the nearby FEMA/ORNL source polygons.
+
+- **WHU U-Net++ / EfficientNet-B4:** corrected, model-compatible inference produced 3 roof-mask components, with areas 20.16–62.91 m² (median 33.12 m²). Their centres were 76.6 m, 91.0 m, and 109.6 m from the interpolated address point. Their nearest FEMA polygons were 8.98–14.22 m away, with zero IoU. All nearest matches were older NGA-source features. None is a match for the missing home.
+- **US-specific Mask R-CNN:** produced zero building polygons at the 0.5 confidence threshold on the same address chip. Its training labels come from Overture, so it is not an independent source and did not add useful local coverage in this test.
+- The closest FEMA/ORNL polygon to the address point remains a 2012 NGA Unverified residential candidate about 29.9 m away. The newer 2023/2024 imagery partly obscures this area with tree canopy, so the match remains unproven.
+- **Decision:** neither model's polygons are approved for the world dataset. The image models have not solved this gap. Retain the aerial chip as a manual QA source; do not manufacture geometry from low-confidence predictions.
+
+### Next experiment: address-area 2017 leaf-off LiDAR
+
+The existing point inventory and roof-height experiment cover only four downtown/Arch LAZ tiles. Their absence of LAS class-6 building points cannot be generalized to other parts of the city. The full 2017 St. Louis QL2 survey covers approximately 626 square miles and was collected in February 2017, when deciduous canopy is generally leaf-off.
+
+The next step is to query the official 2017 work-unit VPC catalog using the test-address AOI, identify only the intersecting LAZ tile(s), and inspect their original class/return distributions. If coverage exists, derive research-only roof-surface candidates from unclassified first returns above a locally estimated ground surface, using planar consistency, height variation, return structure, and the high-resolution imagery as cross-checks. This is not equivalent to treating LAS class 1 as buildings. No raw point records will be committed or retained in artifacts.
+
+The USGS 3DEPPCC project is an active effort to classify 3DEP point clouds into building and vegetation classes, but a public source repository/checkpoint was not located during this investigation. Keep monitoring for a releasable implementation; meanwhile, use transparent, testable geometric candidate extraction rather than claiming to reproduce that classifier.
+
+
 The next research run extracts FEMA/ORNL polygons across the same citywide context bounds used by the Microsoft package. This will quantify source complementarity at city scale rather than infer completeness from one address.
 
 ## Citywide FEMA-to-Microsoft/OSM comparison (2026-12-29)
