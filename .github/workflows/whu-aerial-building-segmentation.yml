@@ -31,10 +31,9 @@ jobs:
         run: |
           python -m pip install --index-url https://download.pytorch.org/whl/cpu \
             torch==2.6.0+cpu torchvision==0.21.0+cpu
-      - name: Install pinned GeoAI and geospatial dependencies
+      - name: Install pinned direct-inference and geospatial dependencies
         run: |
           python -m pip install \
-            geoai-py==0.45.0 \
             timm==1.0.24 \
             segmentation-models-pytorch==0.5.0 \
             huggingface-hub==0.34.4 \
