@@ -13,6 +13,11 @@ on:
         required: true
         default: "250"
         type: string
+  pull_request:
+    paths:
+      - "scripts/research/audit_fema_usa_structures.py"
+      - "tests/research/test_fema_usa_structures_audit.py"
+      - ".github/workflows/fema-usa-structures-audit.yml"
   push:
     branches: [main]
     paths:
