@@ -194,6 +194,8 @@ export class CitywideBuildingTileStreamer {
     private readonly index: CitywideTileIndex,
     private readonly terrainHeightAt: TerrainHeightSampler,
     private readonly baseY = -8.5,
+    private readonly terrainMinElevation = -120,
+    private readonly terrainMaxElevation = 80,
   ) {}
 
   update(camera: Camera, now = performance.now()): void {
@@ -206,8 +208,8 @@ export class CitywideBuildingTileStreamer {
     const candidates = this.index.tiles.map(tile => {
       const [west, south, east, north] = tile.bounds_local_m;
       const bounds = new Box3(
-        new Vector3(west, this.baseY - 5, -north),
-        new Vector3(east, this.baseY + MAX_BUILDING_HEIGHT_M + 20, -south),
+        new Vector3(west, this.baseY + this.terrainMinElevation - 5, -north),
+        new Vector3(east, this.baseY + this.terrainMaxElevation + MAX_BUILDING_HEIGHT_M + 20, -south),
       );
       const center = new Vector3((west + east) / 2, this.baseY + 30, -(south + north) / 2);
       return { tile, bounds, distanceSq: center.distanceToSquared(camera.position) };
