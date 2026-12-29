@@ -72,6 +72,40 @@ The research points to a consistent pattern: large-scale real-world game worlds 
 - Google's well-known Open Buildings v3 footprint dataset focuses on Africa, South Asia, Southeast Asia, Latin America, and the Caribbean; it does not provide a suitable contiguous United States source for this St. Louis gap.
 - Overture can include Google Open Buildings where that source has geographic coverage, but it is not a meaningful direct US fallback here.
 
+
+### 9. St. Louis public records — temporal and address evidence, not footprint geometry
+
+The City's open-data portal exposes building permits, demolition permits, building inspections, vacant-building records, parcel data, and city-block data. The permit records include address/parcel references, application and completion dates, project/structure types, and building-related identifiers. The current parcel download is updated periodically.
+
+- These records can help identify a property where a building should exist, distinguish a newly constructed building from an older imagery capture, or flag a demolition that explains why a footprint disappeared.
+- Parcel polygons are ownership/land units, not building outlines. Never extrude a parcel or place a building at its centroid.
+- Use only the minimum non-personal fields needed for QA (address/parcel key, permit type, dates, structure type, and status). Exclude owner names, mailing addresses, contractor contacts, and other personal/contact fields from the world dataset.
+- City GIS mapping terms prohibit redistribution of map information without written permission. Review the specific license/terms of each open-data distribution separately; do not assume that a public portal automatically grants permission to redistribute every GIS layer.
+- These records are suitable as temporal and address-validation signals, not as a replacement for a permissively licensed footprint source.
+
+References: https://www.stlouiscity.com/data/datasets/ ; https://www.stlouiscity.com/data/datasets/dataset.cfm?id=24 ; https://www.stlouis-mo.gov/government/departments/planning/mapping-graphics/terms.cfm
+
+### 10. Street-level imagery — useful for existence and façade QA
+
+KartaView provides community-contributed street-level imagery and associated 3D spatial data under CC BY-SA 4.0. Mapillary imagery is also shared under CC BY-SA terms.
+
+- These sources can help answer whether a street-facing structure exists, whether a façade/porch/garage is attached, and whether a building has changed since aerial capture.
+- Street-level images do not reliably reveal the complete roof outline or footprint, and image perspective makes them unsuitable for tracing building geometry.
+- Keep this as an optional manual QA layer. Preserve image attribution and evaluate share-alike compatibility before distributing any derived data. Do not use images as an automatic footprint source.
+
+References: https://kartaview.org/doc/faq ; https://kartaview.org/terms ; https://help.mapillary.com/hc/en-us/articles/115001770409-CC-BY-SA-license-for-open-data
+
+### 11. Commercial real-estate structure products — useful benchmark, not a no-cost production source
+
+LightBox advertises nationwide structure footprints, persistent structure IDs, heights, ground elevations, surface elevations, and links to parcels, addresses, assessments, and property records. Regrid offers matched building footprints linked to parcels and building-level attributes.
+
+- These products are potentially useful as a one-time completeness benchmark if a free sample or evaluation grant is offered, but their normal access is commercial.
+- Regrid's API terms grant a non-sublicensable license; its data rights are restricted to the licensed display/use cases. LightBox's structure data is a commercial product. Do not bake their geometry into a distributable game package without an explicit license permitting that use.
+- Because STL is a no-cost project, do not build a runtime dependency on these vendors. Their public product descriptions can inform our schema and QA requirements, but cannot be treated as open data.
+
+References: https://developer.lightboxre.com/apis/structures ; https://lightboxre.com/data/building-footprints ; https://regrid.com/terms/api
+
+
 ## Multi-source strategy recommended for STL
 
 1. **Candidate generation:** Microsoft + OSM + Overture + FEMA USA Structures + licensed high-resolution imagery/LiDAR-derived candidates.
