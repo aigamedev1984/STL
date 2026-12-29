@@ -73,6 +73,7 @@ jobs:
           run-id: ${{ steps.address_audit.outputs.run_id }}
           github-token: ${{ github.token }}
       - name: Discover nearby open KartaView street imagery for secondary QA
+        if: github.event_name != 'pull_request'
         run: |
           python -m scripts.research.inspect_kartaview_coverage \\
             --audit-json audit-package/audit.json \\
