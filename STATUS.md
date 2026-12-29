@@ -13,8 +13,12 @@
 - Building parts: 143 height attributes and 195 floor-count attributes, all attributed to OpenStreetMap; 25 part heights exceed 150 m and require review.
 - Attribute provenance now follows Overture JSON Pointers (for example `/properties/height`) through the research audit and preview source records. Missing source confidence remains missing; no synthetic confidence is assigned.
 - Query-only NAD83-to-WGS84 bbox conversion reports 4.0 m operation accuracy and is used only for a generously buffered acquisition query. Exact clipping and production geometry must use the original Census boundary with the project's strict coordinate operation.
-- The aggregate inventory artifact is retained by GitHub Actions for 14 days; raw citywide geometry has not yet been exported, committed, or promoted to runtime.
-- PR #209 contains the research strategy, aggregate inventory, attribute-provenance contract, and CI separation for the optional Meshopt benchmark. Repository-wide tests, the USGS source preflight, and the browser build passed on the latest tested revision; the world-data pipeline completed its citywide inventory and is finishing artifact publication.
+- Polygon-filtered Overture source snapshot: 161,145 parent buildings and 276 building parts in the 1,500 m context AOI; 121,603 fully inside the Census boundary, 232 crossing it, 39,310 context features. 86 parents have parts; zero missing parent references.
+- All 161,421 exported geometries passed the CI validator: valid Polygon/MultiPolygon, finite OGC:CRS84 coordinates, unique IDs, schema 2.1.0, per-property provenance pointers, source release, checksums, and parent/part links. Zero features quarantined. Parent geometry is 16.19 MB compressed; parts 45 KB.
+- Height coverage in the polygon-filtered parent set is 86.606%, but 139,356 of 139,561 heights are Microsoft ML Buildings estimates; only 205 are OSM-attributed. The 3,915 parent floor counts are all OSM-attributed. Height confidence remains unavailable for the ML values.
+- Geofabrik Missouri PBF preflight passed: 202,867,146-byte source, 10,030,281-byte smart city/context extract, 70,052 highway ways, 1,323 railway ways, 57,734 building areas, 304 water areas, 13,193 landuse areas, 7,583 leisure areas, 3,835 natural areas, and 65,153 tree nodes. 17 area ring warnings remain for review; no invalid area rings or highway way-node references were found.
+- Both source pipelines are research inputs only. Overture and OSM geometry has not yet been transformed into the canonical EPSG:6344 world dataset or promoted to the browser runtime. OSM smart extraction is reference-complete for ways and multipolygon relations but not geometrically clipped; exact AOI intersection is a compiler responsibility.
+- Overture source snapshot and OSM aggregate inventory artifacts are retained by GitHub Actions for 14 days; no raw PBF or full source geometry has been committed.
 
 ## Browser runtime — downtown terrain, buildings, and roads
 
