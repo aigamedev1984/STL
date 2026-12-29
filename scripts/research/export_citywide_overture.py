@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export a reproducible, exact-AOI-filtered Overture citywide building snapshot.
+"""Export a reproducible, Census-polygon-filtered Overture citywide building snapshot.
 
 The source query uses a buffered WGS84 bbox for efficient partition selection,
 then tests every source footprint against the Census St. Louis city polygon in
@@ -148,6 +148,7 @@ def build_feature_record(
     relation: str,
     release: str,
     schema_version: str,
+    boundary_relation_uncertainty_m: float | None = None,
 ) -> dict[str, Any]:
     source_id = record.get("id")
     if not isinstance(source_id, str) or not source_id.strip():
@@ -172,6 +173,8 @@ def build_feature_record(
         "source_collection": feature_type,
         "source_feature_id": source_id,
         "boundary_relation": relation,
+        "boundary_relation_method": "projected_polygon_intersection",
+        "boundary_relation_uncertainty_m": boundary_relation_uncertainty_m,
         "building_id": record.get("building_id"),
         "height_m": record.get("height"),
         "min_height_m": record.get("min_height"),
@@ -315,7 +318,11 @@ def export_citywide(
                         if relation is None:
                             continue
                         feature = build_feature_record(
-                            record, feature_type, relation, release, schema_version
+                            record, feature_type, relation, release, schema_version,
+                            boundary_relation_uncertainty_m=max(
+                                aoi["boundary_transform_accuracy_m"],
+                                aoi["source_transform_accuracy_m"],
+                            ),
                         )
                         payload = _canonical_json(feature).decode("utf-8")
                         connection.execute(
@@ -347,8 +354,6 @@ def export_citywide(
 
         # Write separate parent/part streams to keep runtime loaders simple.
         # The database remains disk-backed, so large geometry sets are bounded.
-        # The table contains both feature types; write a separate parent/part
-        # stream from filtered SQL queries to keep runtime loaders simple.
         def write_type(feature_type: str, path: Path) -> dict[str, Any]:
             digest = hashlib.sha256()
             count = 0
@@ -452,7 +457,7 @@ def export_citywide(
             "limitations": [
                 "Selection uses a broad WGS84 bbox followed by exact projected polygon intersection; the bbox itself is not treated as the city boundary.",
                 "Complete source footprints are preserved and classified; geometries are not clipped at the City limit or context edge.",
-                "The Census county-equivalent boundary and coordinate-operation accuracy are recorded; this is not a legal parcel or cadastral determination.",
+                "The Census county-equivalent boundary and per-feature coordinate-operation uncertainty are recorded; this is not a legal parcel or cadastral determination.",
                 "Overture is mixed-source conflated data; source records are retained per property but do not independently validate geometry or attributes.",
                 "Source confidence is preserved with its source meaning and is not automatically a height-accuracy score.",
                 "Invalid or unsupported source geometries are quarantined and never silently repaired.",
