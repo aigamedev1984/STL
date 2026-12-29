@@ -118,7 +118,7 @@ The audit reveals two separate QA lessons:
 - GeoAI publishes a U.S. building-footprint model checkpoint and an example pipeline for converting raster predictions into vector polygons. Its model repository is MIT-licensed.
 - An alternative WHU Building Dataset U-Net++ / EfficientNet-B4 model is Apache-2.0; its training dataset is CC BY 4.0 and uses 0.3 m aerial imagery. This is a promising starting point for inference on Missouri's 0.15 m aerial imagery.
 - The model's published test IoU is not a guarantee of accuracy in St. Louis. We must test on local blocks with known footprints, trees, shadows, garages, and attached houses. Predictions are candidate masks only; polygon boundaries need review and comparison with source outlines.
-- References: https://huggingface.co/giswqs/geoai (MIT model repository); https://huggingface.co/giswqs/whu-building-unetplusplus-efficientnet-b4 (Apache-2.0 checkpoint); https://huggingface.co/datasets/giswqs/WHU-Building-Dataset (CC BY 4.0 dataset); https://opengeoai.org/examples/building_footprints_usa/.
+- References: https://huggingface.co/giswqs/whu-building-unetplusplus-efficientnet-b4 (Apache-2.0 checkpoint and documented direct PyTorch loading); https://huggingface.co/datasets/giswqs/WHU-Building-Dataset (CC BY 4.0 dataset); https://opengeoai.org/examples/building_footprints_usa/.
 
 The next research run extracts FEMA/ORNL polygons across the same citywide context bounds used by the Microsoft package. This will quantify source complementarity at city scale rather than infer completeness from one address.
 
@@ -159,7 +159,7 @@ A separate research workflow now runs the WHU Building U-Net++ / EfficientNet-B4
 - Model repository: `giswqs/whu-building-unetplusplus-efficientnet-b4`.
 - Model revision pinned to `09df9efd323bbd3d56b98b4857129eb9b5baa2d3`; model checkpoint license Apache-2.0.
 - Training dataset: WHU Building Dataset, CC BY 4.0.
-- Inference wrapper: `geoai-py==0.45.0` (MIT), CPU PyTorch 2.6.0, timm 1.0.24, segmentation-models-pytorch 0.5.0.
+- Inference: direct CPU PyTorch 2.6.0 with `segmentation-models-pytorch==0.5.0`, `timm==1.0.24`, and pinned `huggingface-hub==0.34.4`. The initial GeoAI wrapper was removed after its current dependency set proved incompatible with the pinned CPU PyTorch/Hugging Face stack; direct inference avoids that dependency conflict.
 - The 1024×1024 MSDIS 6-inch chip is georeferenced and reprojected to EPSG:26915 at 0.3 m/pixel to match the model's approximate training ground sample distance.
 - Sliding-window inference uses 512 px windows, 256 px overlap, CPU device, and a 0.5 building-probability threshold. The output mask is polygonized into WGS84 GeoJSON with area and mean probability attributes.
 - The workflow downloads the latest successful address-audit artifact, runs only on the one 200 m test chip, and retains the output for 30 days. It does not change the browser runtime.
