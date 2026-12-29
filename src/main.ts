@@ -97,11 +97,13 @@ const compositeTerrainSampler = (downtown:TerrainHeightSampler, citywide:Terrain
 };
 const loadLocalWorld = async ():Promise<void> => {
  const assets=await loadLocalMapAssets();
- const [citywideTerrain,indexResult]=await Promise.all([
+ const [citywideTerrain,indexResult,roadIndexResult]=await Promise.all([
   loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
   loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
+  loadCitywideRoadTileIndex().catch((error:unknown)=>{console.warn("Citywide OSM road tiles unavailable; retaining downtown roads.",error);return null;}),
  ]);
  let citywideIndex=indexResult;
+ let citywideRoadIndex=roadIndexResult;
  if(citywideTerrain&&citywideIndex){
   const [tileAnchorEast,tileAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
   const terrainAnchorEast=citywideTerrain.header.preview_frame.anchor_easting;
