@@ -177,9 +177,12 @@ class CitywideOsmReportTests(unittest.TestCase):
             "properties": {
                 "census_geoid": "29510",
                 "context_margin_m": 1500.0,
-                "buffer_crs": "EPSG:26915",
+                "buffer_crs": "EPSG:6344",
                 "production_project_crs": "EPSG:6344",
-                "bbox_transform_accuracy_m": 4.0,
+                "boundary_transform_accuracy_m": 0.2,
+                "bbox_transform_accuracy_m": 2.0,
+                "query_buffer_extra_m": 2.0,
+                "boundary_transform_operation": "NAD83 to NAD83(2011) (NADCON5)",
             },
         }
 
@@ -189,6 +192,9 @@ class CitywideOsmReportTests(unittest.TestCase):
         self.assertEqual(report["extract"]["strategy"], "smart")
         self.assertFalse(report["extract"]["geometry_clipped"])
         self.assertEqual(report["aoi"]["census_geoid"], "29510")
+        self.assertEqual(report["aoi"]["buffer_crs"], "EPSG:6344")
+        self.assertEqual(report["aoi"]["boundary_transform_accuracy_m"], 0.2)
+        self.assertEqual(report["aoi"]["bbox_transform_accuracy_m"], 2.0)
         self.assertEqual(report["inventory"]["features"]["building_areas"], 2)
         self.assertTrue(any("does not geometrically clip" in item for item in report["limitations"]))
 
