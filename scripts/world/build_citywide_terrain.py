@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Build a citywide St. Louis bare-earth terrain preview from the USGS 3DEP mosaic.
+
+The source is the public-domain USGS 3DEP dynamic elevation service. The service
+selects from its best available multi-resolution DEM sources. This build is a
+low-frequency terrain base for the city; the existing downtown 4 m LiDAR patch
+remains the local high-detail overlay.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from pyproj import CRS, Transformer
+from shapely import transform as shapely_transform
+from scripts.research.inspect_citywide_overture import census_city_geometry
+from scripts.world.build_preview_terrain import ANCHOR, build_products
+
+SERVICE_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer"
+SERVICE_AS_OF = "2026-12-21"
+TARGET_EPSG = 6344
+BUFFER_CRS = 26915
+DEFAULT_WIDTH = 1024
+DEFAULT_HEIGHT = 768
+DEFAULT_MARGIN_M = 1500.0
+USER_AGENT = "STL-World-Preview/1.0 (USGS 3DEP terrain research)"
+
+
+class CitywideTerrainError(ValueError):
+    """Raised when citywide terrain source data cannot be validated."""
+
+
+def _finite(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise CitywideTerrainError(label + " must be finite")
+    return float(value)
+
+
+def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) -> tuple[dict[str, float], dict]:
+    if not math.isfinite(margin_m) or margin_m < 0 or margin_m > 10000:
+        raise CitywideTerrainError("context margin must be between 0 and 10,000 metres")
+    boundary, source_crs, boundary_url = census_city_geometry(year)
+    to_buffer = Transformer.from_crs(
+        source_crs, CRS.from_epsg(BUFFER_CRS), always_xy=True,
+        allow_ballpark=False, only_best=True,
+    )
+    city_buffer_crs = shapely_transform(boundary, to_buffer.transform, interleaved=False)
+    if city_buffer_crs.is_empty or not city_buffer_crs.is_valid:
+        raise CitywideTerrainError("Census city boundary is invalid after metric projection")
+    context_buffer_crs = city_buffer_crs.buffer(margin_m) if margin_m else city_buffer_crs
+    to_world = Transformer.from_crs(
+        CRS.from_epsg(BUFFER_CRS), CRS.from_epsg(TARGET_EPSG), always_xy=True,
+        allow_ballpark=False, only_best=True,
+    )
+    context_world = shapely_transform(context_buffer_crs, to_world.transform, interleaved=False)
+    if context_world.is_empty or not context_world.is_valid:
+        raise CitywideTerrainError("Buffered city AOI is invalid in the world coordinate frame")
+    west, south, east, north = context_world.bounds
+    bounds = {
+        "xmin": _finite(west, "minimum easting"),
+        "ymin": _finite(south, "minimum northing"),
+        "xmax": _finite(east, "maximum easting"),
+        "ymax": _finite(north, "maximum northing"),
+    }
+    if bounds["xmax"] <= bounds["xmin"] or bounds["ymax"] <= bounds["ymin"]:
+        raise CitywideTerrainError("Projected city terrain bounds have no area")
+    return bounds, {
+        "boundary_year": year,
+        "boundary_source_url": boundary_url,
+        "boundary_geoid": "29510",
+        "boundary_source_crs": source_crs.to_string(),
+        "buffer_crs": f"EPSG:{BUFFER_CRS}",
+        "world_crs": f"EPSG:{TARGET_EPSG}",
+        "context_margin_m": float(margin_m),
+        "buffer_operation_accuracy_m": None if to_buffer.accuracy < 0 else float(to_buffer.accuracy),
+        "world_operation_accuracy_m": None if to_world.accuracy < 0 else float(to_world.accuracy),
+        "projected_city_area_sq_km": float(city_buffer_crs.area / 1_000_000.0),
+        "projected_context_bounds_m": bounds,
+    }
+
+
+def catalog_query_url(bounds: dict[str, float]) -> str:
+    geometry = {
+        "xmin": bounds["xmin"], "ymin": bounds["ymin"],
+        "xmax": bounds["xmax"], "ymax": bounds["ymax"],
+        "spatialReference": {"wkid": TARGET_EPSG},
+    }
+    params = {
+        "where": "1=1",
+        "geometry": json.dumps(geometry, separators=(",", ":")),
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": str(TARGET_EPSG),
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "Name,Dataset_ID,VerticalDatum,Resolution_X,Resolution_Y,Source,Best,AcquisitionDate,StartDate,EndDate",
+        "returnGeometry": "false",
+        "orderByFields": "Name,Dataset_ID",
+        "resultRecordCount": "2000",
+        "f": "json",
+    }
+    return SERVICE_URL + "/query?" + urlencode(params)
+
+
+def fetch_source_inventory(bounds: dict[str, float], timeout: int = 90) -> list[dict]:
+    request = Request(catalog_query_url(bounds), headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urlopen(request, timeout=timeout) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if "error" in payload:
+        raise CitywideTerrainError("USGS 3DEP source inventory query failed: " + json.dumps(payload["error"], sort_keys=True))
+    features = payload.get("features")
+    if not isinstance(features, list) or not features:
+        raise CitywideTerrainError("USGS 3DEP source inventory returned no intersecting DEM sources")
+    inventory = []
+    for feature in features:
+        attributes = feature.get("attributes") if isinstance(feature, dict) else None
+        if not isinstance(attributes, dict):
+            raise CitywideTerrainError("USGS 3DEP source inventory contains a malformed record")
+        inventory.append({
+            "name": attributes.get("Name"),
+            "dataset_id": attributes.get("Dataset_ID"),
+            "vertical_datum": attributes.get("VerticalDatum"),
+            "resolution_x": attributes.get("Resolution_X"),
+            "resolution_y": attributes.get("Resolution_Y"),
+            "source": attributes.get("Source"),
+            "best_rank": attributes.get("Best"),
+            "acquisition_date": attributes.get("AcquisitionDate"),
+            "start_date": attributes.get("StartDate"),
+            "end_date": attributes.get("EndDate"),
+        })
+    inventory.sort(key=lambda item: (str(item["name"]), str(item["dataset_id"])))
+    return inventory
+
+
+def export_dem(bounds: dict[str, float], width: int, height: int, timeout: int = 240) -> tuple[bytes, dict]:
+    if not 16 <= width <= 8000 or not 16 <= height <= 8000:
+        raise CitywideTerrainError("USGS 3DEP export dimensions must be between 16 and 8000 pixels")
+    params = {
+        "bbox": ",".join(f"{bounds[key]:.3f}" for key in ("xmin", "ymin", "xmax", "ymax")),
+        "bboxSR": str(TARGET_EPSG),
+        "imageSR": str(TARGET_EPSG),
+        "size": f"{width},{height}",
+        "format": "tiff",
+        "pixelType": "F32",
+        "interpolation": "RSP_BilinearInterpolation",
+        "adjustAspectRatio": "false",
+        "noData": "0",
+        "noDataInterpretation": "esriNoDataMatchAny",
+        "f": "image",
+    }
+    url = SERVICE_URL + "/exportImage?" + urlencode(params)
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "image/tiff,application/octet-stream"})
+    with urlopen(request, timeout=timeout) as response:
+        data = response.read()
+        content_type = response.headers.get("Content-Type", "").lower()
+    if not data or b"<html" in data[:256].lower() or b'"error"' in data[:512].lower():
+        raise CitywideTerrainError("USGS 3DEP ImageServer did not return a GeoTIFF image")
+    if "tiff" not in content_type and not data.startswith((b"II*\x00", b"MM\x00*")):
+        raise CitywideTerrainError("USGS 3DEP response is not a TIFF image (content type: " + content_type + ")")
+    return data, {"request_url": url, "content_type": content_type, "response_bytes": len(data)}
+
+
+def build_citywide_terrain(
+    output_dir: Path,
+    *,
+    year: int = 2026,
+    margin_m: float = DEFAULT_MARGIN_M,
+    width: int = DEFAULT_WIDTH,
+    height: int = DEFAULT_HEIGHT,
+) -> dict:
+    bounds, aoi = projected_city_bounds(year, margin_m)
+    inventory = fetch_source_inventory(bounds)
+    tiff, request_info = export_dem(bounds, width, height)
+    anchor_transformer = Transformer.from_crs(
+        CRS.from_user_input("OGC:CRS84"), CRS.from_epsg(TARGET_EPSG),
+        always_xy=True, allow_ballpark=False, only_best=True,
+    )
+    anchor_e, anchor_n = anchor_transformer.transform(ANCHOR["longitude"], ANCHOR["latitude"], errcheck=True)
+    header, compressed = build_products(tiff, bounds, float(anchor_e), float(anchor_n), width, height)
+
+    header["type"] = "STLCitywideTerrainGrid"
+    header["schema_version"] = "1.0.0"
+    header["source"] = {
+        "provider": "U.S. Geological Survey 3D Elevation Program",
+        "service": "3DEPElevation ImageServer",
+        "service_url": SERVICE_URL,
+        "data_available_as_of": SERVICE_AS_OF,
+        "product": "Multi-resolution bare-earth DEM mosaic",
+        "attribution": "U.S. Geological Survey 3D Elevation Program (3DEP)",
+        "license": "US Government Public Domain",
+        "catalog_intersection_candidates": inventory,
+        "catalog_candidate_count": len(inventory),
+        "vertical_datums": sorted({str(item["vertical_datum"]) for item in inventory if item["vertical_datum"]}),
+        "mosaic_policy": "USGS service default ByAttribute mosaic sorted by Best; catalog records are intersecting candidates, not a per-pixel source attribution.",
+        "limitations": [
+            "The dynamic service mosaics source DEMs at different native resolutions; the export is resampled to the requested citywide grid.",
+            "Source rasters can have different acquisition dates and vertical-datum realizations; inventory metadata is retained for QA.",
+            "The citywide grid is a broad terrain base. The existing downtown 2017 4 m DEM remains the high-detail overlay.",
+            "This grid is normalized to the provisional HAER site locator and is not a production vertical datum approval.",
+        ],
+    }
+    header["aoi"] = aoi
+    header["acquisition_request"] = request_info
+    header["source"]["export_sha256"] = hashlib.sha256(tiff).hexdigest()
+    header["source"]["export_bytes"] = len(tiff)
+    header["preview_frame"]["anchor_elevation_is_vertical_normalization_only"] = True
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    header_path = output_dir / "terrain-citywide.json"
+    data_path = output_dir / "terrain-citywide.bin.gz"
+    header_path.write_text(json.dumps(header, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+    data_path.write_bytes(compressed)
+    return {
+        "header_file": str(header_path),
+        "data_file": str(data_path),
+        "width": width,
+        "height": height,
+        "spacing_east_m": header["spacing_east"],
+        "spacing_north_m": header["spacing_north"],
+        "valid_pixels": header["valid_pixel_count"],
+        "no_data_pixels": header["no_data_count"],
+        "catalog_candidate_count": len(inventory),
+        "vertical_datums": header["source"]["vertical_datums"],
+        "compressed_bytes": len(compressed),
+        "uncompressed_bytes": header["data_bytes"],
+        "sha256": header["data_gzip_sha256"],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/citywide-terrain"))
+    parser.add_argument("--boundary-year", type=int, default=2026)
+    parser.add_argument("--context-margin-m", type=float, default=DEFAULT_MARGIN_M)
+    parser.add_argument("--width", type=int, default=DEFAULT_WIDTH)
+    parser.add_argument("--height", type=int, default=DEFAULT_HEIGHT)
+    args = parser.parse_args()
+    report = build_citywide_terrain(
+        args.output_dir, year=args.boundary_year, margin_m=args.context_margin_m,
+        width=args.width, height=args.height,
+    )
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
