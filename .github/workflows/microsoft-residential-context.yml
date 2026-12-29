@@ -22,6 +22,8 @@ on:
       - "tests/world/test_citywide_microsoft_building_tiles.py"
       - "scripts/world/build_citywide_terrain.py"
       - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
       - "tests/world/test_citywide_terrain.py"
       - "tests/world/test_citywide_terrain_validator.py"
       - "requirements-research-citywide.txt"
@@ -125,7 +127,16 @@ jobs:
             --tile-size-m 1000
           python -m scripts.world.validate_citywide_microsoft_building_tiles artifacts/citywide-building-tiles
 
+      - name: Acquire pinned NOAA NADCON5 grids for EPSG:6344 transforms
+        run: |
+          python scripts/world/acquire_nadcon5_grids.py \
+            --output-dir artifacts/nadcon5-grids \
+            --manifest artifacts/nadcon5-grid-manifest.json \
+            --pinned-manifest research/NADCON5_GRID_MANIFEST.json
+
       - name: Build and validate citywide USGS 3DEP terrain grid
+        env:
+          STL_NADCON5_GRID_DIR: artifacts/nadcon5-grids
         run: |
           python -m scripts.world.build_citywide_terrain \
             --output-dir artifacts/citywide-terrain \
