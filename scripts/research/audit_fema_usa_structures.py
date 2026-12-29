@@ -97,7 +97,7 @@ def query_structures(longitude: float, latitude: float, radius_m: int = 250) -> 
             FROM read_parquet(?)
             WHERE ST_Intersects(
               {geom_sql},
-              ST_MakeEnvelope(?, ?, ?, ?, 'OGC:CRS84')
+              ST_MakeEnvelope(?, ?, ?, ?)
             )
         """
         rows = connection.execute(
