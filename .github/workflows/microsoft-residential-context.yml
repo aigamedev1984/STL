@@ -127,9 +127,8 @@ jobs:
           python -m scripts.world.compile_citywide_microsoft_building_tiles \
             --microsoft-dir artifacts/source/microsoft \
             --semantic-dir artifacts/residential-context \
-            --output-dir artifacts/citywide-building-tiles \\
-            --tile-size-m 500 \
-            --tile-size-m 1000
+            --output-dir artifacts/citywide-building-tiles \
+            --tile-size-m 500
           python -m scripts.world.validate_citywide_microsoft_building_tiles artifacts/citywide-building-tiles
 
       - name: Acquire pinned NOAA NADCON5 grids for EPSG:6344 transforms
