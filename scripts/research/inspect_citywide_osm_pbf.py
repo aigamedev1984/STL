@@ -140,9 +140,16 @@ def run_osmium_extract(
     output_path: Path,
 ) -> dict:
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    fileinfo_result = subprocess.run(
+        [osmium_executable, "fileinfo", str(input_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     command = [
         osmium_executable,
         "extract",
+        "--verbose",
         "--polygon",
         str(polygon_path),
         "--strategy",
@@ -159,11 +166,25 @@ def run_osmium_extract(
         capture_output=True,
         text=True,
     )
+    check_refs_result = subprocess.run(
+        [osmium_executable, "check-refs", str(output_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
     if not output_path.is_file() or output_path.stat().st_size == 0:
         raise RuntimeError("Osmium extract completed without producing a non-empty PBF")
     return {
         "command": command,
         "osmium_version": (version_result.stdout or version_result.stderr).strip(),
+        "input_fileinfo": fileinfo_result.stdout.strip(),
+        "way_node_reference_check": {
+            "passed": True,
+            "command": [osmium_executable, "check-refs", str(output_path)],
+            "stdout": check_refs_result.stdout.strip(),
+            "stderr": check_refs_result.stderr.strip(),
+            "scope": "All nodes referenced by ways; relation member completeness is strategy-dependent.",
+        },
         "strategy": "smart",
         "bytes": output_path.stat().st_size,
         "sha256": sha256_file(output_path),
@@ -401,7 +422,8 @@ def build_report(
         "inventory": inventory,
         "limitations": [
             "Counts describe objects included by Osmium's smart polygon extraction, not exact post-clip feature totals.",
-            "Osmium makes ways and multipolygon relations reference-complete but does not geometrically clip OSM objects.",
+            "Osmium smart extraction makes ways and relevant multipolygon relations reference-complete but does not geometrically clip OSM objects.",
+            "The extract passes osmium check-refs for way-to-node references; other relation types are not guaranteed complete.",
             "Exact AOI intersection, strict project-CRS transformation, and duplicate reconciliation are later compiler stages.",
             "OSM tags are community-contributed and must not be represented as surveyed measurements.",
             "The report contains aggregate counts only; it omits OSM IDs, names, addresses, raw tags, and geometry.",
