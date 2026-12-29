@@ -61,6 +61,24 @@ def _read_features(path: Path) -> list[dict[str, Any]]:
     return features
 
 
+def _read_verified_features(path: Path, manifest_path: Path) -> list[dict[str, Any]]:
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ResidentialEstimateTileError(f"unable to read estimate source manifest: {error}") from error
+    if manifest.get("package_type") != "STLResidentialEstimatedAttributes"
+            or manifest.get("status") != "research_only_not_measured_or_runtime_approved"
+            or not str(manifest.get("license", "")).startswith("ODbL-1.0")
+            or manifest.get("output") != path.name:
+        raise ResidentialEstimateTileError("estimate source manifest provenance/license is invalid")
+    if manifest.get("output_sha256") != _sha256(path.read_bytes()):
+        raise ResidentialEstimateTileError("estimate source file checksum does not match its manifest")
+    features = _read_features(path)
+    if manifest.get("feature_count") != len(features):
+        raise ResidentialEstimateTileError("estimate source feature count does not match its manifest")
+    return features
+
+
 def _feature_record(
     feature: dict[str, Any],
     transformer,
@@ -326,6 +344,7 @@ def validate_package(package_dir: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--input-manifest", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--tile-size-m", type=float, default=TILE_SIZE_M)
     parser.add_argument("--validate-only", action="store_true")
@@ -333,7 +352,7 @@ def main() -> int:
     if args.validate_only:
         print(json.dumps(validate_package(args.output_dir), indent=2, sort_keys=True))
         return 0
-    features = _read_features(args.input)
+    features = _read_verified_features(args.input, args.input_manifest)
     manifest = compile_tiles(features, args.output_dir, args.tile_size_m)
     print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
     print(json.dumps(validate_package(args.output_dir), indent=2, sort_keys=True))
