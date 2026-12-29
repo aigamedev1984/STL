@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlparse
 
 from shapely.geometry import shape, mapping
 from shapely.validation import explain_validity
@@ -30,6 +31,14 @@ from scripts.research.export_citywide_overture import prepare_extract_aoi
 
 INDEX_URL = "https://bfppub.blob.core.windows.net/$web/2026-11-12/dataset-links.csv"
 INDEX_RELEASE = "2026-11-12"
+EXPECTED_INDEX_SHA256 = "b3e3e9966cdfd3e3cef4aeed43a36c6d144e96d537501506a669ded68b127612"
+EXPECTED_TILE_SHA256 = {
+    "023111311": "6a37204b3e3bf94ae25f4c79567fdfaee3cba491fc86069b573dedc4f7dbd262",
+}
+ALLOWED_BLOB_HOSTS = {
+    "bfppub.blob.core.windows.net",
+    "bfppub.z5.web.core.windows.net",
+}
 DATASET_RELEASE = "Microsoft Global ML Building Footprints"
 LICENSE = "CDLA-Permissive-2.0"
 ATTRIBUTION = "Microsoft Global ML Building Footprints; Bing Maps imagery contributors"
@@ -43,12 +52,20 @@ class MicrosoftExportError(RuntimeError):
     """Raised when Microsoft's public building source cannot be safely exported."""
 
 
+def _validate_microsoft_blob_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_BLOB_HOSTS:
+        raise MicrosoftExportError(f"URL is not an approved Microsoft dataset host: {url}")
+
+
 def _request_bytes(url: str, timeout: int = 90) -> bytes:
+    _validate_microsoft_blob_url(url)
     request = Request(url, headers={"User-Agent": USER_AGENT})
     last_error: Exception | None = None
     for attempt in range(4):
         try:
             with urlopen(request, timeout=timeout) as response:
+                _validate_microsoft_blob_url(response.geturl())
                 return response.read()
         except HTTPError as error:
             last_error = error
@@ -130,8 +147,7 @@ def parse_dataset_index(payload: bytes, required_quadkeys: set[str]) -> tuple[li
         url = (row.get("Url") or "").strip()
         if normalized_location not in {"unitedstates", "usa", "us"} or quadkey not in required_quadkeys:
             continue
-        if not url.startswith("https://"):
-            raise MicrosoftExportError(f"unsafe tile URL for quadkey {quadkey}")
+        _validate_microsoft_blob_url(url)
         if quadkey in seen:
             raise MicrosoftExportError(f"duplicate US tile index entry for quadkey {quadkey}")
         seen.add(quadkey)
@@ -145,6 +161,7 @@ def parse_dataset_index(payload: bytes, required_quadkeys: set[str]) -> tuple[li
 
 
 def _download_file(url: str, destination: Path) -> dict[str, Any]:
+    _validate_microsoft_blob_url(url)
     request = Request(url, headers={"User-Agent": USER_AGENT})
     last_error: Exception | None = None
     for attempt in range(4):
@@ -152,6 +169,7 @@ def _download_file(url: str, destination: Path) -> dict[str, Any]:
             digest = hashlib.sha256()
             size = 0
             with urlopen(request, timeout=180) as response, destination.open("wb") as output:
+                _validate_microsoft_blob_url(response.geturl())
                 while True:
                     block = response.read(1024 * 1024)
                     if not block:
@@ -334,6 +352,10 @@ def export_citywide(output_dir: Path, year: int = 2026, margin_m: float = 1500.0
     required_quadkeys = quadkeys_for_bbox(west, south, east, north, ZOOM)
     index_payload = _request_bytes(INDEX_URL)
     rows, index_sha256 = parse_dataset_index(index_payload, required_quadkeys)
+    if index_sha256 != EXPECTED_INDEX_SHA256:
+        raise MicrosoftExportError(
+            f"Microsoft dataset index checksum mismatch: expected {EXPECTED_INDEX_SHA256}, got {index_sha256}"
+        )
     indexed_quadkeys = {row["quadkey"] for row in rows}
     missing_quadkeys = sorted(required_quadkeys - indexed_quadkeys)
     if not rows:
@@ -367,6 +389,12 @@ def export_citywide(output_dir: Path, year: int = 2026, margin_m: float = 1500.0
         with tempfile.TemporaryDirectory(prefix="stl-ms-buildings-") as temporary:
             tile_path = Path(temporary) / f"{row['quadkey']}.csv.gz"
             download = _download_file(row["url"], tile_path)
+            expected_tile_sha256 = EXPECTED_TILE_SHA256.get(row["quadkey"])
+            if expected_tile_sha256 is None or download["compressed_sha256"] != expected_tile_sha256:
+                raise MicrosoftExportError(
+                    f"Microsoft tile checksum mismatch for quadkey {row['quadkey']}: "
+                    f"expected {expected_tile_sha256}, got {download['compressed_sha256']}"
+                )
             tile_count = 0
             duplicate_count = 0
             with gzip.open(tile_path, "rt", encoding="utf-8") as stream:
