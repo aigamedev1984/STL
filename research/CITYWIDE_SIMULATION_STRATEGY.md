@@ -97,7 +97,15 @@ Primary source: public Geofabrik Missouri OpenStreetMap PBF extract.
 
 ## Height and missing-detail policy: simulate without pretending
 
-The downtown audit showed 140/437 parent buildings with source-qualified heights (32.0%) and 278/437 with floor counts (63.6%). A local floor-to-height calibration had only 49 usable pairs and failed its accuracy screen (7.02 m leave-one-out MAE; 14.62 m p90 absolute error). Therefore a generic floor multiplier is not an accuracy solution. The citywide Overture inventory must be re-run with per-property provenance before reporting any citywide height coverage; the raw presence of a height field is not enough.
+The downtown audit showed 140/437 parent buildings with source-qualified heights (32.0%) and 278/437 with floor counts (63.6%). A local floor-to-height calibration had only 49 usable pairs and failed its accuracy screen (7.02 m leave-one-out MAE; 14.62 m p90 absolute error). Therefore a generic floor multiplier is not an accuracy solution.
+
+The first full City of St. Louis Overture inventory (pinned release 2026-12-16.0; 2026 Census GEOID 29510; 1,500 m context margin) returned 241,767 parent buildings and 300 building parts in the broad buffered WGS84 bounding-box query. This is not an exact city-limits count; the next compiler must filter/intersect against the original Census boundary before treating records as city features. The query-only inverse projection reports 4.0 m operation accuracy; this is acceptable for a generously buffered acquisition bbox, but must never be used for final feature clipping or production geometry placement.
+
+Of the 241,767 parent buildings, 218,759 (90.483%) contain a positive numeric height. Per-property provenance shows 218,501 of those heights are attributed to Microsoft ML Buildings and only 258 to OpenStreetMap. The Microsoft height records in this release carry no per-source confidence values. Therefore the headline 90.5% is **attribute coverage, not measured-height coverage or accuracy**. Only 4,117 parent buildings (1.703%) have a positive floor count, all attributed to OpenStreetMap. The parent-height distribution also contains 738 values below 1 m and three above 150 m; these require validation/quarantine before visual use.
+
+Of 300 building parts, 143 have height values (all attributed to OpenStreetMap) and 195 have floor counts (also OpenStreetMap). Twenty-five part heights exceed 150 m, with a maximum of 192 m, so they also require independent review. The 300 part records refer to 96 parent IDs in the same bbox, with no unmatched parent IDs in this query.
+
+This changes the citywide height policy: use Microsoft ML heights only as low-confidence visual massing candidates, preserve their missing confidence as missing (never invent a score), and validate a representative sample against LiDAR/other independent evidence. OSM heights remain community-mapped, not surveyed by default. The report is an aggregate-only preflight; no raw feature records or geometry were committed.
 
 Overture's source model is property-specific: each sources[] record has a JSON Pointer identifying the field it supplies, and an empty pointer applies to the whole feature except fields with dedicated source records. Its optional confidence value is especially relevant to ML-derived attributes. The compiler must resolve provenance for /properties/height and /properties/num_floors individually; it must never infer a height source from another source record attached to the same building.
 
@@ -105,7 +113,7 @@ For the visual simulation, incomplete height attributes must not leave most of t
 
 1. USGS LiDAR-derived height, when its source record specifically applies to /properties/height; preserve survey vintage, vertical datum, and source confidence. Treat as the strongest source, but still validate its age and local alignment.
 2. OpenStreetMap or Esri Community Maps height, when specifically attributed to /properties/height; treat as community-mapped information, not automatically as surveyed.
-3. Microsoft ML Buildings height, when specifically attributed to /properties/height; treat as an AI-derived estimate, preserve its confidence score, and use it for visual massing only.
+3. Microsoft ML Buildings height, when specifically attributed to /properties/height; treat it as an AI-derived estimate and use it for visual massing only. Preserve a source confidence when present; if absent (as in the current pinned release), explicitly record confidence as unavailable rather than inventing one.
 4. Source floor count, when specifically attributed to /properties/num_floors; use a documented building-class-specific floor-height estimate for visual massing only, tagged as a low-confidence derived value.
 5. Missing height and floors: use a conservative building-type and footprint-area prior, tagged as a very-low-confidence simulation estimate.
 6. High-priority landmarks: author separate models from public plans, published dimensions, and photographic references; record which dimensions are documented and which are interpretive.
