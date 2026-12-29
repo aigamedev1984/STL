@@ -21,7 +21,7 @@ export interface PreviewBuildingFeature {
   id: string;
   geometry: PreviewPolygon;
   height_m: number | null;
-  height_status: "source_tagged_unvalidated" | "unknown" | "quarantined_outlier";
+  height_status: "source_tagged_unvalidated" | "estimated_residential" | "unknown" | "quarantined_outlier";
 }
 export interface PreviewBuildingLayer {
   type: "STLPreviewBuildingLayer";
@@ -124,11 +124,17 @@ export function createBuildingPreview(
     }
     seen.add(feature.id);
     const polygons = polygonsOf(feature);
-    const validHeight = feature.height_status === "source_tagged_unvalidated"
+    const validSourceHeight = feature.height_status === "source_tagged_unvalidated"
       && typeof feature.height_m === "number"
       && Number.isFinite(feature.height_m)
       && feature.height_m > 1
       && feature.height_m <= 150;
+    const validEstimatedResidentialHeight = feature.height_status === "estimated_residential"
+      && typeof feature.height_m === "number"
+      && Number.isFinite(feature.height_m)
+      && feature.height_m >= 3.4
+      && feature.height_m <= 12;
+    const validHeight = validSourceHeight || validEstimatedResidentialHeight;
     if (feature.height_status === "quarantined_outlier") quarantinedHeightCount += 1;
 
     for (const polygon of polygons) {
@@ -185,9 +191,9 @@ export function createBuildingPreview(
     merged.computeVertexNormals();
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
-    const material = new MeshStandardMaterial({ color: 0x899995, roughness: 0.88, metalness: 0.04 });
+    const material = new MeshStandardMaterial({ color: layer.source?.kind === "estimated_residential" ? 0x9a8b76 : 0x899995, roughness: 0.9, metalness: 0.02 });
     const buildings = new Mesh(merged, material);
-    buildings.name = "overture-source-tagged-building-massing";
+    buildings.name = layer.source?.kind === "estimated_residential" ? "estimated-residential-building-massing" : "overture-source-tagged-building-massing";
     group.add(buildings);
   }
   if (outlinePositions.length > 0) {
@@ -195,7 +201,7 @@ export function createBuildingPreview(
     geometry.setAttribute("position", new Float32BufferAttribute(outlinePositions, 3));
     const material = new LineBasicMaterial({ color: 0x263b3b, transparent: true, opacity: 0.82 });
     const outlines = new LineSegments(geometry, material);
-    outlines.name = "overture-building-footprint-outlines";
+    outlines.name = layer.source?.kind === "estimated_residential" ? "estimated-residential-footprint-outlines" : "overture-building-footprint-outlines";
     group.add(outlines);
   }
   return { group, footprintCount, extrudedBuildingCount, quarantinedHeightCount, skippedTerrainPolygonCount };
