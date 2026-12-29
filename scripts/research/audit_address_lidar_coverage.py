@@ -532,7 +532,7 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
                 ),
             }
             (output_dir / "summary.json").write_text(
-                json.dumps(report, indent=2, sort_keys=True) + "\\n",
+                json.dumps(report, indent=2, sort_keys=True) + "\n",
                 encoding="utf-8",
             )
             print(json.dumps(report, indent=2, sort_keys=True))
