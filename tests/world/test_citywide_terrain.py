@@ -4,6 +4,7 @@ import io
 import json
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlparse
 
 from pyproj import CRS
@@ -63,6 +64,39 @@ class CitywideTerrainTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["vertical_datum"], "NAVD88 GEOID12B")
         self.assertEqual(rows[0]["dataset_id"], "abc")
+
+    def test_retries_transient_source_inventory_gateway_failure(self):
+        payload = {"features": [{"attributes": {
+            "Name": "MO St Louis 2017", "Dataset_ID": "abc", "VerticalDatum": "NAVD88",
+        }}]}
+        transient = HTTPError("https://usgs.example/query", 502, "Bad Gateway", {}, None)
+        with patch.object(terrain, "urlopen", side_effect=[
+            transient, FakeResponse(json.dumps(payload).encode("utf-8")),
+        ]) as open_request:
+            with patch.object(terrain.time, "sleep") as sleep:
+                rows = terrain.fetch_source_inventory({"xmin": 1, "ymin": 2, "xmax": 3, "ymax": 4})
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(open_request.call_count, 2)
+        sleep.assert_called_once_with(1.0)
+
+    def test_retries_transient_dem_export_failure(self):
+        tiff = b"II*\\x00" + b"test"
+        transient = HTTPError("https://usgs.example/exportImage", 503, "Service Unavailable", {}, None)
+        with patch.object(terrain, "urlopen", side_effect=[transient, FakeResponse(tiff)]) as open_request:
+            with patch.object(terrain.time, "sleep") as sleep:
+                data, _ = terrain.export_dem({"xmin": 1, "ymin": 2, "xmax": 3, "ymax": 4}, 1024, 768)
+        self.assertEqual(data, tiff)
+        self.assertEqual(open_request.call_count, 2)
+        sleep.assert_called_once_with(1.0)
+
+    def test_does_not_retry_permanent_http_errors(self):
+        permanent = HTTPError("https://usgs.example/query", 404, "Not Found", {}, None)
+        with patch.object(terrain, "urlopen", side_effect=permanent) as open_request:
+            with patch.object(terrain.time, "sleep") as sleep:
+                with self.assertRaisesRegex(terrain.CitywideTerrainError, "HTTP 404"):
+                    terrain.fetch_source_inventory({"xmin": 1, "ymin": 2, "xmax": 3, "ymax": 4})
+        self.assertEqual(open_request.call_count, 1)
+        sleep.assert_not_called()
 
     def test_empty_source_inventory_fails_closed(self):
         with patch.object(terrain, "urlopen", return_value=FakeResponse(b'{"features": []}')):
