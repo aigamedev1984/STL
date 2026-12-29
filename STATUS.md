@@ -14,6 +14,15 @@
 - Decision: use the standalone Microsoft layer as the primary broad-footprint candidate, with OSM retained separately for explicitly mapped building semantics, parts, and supplemental geometry. Microsoft does not classify occupancy; OSM residential landuse is neighborhood context only, not proof that each building is residential. Microsoft (CDLA Permissive 2.0), Overture (ODbL-1.0), and OSM (ODbL-1.0) remain separately attributed/licensed.
 - The Microsoft acquisition and comparison pipeline is research-only at this point. No canonical world assets, browser runtime, or deployment were changed. Full integration still requires OSM residential-context reconciliation, persistent identity assignment, geometry/height QA, and tile-bake validation.
 
+## Microsoft-to-OSM residential semantic context — research verified
+
+- The Microsoft and OSM source snapshots were spatially reconciled without geometry or identity merging. The sidecar contains one row per Microsoft footprint and source references only.
+- Initial run: 133,168 of 152,283 Microsoft footprints (87.448%) have a representative point within an OSM landuse=residential polygon. This is neighborhood context, not an occupancy label.
+- 14,712 Microsoft footprints have a mutual, unique OSM building match with IoU >= 0.8. Explicit OSM tags classify 2,756 as residential, 707 as non-residential, 793 as ancillary structures, and 10,456 as unclassified. All other Microsoft footprints remain semantically unknown.
+- Tag transfer is conservative: both sources must select each other as their unique best match, with IoU >= 0.8. Generic building=yes and missing tags are not interpreted as residential. Garages/sheds are ancillary, not automatically non-residential.
+- The sidecar contains no geometry and is licensed ODbL-1.0 because it contains OSM-derived semantic relationships; Microsoft footprints remain a separate CDLA-Permissive-2.0 asset.
+- This is a research-only overlay. It does not modify canonical world geometry or the browser runtime. The world schema still needs an explicit imagery_ml_estimate height method before Microsoft height values can enter canonical world features.
+
 ## Citywide source inventory — preflight complete
 
 - Pinned Overture release: `2026-12-16.0`; public boundary: U.S. Census TIGER/Line 2026 St. Louis city (GEOID `29510`); acquisition context margin: 1,500 m.
