@@ -79,9 +79,13 @@ def prepare_extract_aoi(year: int, margin_m: float) -> dict[str, Any]:
         source_crs, PROJECT_CLIP_CRS, always_xy=True,
         allow_ballpark=False, only_best=True,
     )
+    # The high-accuracy NAD83 grid (us_noaa_ilhpgn.tif) is not installed on
+    # standard GitHub runners. For this research extraction only, permit PROJ's
+    # documented 4 m NAD83/WGS84 fallback; record that uncertainty on every
+    # exported feature. Production EPSG:6344 transforms remain strict.
     source_transformer = Transformer.from_crs(
         CRS.from_user_input("OGC:CRS84"), PROJECT_CLIP_CRS, always_xy=True,
-        allow_ballpark=False, only_best=True,
+        allow_ballpark=True, only_best=False,
     )
     inverse_transformer = Transformer.from_crs(
         PROJECT_CLIP_CRS, CRS.from_user_input("OGC:CRS84"), always_xy=True,
