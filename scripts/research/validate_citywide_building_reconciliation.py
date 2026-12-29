@@ -92,10 +92,16 @@ def validate_reconciliation(
 
     overture_building_ids = _load_ids(overture_dir / "buildings.geojsonl.gz")
     overture_part_ids = _load_ids(overture_dir / "building-parts.geojsonl.gz")
-    osm_feature_ids = set()
+    osm_building_ids = set()
+    osm_part_ids = set()
     with gzip.open(osm_dir / "features.geojsonl.gz", "rt", encoding="utf-8") as stream:
         for line in stream:
-            osm_feature_ids.add(json.loads(line)["properties"]["source_feature_id"])
+            properties = json.loads(line)["properties"]
+            layers = set(properties.get("layers", []))
+            if "building_parts" in layers:
+                osm_part_ids.add(properties["source_feature_id"])
+            elif "buildings" in layers:
+                osm_building_ids.add(properties["source_feature_id"])
 
     assets = manifest["assets"]
     exact_building_ids = set()
@@ -106,7 +112,7 @@ def validate_reconciliation(
             raise BuildingReconciliationValidationError("building enrichment is not an exact-ID join")
         if record.get("overture_feature_id") not in overture_building_ids:
             raise BuildingReconciliationValidationError("building enrichment references unknown Overture feature")
-        if record.get("osm_source_feature_id") not in osm_feature_ids:
+        if record.get("osm_source_feature_id") not in osm_building_ids:
             raise BuildingReconciliationValidationError("building enrichment references unknown OSM source feature")
         iou = record.get("geometry_iou")
         if not isinstance(iou, (int, float)) or not 0 <= iou <= 1:
@@ -125,7 +131,7 @@ def validate_reconciliation(
             raise BuildingReconciliationValidationError("spatial overlap candidate is marked as an automatic merge")
         if record.get("overture_feature_id") not in overture_building_ids:
             raise BuildingReconciliationValidationError("spatial candidate references unknown Overture feature")
-        if record.get("osm_source_feature_id") not in osm_feature_ids:
+        if record.get("osm_source_feature_id") not in osm_building_ids:
             raise BuildingReconciliationValidationError("spatial candidate references unknown OSM feature")
         if record.get("osm_source_feature_id") in exact_building_ids:
             raise BuildingReconciliationValidationError("spatial candidate also appears in exact-ID enrichment")
@@ -162,7 +168,7 @@ def validate_reconciliation(
         stale_count += 1
         if record.get("overture_feature_id") not in overture_building_ids:
             raise BuildingReconciliationValidationError("stale source references unknown Overture building")
-        if record.get("overture_source_feature_id") in osm_feature_ids:
+        if record.get("overture_source_feature_id") in osm_building_ids:
             raise BuildingReconciliationValidationError("stale source is present in the current OSM export")
         if record.get("delete_or_replace_geometry") is not False:
             raise BuildingReconciliationValidationError("stale source policy must preserve Overture geometry")
@@ -173,7 +179,7 @@ def validate_reconciliation(
         exact_part_count += 1
         if record.get("overture_feature_id") not in overture_part_ids:
             raise BuildingReconciliationValidationError("part enrichment references unknown Overture part")
-        if record.get("osm_source_feature_id") not in osm_feature_ids:
+        if record.get("osm_source_feature_id") not in osm_part_ids:
             raise BuildingReconciliationValidationError("part enrichment references unknown OSM feature")
         exact_part_ids.add(record["osm_source_feature_id"])
 
@@ -195,7 +201,7 @@ def validate_reconciliation(
             raise BuildingReconciliationValidationError("part spatial candidate class does not match IoU")
         if record.get("overture_feature_id") not in overture_part_ids:
             raise BuildingReconciliationValidationError("part spatial candidate references unknown Overture part")
-        if record.get("osm_source_feature_id") not in osm_feature_ids:
+        if record.get("osm_source_feature_id") not in osm_part_ids:
             raise BuildingReconciliationValidationError("part spatial candidate references unknown OSM feature")
 
     supplemental_part_count = 0
@@ -220,7 +226,7 @@ def validate_reconciliation(
         stale_part_count += 1
         if record.get("overture_feature_id") not in overture_part_ids:
             raise BuildingReconciliationValidationError("stale source references unknown Overture part")
-        if record.get("overture_source_feature_id") in osm_feature_ids:
+        if record.get("overture_source_feature_id") in osm_part_ids:
             raise BuildingReconciliationValidationError("stale part source is present in the current OSM export")
         if record.get("delete_or_replace_geometry") is not False:
             raise BuildingReconciliationValidationError("stale part source policy must preserve Overture geometry")
