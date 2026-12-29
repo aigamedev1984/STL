@@ -62,7 +62,7 @@ class TerrainOverlapComparisonTests(unittest.TestCase):
         citywide = np.array([[0.0, 0.0], [0.0, 10.0]], dtype=np.float32)
         downtown = np.array([[0.0]], dtype=np.float32)
         report = compare_grids(
-            header(origin_east=0.75, origin_north=1.25),
+            header(origin_east=0.0, origin_north=2.0),
             citywide,
             header(origin_east=0.75, origin_north=1.25),
             downtown,
