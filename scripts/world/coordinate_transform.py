@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -41,6 +42,7 @@ class TransformReport:
     proj_version: str
     vertical_operation: str
     grid_directory: str | None
+    grid_manifest_sha256: str | None
 
 
 def _finite(value: Any, label: str) -> float:
@@ -87,15 +89,23 @@ def origin_from_dataset(dataset: dict[str, Any]) -> LocalOrigin:
     return result
 
 
-_CONFIGURED_GRID_DIRS: set[str] = set()
+_VERIFIED_GRID_DIRS: dict[str, str] = {}
+_PINNED_GRID_MANIFEST = Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json"
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def configure_grid_directory(grid_dir: str | None) -> str | None:
-    """Register a local, checksum-verified PROJ grid directory.
+    """Register a local PROJ grid directory only after pinned-manifest verification.
 
     Network access is disabled so a missing grid fails closed instead of being
-    fetched or replaced implicitly. The caller must verify the bundle against
-    the repository's pinned manifest before passing it here.
+    fetched or replaced implicitly.
     """
     pyproj.network.set_network_enabled(False)
     if grid_dir is None:
@@ -106,9 +116,40 @@ def configure_grid_directory(grid_dir: str | None) -> str | None:
     if not directory.is_dir():
         raise CoordinateTransformError(f"PROJ grid directory does not exist: {directory}")
     value = str(directory)
-    if value not in _CONFIGURED_GRID_DIRS:
-        pyproj.datadir.append_data_dir(value)
-        _CONFIGURED_GRID_DIRS.add(value)
+    if value in _VERIFIED_GRID_DIRS:
+        return value
+    try:
+        manifest_bytes = _PINNED_GRID_MANIFEST.read_bytes()
+        manifest = json.loads(manifest_bytes)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CoordinateTransformError(f"unable to read pinned NADCON5 manifest: {exc}") from exc
+    files = manifest.get("files")
+    if manifest.get("schema_version") != "1.0.0" or manifest.get("target_crs") != PROJECT_CRS:
+        raise CoordinateTransformError("pinned NADCON5 manifest schema or target CRS is invalid")
+    if not isinstance(files, list) or len(files) != 4:
+        raise CoordinateTransformError("pinned NADCON5 manifest must declare exactly four grids")
+    if sum(item.get("bytes", 0) for item in files) != manifest.get("total_bytes"):
+        raise CoordinateTransformError("pinned NADCON5 manifest byte total is inconsistent")
+    for item in files:
+        filename = item.get("filename")
+        if not isinstance(filename, str) or Path(filename).name != filename:
+            raise CoordinateTransformError(f"invalid pinned grid filename: {filename!r}")
+        expected_size = item.get("bytes")
+        expected_hash = item.get("sha256")
+        if not isinstance(expected_size, int) or expected_size <= 0:
+            raise CoordinateTransformError(f"invalid pinned grid size for {filename}")
+        if not isinstance(expected_hash, str) or len(expected_hash) != 64:
+            raise CoordinateTransformError(f"invalid pinned SHA-256 for {filename}")
+        grid_path = directory / filename
+        if not grid_path.is_file():
+            raise CoordinateTransformError(f"required pinned PROJ grid is missing: {filename}")
+        if grid_path.stat().st_size != expected_size:
+            raise CoordinateTransformError(f"pinned PROJ grid size mismatch: {filename}")
+        if _sha256_file(grid_path) != expected_hash:
+            raise CoordinateTransformError(f"pinned PROJ grid SHA-256 mismatch: {filename}")
+    manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+    pyproj.datadir.append_data_dir(value)
+    _VERIFIED_GRID_DIRS[value] = manifest_sha
     return value
 
 
@@ -146,6 +187,7 @@ def _report(transformer: Transformer, source: CRS, grid_dir: str | None = None) 
         pyproj_version=pyproj.__version__, proj_version=pyproj.proj_version_str,
         vertical_operation="none; exact source/origin vertical CRS match required",
         grid_directory=configure_grid_directory(grid_dir),
+        grid_manifest_sha256=_VERIFIED_GRID_DIRS.get(str(Path(grid_dir).expanduser().resolve())) if grid_dir else None,
     )
 
 
