@@ -180,7 +180,7 @@ class FeatureAccumulator:
         self.height_source_datasets = Counter()
         self.floor_source_datasets = Counter()
         self.geometry_source_datasets = Counter()
-        self.height_source_confidences = defaultdict(list)
+        self.height_source_record_confidences = defaultdict(list)
         self.height_source_missing = 0
         self.floor_source_missing = 0
         self.subtypes = Counter()
@@ -263,7 +263,7 @@ class FeatureAccumulator:
                     self.height_source_datasets[dataset] += 1
                     confidence = source.get("confidence")
                     if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and math.isfinite(float(confidence)):
-                        self.height_source_confidences[dataset].append(float(confidence))
+                        self.height_source_record_confidences[dataset].append(float(confidence))
             else:
                 self.height_source_missing += 1
 
@@ -321,9 +321,9 @@ class FeatureAccumulator:
                 "below_1m_count": self.height_below_one_m,
                 "above_150m_count": self.height_above_150_m,
                 "source_dataset_record_counts": dict(self.height_source_datasets.most_common()),
-                "source_confidence_by_dataset": {
+                "source_record_confidence_by_dataset": {
                     dataset: self._stats(values)
-                    for dataset, values in sorted(self.height_source_confidences.items())
+                    for dataset, values in sorted(self.height_source_record_confidences.items())
                 },
                 "unattributed_feature_count": self.height_source_missing,
             },
@@ -407,6 +407,7 @@ def inspect_overture(release: str, bbox: tuple[float, float, float, float]) -> d
             "Overture is mixed-source conflated data; source records are counted but agreement between contributing sources is not independent accuracy validation.",
             "Height and floor coverage counts are attribute presence only; per-property source records and confidence must be used to distinguish community-mapped, LiDAR-derived, and ML-derived values.",
             "Even a community-mapped height is not automatically a surveyed measurement or independently verified.",
+            "Source-record confidence is dataset-specific and must not be treated as height accuracy; Microsoft's Global ML Building Footprints documentation defines its confidence as footprint-detection confidence, not height-estimate accuracy.",
             "This report contains aggregate statistics only and no raw feature records, identifiers, addresses, or source geometries.",
         ],
     }
