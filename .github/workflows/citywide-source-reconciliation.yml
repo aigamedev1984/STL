@@ -18,6 +18,7 @@ on:
       - "tests/research/test_citywide_overture.py"
       - "tests/research/test_export_citywide_overture.py"
       - "tests/research/test_validate_citywide_overture_export.py"
+      - "tests/research/test_citywide_osm_pbf.py"
       - "tests/research/test_export_citywide_osm.py"
       - "tests/research/test_validate_citywide_osm_export.py"
       - "tests/research/test_reconcile_citywide_buildings.py"
@@ -58,6 +59,7 @@ jobs:
           python -m unittest tests.research.test_citywide_overture -v
           python -m unittest tests.research.test_export_citywide_overture -v
           python -m unittest tests.research.test_validate_citywide_overture_export -v
+          python -m unittest tests.research.test_citywide_osm_pbf -v
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.research.test_reconcile_citywide_buildings -v
