@@ -100,21 +100,13 @@ jobs:
       - name: Discover and inspect the intersecting 2017 LiDAR tile
         env:
           RADIUS_M: ${{ github.event.inputs.radius_m || '150' }}
-        run: |
-          python -m scripts.research.audit_address_lidar_coverage \
-            --audit-json audit-package/audit.json \
-            --output-dir artifacts/usgs-2017-lidar-address-audit \
-            --radius-m "$RADIUS_M" \\
-            --retain-laz-dir artifacts/raw-laz
+        run: python -m scripts.research.audit_address_lidar_coverage --audit-json audit-package/audit.json --output-dir artifacts/usgs-2017-lidar-address-audit --radius-m "$RADIUS_M" --retain-laz-dir artifacts/raw-laz
       - name: Derive unconstrained roof-surface candidates from temporary LiDAR
         run: |
           set -euo pipefail
           trap 'rm -rf artifacts/raw-laz' EXIT
           if [ -d artifacts/raw-laz ] && compgen -G "artifacts/raw-laz/*.laz" > /dev/null; then
-            python -m scripts.research.derive_unconstrained_lidar_roof_candidates \\
-              --input-dir artifacts/raw-laz \\
-              --output-dir artifacts/lidar-roof-candidates \\
-              --resolution-m 1.0
+            python -m scripts.research.derive_unconstrained_lidar_roof_candidates --input-dir artifacts/raw-laz --output-dir artifacts/lidar-roof-candidates --resolution-m 1.0
           else
             echo "No validated temporary LAZ tiles were available for roof-surface extraction."
           fi
