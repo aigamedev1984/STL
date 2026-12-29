@@ -11,7 +11,14 @@ interface CitywideTerrainHeader extends PreviewTerrainHeader {
     vertical_datums: string[];
     catalog_intersection_candidates: unknown[];
   };
-  preview_frame: { status: string };
+  preview_frame: { status: string; anchor_easting: number; anchor_northing: number };
+  coordinate_reference: { horizontal: "EPSG:6344"; vertical: "EPSG:5703" };
+  vertical_base: "relative_to_provisional_preview_anchor";
+  data_encoding: "gzip-compressed little-endian float32 row-major";
+}
+
+export interface CitywideTerrainResult extends TerrainPreviewResult {
+  header: CitywideTerrainHeader;
 }
 
 export const CITYWIDE_TERRAIN_HEADER_URL = "./data/citywide-terrain/terrain-citywide.json";
@@ -29,14 +36,20 @@ async function fetchBytes(url: string, label: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-export async function loadCitywideTerrain(baseY = -8.5): Promise<TerrainPreviewResult> {
+export async function loadCitywideTerrain(baseY = -8.5): Promise<CitywideTerrainResult> {
   const headerResponse = await fetch(CITYWIDE_TERRAIN_HEADER_URL, { cache: "no-cache" });
   if (!headerResponse.ok) {
     throw new Error("Citywide terrain header request failed: HTTP " + headerResponse.status);
   }
   const header = await headerResponse.json() as CitywideTerrainHeader;
   if (header.type !== "STLCitywideTerrainGrid" || header.schema_version !== "1.0.0"
-      || header.preview_frame?.status !== "provisional_not_production_world_origin") {
+      || header.preview_frame?.status !== "provisional_not_production_world_origin"
+      || header.coordinate_reference?.horizontal !== "EPSG:6344"
+      || header.coordinate_reference?.vertical !== "EPSG:5703"
+      || header.vertical_base !== "relative_to_provisional_preview_anchor"
+      || header.data_encoding !== "gzip-compressed little-endian float32 row-major"
+      || !Number.isFinite(header.preview_frame.anchor_easting)
+      || !Number.isFinite(header.preview_frame.anchor_northing)) {
     throw new Error("Unsupported or non-provisional citywide terrain package.");
   }
   if (header.source?.provider !== "U.S. Geological Survey 3D Elevation Program"
@@ -70,5 +83,8 @@ export async function loadCitywideTerrain(baseY = -8.5): Promise<TerrainPreviewR
   if (raw.byteLength % Float32Array.BYTES_PER_ELEMENT !== 0) {
     throw new Error("Citywide terrain binary is not aligned to Float32 samples.");
   }
-  return createTerrainPreview(header, new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4), baseY);
+  return {
+    ...createTerrainPreview(header, new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4), baseY),
+    header,
+  };
 }
