@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/citywide-overture-export.yml"
       - "scripts/research/export_citywide_overture.py"
+      - "scripts/research/diagnose_overture_geometry.py"
       - "scripts/research/inspect_citywide_overture.py"
       - "tests/research/test_export_citywide_overture.py"
       - "requirements-research-citywide.txt"
@@ -42,6 +43,9 @@ jobs:
         run: |
           python -m unittest tests.research.test_citywide_overture -v
           python -m unittest tests.research.test_export_citywide_overture -v
+
+      - name: Diagnose raw Overture geometry representation
+        run: python -m scripts.research.diagnose_overture_geometry --limit 3
 
       - name: Export Census-polygon-filtered Overture buildings and parts
         run: |
