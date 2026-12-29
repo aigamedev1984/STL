@@ -1,5 +1,7 @@
 import importlib.util
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from unittest.mock import patch
 from pathlib import Path
 
@@ -95,6 +97,38 @@ class AddressLidarCoverageTests(unittest.TestCase):
         )
         self.assertEqual(recovered["vpcInventory"]["intersectingTileCount"], 1)
         self.assertEqual(len(attempts), 2)
+
+    def test_stream_download_verifies_hash_when_content_length_is_missing(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"temporary-laz-test")
+
+            def log_message(self, format, *args):
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                destination = Path(directory) / "tile.laz"
+                result = MODULE.download_tile_without_content_length(
+                    "http://127.0.0.1:{}/tile.laz".format(server.server_port),
+                    destination,
+                )
+                self.assertEqual(result["httpStatus"], 200)
+                self.assertEqual(result["bytes"], len(b"temporary-laz-test"))
+                self.assertFalse(result["sizeVerified"])
+                self.assertEqual(
+                    result["sha256"],
+                    __import__("hashlib").sha256(b"temporary-laz-test").hexdigest(),
+                )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_sanitized_report_omits_address_coordinates(self):
         point_inventory = {
