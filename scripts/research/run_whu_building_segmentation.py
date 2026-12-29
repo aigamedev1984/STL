@@ -307,6 +307,8 @@ def vectorize_predictions(
             invert=True,
         )
         mean_probability = float(np.mean(probabilities[inside])) if np.any(inside) else None
+        centroid = geometry.centroid
+        centroid_lon, centroid_lat = transformer.transform(centroid.x, centroid.y)
         geographic = shapely_transform(transformer.transform, geometry)
         features.append({
             "type": "Feature",
@@ -314,6 +316,10 @@ def vectorize_predictions(
             "geometry": mapping(geographic),
             "properties": {
                 "area_m2": area,
+                "centroid_lon": centroid_lon,
+                "centroid_lat": centroid_lat,
+                "centroid_easting_26915": centroid.x,
+                "centroid_northing_26915": centroid.y,
                 "mean_building_probability": mean_probability,
                 "model_repo": MODEL_REPO,
                 "model_revision": MODEL_REVISION,
@@ -333,8 +339,20 @@ def vectorize_predictions(
         for feature in features
         if feature["properties"]["mean_building_probability"] is not None
     ]
+    candidates = [
+        {
+            "id": feature["id"],
+            "area_m2": feature["properties"]["area_m2"],
+            "mean_building_probability": feature["properties"]["mean_building_probability"],
+            "centroid_lon": feature["properties"]["centroid_lon"],
+            "centroid_lat": feature["properties"]["centroid_lat"],
+        }
+        for feature in features
+    ]
     return {
         "feature_count": len(features),
+        "candidates": candidates,
+        "coordinate_transform_accuracy_m": transformer.accuracy,
         "minimum_area_m2": min_area_m2,
         "area_m2": {
             "min": min(areas, default=0),
