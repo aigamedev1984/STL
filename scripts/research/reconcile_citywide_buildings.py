@@ -74,10 +74,10 @@ def _project_geometry(geometry_data: dict[str, Any], transformer: Transformer):
 def _geometry_overlap(first: Any, second: Any) -> dict[str, float]:
     intersection = first.intersection(second).area
     union = first.union(second).area
-    iou = intersection / union if union > 0 else 1.0
+    iou = min(1.0, max(0.0, intersection / union if union > 0 else 1.0))
     smaller = min(first.area, second.area)
     larger = max(first.area, second.area)
-    area_ratio = smaller / larger if larger > 0 else 1.0
+    area_ratio = min(1.0, max(0.0, smaller / larger if larger > 0 else 1.0))
     centroid_distance = first.centroid.distance(second.centroid)
     return {
         "iou": float(iou),
@@ -471,11 +471,13 @@ def reconcile_snapshots(
             "current_osm_building_part_features": osm_part_count,
             "osm_features_scanned": osm_feature_count,
             "exact_building_id_matches": len(matched_building_source_ids),
+            "exact_building_enrichment_records": len(exact_building_records),
             "stale_overture_building_source_ids": len(stale_building_records),
             "osm_buildings_without_exact_id_match": len(spatial_building_records) + len(supplemental_buildings),
             "building_spatial_overlap_candidates": len(spatial_building_records),
             "building_supplemental_candidates": len(supplemental_buildings),
             "exact_building_part_id_matches": len(matched_part_source_ids),
+            "exact_building_part_enrichment_records": len(exact_part_records),
             "stale_overture_part_source_ids": len(stale_part_records),
             "osm_parts_without_exact_id_match": len(spatial_part_records) + len(supplemental_parts),
             "part_spatial_overlap_candidates": len(spatial_part_records),
