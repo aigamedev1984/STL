@@ -149,6 +149,48 @@ def _tag_value(tags, key: str):
         return dict(tags).get(key)
 
 
+
+def classify_tagged_object(object_kind: str, tags) -> list[str]:
+    """Return aggregate feature categories for one OSM object without retaining it."""
+    categories = []
+    if object_kind == "area":
+        if _tag_value(tags, "building"):
+            categories.append("building_areas")
+        if _tag_value(tags, "building:part"):
+            categories.append("building_part_areas")
+        for key in (
+            "landuse", "leisure", "natural", "water", "amenity",
+            "tourism", "historic", "man_made", "aeroway", "highway",
+        ):
+            if _tag_value(tags, key):
+                categories.append(f"{key}_areas")
+    elif object_kind == "way":
+        for key in ("highway", "railway", "waterway", "barrier", "power", "man_made"):
+            if _tag_value(tags, key):
+                categories.append(f"{key}_ways")
+    elif object_kind == "node":
+        for key in (
+            "amenity", "tourism", "historic", "shop", "place",
+            "public_transport", "power", "man_made",
+        ):
+            if _tag_value(tags, key):
+                categories.append(f"{key}_nodes")
+        if _tag_value(tags, "natural") == "tree":
+            categories.append("tree_nodes")
+        if _tag_value(tags, "highway") == "bus_stop":
+            categories.append("bus_stop_nodes")
+    elif object_kind == "relation":
+        relation_type = _tag_value(tags, "type")
+        if relation_type == "multipolygon":
+            categories.append("multipolygon_relations")
+        elif relation_type == "route":
+            categories.append("route_relations")
+        elif relation_type == "restriction":
+            categories.append("restriction_relations")
+        if _tag_value(tags, "boundary") == "administrative":
+            categories.append("administrative_boundary_relations")
+    return categories
+
 def _record_tag_values(tags, counters: dict[str, Counter]) -> None:
     for key in TAG_KEYS:
         value = _tag_value(tags, key)
@@ -226,16 +268,8 @@ def scan_clipped_pbf(path: Path) -> dict:
             tags = obj.tags
             _record_tag_values(tags, tag_values)
 
-            if _tag_value(tags, "building"):
-                feature_counts["building_areas"] += 1
-            if _tag_value(tags, "building:part"):
-                feature_counts["building_part_areas"] += 1
-            for key in (
-                "landuse", "leisure", "natural", "water", "amenity",
-                "tourism", "historic", "man_made", "aeroway", "highway",
-            ):
-                if _tag_value(tags, key):
-                    feature_counts[f"{key}_areas"] += 1
+            for category in classify_tagged_object("area", tags):
+                feature_counts[category] += 1
 
             rings, nodes, invalid = _ring_quality(obj)
             geometry_quality["area_outer_rings"] += rings
@@ -248,16 +282,8 @@ def scan_clipped_pbf(path: Path) -> dict:
             object_counts["node"] += 1
             tags = obj.tags
             _record_tag_values(tags, tag_values)
-            for key in (
-                "amenity", "tourism", "historic", "shop", "place",
-                "public_transport", "power", "man_made",
-            ):
-                if _tag_value(tags, key):
-                    feature_counts[f"{key}_nodes"] += 1
-            if _tag_value(tags, "natural") == "tree":
-                feature_counts["tree_nodes"] += 1
-            if _tag_value(tags, "highway") == "bus_stop":
-                feature_counts["bus_stop_nodes"] += 1
+            for category in classify_tagged_object("node", tags):
+                feature_counts[category] += 1
             try:
                 if not obj.location.valid():
                     geometry_quality["nodes_with_invalid_location"] += 1
@@ -268,11 +294,8 @@ def scan_clipped_pbf(path: Path) -> dict:
             object_counts["way"] += 1
             tags = obj.tags
             _record_tag_values(tags, tag_values)
-            for key in (
-                "highway", "railway", "waterway", "barrier", "power", "man_made",
-            ):
-                if _tag_value(tags, key):
-                    feature_counts[f"{key}_ways"] += 1
+            for category in classify_tagged_object("way", tags):
+                feature_counts[category] += 1
 
             if _tag_value(tags, "highway"):
                 valid_nodes, invalid_nodes = _valid_way_node_counts(obj)
@@ -287,15 +310,8 @@ def scan_clipped_pbf(path: Path) -> dict:
             object_counts["relation"] += 1
             tags = obj.tags
             _record_tag_values(tags, tag_values)
-            relation_type = _tag_value(tags, "type")
-            if relation_type == "multipolygon":
-                feature_counts["multipolygon_relations"] += 1
-            elif relation_type == "route":
-                feature_counts["route_relations"] += 1
-            elif relation_type == "restriction":
-                feature_counts["restriction_relations"] += 1
-            if _tag_value(tags, "boundary") == "administrative":
-                feature_counts["administrative_boundary_relations"] += 1
+            for category in classify_tagged_object("relation", tags):
+                feature_counts[category] += 1
 
     return {
         "objects_by_type": dict(sorted(object_counts.items())),
