@@ -385,6 +385,7 @@ def compare_with_fema_candidates(
     address_point = Point(address_x, address_y)
 
     fema_features = []
+    nearest_fema_to_address = []
     for feature in (audit.get("result") or {}).get("features") or []:
         geometry_json = feature.get("geometry")
         if not geometry_json:
@@ -395,7 +396,19 @@ def compare_with_fema_candidates(
         projected = shapely_transform(to_projected.transform, geometry)
         if projected.is_empty or not projected.is_valid:
             continue
-        fema_features.append((projected, feature.get("attributes") or {}))
+        attributes = feature.get("attributes") or {}
+        fema_features.append((projected, attributes))
+        nearest_fema_to_address.append({
+            "uuid": attributes.get("UUID"),
+            "source": attributes.get("SOURCE"),
+            "occupancy": attributes.get("OCC_CLS"),
+            "primary_occupancy": attributes.get("PRIM_OCC"),
+            "validation_method": attributes.get("VAL_METHOD"),
+            "imagery_date": attributes.get("IMAGE_DATE"),
+            "area_m2": float(projected.area),
+            "distance_to_address_point_m": float(projected.distance(address_point)),
+        })
+    nearest_fema_to_address.sort(key=lambda item: item["distance_to_address_point_m"])
 
     collection = json.loads(geojson_path.read_text(encoding="utf-8"))
     comparisons = []
@@ -448,6 +461,7 @@ def compare_with_fema_candidates(
     )
     return {
         "fema_feature_count": len(fema_features),
+        "nearest_fema_to_address": nearest_fema_to_address[:10],
         "image_candidate_count": len(comparisons),
         "candidates": comparisons,
         "geojson_sha256": sha256(geojson_path),
