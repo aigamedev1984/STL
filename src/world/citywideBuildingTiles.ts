@@ -85,7 +85,7 @@ function safeAssetUrl(asset: TileAsset): string {
       || asset.compression !== "gzip") {
     throw new Error("Citywide building tile has unsafe asset integrity metadata.");
   }
-  return BASE_URL + asset.file;
+  return BASE_URL + asset.file + "?sha256=" + asset.sha256;
 }
 
 async function fetchPayload<T>(asset: TileAsset, label: string, signal: AbortSignal): Promise<T> {
