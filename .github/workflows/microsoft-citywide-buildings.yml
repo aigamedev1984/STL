@@ -5,36 +5,38 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - research/microsoft-residential-semantics
     paths:
-      - ".github/workflows/microsoft-citywide-buildings.yml"
       - "scripts/research/export_microsoft_citywide_buildings.py"
       - "scripts/research/compare_microsoft_overture_buildings.py"
-      - "scripts/research/analyze_microsoft_residential_context.py"
-      - "scripts/research/export_citywide_osm.py"
-      - "scripts/research/inspect_citywide_osm_pbf.py"
-      - "scripts/research/validate_citywide_osm_export.py"
       - "scripts/research/export_citywide_overture.py"
       - "scripts/research/inspect_citywide_overture.py"
       - "tests/research/test_microsoft_building_footprints.py"
       - "tests/research/test_compare_microsoft_overture_buildings.py"
-      - "tests/research/test_microsoft_residential_context.py"
       - "requirements-research-citywide.txt"
-      - "requirements-research-osm.txt"
+  push:
+    branches:
+      - research/microsoft-building-footprints
+    paths:
+      - ".github/workflows/microsoft-citywide-buildings.yml"
+      - "scripts/research/export_microsoft_citywide_buildings.py"
+      - "scripts/research/compare_microsoft_overture_buildings.py"
+      - "scripts/research/export_citywide_overture.py"
+      - "scripts/research/inspect_citywide_overture.py"
+      - "tests/research/test_microsoft_building_footprints.py"
+      - "tests/research/test_compare_microsoft_overture_buildings.py"
+      - "requirements-research-citywide.txt"
 
 permissions:
   contents: read
 
 concurrency:
-  group: stl-microsoft-osm-residential-context
+  group: stl-microsoft-citywide-buildings
   cancel-in-progress: true
 
 jobs:
   export-and-validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -44,23 +46,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Osmium and pinned geospatial dependencies
+      - name: Install pinned geospatial dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-citywide.txt -r requirements-research-osm.txt
+          python -m pip install -r requirements-research-citywide.txt
           python -m pip check
-          osmium --version
 
       - name: Run Microsoft source and geometry contract tests
         run: |
           python -m unittest tests.research.test_microsoft_building_footprints -v
           python -m unittest tests.research.test_compare_microsoft_overture_buildings -v
-          python -m unittest tests.research.test_microsoft_residential_context -v
-          python -m unittest tests.research.test_citywide_osm_pbf -v
-          python -m unittest tests.research.test_export_citywide_osm -v
-          python -m unittest tests.research.test_validate_citywide_osm_export -v
 
       - name: Download only Microsoft L9 tiles intersecting St. Louis and export city footprints
         run: |
@@ -86,22 +81,6 @@ jobs:
             --overture-dir artifacts/source/overture \
             --output artifacts/microsoft-overture-comparison.json
 
-      - name: Export and validate OpenStreetMap building and residential-landuse source
-        run: |
-          python -m scripts.research.export_citywide_osm \
-            --boundary-year 2026 \
-            --context-margin-m 1500 \
-            --output-dir artifacts/source/osm
-          python -m scripts.research.validate_citywide_osm_export \
-            --input-dir artifacts/source/osm
-
-      - name: Build conservative Microsoft-to-OSM residential semantic sidecar
-        run: |
-          python -m scripts.research.analyze_microsoft_residential_context \
-            --microsoft-dir artifacts/source/microsoft \
-            --osm-dir artifacts/source/osm \
-            --output-dir artifacts/residential-context
-
       - name: Validate snapshot manifest and compressed assets
         run: |
           python - <<'PY'
@@ -123,37 +102,20 @@ jobs:
           comparison = json.loads(Path("artifacts/microsoft-overture-comparison.json").read_text())
           assert comparison["inventory"]["microsoft"]["feature_count"] == manifest["summary"]["feature_count"]
           assert comparison["spatial_comparison"]["microsoft_to_overture_microsoft"]["left_features_with_iou_at_least_0_8"] > 0
-          semantic_root = Path("artifacts/residential-context")
-          semantic_manifest = json.loads((semantic_root / "manifest.json").read_text())
-          assert semantic_manifest["license"] == "ODbL-1.0"
-          assert semantic_manifest["geometry_included"] is False
-          assert semantic_manifest["summary"]["city_features_in_residential_landuse_context"] > 0
-          assert semantic_manifest["summary"]["city_residential_landuse_context_percent"] > 0
-          semantic_asset = semantic_manifest["assets"]["semantic_context"]
-          semantic_path = semantic_root / semantic_asset["path"]
-          assert semantic_path.is_file()
-          assert hashlib.sha256(semantic_path.read_bytes()).hexdigest() == semantic_asset["compressed_sha256"]
-          with gzip.open(semantic_path, "rt", encoding="utf-8") as stream:
-              semantic_count = sum(1 for _ in stream)
-          assert semantic_count == manifest["summary"]["feature_count"]
-          assert semantic_manifest["summary"]["microsoft_features_in_residential_landuse_context"] > 0
           print(json.dumps({
               "microsoft_summary": manifest["summary"],
               "comparison": comparison["spatial_comparison"]["microsoft_to_overture_microsoft"],
               "height_comparison": comparison["height_comparison"],
-              "residential_context_summary": semantic_manifest["summary"],
           }, indent=2))
           PY
 
       - name: Retain Microsoft source snapshot and provenance
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: stl-microsoft-osm-residential-context
+          name: stl-microsoft-overture-comparison
           path: |
             artifacts/source/microsoft/
             artifacts/source/overture/
             artifacts/microsoft-overture-comparison.json
-            artifacts/source/osm/
-            artifacts/residential-context/
           if-no-files-found: error
           retention-days: 14
