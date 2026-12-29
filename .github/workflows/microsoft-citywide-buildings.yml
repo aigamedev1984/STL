@@ -125,6 +125,10 @@ jobs:
           assert comparison["spatial_comparison"]["microsoft_to_overture_microsoft"]["left_features_with_iou_at_least_0_8"] > 0
           semantic_root = Path("artifacts/residential-context")
           semantic_manifest = json.loads((semantic_root / "manifest.json").read_text())
+          assert semantic_manifest["license"] == "ODbL-1.0"
+          assert semantic_manifest["geometry_included"] is False
+          assert semantic_manifest["summary"]["city_features_in_residential_landuse_context"] > 0
+          assert semantic_manifest["summary"]["city_residential_landuse_context_percent"] > 0
           semantic_asset = semantic_manifest["assets"]["semantic_context"]
           semantic_path = semantic_root / semantic_asset["path"]
           assert semantic_path.is_file()
