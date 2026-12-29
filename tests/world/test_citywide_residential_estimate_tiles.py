@@ -6,6 +6,7 @@ from scripts.world.compile_citywide_residential_estimate_tiles import (
     ResidentialEstimateTileError,
     compile_tiles,
     validate_package,
+    _read_verified_features,
 )
 
 
@@ -47,6 +48,31 @@ def feature(feature_id="fema-usa-structures:test-1", longitude=-90.1848, latitud
 
 
 class CitywideResidentialEstimateTileTests(unittest.TestCase):
+    def test_verified_input_requires_matching_odbl_manifest(self):
+        import gzip
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "estimates.geojsonl.gz"
+            manifest = root / "manifest.json"
+            with gzip.open(source, "wt", encoding="utf-8") as stream:
+                stream.write(json.dumps(feature()) + "\\n")
+            manifest.write_text(json.dumps({
+                "package_type": "STLResidentialEstimatedAttributes",
+                "status": "research_only_not_measured_or_runtime_approved",
+                "license": "ODbL-1.0",
+                "output": source.name,
+                "output_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                "feature_count": 1,
+            }))
+            self.assertEqual(len(_read_verified_features(source, manifest)), 1)
+            manifest_data = json.loads(manifest.read_text())
+            manifest_data["license"] = "CDLA-Permissive-2.0"
+            manifest.write_text(json.dumps(manifest_data))
+            with self.assertRaises(ResidentialEstimateTileError):
+                _read_verified_features(source, manifest)
+
     def test_compiles_separate_license_tracked_geometry_and_semantic_tiles(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
