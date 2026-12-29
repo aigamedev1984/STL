@@ -9,6 +9,21 @@ const header: PreviewTerrainHeader = {
   elevation_min_relative_metres:0,elevation_max_relative_metres:8,
 };
 describe("USGS terrain preview mesh", () => {
+  it("accepts the citywide terrain schema through the shared sampler", () => {
+    const citywideHeader: PreviewTerrainHeader = {
+      ...header, type: "STLCitywideTerrainGrid", schema_version: "1.0.0",
+    };
+    const result = createTerrainPreview(citywideHeader, new Float32Array([0,1,2,3,4,5,6,7,8]), -8.5);
+    expect(result.sampleHeight(104, 196)).toBe(4);
+    expect(result.group.children).toHaveLength(1);
+    result.group.traverse(object => {
+      if (object instanceof Mesh) {
+        object.geometry.dispose();
+        (object.material as import("three").Material).dispose();
+      }
+    });
+  });
+
   it("builds upward-facing terrain triangles and samples elevations bilinearly", () => {
     const values=new Float32Array([0,1,2,3,4,5,6,7,8]);
     const result=createTerrainPreview(header,values,-8.5);
