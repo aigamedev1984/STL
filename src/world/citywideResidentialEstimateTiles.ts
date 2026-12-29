@@ -335,7 +335,7 @@ export class CitywideResidentialEstimateTileStreamer {
         features,
         source: {
           kind: "estimated_residential",
-          attribution: "FEMA / Oak Ridge National Laboratory USA Structures; ODbL-1.0",
+          attribution: "National Geospatial-Intelligence Agency; Oak Ridge National Laboratory; FEMA Geospatial Response Office; ODbL-1.0",
           release: "2025-09-13",
         },
         preview_frame: { status: "temporary-simulation-frame-not-production-world-origin" },
