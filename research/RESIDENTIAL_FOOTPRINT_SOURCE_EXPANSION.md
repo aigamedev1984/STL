@@ -130,6 +130,20 @@ References: https://developer.lightboxre.com/apis/structures ; https://lightboxr
 - Regrid API terms: https://regrid.com/terms/api
 - Zillow API terms: https://www.zillowgroup.com/developers/terms/
 
+
+### Second model experiment: US-specific Mask R-CNN
+
+A second complementary model is available from the GeoAI project: a Mask R-CNN ResNet-50 FPN detector trained for US building extraction using RGB NAIP imagery and Overture-derived building labels. The checkpoint is MIT-licensed. This model predicts separate object instances rather than one semantic building mask, which may help distinguish neighboring homes.
+
+- Pinned repository: `giswqs/geoai`, revision `dc505797fb4042afdbd2503300e68128a8eee7cb`.
+- Pinned checkpoint: `building_footprints_usa.pth`; expected SHA-256 `0a6b80a78475be37a9bb58aa0549276a66461f6fdfa1d959f26d040c4443351b`.
+- The 30cm Missouri image chip is resampled to 1m to approximate NAIP training scale, then processed as a padded 512px tile.
+- Overture-derived training labels mean this model is not independent of the existing Overture/Microsoft/OSM footprint ecosystem. It is a complementary image-inference technique, not an additional authoritative footprint source.
+- Outputs remain research-only and are correlated against FEMA/ORNL candidates and the imagery before any use.
+
+References: https://huggingface.co/giswqs/geoai/tree/dc505797fb4042afdbd2503300e68128a8eee7cb ; https://opengeoai.org/examples/train_building_footprints_usa/
+
+
 ## 2185 Clifton Ave — first comparative audit (2026-12-29)
 
 The Census Geocoder placed the address at approximately 38.61634485, -90.29442526. This is an interpolated address-range location, not a surveyed rooftop point. It lies on/near the street access rather than necessarily at the building centroid; do not treat the address marker as the building's exact location.
