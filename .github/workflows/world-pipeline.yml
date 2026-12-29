@@ -20,6 +20,10 @@ on:
       - "requirements-research-projection.txt"
       - ".github/workflows/world-pipeline.yml"
 
+concurrency:
+  group: world-pipeline-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
