@@ -429,7 +429,9 @@ def main() -> int:
     parser.add_argument("--aoi-output", default="artifacts/stl-city-aoi.geojson")
     args = parser.parse_args()
 
-    aoi = build_city_aoi(args.boundary_year, args.context_margin_m)
+    aoi = build_city_aoi(
+        args.boundary_year, args.context_margin_m, proj_data_dir=args.proj_data_dir
+    )
     bbox = tuple(aoi["bbox_wgs84"])
     report = inspect_overture(args.release, bbox)
     report["aoi"] = {
