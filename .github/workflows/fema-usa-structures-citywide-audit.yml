@@ -249,7 +249,7 @@ jobs:
         with:
           name: fema-usa-structures-citywide-candidates
           path: artifacts
-      - name: Commit research-only candidate layer
+      - name: Commit multi-source research-only residential estimate layers
         run: |
           mkdir -p research/results
           cp artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/
@@ -264,6 +264,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "Research candidate layer is already current."
           else
-            git commit -m "Add research-only ORNL residential gap candidate layer"
+            git commit -m "Add multi-source research-only residential gap candidates"
             git push origin HEAD:main
           fi
