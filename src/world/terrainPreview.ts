@@ -3,7 +3,7 @@ import {
 } from "three";
 
 export interface PreviewTerrainHeader {
-  type: "STLPreviewTerrainGrid";
+  type: "STLPreviewTerrainGrid" | "STLCitywideTerrainGrid";
   schema_version: string;
   width: number;
   height: number;
@@ -38,7 +38,7 @@ export function createTerrainPreview(
   elevations: Float32Array,
   baseY = -8.5,
 ): TerrainPreviewResult {
-  if (header.type !== "STLPreviewTerrainGrid") throw new Error("Unsupported terrain preview grid.");
+  if (header.type !== "STLPreviewTerrainGrid" && header.type !== "STLCitywideTerrainGrid") throw new Error("Unsupported terrain preview grid.");
   const width = header.width, height = header.height;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2
       || width > 2048 || height > 2048 || elevations.length !== width * height) {
