@@ -49,9 +49,16 @@ class CitywideExportError(ValueError):
     """Raised when a citywide source extract cannot be produced safely."""
 
 
-def _operation_accuracy(transformer: Transformer, label: str) -> float:
+def _operation_accuracy(
+    transformer: Transformer,
+    label: str,
+    *,
+    allow_unknown: bool = False,
+) -> float | None:
     accuracy = float(transformer.accuracy)
     if not math.isfinite(accuracy) or accuracy < 0:
+        if allow_unknown:
+            return None
         raise CitywideExportError(f"{label} has unknown coordinate-operation accuracy")
     if accuracy > MAX_ACCEPTED_OPERATION_ACCURACY_M:
         raise CitywideExportError(
@@ -79,7 +86,12 @@ def prepare_extract_aoi(year: int, margin_m: float) -> dict[str, Any]:
         PROJECT_CLIP_CRS, CRS.from_user_input("OGC:CRS84"), always_xy=True,
         allow_ballpark=True, only_best=False,
     )
-    boundary_accuracy = _operation_accuracy(boundary_transformer, "Census boundary projection")
+    # EPSG:4269 -> EPSG:26915 is a same-datum map projection; PROJ may report
+    # accuracy=-1 because no datum-shift accuracy is applicable. Record that
+    # as unavailable, not as a failed transformation.
+    boundary_accuracy = _operation_accuracy(
+        boundary_transformer, "Census boundary projection", allow_unknown=True
+    )
     source_accuracy = _operation_accuracy(source_transformer, "Overture source projection")
     query_accuracy = _operation_accuracy(inverse_transformer, "query bbox inverse projection")
 
@@ -91,7 +103,9 @@ def prepare_extract_aoi(year: int, margin_m: float) -> dict[str, Any]:
     context_projected = city_projected.buffer(margin_m)
     # Include the transform uncertainty in the broad acquisition bbox. Exact
     # feature selection below still uses the metric polygons, not this bbox.
-    query_projected = context_projected.buffer(max(boundary_accuracy, source_accuracy, query_accuracy))
+    query_projected = context_projected.buffer(
+        max(boundary_accuracy or 0.0, source_accuracy, query_accuracy)
+    )
     context_geographic = shapely_transform(
         query_projected,
         lambda x, y: inverse_transformer.transform(x, y, errcheck=True),
@@ -322,7 +336,7 @@ def export_citywide(
                         feature = build_feature_record(
                             record, feature_type, relation, release, schema_version,
                             boundary_relation_uncertainty_m=max(
-                                aoi["boundary_transform_accuracy_m"],
+                                aoi["boundary_transform_accuracy_m"] or 0.0,
                                 aoi["source_transform_accuracy_m"],
                             ),
                         )
