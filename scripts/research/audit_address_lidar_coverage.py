@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import quote, urlparse
 
 
 def build_aoi_feature(longitude: float, latitude: float, radius_m: float = 150.0) -> dict:
@@ -92,39 +93,91 @@ def select_2017_candidate_resources(resource_report: dict) -> dict | None:
 def probe_vpc_catalog(candidate: dict, aoi_bbox: dict) -> tuple[dict | None, list[dict]]:
     """Try deterministic VPC filename variants when directory browsing is blocked."""
     from urllib.parse import urljoin
-    from scripts.research.inspect_usgs_lidar_resources import head_file, inspect_vpc
+    from scripts.research.inspect_usgs_lidar_resources import (
+        S3_BUCKET_URL,
+        head_file,
+        inspect_vpc,
+        list_s3_objects,
+    )
 
-    base = str(candidate.get("pointCloudLink") or "").rstrip("/") + "/"
+    point_cloud_link = str(candidate.get("pointCloudLink") or "").rstrip("/")
+    base = point_cloud_link + "/"
     workunit = str(candidate.get("workunit") or "")
     project = str(candidate.get("project") or "")
+    attempts = []
+
+    # Prefer the public National Map S3 mirror; it avoids the rate-limited
+    # rockyweb directory/VPC endpoint while preserving the same source files.
+    parsed_path = urlparse(point_cloud_link).path
+    marker = "/Datasets/Staged/"
+    if marker in parsed_path:
+        relative_prefix = parsed_path.split(marker, 1)[1].strip("/")
+        s3_prefix = "StagedProducts/" + relative_prefix + "/"
+        try:
+            s3_objects = list_s3_objects(s3_prefix)
+            vpc_objects = [
+                item for item in s3_objects
+                if str(item.get("key", "")).lower().endswith(".vpc")
+            ]
+            attempts.append({
+                "source": "public-national-map-s3",
+                "prefix": s3_prefix,
+                "objectCount": len(s3_objects),
+                "vpcObjects": [
+                    {"key": item.get("key"), "sizeBytes": item.get("sizeBytes")}
+                    for item in vpc_objects
+                ],
+            })
+            for item in sorted(vpc_objects, key=lambda value: str(value.get("key", ""))):
+                vpc_url = S3_BUCKET_URL + quote(str(item["key"]), safe="/")
+                try:
+                    inventory = inspect_vpc(vpc_url, aoi_bbox)
+                    attempts[-1].setdefault("vpcInspections", []).append({
+                        "url": vpc_url,
+                        "featureCount": inventory.get("featureCount"),
+                        "intersectingTileCount": inventory.get("intersectingTileCount"),
+                    })
+                    if inventory.get("intersectingTileCount", 0) > 0:
+                        return {"url": vpc_url, "vpcInventory": inventory}, attempts
+                except (OSError, ValueError, TimeoutError) as error:
+                    attempts[-1].setdefault("vpcErrors", []).append({
+                        "url": vpc_url,
+                        "error": str(error),
+                    })
+        except (OSError, ValueError, TimeoutError) as error:
+            attempts.append({
+                "source": "public-national-map-s3",
+                "prefix": s3_prefix,
+                "error": str(error),
+            })
+
     filenames = [
         workunit + ".vpc",
         project + ".vpc",
         "USGS_LPC_" + project + ".vpc",
     ]
-    attempts = []
     seen = set()
     for filename in filenames:
-            url = urljoin(base, filename)
-            if url in seen:
-                continue
-            seen.add(url)
-            availability = head_file(url)
-            attempt = {"url": url, "availability": availability}
-            attempts.append(attempt)
-            if availability.get("status") != 200:
-                continue
-            try:
-                inventory = inspect_vpc(url, aoi_bbox)
-                attempt["vpcFeatureCount"] = inventory.get("featureCount")
-                attempt["intersectingTileCount"] = inventory.get("intersectingTileCount")
-                if inventory.get("featureCount", 0) > 0:
-                    return {
-                        "url": url,
-                        "vpcInventory": inventory,
-                    }, attempts
-            except (OSError, ValueError, TimeoutError) as error:
-                attempt["inspectionError"] = str(error)
+        url = urljoin(base, filename)
+        if url in seen:
+            continue
+        seen.add(url)
+        availability = head_file(url)
+        attempt = {"source": "rockyweb-fallback", "url": url, "availability": availability}
+        attempts.append(attempt)
+        if availability.get("status") != 200:
+            continue
+        try:
+            inventory = inspect_vpc(url, aoi_bbox)
+            attempt["vpcFeatureCount"] = inventory.get("featureCount")
+            attempt["intersectingTileCount"] = inventory.get("intersectingTileCount")
+            if inventory.get("intersectingTileCount", 0) > 0:
+                return {
+                    "url": url,
+                    "vpcInventory": inventory,
+                }, attempts
+        except (OSError, ValueError, TimeoutError) as error:
+            attempt["inspectionError"] = str(error)
     return None, attempts
 
 
