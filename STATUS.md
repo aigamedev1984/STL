@@ -517,3 +517,10 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - The prior runtime composed their relative samples without converting frames. This introduced a small unintended vertical offset in the downtown overlay and in road/building placement where downtown samples were preferred.
 - PR #236 adds explicit anchor metadata to the shared terrain header contract, normalizes downtown samples into the citywide frame, and positions the high-resolution overlay using the anchor correction plus only 0.05m clearance. Downtown-only fallback remains unchanged.
 - Tests cover anchor conversion, fallback, overlay clearance, and missing metadata. Browser runtime CI and preview build are in progress. This is a small cross-layer alignment correction; no source geometry or road routing changes.
+
+## Common vertical-anchor normalization (2026-12-29)
+
+- PR #236 merged as `56a428cf7566fa6847d8e2d2c11546628e690906`. Downtown 2017 terrain and citywide 3DEP terrain share EPSG:5703/NAVD88 but store relative elevations against different anchors: 136.244423m and 136.373973m, a 0.129550m difference.
+- The prior runtime composed relative samples without converting frames. The fix exposes and validates `anchor_elevation_metres`, converts downtown samples into the citywide frame for road/building placement, and positions the high-resolution overlay using the anchor correction plus only 0.05m clearance.
+- Downtown-only fallback remains unchanged. Browser runtime type-check/build and all unit tests passed; Pages preview build and runtime tests passed. This changes only a small vertical alignment (about 0.13m); source geometry, road routes, footprints, and terrain source values are unchanged.
+- Production deployment and browser visual verification are pending.
