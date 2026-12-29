@@ -1,0 +1,168 @@
+# Citywide Saint Louis simulation strategy
+
+**Decision:** stop treating private survey records and survey-grade origin resolution as prerequisites for building the city. Do not contact agencies or individuals. Use public geographic data for the mapped skeleton, documented procedural estimates for missing visual detail, and dedicated authored landmark assets. Preserve source truth and simulation estimates as separate fields.
+
+**Status:** research direction approved for implementation; this document does not itself promote preview data to production.
+
+## Why the current bottleneck is avoidable
+
+The current browser package is a downtown feasibility slice: 437 Overture parent buildings, 2,986 road features, and a bounded terrain raster. The repository already has the correct high-level architecture—offline source acquisition, deterministic processing, a world schema, local static assets, identity/provenance, and a Three.js renderer adapter. The main scope limitation is that the acquisition AOI is downtown-only and missing heights are currently left footprint-only.
+
+A regional Saint Louis extract published by 314maps contains 194,388 Overture building/building-part records in a 26.2 MB GeoParquet file. Its bounding box includes the City, St. Louis County, and the Illinois riverfront, so this is a regional scale reference rather than a count for the City limits alone. It uses Overture release 2026-11-18.0; STL already uses the newer 2026-12-16.0 release. This proves regional data is readily queryable and not limited to our 437-feature downtown sample.
+
+## External implementations worth learning from
+
+### Milwaukee in Miniature — closest game-oriented Three.js reference
+
+- Repository: https://github.com/tmoody1973/mke3d
+- Live demo: https://mke3d.vercel.app/
+- MIT-licensed project code; geographic data retains its own licenses.
+- Downloads a regional Geofabrik OpenStreetMap PBF, clips it locally with Osmium, and extracts buildings, roads, paths, parks, water, and coastline. It avoids depending on rate-limited Overpass requests.
+- Combines OSM geometry with terrain and available city parcel/story data.
+- Generates building massing from explicit height tags, floor counts, then documented building-type/footprint-area estimates.
+- Bakes 2 km tiles into a compact custom binary format. Full-detail tiles load near the camera; simplified LOD tiles load farther away. One merged mesh per layer per tile keeps draw calls low.
+- Includes regression tests for geometry winding, height priority, road ribbons, bridge profiles, tile packing, and bridge/tile continuity.
+
+This is the closest reference for STL's offline compiler and walkable city runtime. Its source code is a reference, not a drop-in replacement; its assumptions and data contracts need independent review.
+
+### Procedural Tokyo — strongest procedural-city reference
+
+- Repository: https://github.com/FethiOuerdane/tokyo_full_cities_DT
+- Uses real PLATEAU CityGML, OpenStreetMap, and national elevation data; procedurally creates facades, windows, road paint, street furniture, traffic, lighting, and weather.
+- Projects all source layers into one local metric frame.
+- Uses a shared 5 m elevation grid so adjacent tiles agree at boundaries.
+- Builds 256 m tiles in Web Workers and streams nearby tiles.
+- Checks building bases against terrain during compilation and tests road-marking clearance.
+
+The useful lesson is to preserve real mapped geometry where available and procedurally generate the visual layer that open data does not contain.
+
+### Three Map Terrain — useful Three.js layer/terrain reference
+
+- Repository: https://github.com/whidrubeld/three-map-terrain
+- MIT licensed; TypeScript; plain Three.js integration; streaming and LOD; custom feature layers.
+- Useful for studying terrain sampling, geospatial transforms, feature picking, and layer abstractions. It is not a replacement for STL's gameplay/world schema.
+
+### Streets GL — high-quality OSM renderer reference
+
+- Repository: https://github.com/StrandedKitty/streets-gl
+- MIT licensed, TypeScript, WebGL2, custom renderer, terrain LOD, complex building shapes, roads, paths, trees, PBR and post-processing.
+- It is not a Three.js engine and is marked early-development. Use it as a visual/rendering reference, not as STL's runtime foundation.
+
+### NASA 3D Tiles Renderer — optional standards-based streaming adapter
+
+- Repository: https://github.com/NASA-AMMOS/3DTilesRendererJS
+- Apache-2.0; mature Three.js/Babylon.js/React Three Fiber renderer for OGC 3D Tiles.
+- Worth benchmarking if STL later adopts 3D Tiles. Do not adopt solely because it is a standard: STL already has a renderer-neutral world schema, tile catalog, cache policy, scheduler, and deterministic baker. A new renderer dependency must beat the existing approach in measured package size, load latency, memory, draw calls, and maintenance cost.
+
+## Public data strategy for STL
+
+### 1. Building footprints and attributes
+
+Primary source: Overture Maps Buildings GeoParquet, pinned to a specific release.
+
+- Query the full City of St. Louis boundary plus a context margin, not just the Arch/downtown AOI.
+- Include both parent buildings and building parts; preserve parent/part relationships and Overture IDs.
+- Preserve per-feature source records, source timestamps, source confidence, Overture release, schema version, and ODbL attribution.
+- Use the official Overture GeoParquet/STAC acquisition path. Do not rely on Overture's own inspection PMTiles as a production dependency; Overture explicitly warns those tiles are intended for data inspection and may change without notice.
+- Reconcile Overture features against raw OSM object IDs/versions when possible. Do not treat OSM/Overture agreement as independent accuracy validation.
+
+A regional third-party mirror is useful as a QA scale check, but STL should query the pinned official Overture release itself.
+
+### 2. Roads, paths, parks, water, rail, and bridge topology
+
+Primary source: public Geofabrik Missouri OpenStreetMap PBF extract.
+
+- The Missouri PBF is approximately 192 MB and is directly suitable for Osmium and other OSM tools.
+- Download once per refresh, record retrieval time, source URL, byte count, and SHA-256.
+- Clip locally to the City AOI plus context margin. Keep complete ways and required relation members.
+- Parse offline. Do not make the production browser depend on Overpass or any external map API.
+- Preserve highway class, one-way, access, bridge/tunnel, layer, crossing, sidewalk/path, railway, waterway, and relation tags where present.
+- Build a pedestrian graph only from supported topology and access evidence. A road centerline layer is not automatically a walkable navigation network.
+
+### 3. City boundary and coordinate frame
+
+- Use the U.S. Census TIGER/Line county-equivalent polygon for St. Louis city (FIPS 29510) as the public, reproducible city boundary; add a configurable context margin.
+- Keep EPSG:6344 as the project horizontal CRS and perform explicit non-ballpark transformations.
+- A coordinate-frame anchor is a mathematical translation origin, not a claim that the Gateway Arch midpoint has been surveyed.
+- For the simulation build, use the existing documented HAER/OSM site-level locator as a **provisional frame anchor**, with an explicit provisional status and source reference. The actual Arch midpoint remains a separate landmark-control question. Because the world is stored relative to an anchor, a later coordinate correction is a uniform translation, not a reason to rebuild every feature's geometry.
+- Keep the Arch's authored landmark origin and its geodetic QA status separate from the world-frame anchor.
+
+### 4. Terrain and imagery
+
+- Use USGS 3DEP elevation products as the public base terrain source, selecting the best available resolution by coverage. Use high-resolution local terrain where available and a coarser DEM for citywide continuity.
+- Keep vertical datum/geoid provenance attached to every terrain source. Do not silently mix NAVD88, ellipsoidal heights, or different geoid models.
+- Use recent public orthophotography for visual QA and alignment checks where terms permit. Do not bundle or redistribute imagery unless its actual license allows it.
+- Use one deterministic shared elevation grid or edge-consistent sampling rule so adjacent tiles do not develop terrain seams.
+
+## Height and missing-detail policy: simulate without pretending
+
+The downtown audit showed 140/437 parent buildings with explicit heights (32.0%) and 278/437 with floor counts (63.6%). A local floor-to-height calibration had only 49 usable pairs and failed its accuracy screen (7.02 m leave-one-out MAE; 14.62 m p90 absolute error). Therefore a generic floor multiplier is not an accuracy solution.
+
+For the visual simulation, however, incomplete height attributes must not leave most of the city as flat footprints. Add a distinct **rendering estimate** that never overwrites the source value:
+
+1. Valid source height: use as mapped height, retaining source and confidence; do not label it surveyed unless the source says so.
+2. Source floor count: use a documented building-class-specific floor-height estimate for visual massing only, tagged as an estimated floor-count value with low confidence.
+3. Missing height and floors: use a conservative building-type and footprint-area prior, tagged as a type/area estimate with very low confidence.
+4. High-priority landmarks: author separate models from public plans, published dimensions, and photographic references; record which dimensions are documented and which are interpretive.
+5. If no plausible class/area evidence exists, use a neutral low-rise placeholder, still tagged as simulated.
+
+Estimated heights may drive exterior rendering and coarse wall envelopes. They must not be treated as surveyed roof elevations, clearance measurements, floor-access geometry, or navigation truth. Preserve uncertainty and confidence in the world schema and debug tools. Calibrate estimates against independently usable evidence where available, but do not block citywide rendering on a perfect model.
+
+Open City Model (OCM) is an additional optional comparison source, not the preferred height source: its public US LOD1 data includes modelled heights derived in part from footprint-area regression against OSM data, and its own documentation warns that dense urban multi-storey buildings are a weak case. Its Missouri data is an older 2019 release. Do not substitute those modelled heights as authoritative truth.
+
+## Compilation and runtime architecture
+
+1. Acquire a pinned Overture release and a dated Geofabrik PBF; acquire the Census city boundary and appropriate 3DEP tiles.
+2. Normalize source data offline; preserve source IDs, versions, licenses, timestamps, coordinate operations, and source confidence.
+3. Reconcile Overture building/part features with OSM building relations without destructive deduplication.
+4. Generate a citywide world dataset with explicit source-height and render-height-estimate fields.
+5. Bake spatial tiles. Use finer tiles in dense downtown and larger tiles in lower-density districts; benchmark candidate sizes rather than forcing one global size.
+6. Build full and simplified LOD geometry. Merge meshes by material/layer per tile; instance repeated trees, lights, street furniture, and vehicles.
+7. Keep semantic identities, navigation edges, and feature metadata in sidecars or indexed records so geometry compression does not erase gameplay identity.
+8. Publish local, checksummed static assets. The browser fetches only STL assets; it never calls Overture, OSM, USGS, or City GIS at runtime.
+9. Stream tiles around the camera with bounded concurrency, request cancellation, retry/error states, memory budgets, LOD transitions, and deterministic disposal.
+10. Validate geometry and visuals using automated top-down renders, footprint overlays, tile-boundary tests, terrain seam tests, and later browser verification.
+
+### Tile-format decision
+
+Do not infer that GLB or 3D Tiles is automatically better. The previous small downtown benchmark found gzip-compressed GLB packages larger than JSON, but it did not benchmark a compact quantized binary mesh format like the successful Milwaukee/Tokyo implementations. Run a representative city sample through:
+- current JSON tile payloads;
+- compact quantized binary geometry with metadata sidecars;
+- GLB/3D Tiles only as a standards/interoperability candidate.
+
+Measure transfer size after gzip/Brotli, request count, decode/parse time, peak memory, geometry precision, draw calls, triangle count, and frame time. Preserve stable feature IDs and semantic metadata in every candidate.
+
+## Three.js performance and troubleshooting references
+
+- Three.js object-count optimization: https://threejs.org/manual/pages/optimize-lots-of-objects.html
+- Three.js InstancedMesh: https://threejs.org/docs/pages/InstancedMesh.html
+- Three.js BatchedMesh: https://threejs.org/docs/pages/BatchedMesh
+- NASA 3D Tiles renderer issues and performance fixes: https://github.com/NASA-AMMOS/3DTilesRendererJS/issues
+- Three Map Terrain docs and tests: https://github.com/whidrubeld/three-map-terrain
+- Milwaukee tile/geometry regression tests: https://github.com/tmoody1973/mke3d/tree/main/pipeline
+- Tokyo compiler and worker-tile implementation: https://github.com/FethiOuerdane/tokyo_full_cities_DT/tree/main/tools/pipeline
+
+The NASA renderer issue history is a useful example of measuring rather than guessing: an older raycast path incurred significant per-tile overhead, and a later fix reduced an extreme-case raycast from roughly 1.8–2.1 ms to about 0.2 ms. Three.js InstancedMesh and BatchedMesh are candidates for repeated or same-material geometry, but their actual use should follow STL's per-tile profiling.
+
+## Implementation sequence
+
+1. Expand the source inventory to the City of St. Louis boundary plus a context margin.
+2. Run a bounded citywide Overture feature/height coverage audit and a Geofabrik PBF extraction audit; store aggregate reports, not raw source dumps.
+3. Generate a citywide visual-only bake using the provisional frame anchor and explicit simulated-height provenance.
+4. Compare JSON against quantized binary tiles on a representative downtown + residential + industrial sample.
+5. Integrate citywide tile streaming into the existing Three.js runtime, retaining the existing identity, scheduler, cache, and semantic systems.
+6. Add dedicated landmark geometry in parallel; Gateway Arch as-built survey control is no longer a prerequisite for citywide progress.
+7. Run CI and automated visual QA; request browser testing only when a new runtime build reaches a stable user-verification checkpoint.
+
+## Primary public references
+
+- Overture data access and GeoParquet querying: https://docs.overturemaps.org/getting-data/
+- Overture MapLibre/DuckDB/PMTiles example: https://docs.overturemaps.org/examples/build-a-map/
+- Overture PMTiles production warning: https://docs.overturemaps.org/examples/overture-tiles/
+- Overture St. Louis regional extract reference: https://research.taylorgeospatial.org/314maps/datasets/overture-buildings.html
+- Geofabrik Missouri PBF: https://download.geofabrik.de/north-america/us/missouri/
+- Census TIGER/Line: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+- USGS National Map downloads: https://www.usgs.gov/the-national-map-data-delivery/gis-data-download
+- Milwaukee in Miniature README: https://github.com/tmoody1973/mke3d
+- Saint Louis City & Property Lab methods: https://ihelfrich.github.io/st-louis/
+- Open City Model methodology and limitations: https://github.com/opencitymodel/opencitymodel
