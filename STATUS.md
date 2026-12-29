@@ -571,3 +571,15 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Real-estate vendors such as Regrid are paid/licensed rather than a no-cost redistributable source. City Assessor/CityWorks geometry has redistribution restrictions and is not incorporated. No scraping or external permission outreach is used.
 - Next research steps: run a pinned open-source U-Net++ building segmentation model against the high-resolution MSDIS imagery; test 3DEP LiDAR-derived height recovery for unknown-height candidate footprints; classify candidates against the exact municipal boundary and imagery before any production integration.
 - No runtime, deployed world geometry, or browser behavior changed in this work. No user browser verification is needed yet.
+
+
+## Residential footprint recovery model experiment (2026-12-29)
+
+- PR #241 adds two reproducible, research-only building-extraction experiments against the MSDIS Missouri 2023/2024 six-inch imagery chip: WHU U-Net++/EfficientNet-B4 semantic segmentation and a US-specific GeoAI Mask R-CNN ResNet-50 FPN instance detector.
+- The WHU model's corrected, model-compatible inference produced three roof-mask components (20.16–62.91 m²). Their centres were 76.6–109.6 m from the interpolated address point; nearest FEMA polygons were 8.98–14.22 m away with zero IoU. They are not a match for the missing home.
+- The US-specific Mask R-CNN model produced zero building polygons at a 0.5 confidence threshold on the same chip. Its training labels derive from Overture, so it is not an independent footprint source.
+- Neither model's predictions are accepted as building geometry. The aerial imagery remains useful for manual QA, but the tested models have not resolved the local coverage gap.
+- The FEMA/ORNL citywide audit produced 5,043 unmatched ORNL Manual residential candidates across the city-equivalent plus context AOI; these are candidates, not all confirmed omissions. Their source IDs, validation methods, imagery dates, and provenance are preserved.
+- Additional sourcing research evaluated game-world production methods, state aerial imagery, FEMA/ORNL, LiDAR point clouds, public city permit/parcel records as temporal signals, street-level imagery for manual façade QA, and commercial real-estate footprint products. Commercial vendors and restricted City GIS layers are not used as no-cost production sources.
+- PR #242 adds a targeted query of the official February 2017 St. Louis leaf-off LiDAR project around the residential QA location. The existing point-cloud inventory covers only four downtown/Arch tiles; its lack of class-6 building points cannot be generalized to residential tiles. The new audit will discover only intersecting tile(s), validate their LAS classifications and return statistics, and retain sanitized aggregate metadata only.
+- No image-model candidate geometry or LiDAR-derived geometry has been added to the runtime. Production source policy remains unchanged pending source-specific validation and license review.
