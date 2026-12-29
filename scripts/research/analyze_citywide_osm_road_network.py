@@ -17,10 +17,16 @@ from pyproj import Geod
 
 GEOD = Geod(ellps="WGS84")
 NETWORK_LAYERS = {"transportation"}
-NON_MOTOR_HIGHWAY_CLASSES = {
-    "bridleway", "corridor", "cycleway", "footway", "path", "pedestrian",
-    "platform", "steps",
+MOTOR_VEHICLE_HIGHWAY_CLASSES = {
+    "living_street", "motorway", "motorway_link", "primary", "primary_link",
+    "road", "residential", "secondary", "secondary_link", "service", "tertiary",
+    "tertiary_link", "track", "trunk", "trunk_link", "unclassified",
 }
+NON_MOTOR_HIGHWAY_CLASSES = {
+    "bridleway", "corridor", "cycleway", "elevator", "footway", "path",
+    "pedestrian", "platform", "services", "steps", "trailhead",
+}
+NON_OPERATIONAL_HIGHWAY_CLASSES = {"construction", "proposed"}
 
 
 class NetworkAnalysisError(ValueError):
@@ -126,6 +132,8 @@ def analyze_snapshot(input_dir: Path) -> dict[str, Any]:
     road_way_count = 0
     vehicle_way_count = 0
     pedestrian_way_count = 0
+    non_operational_way_count = 0
+    other_highway_way_count = 0
     total_length_m = 0.0
     vehicle_length_m = 0.0
     segment_reference_count = 0
@@ -176,12 +184,15 @@ def analyze_snapshot(input_dir: Path) -> dict[str, Any]:
             key in tags for key in ("access", "vehicle", "motor_vehicle", "foot", "bicycle")
         ))
 
-        is_pedestrian = highway in NON_MOTOR_HIGHWAY_CLASSES
-        if is_pedestrian:
-            pedestrian_way_count += 1
-        else:
+        if highway in MOTOR_VEHICLE_HIGHWAY_CLASSES:
             vehicle_way_count += 1
             vehicle_length_m += length_m
+        elif highway in NON_MOTOR_HIGHWAY_CLASSES:
+            pedestrian_way_count += 1
+        elif highway in NON_OPERATIONAL_HIGHWAY_CLASSES:
+            non_operational_way_count += 1
+        else:
+            other_highway_way_count += 1
 
         way_graph.add(int(way_id))
         vertex_reference_count += len(node_ids)
@@ -235,15 +246,17 @@ def analyze_snapshot(input_dir: Path) -> dict[str, Any]:
         "context_margin_m": (manifest.get("boundary") or {}).get("context_margin_m"),
         "source_network_way_count": source_network_way_count,
         "highway_way_count": road_way_count,
-        "vehicle_or_shared_road_way_count": vehicle_way_count,
-        "pedestrian_or_cycle_way_count": pedestrian_way_count,
+        "motor_vehicle_class_way_count": vehicle_way_count,
+        "non_motor_highway_way_count": pedestrian_way_count,
+        "non_operational_highway_way_count": non_operational_way_count,
+        "other_highway_way_count": other_highway_way_count,
         "unique_osm_road_node_count": len(node_graph.parent),
         "road_node_reference_count": vertex_reference_count,
         "unique_road_segment_count": len(unique_segments),
         "road_segment_reference_count": segment_reference_count,
         "duplicate_segment_reference_count": duplicate_segment_references,
         "total_highway_length_km": round(total_length_m / 1000.0, 3),
-        "vehicle_or_shared_road_length_km": round(vehicle_length_m / 1000.0, 3),
+        "motor_vehicle_class_length_km": round(vehicle_length_m / 1000.0, 3),
         "road_class_way_counts": dict(sorted(road_class_counts.items())),
         "road_class_length_km": {
             key: round(value / 1000.0, 3) for key, value in sorted(road_class_lengths.items())
@@ -275,6 +288,8 @@ def analyze_snapshot(input_dir: Path) -> dict[str, Any]:
             "Connectivity is derived from shared OSM way-node IDs; visually crossing lines without a shared node are not connected.",
             "Node degree is a topology indicator, not a guaranteed physical intersection: grade separation, access, direction, and turn restrictions require separate interpretation.",
             "Connected components describe this selected city-plus-context snapshot; extract boundaries and missing source links can create apparent endpoints.",
+            "Motor-vehicle class counts use OSM highway classification only and do not guarantee legal vehicle access; access tags are preserved for later interpretation.",
+            "Construction and proposed highway classes are reported separately and are not counted as existing motor-vehicle streets.",
             "The undirected topology report does not evaluate one-way direction, vehicle/pedestrian access, legal turns, routing costs, or navigability.",
             "Lengths are geodesic lengths of full retained source ways, including portions beyond the city boundary for ways that cross the selected area.",
             "The report is QA only and does not replace source geometry or the canonical projected runtime road asset."
