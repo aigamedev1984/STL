@@ -14,7 +14,7 @@
 - Attribute provenance now follows Overture JSON Pointers (for example `/properties/height`) through the research audit and preview source records. Missing source confidence remains missing; no synthetic confidence is assigned.
 - Query-only NAD83-to-WGS84 bbox conversion reports 4.0 m operation accuracy and is used only for a generously buffered acquisition query. Exact clipping and production geometry must use the original Census boundary with the project's strict coordinate operation.
 - The aggregate inventory artifact is retained by GitHub Actions for 14 days; raw citywide geometry has not yet been exported, committed, or promoted to runtime.
-- PR #209 contains the research strategy, aggregate inventory, attribute-provenance contract, and CI separation for the optional Meshopt benchmark. Repository-wide tests, the USGS source preflight, and the browser build passed on the latest tested revision; the world-data pipeline completed its citywide inventory and is finishing artifact publication.
+- PR #209 contains the research strategy, aggregate inventory, attribute-provenance contract, and CI separation for the optional Meshopt benchmark. Repository-wide tests, the USGS source preflight, and the browser build passed on the latest tested revision; the world-data pipeline completed the citywide inventory and published its aggregate QA artifacts.
 
 ## Browser runtime — downtown terrain, buildings, and roads
 
