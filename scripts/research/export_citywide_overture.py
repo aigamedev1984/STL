@@ -30,7 +30,6 @@ from shapely.validation import explain_validity
 from scripts.research.inspect_citywide_overture import (
     CENSUS_GEOID,
     OVERTURE_COLLECTION_URL,
-    build_city_aoi,
     census_city_geometry,
     fetch_json,
 )
@@ -207,27 +206,6 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _write_jsonl_gzip(connection: sqlite3.Connection, table: str, path: Path) -> dict[str, Any]:
-    digest = hashlib.sha256()
-    count = 0
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("wb") as raw:
-        with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=9, mtime=0, filename="") as compressed:
-            for (payload,) in connection.execute(
-                f"SELECT payload FROM {table} ORDER BY feature_type, feature_id"
-            ):
-                line = payload.encode("utf-8") + b"\n"
-                compressed.write(line)
-                digest.update(line)
-                count += 1
-    return {
-        "feature_count": count,
-        "compressed_bytes": path.stat().st_size,
-        "uncompressed_sha256": digest.hexdigest(),
-        "compressed_sha256": _sha256_file(path),
-    }
-
-
 def export_citywide(
     release: str,
     output_dir: Path,
@@ -360,7 +338,6 @@ def export_citywide(
                             "feature_type": feature_type,
                             "source_feature_id": source_id,
                             "reason": str(error),
-                            "bbox": record.get("bbox"),
                         }
                         connection.execute(
                             "INSERT OR REPLACE INTO quarantine VALUES (?, ?, ?)",
@@ -368,7 +345,8 @@ def export_citywide(
                         )
             connection.commit()
 
-        buildings_stats = _write_jsonl_gzip(connection, "features", buildings_path)
+        # Write separate parent/part streams to keep runtime loaders simple.
+        # The database remains disk-backed, so large geometry sets are bounded.
         # The table contains both feature types; write a separate parent/part
         # stream from filtered SQL queries to keep runtime loaders simple.
         def write_type(feature_type: str, path: Path) -> dict[str, Any]:
