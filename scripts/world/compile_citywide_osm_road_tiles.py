@@ -673,6 +673,8 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
         if not isinstance(junctions, list):
             raise CitywideRoadTileError(f"{tile_id} junction metadata must be a list")
         for junction in junctions:
+            if not isinstance(junction, dict):
+                raise CitywideRoadTileError(f"{tile_id} contains a non-object road junction record")
             junction_id = junction.get("id")
             position = junction.get("position_local_m")
             radius = junction.get("radius_m")
