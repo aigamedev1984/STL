@@ -146,10 +146,11 @@ def build_report(grid_dir: str | None = None) -> dict[str, Any]:
 
 
 def _validate_ncat_control() -> dict[str, Any]:
-    # NGS NCAT transformation output for PID JC0188, NAD83(1986) to NAD83(2011).
-    # This is a datum-operation cross-check, not a statement of the monument's
-    # horizontal positional accuracy (the source position is estimated +/- 3 m).
-    source_lon, source_lat = -90.1851120165, 38.6241451794
+    # Original NGS PID API/datasheet coordinates for JC0188 in NAD83(1986).
+    # Do not use the transformed latitude/longitude from the NCAT result as input.
+    # This is a datum-operation cross-check, not a statement of monument accuracy
+    # (the source position is estimated +/- 3 m).
+    source_lon, source_lat = -90.1851111111, 38.6241500000
     expected_easting, expected_northing = 745052.345, 4278828.094
     transformer = Transformer.from_crs(
         "EPSG:4269", TARGET_CRS, always_xy=True,
