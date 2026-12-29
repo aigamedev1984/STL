@@ -8,7 +8,7 @@
 ## Citywide source inventory — preflight complete
 
 - Pinned Overture release: `2026-12-16.0`; public boundary: U.S. Census TIGER/Line 2026 St. Louis city (GEOID `29510`); acquisition context margin: 1,500 m.
-- Broad buffered-bbox inventory: 241,767 parent buildings and 300 building parts. These are **not exact City limits counts**; exact Census-polygon intersection/clipping is the next compiler stage.
+- Broad buffered-bbox inventory: 241,767 parent buildings and 300 building parts. These are not exact City-limits totals. A separate polygon-filtered research snapshot is now available; its 4 m coordinate-operation uncertainty is recorded per feature and strict production EPSG:6344 processing remains a later gate.
 - Parent buildings: 218,759 positive height attributes (90.483%), but 218,501 are attributed specifically to Microsoft ML Buildings and only 258 to OpenStreetMap. No per-source confidence values were supplied for the ML heights in this release. Floor counts occur on 4,117 parents (1.703%), all attributed to OpenStreetMap.
 - Building parts: 143 height attributes and 195 floor-count attributes, all attributed to OpenStreetMap; 25 part heights exceed 150 m and require review.
 - Attribute provenance now follows Overture JSON Pointers (for example `/properties/height`) through the research audit and preview source records. Missing source confidence remains missing; no synthetic confidence is assigned.
