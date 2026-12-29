@@ -132,6 +132,31 @@ class AddressLidarCoverageTests(unittest.TestCase):
         )
         self.assertEqual(len(attempts), 1)
 
+    def test_mirrors_rockyweb_laz_tile_to_public_s3(self):
+        inventory = {
+            "intersectingTiles": [{
+                "id": "tile-residential",
+                "dataUrl": (
+                    "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/"
+                    "Elevation/LPC/Projects/MO_Saint_Louis_Lidar_2017_B17/"
+                    "MO_StLouis_2017/LAZ/tile-residential.laz"
+                ),
+                "availability": {"status": 429},
+            }],
+        }
+        with patch(
+            "scripts.research.inspect_usgs_lidar_resources.head_file",
+            return_value={"status": 200, "contentLength": "12345"},
+        ) as head:
+            attempts = MODULE.mirror_vpc_tiles_to_s3(inventory)
+        tile = inventory["intersectingTiles"][0]
+        self.assertEqual(head.call_count, 1)
+        self.assertEqual(tile["availability"]["contentLength"], "12345")
+        self.assertEqual(tile["sourceMirror"], "public-national-map-s3")
+        self.assertTrue(tile["dataUrl"].startswith("https://prd-tnm.s3.amazonaws.com/"))
+        self.assertIn("/StagedProducts/Elevation/LPC/Projects/", tile["dataUrl"])
+        self.assertEqual(attempts[0]["tileId"], "tile-residential")
+
     def test_stream_download_verifies_hash_when_content_length_is_missing(self):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
