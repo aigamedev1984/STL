@@ -69,14 +69,46 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+      - name: Resolve successful citywide source run
+        id: citywide-source
+        if: github.event_name == 'push' || github.event_name == 'workflow_run' || github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_WORKFLOW_NAME: ${{ github.event.workflow_run.name || '' }}
+          SOURCE_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id || '' }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_run" && "$SOURCE_WORKFLOW_NAME" == "Microsoft residential semantic context (research)" ]]; then
+            RUN_ID="$SOURCE_WORKFLOW_RUN_ID"
+          else
+            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/microsoft-residential-context.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty' || true)"
+          fi
+          if [[ -z "$RUN_ID" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              echo "::warning::No successful main-branch citywide source artifact is available yet; using the existing downtown fallback for this preview."
+              exit 0
+            fi
+            echo "::error::No successful main-branch citywide source run is available; refusing to publish a site without citywide data."
+            exit 1
+          fi
+          ARTIFACT_COUNT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "stl-microsoft-osm-residential-context" and .expired == false)] | length' || echo 0)"
+          if [[ "$ARTIFACT_COUNT" -lt 1 ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              echo "::warning::The latest citywide source artifact has expired; using the existing downtown fallback for this preview."
+              exit 0
+            fi
+            echo "::error::The latest successful citywide source run has no unexpired runtime artifact; refusing to overwrite the deployed citywide site."
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
       - name: Download successful citywide source package
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.name == 'Microsoft residential semantic context (research)'
+        if: steps.citywide-source.outputs.run_id != ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: stl-microsoft-osm-residential-context
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ steps.citywide-source.outputs.run_id }}
           path: artifacts/citywide-source
 
       - name: Generate dependency lock
@@ -90,7 +122,7 @@ jobs:
       - name: Install pinned validation dependencies
         run: python -m pip install pyproj==3.8.0 -r requirements-research-overture.txt -r requirements-research-terrain.txt
       - name: Stage and validate citywide runtime data
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.name == 'Microsoft residential semantic context (research)'
+        if: steps.citywide-source.outputs.run_id != ''
         run: |
           mkdir -p public/data/citywide-terrain public/data/citywide-building-tiles
           cp -a artifacts/citywide-source/citywide-terrain/. public/data/citywide-terrain/

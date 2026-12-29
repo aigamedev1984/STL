@@ -201,4 +201,4 @@ jobs:
             artifacts/citywide-building-tiles/
             artifacts/citywide-terrain/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
