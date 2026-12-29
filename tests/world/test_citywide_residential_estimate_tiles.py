@@ -86,6 +86,14 @@ class CitywideResidentialEstimateTileTests(unittest.TestCase):
             self.assertEqual(report["license"], "ODbL-1.0")
             self.assertTrue((root / "residential-estimate-tile-index.json").exists())
 
+    def test_infers_source_tier_for_older_ornl_estimate_sidecars(self):
+        item = feature()
+        item["properties"].pop("source_tier")
+        item["properties"].pop("source_validation_method", None)
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = compile_tiles([item], Path(directory))
+            self.assertEqual(manifest["summary"]["source_tier_counts"], {"ornl_manual_2024": 1})
+
     def test_compiles_legacy_nga_candidate_with_lower_confidence_provenance(self):
         item = feature()
         item["properties"].update({
