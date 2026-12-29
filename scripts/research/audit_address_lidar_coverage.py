@@ -90,6 +90,27 @@ def select_2017_candidate_resources(resource_report: dict) -> dict | None:
     }
 
 
+def candidate_from_preflight(preflight: dict) -> dict:
+    """Extract the small set of fields needed to locate the 2017 VPC catalog."""
+    candidates = preflight.get("candidate2017StLouisFeatures") or []
+    if not candidates:
+        raise RuntimeError("No 2017 St. Louis work unit intersects the address discovery AOI.")
+    attributes = candidates[0].get("attributes") or {}
+    candidate = {
+        "project": attributes.get("project"),
+        "workunit": attributes.get("workunit"),
+        "horizontalCRS": attributes.get("horiz_crs"),
+        "verticalCRS": attributes.get("vert_crs"),
+        "geoid": attributes.get("geoid"),
+        "pointCloudLink": attributes.get("lpc_link"),
+        "warnings": [],
+    }
+    missing = [key for key, value in candidate.items() if key != "warnings" and not value]
+    if missing:
+        raise RuntimeError("The work-unit index omitted required fields: {}".format(", ".join(missing)))
+    return candidate
+
+
 def resolve_vpc_tiles_to_rockyweb(inventory: dict, candidate: dict) -> list[dict]:
     """Resolve VPC tile IDs to their official USGS LAZ delivery URLs."""
     from urllib.parse import urljoin
