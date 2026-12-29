@@ -524,3 +524,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - The prior runtime composed relative samples without converting frames. The fix exposes and validates `anchor_elevation_metres`, converts downtown samples into the citywide frame for road/building placement, and positions the high-resolution overlay using the anchor correction plus only 0.05m clearance.
 - Downtown-only fallback remains unchanged. Browser runtime type-check/build and all unit tests passed; Pages preview build and runtime tests passed. This changes only a small vertical alignment (about 0.13m); source geometry, road routes, footprints, and terrain source values are unchanged.
 - Production deployment run 52556103438 completed successfully on 2026-12-29 and published https://aigamedev1984.github.io/STL/. Browser visual verification of the anchor-normalized downtown terrain overlay and road/building ground contact is pending.
+
+## Address navigation and Gateway Arch alignment QA (2026-12-29)
+
+- PR #238 adds a development-only address navigation control. A user enters a Saint Louis street address and explicitly submits it; the app geocodes one bounded result, moves the camera to the local EPSG:6344 preview position, and places a visible ground marker.
+- Uses OpenStreetMap Nominatim with no autocomplete, a one-second request interval, in-memory caching, OSM attribution, an explicit usage-policy link, and a runtime `?geocoder=https://.../search` endpoint override. Address queries are sent to the geocoding provider and are not persisted by the app. This is a low-volume QA aid, not a production geocoding service.
+- Navigation-only WGS84-to-UTM15N projection is implemented in pure TypeScript with GRS80 Transverse Mercator equations. It is not used by offline source-data transforms or geometry compilation.
+- The HUD now indicates north and identifies the Mississippi River as east of downtown. NPS confirms the Arch legs align north-south and that the park is on the river's west bank.
+- The Gateway Arch design-reference geometry previously extended along the east-west world axis. It is now rotated to align north-south and vertically positioned from terrain samples at both feet, instead of remaining at world Y=0. The alignment logs sampled foot elevations and fails safely when terrain is unavailable.
+- Address input focus no longer triggers WASD camera movement.
+- Browser runtime type-check/build passed and all 51 tests passed (12 test files). GitHub Pages preview build also passed with the current citywide data package. PR #238 awaits merge and then production browser verification.
+- Remaining caveat: the Arch anchor is still the provisional HAER site locator, not a surveyed ground-level midpoint. The address navigation tool makes it easier to verify and refine this placement later.
