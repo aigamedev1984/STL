@@ -464,7 +464,10 @@ def build_report(
             "buffer_crs": aoi["properties"]["buffer_crs"],
             "production_project_crs": aoi["properties"]["production_project_crs"],
             "bbox_wgs84": aoi["bbox_wgs84"],
+            "boundary_transform_accuracy_m": aoi["properties"]["boundary_transform_accuracy_m"],
             "bbox_transform_accuracy_m": aoi["properties"]["bbox_transform_accuracy_m"],
+            "query_buffer_extra_m": aoi["properties"]["query_buffer_extra_m"],
+            "boundary_transform_operation": aoi["properties"]["boundary_transform_operation"],
         },
         "extract": extract_metadata,
         "inventory": inventory,
@@ -487,7 +490,11 @@ def run(args: argparse.Namespace) -> dict:
     aoi_output_path = Path(args.aoi_output)
     report_path = Path(args.output)
 
-    aoi = build_city_aoi(args.boundary_year, args.context_margin_m)
+    aoi = build_city_aoi(
+        args.boundary_year,
+        args.context_margin_m,
+        proj_data_dir=getattr(args, "proj_data_dir", None),
+    )
     aoi_output_path.parent.mkdir(parents=True, exist_ok=True)
     aoi_feature = {
         key: value for key, value in aoi.items()
@@ -519,6 +526,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--aoi-output", default="artifacts/stl-city-aoi.geojson")
     parser.add_argument("--boundary-year", type=int, default=2026)
     parser.add_argument("--context-margin-m", type=float, default=1500.0)
+    parser.add_argument("--proj-data-dir", default=None, help="Directory containing pinned local PROJ grids")
     parser.add_argument("--osmium-executable", default="osmium")
     return parser.parse_args(argv)
 
