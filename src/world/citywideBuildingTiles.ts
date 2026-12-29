@@ -26,7 +26,7 @@ interface CitywideTileIndex {
   schema_version: "1.0.0";
   tile_size_m: number;
   coordinate_reference: { projected: "EPSG:6344"; units: "metres"; axis_order: ["east", "north"] };
-  preview_frame: { status: string };
+  preview_frame: { status: string; anchor_projected_m: [number, number] };
   source: { provider: string; license: "CDLA-Permissive-2.0" };
   semantic_source: { provider: string; license: "ODbL-1.0" };
   tiles: CitywideTileEntry[];
