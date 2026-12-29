@@ -22,6 +22,10 @@ ARCHIVE_URL = (
     "https://msdis-archive.missouri.edu/archive/Missouri_Imagery/"
     "Statewide2024/StLouisCity_UTM.zip"
 )
+IMAGE_SERVICE_URL = (
+    "https://stateimagery.msdis.missouri.edu/arcgis/rest/services/"
+    "Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer"
+)
 EXPECTED_BYTES = 2_655_092_519
 USER_AGENT = "STL-3D-Explorer-Research/1.0 (open geospatial QA)"
 MAX_SIDECAR_BYTES = 1_000_000
@@ -229,6 +233,52 @@ def inspect_archive(url: str = ARCHIVE_URL) -> dict[str, Any]:
                     })
             report["sidecars"] = sidecars
             report["rasterHeaders"] = raster_headers
+            sid = next((item for item in raster_headers if item["name"].lower().endswith(".sid")), None)
+            if sid is None:
+                raise RuntimeError("expected one MrSID source raster in StLouisCity_UTM.zip")
+            epsg_codes = sid.get("epsgCodesFoundInHeader", [])
+            datum_names = sid.get("datumNameMatches", [])
+            source_crs_verified = (
+                6344 in epsg_codes
+                and 6318 in epsg_codes
+                and any("NAD83_National_Spatial_Reference_System_2011" in name for name in datum_names)
+            )
+            if not source_crs_verified:
+                raise RuntimeError("MrSID header did not confirm NAD83(2011) / UTM zone 15N (EPSG:6344)")
+            service_request = urllib.request.Request(
+                IMAGE_SERVICE_URL + "?f=pjson",
+                headers={"User-Agent": USER_AGENT},
+            )
+            with urllib.request.urlopen(service_request, timeout=60) as response:
+                service_metadata = json.loads(response.read().decode("utf-8"))
+            service_spatial_reference = service_metadata.get("spatialReference", {})
+            service_wkid = service_spatial_reference.get("latestWkid", service_spatial_reference.get("wkid"))
+            report["crsComparison"] = {
+                "sourceRaster": {
+                    "projectedEpsg": 6344,
+                    "geographicEpsg": 6318,
+                    "datum": "NAD83(2011)",
+                    "unit": "metre",
+                    "verifiedFrom": "MrSID internal GeoTIFF WKT in the first 4 MiB of the native source raster",
+                    "wkt": sid.get("projectionWktSnippet"),
+                    "epsgCodesFoundInHeader": epsg_codes,
+                },
+                "imageService": {
+                    "url": IMAGE_SERVICE_URL,
+                    "advertisedWkid": service_wkid,
+                    "advertisedSpatialReference": service_spatial_reference,
+                    "pixelSizeX": service_metadata.get("pixelSizeX"),
+                    "pixelSizeY": service_metadata.get("pixelSizeY"),
+                },
+                "advertisedCrsMismatch": service_wkid != 6344,
+                "interpretation": (
+                    "The native source MrSID identifies EPSG:6344 (NAD83(2011) / UTM zone 15N), "
+                    "while the ImageServer advertises EPSG:26915 (generic NAD83 / UTM zone 15N). "
+                    "Do not treat the service WKID as the native source CRS. Existing EPSG:26915 "
+                    "service exports remain qualitative until the service reprojection behavior is "
+                    "independently reconciled against the native source raster."
+                ),
+            }
             report["rangeRequestsOnly"] = True
             report["rasterPixelsDownloaded"] = False
     return report
