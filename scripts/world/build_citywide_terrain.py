@@ -26,8 +26,8 @@ from scripts.world.coordinate_transform import build_transform, configure_grid_d
 SERVICE_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer"
 SERVICE_AS_OF = "2026-12-21"
 TARGET_EPSG = 6344
-DEFAULT_WIDTH = 1024
-DEFAULT_HEIGHT = 768
+DEFAULT_WIDTH = 768
+DEFAULT_HEIGHT = 1536
 DEFAULT_MARGIN_M = 1500.0
 MAX_ACCEPTED_TRANSFORM_ACCURACY_M = 5.0
 USER_AGENT = "STL-World-Preview/1.0 (USGS 3DEP terrain research)"
