@@ -99,14 +99,14 @@ Primary source: public Geofabrik Missouri OpenStreetMap PBF extract.
 
 The downtown audit showed 140/437 parent buildings with source-qualified heights (32.0%) and 278/437 with floor counts (63.6%). A local floor-to-height calibration had only 49 usable pairs and failed its accuracy screen (7.02 m leave-one-out MAE; 14.62 m p90 absolute error). Therefore a generic floor multiplier is not an accuracy solution. The citywide Overture inventory must be re-run with per-property provenance before reporting any citywide height coverage; the raw presence of a height field is not enough.
 
-Overture's source model is property-specific: each sources[] record has a JSON Pointer identifying the field it supplies, and an empty pointer applies to the whole feature except fields with dedicated source records. Its optional confidence value is especially relevant to ML-derived attributes. The compiler must resolve provenance for /height and /num_floors individually; it must never infer a height source from another source record attached to the same building.
+Overture's source model is property-specific: each sources[] record has a JSON Pointer identifying the field it supplies, and an empty pointer applies to the whole feature except fields with dedicated source records. Its optional confidence value is especially relevant to ML-derived attributes. The compiler must resolve provenance for /properties/height and /properties/num_floors individually; it must never infer a height source from another source record attached to the same building.
 
 For the visual simulation, incomplete height attributes must not leave most of the city as flat footprints. Add a distinct **rendering height** that never overwrites the original source value. Apply this priority:
 
-1. USGS LiDAR-derived height, when its source record specifically applies to /height; preserve survey vintage, vertical datum, and source confidence. Treat as the strongest source, but still validate its age and local alignment.
-2. OpenStreetMap or Esri Community Maps height, when specifically attributed to /height; treat as community-mapped information, not automatically as surveyed.
-3. Microsoft ML Buildings height, when specifically attributed to /height; treat as an AI-derived estimate, preserve its confidence score, and use it for visual massing only.
-4. Source floor count, when specifically attributed to /num_floors; use a documented building-class-specific floor-height estimate for visual massing only, tagged as a low-confidence derived value.
+1. USGS LiDAR-derived height, when its source record specifically applies to /properties/height; preserve survey vintage, vertical datum, and source confidence. Treat as the strongest source, but still validate its age and local alignment.
+2. OpenStreetMap or Esri Community Maps height, when specifically attributed to /properties/height; treat as community-mapped information, not automatically as surveyed.
+3. Microsoft ML Buildings height, when specifically attributed to /properties/height; treat as an AI-derived estimate, preserve its confidence score, and use it for visual massing only.
+4. Source floor count, when specifically attributed to /properties/num_floors; use a documented building-class-specific floor-height estimate for visual massing only, tagged as a low-confidence derived value.
 5. Missing height and floors: use a conservative building-type and footprint-area prior, tagged as a very-low-confidence simulation estimate.
 6. High-priority landmarks: author separate models from public plans, published dimensions, and photographic references; record which dimensions are documented and which are interpretive.
 7. If no plausible class/area evidence exists, use a neutral low-rise placeholder, still tagged as simulated.
@@ -156,7 +156,7 @@ The NASA renderer issue history is a useful example of measuring rather than gue
 ## Implementation sequence
 
 1. Expand the source inventory to the City of St. Louis boundary plus a context margin.
-2. Run a bounded citywide Overture feature/height coverage audit and a Geofabrik PBF extraction audit; store aggregate reports, not raw source dumps.
+2. Run a bounded citywide Overture feature/properties/height coverage audit and a Geofabrik PBF extraction audit; store aggregate reports, not raw source dumps.
 3. Generate a citywide visual-only bake using the provisional frame anchor and explicit simulated-height provenance.
 4. Compare JSON against quantized binary tiles on a representative downtown + residential + industrial sample.
 5. Integrate citywide tile streaming into the existing Three.js runtime, retaining the existing identity, scheduler, cache, and semantic systems.
