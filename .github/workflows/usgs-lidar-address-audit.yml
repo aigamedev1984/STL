@@ -71,6 +71,8 @@ jobs:
             --audit-json audit-package/audit.json \
             --output-dir artifacts/usgs-2017-lidar-address-audit \
             --radius-m "$RADIUS_M"
+      - name: Print sanitized LiDAR coverage summary
+        run: cat artifacts/usgs-2017-lidar-address-audit/summary.json
       - name: Retain sanitized aggregate report only
         uses: actions/upload-artifact@v4
         with:
