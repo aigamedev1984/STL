@@ -66,7 +66,7 @@ export async function loadCitywideTerrain(baseY = -8.5): Promise<CitywideTerrain
     throw new Error("Citywide terrain integrity metadata is invalid.");
   }
 
-  const compressed = await fetchBytes(CITYWIDE_TERRAIN_DATA_URL, "binary data");
+  const compressed = await fetchBytes(CITYWIDE_TERRAIN_DATA_URL + "?sha256=" + header.data_gzip_sha256, "binary data");
   if (compressed.byteLength !== header.data_gzip_bytes
       || await sha256(compressed) !== header.data_gzip_sha256) {
     throw new Error("Citywide terrain compressed integrity check failed.");
