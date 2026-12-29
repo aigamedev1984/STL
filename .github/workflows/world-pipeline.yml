@@ -15,6 +15,9 @@ on:
       - "requirements-research-projection.txt"
       - "requirements-research-terrain.txt"
       - "requirements-research-citywide.txt"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "requirements-research-osm.txt"
       - ".github/workflows/world-pipeline.yml"
   pull_request:
     paths:
@@ -24,6 +27,9 @@ on:
       - "tests/research/test_citywide_overture.py"
       - "requirements-research-projection.txt"
       - "requirements-research-citywide.txt"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "requirements-research-osm.txt"
       - ".github/workflows/world-pipeline.yml"
 
 concurrency:
@@ -67,6 +73,9 @@ jobs:
 
       - name: Test citywide Overture inventory accumulator
         run: python -m unittest tests.research.test_citywide_overture -v
+
+      - name: Test citywide OSM PBF tag classification and report
+        run: python -m unittest tests.research.test_citywide_osm_pbf -v
 
       - name: Retain format benchmark reports and candidate assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
