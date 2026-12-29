@@ -124,6 +124,7 @@ Player-visible accuracy is often governed by relative alignment, not absolute co
 - Building bases meet the terrain; no visible floating, burial, or light gaps.
 - Roads, paths, sidewalks, and entrances connect without obvious offsets or steps.
 - Adjacent terrain tiles meet without cracks, cliffs, or lighting seams.
+- Terrain layers normalized to different vertical anchors are converted into one shared world elevation frame before sampling or rendering; matching horizontal CRS alone is not sufficient.
 - Building footprints do not intrude conspicuously into roads or neighboring buildings.
 - Bridges, riverbanks, retaining walls, and embankments agree with the terrain profile.
 - Landmark assets align with their site, surrounding roads, and skyline.
