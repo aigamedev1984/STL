@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -20,6 +21,7 @@ from pyproj import CRS, Transformer
 from shapely import transform as shapely_transform
 from scripts.research.inspect_citywide_overture import census_city_geometry
 from scripts.world.build_preview_terrain import ANCHOR, build_products
+from scripts.world.coordinate_transform import configure_grid_directory
 
 SERVICE_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer"
 SERVICE_AS_OF = "2026-12-21"
@@ -44,6 +46,7 @@ def _finite(value: object, label: str) -> float:
 def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) -> tuple[dict[str, float], dict]:
     if not math.isfinite(margin_m) or margin_m < 0 or margin_m > 10000:
         raise CitywideTerrainError("context margin must be between 0 and 10,000 metres")
+    grid_directory = configure_grid_directory(os.environ.get("STL_NADCON5_GRID_DIR"))
     boundary, source_crs, boundary_url = census_city_geometry(year)
     to_buffer = Transformer.from_crs(
         source_crs, CRS.from_epsg(BUFFER_CRS), always_xy=True,
@@ -77,6 +80,7 @@ def projected_city_bounds(year: int = 2026, margin_m: float = DEFAULT_MARGIN_M) 
         "buffer_crs": f"EPSG:{BUFFER_CRS}",
         "world_crs": f"EPSG:{TARGET_EPSG}",
         "context_margin_m": float(margin_m),
+        "nadcon5_grid_directory": grid_directory,
         "buffer_operation_accuracy_m": None if to_buffer.accuracy < 0 else float(to_buffer.accuracy),
         "world_operation_accuracy_m": None if to_world.accuracy < 0 else float(to_world.accuracy),
         "projected_city_area_sq_km": float(city_buffer_crs.area / 1_000_000.0),
