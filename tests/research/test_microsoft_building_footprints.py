@@ -15,6 +15,7 @@ from scripts.research.export_microsoft_citywide_buildings import (
     quadkey_for_tile,
     quadkeys_for_bbox,
     tile_xy,
+    _validate_microsoft_blob_url,
 )
 
 
@@ -37,10 +38,10 @@ class MicrosoftBuildingFootprintTests(unittest.TestCase):
     def test_index_selects_only_required_us_tiles(self):
         csv_text = (
             "Location,QuadKey,Url,Size\n"
-            "UnitedStates,032010203,https://example.com/a.csv.gz,2 MB\n"
-            "UnitedStates,032010204,https://example.com/b.csv.gz,3 MB\n"
-            "Canada,032010203,https://example.com/c.csv.gz,1 MB\n"
-            "UnitedStates,999999999,https://example.com/d.csv.gz,1 MB\n"
+            "UnitedStates,032010203,https://bfppub.z5.web.core.windows.net/a.csv.gz,2 MB\n"
+            "UnitedStates,032010204,https://bfppub.z5.web.core.windows.net/b.csv.gz,3 MB\n"
+            "Canada,032010203,https://bfppub.z5.web.core.windows.net/c.csv.gz,1 MB\n"
+            "UnitedStates,999999999,https://bfppub.z5.web.core.windows.net/d.csv.gz,1 MB\n"
         )
         rows, digest = parse_dataset_index(
             csv_text.encode("utf-8"), {"032010203", "032010204"}
@@ -50,7 +51,23 @@ class MicrosoftBuildingFootprintTests(unittest.TestCase):
 
     def test_index_rejects_missing_columns(self):
         with self.assertRaises(MicrosoftExportError):
-            parse_dataset_index(b"Location,Url\nUnitedStates,https://example.com/a", {"1"})
+            parse_dataset_index(b"Location,Url\nUnitedStates,https://bfppub.z5.web.core.windows.net/a", {"1"})
+
+    def test_tile_index_rejects_non_microsoft_hosts(self):
+        csv_text = (
+            "Location,QuadKey,Url,Size\n"
+            "UnitedStates,032010203,https://example.com/a.csv.gz,2 MB\n"
+        )
+        with self.assertRaises(MicrosoftExportError):
+            parse_dataset_index(csv_text.encode("utf-8"), {"032010203"})
+
+    def test_microsoft_blob_url_allowlist(self):
+        _validate_microsoft_blob_url("https://bfppub.blob.core.windows.net/$web/file.csv")
+        _validate_microsoft_blob_url("https://bfppub.z5.web.core.windows.net/file.csv")
+        with self.assertRaises(MicrosoftExportError):
+            _validate_microsoft_blob_url("http://bfppub.z5.web.core.windows.net/file.csv")
+        with self.assertRaises(MicrosoftExportError):
+            _validate_microsoft_blob_url("https://example.com/file.csv")
 
     def setUp(self):
         source_to_project = Transformer.from_crs(
