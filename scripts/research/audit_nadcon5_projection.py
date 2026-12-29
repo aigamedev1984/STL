@@ -27,6 +27,7 @@ GRID_FILES = (
     "us_noaa_nadcon5_nad83_fbn_nad83_2007_conus.tif",
     "us_noaa_nadcon5_nad83_2007_nad83_2011_conus.tif",
 )
+DEFAULT_MANIFEST = Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json"
 CONTROL_POINTS = (
     {
         "pid": "JC0188",
@@ -163,12 +164,37 @@ def _operation_report(
     }, transformer
 
 
-def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
+def _load_grid_manifest(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        raise ProjectionGridAuditError(f"Pinned grid manifest does not exist: {path}")
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != "1.0.0" or manifest.get("target_crs") != PROJECT_CRS:
+        raise ProjectionGridAuditError("Pinned grid manifest schema or target CRS is unsupported")
+    files = manifest.get("files")
+    if not isinstance(files, list) or tuple(item.get("filename") for item in files) != GRID_FILES:
+        raise ProjectionGridAuditError("Pinned grid manifest file inventory does not match the required NADCON5 chain")
+    if manifest.get("source_metadata", {}).get("source_id") != "us_noaa":
+        raise ProjectionGridAuditError("Pinned grid manifest does not identify NOAA as the source")
+    if manifest.get("source_metadata", {}).get("open_license") is not True:
+        raise ProjectionGridAuditError("Pinned grid manifest does not record an open-license source")
+    if sum(item.get("bytes", 0) for item in files) != manifest.get("total_bytes"):
+        raise ProjectionGridAuditError("Pinned grid manifest total byte count is inconsistent")
+    for item in files:
+        if not isinstance(item.get("sha256"), str) or len(item["sha256"]) != 64:
+            raise ProjectionGridAuditError(f"Invalid SHA-256 in grid manifest: {item.get('filename')}")
+        if item.get("url") != f"https://cdn.proj.org/{item['filename']}":
+            raise ProjectionGridAuditError(f"Unexpected grid URL in manifest: {item.get('filename')}")
+    return manifest
+
+
+def audit_projection_grids(output_dir: Path, manifest_path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
+    manifest = _load_grid_manifest(manifest_path)
     grid_dir = output_dir / "proj-data"
     grid_dir.mkdir(parents=True, exist_ok=True)
 
     download_logs = []
-    for filename in GRID_FILES:
+    for item in manifest["files"]:
+        filename = item["filename"]
         _download_grid(filename, grid_dir)
         metadata = _grid_metadata(grid_dir, filename)
         if metadata.get("source_id") != "us_noaa" or not str(metadata.get("source_url", "")).startswith("https://www.ngs.noaa.gov/"):
@@ -176,11 +202,19 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
                 f"Grid provenance is not the expected NOAA NGS source for {filename}: {metadata}"
             )
         local_path = grid_dir / filename
+        actual_bytes = local_path.stat().st_size
+        actual_sha256 = _sha256(local_path)
+        if actual_bytes != item["bytes"] or actual_sha256 != item["sha256"]:
+            raise ProjectionGridAuditError(
+                f"Pinned NADCON5 grid checksum/size mismatch for {filename}: "
+                f"bytes={actual_bytes}, sha256={actual_sha256}"
+            )
         download_logs.append({
             "filename": filename,
-            "bytes": local_path.stat().st_size,
-            "sha256": _sha256(local_path),
-            "cdn_url": f"https://cdn.proj.org/{filename}",
+            "bytes": actual_bytes,
+            "sha256": actual_sha256,
+            "expected_sha256": item["sha256"],
+            "cdn_url": item["url"],
             "proj_data_metadata": metadata,
         })
 
@@ -244,6 +278,8 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
         "schema_version": "1.0.0",
         "status": "passed",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "grid_manifest_path": str(manifest_path),
+        "grid_manifest_sha256": _sha256(manifest_path),
         "source": "NOAA NGS NADCON5 grids distributed through the OSGeo PROJ-data CDN",
         "license_policy": "The PROJ-data repository README states that all grids in its package are released under permissive licenses. The CDN metadata does not expose a per-file open_license flag for these NOAA grids; source_id and source_url are checked against NOAA NGS, and local SHA-256 values are recorded for pinning.",
         "license_evidence_url": "https://github.com/OSGeo/PROJ-data/blob/master/README.DATA",
@@ -274,8 +310,9 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     args = parser.parse_args()
-    report = audit_projection_grids(args.output_dir)
+    report = audit_projection_grids(args.output_dir, args.manifest)
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
 
