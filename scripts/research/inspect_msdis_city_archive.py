@@ -191,7 +191,7 @@ def inspect_archive(url: str = ARCHIVE_URL) -> dict[str, Any]:
                     with archive.open(item, "r") as handle:
                         probe = handle.read(min(4 * 1024 * 1024, item.file_size))
                     patterns = (
-                        rb"(?i)(?:EPSG|NAD83|WGS.?84|UTM.?15|Projection|Coordinate.?System|Horizontal.?Datum|SRS|CRS)[^\\x00]{0,160}",
+                        rb"(?i)(?:EPSG|NAD83|WGS.?84|UTM.?15|Projection|Coordinate.?System|Horizontal.?Datum|SRS|CRS)[^\x00]{0,160}",
                         rb"(?i)(?:N\\x00A\\x00D\\x008\\x003|U\\x00T\\x00M\\x00)",
                     )
                     matches = []
