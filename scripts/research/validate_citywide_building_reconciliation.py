@@ -86,12 +86,16 @@ def validate_reconciliation(
         boundary = source_manifest.get("boundary", {})
         if boundary.get("clip_crs") != "EPSG:6344" or boundary.get("analysis_crs") != "EPSG:6344":
             raise BuildingReconciliationValidationError(f"{source_name} boundary classification is not in EPSG:6344")
-        if boundary.get("boundary_transform_accuracy_m") is None or boundary["boundary_transform_accuracy_m"] > 0.2:
-            raise BuildingReconciliationValidationError(f"{source_name} Census boundary operation exceeds 0.2 m")
-        if boundary.get("source_transform_accuracy_m") is None or boundary["source_transform_accuracy_m"] > 2.0:
-            raise BuildingReconciliationValidationError(f"{source_name} WGS84 source operation exceeds 2 m")
-        if boundary.get("query_bbox_transform_accuracy_m") is None or boundary["query_bbox_transform_accuracy_m"] > 2.0:
-            raise BuildingReconciliationValidationError(f"{source_name} query-bbox operation exceeds 2 m")
+        for field, limit, label in (
+            ("boundary_transform_accuracy_m", 0.2, "Census boundary"),
+            ("source_transform_accuracy_m", 2.0, "WGS84 source"),
+            ("query_bbox_transform_accuracy_m", 2.0, "query bbox"),
+        ):
+            value = boundary.get(field)
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(float(value)) or not 0 <= value <= limit:
+                raise BuildingReconciliationValidationError(
+                    f"{source_name} {label} operation accuracy exceeds its {limit:.1f} m limit"
+                )
     if manifest["context_margin_m"] != overture_manifest["boundary"]["context_margin_m"] or manifest["context_margin_m"] != osm_manifest["boundary"]["context_margin_m"]:
         raise BuildingReconciliationValidationError("source context margins differ")
     if manifest["source_snapshots"]["overture"]["release"] != overture_manifest["release"]:
