@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pyproj
-from pyproj import CRS
+from pyproj import CRS, Transformer
 from pyproj.aoi import AreaOfInterest
 from pyproj.database import get_authorities
 from pyproj.transformer import TransformerGroup
@@ -106,7 +106,9 @@ def audit_source(source_text: str) -> dict[str, Any]:
     }
 
 
-def build_report() -> dict[str, Any]:
+def build_report(grid_dir: str | None = None) -> dict[str, Any]:
+    if grid_dir:
+        pyproj.datadir.append_data_dir(str(Path(grid_dir).resolve()))
     results = []
     for source in SOURCE_CRSES:
         try:
@@ -123,6 +125,7 @@ def build_report() -> dict[str, Any]:
             "east": AOI.east_lon_degree,
             "north": AOI.north_lat_degree,
         },
+        "grid_directory": str(Path(grid_dir).resolve()) if grid_dir else None,
         "environment": {
             "pyproj_version": pyproj.__version__,
             "proj_version": pyproj.proj_version_str,
@@ -130,6 +133,7 @@ def build_report() -> dict[str, Any]:
             "proj_network_enabled": pyproj.network.is_network_enabled(),
         },
         "sources": results,
+        "ncat_control_validation": _validate_ncat_control() if grid_dir else None,
         "safety": [
             "No source coordinates or production geometry are transformed by this audit.",
             "No ballpark operation is accepted.",
@@ -141,16 +145,48 @@ def build_report() -> dict[str, Any]:
     }
 
 
+def _validate_ncat_control() -> dict[str, Any]:
+    # NGS NCAT transformation output for PID JC0188, NAD83(1986) to NAD83(2011).
+    # This is a datum-operation cross-check, not a statement of the monument's
+    # horizontal positional accuracy (the source position is estimated +/- 3 m).
+    source_lon, source_lat = -90.1851120165, 38.6241451794
+    expected_easting, expected_northing = 745052.345, 4278828.094
+    transformer = Transformer.from_crs(
+        "EPSG:4269", TARGET_CRS, always_xy=True,
+        allow_ballpark=False, only_best=True,
+    )
+    east, north = transformer.transform(source_lon, source_lat, errcheck=True)
+    east_residual = float(east - expected_easting)
+    north_residual = float(north - expected_northing)
+    return {
+        "pid": "JC0188",
+        "source_datum": "NAD83(1986), EPSG:4269",
+        "target_datum": "NAD83(2011), EPSG:6344",
+        "source_longitude_latitude": [source_lon, source_lat],
+        "proj_easting_northing_m": [float(east), float(north)],
+        "ncat_easting_northing_m": [expected_easting, expected_northing],
+        "residual_east_m": east_residual,
+        "residual_north_m": north_residual,
+        "horizontal_residual_m": (east_residual ** 2 + north_residual ** 2) ** 0.5,
+        "acceptance_limit_m": 0.10,
+        "within_acceptance_limit": (east_residual ** 2 + north_residual ** 2) ** 0.5 <= 0.10,
+        "caveat": "NCAT transformation residual only; source monument horizontal position remains approximately +/- 3 m.",
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="artifacts/coordinate-operation-audit.json")
+    parser.add_argument("--grid-dir", default=None, help="Additional directory containing locally pinned PROJ grids")
     args = parser.parse_args()
-    report = build_report()
+    report = build_report(args.grid_dir)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({
         "output": str(output),
+        "grid_directory": report["grid_directory"],
+        "ncat_control_validation": report["ncat_control_validation"],
         "pyproj_version": report["environment"]["pyproj_version"],
         "proj_version": report["environment"]["proj_version"],
         "proj_network_enabled": report["environment"]["proj_network_enabled"],
@@ -165,7 +201,9 @@ def main() -> int:
             for item in report["sources"]
         ],
     }, indent=2, sort_keys=True))
-    return 0 if all("error" not in item for item in report["sources"]) else 1
+    sources_ok = all("error" not in item for item in report["sources"])
+    control_ok = report["ncat_control_validation"] is None or report["ncat_control_validation"]["within_acceptance_limit"]
+    return 0 if sources_ok and control_ok else 1
 
 
 if __name__ == "__main__":
