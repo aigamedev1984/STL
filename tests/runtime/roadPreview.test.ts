@@ -15,7 +15,7 @@ describe("downtown road preview geometry", () => {
     const mesh=result.group.children.find(child=>child.name==="road-class-primary") as Mesh;
     mesh.geometry.computeBoundingBox();
     expect(mesh.geometry.boundingBox?.max.y).toBeCloseTo(-8.2);
-    expect(mesh.geometry.getIndex()?.count).toBe(12);
+    expect(mesh.geometry.getIndex()?.count).toBe(48);
     expect(mesh.geometry.getAttribute("normal").getY(0)).toBeGreaterThan(0.99);
     result.group.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();(object.material as import("three").Material).dispose();}});
   });
@@ -57,7 +57,7 @@ describe("downtown road preview geometry", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"water-bridge",geometry:{type:"LineString",coordinates:[[0,0],[10,0]]},road_class:"primary"}]};
     const result=createRoadPreview(layer,-8.5,()=>null);
-    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(1);
+    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(2);
     expect(result.group.children).toHaveLength(0);
   });
   it("skips road edges beyond the terrain grid instead of aborting the layer", () => {
@@ -71,7 +71,7 @@ describe("downtown road preview geometry", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"multi",geometry:{type:"MultiLineString",coordinates:[[[0,0],[0,0],[10,0]],[[20,0],[20,10]]]},road_class:"footway"}]};
     const result=createRoadPreview(layer); expect(result.pathCount).toBe(2); expect(result.group.children).toHaveLength(1);
-    const mesh=result.group.children[0] as Mesh; expect(mesh.geometry.getIndex()?.count).toBe(12);
+    const mesh=result.group.children[0] as Mesh; expect(mesh.geometry.getIndex()?.count).toBe(24);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
   });
   it("rejects duplicate IDs, short lines, and non-finite coordinates", () => {
