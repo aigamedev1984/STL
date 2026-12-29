@@ -21,7 +21,7 @@ The research points to a consistent pattern: large-scale real-world game worlds 
 - FEMA describes coverage of the United States and territories and an inclusion threshold of structures larger than 450 square feet. This means it can miss smaller sheds, garages, and accessory structures, but is relevant to most ordinary homes.
 - Data.gov catalogs the dataset as public and links the license to the U.S. Government Works policy. Preserve federal source attribution.
 - A public ArcGIS FeatureServer was discovered for a Missouri regional/state extract. Its layer metadata reports a data edit date of 2023-04-17, so it must not be assumed to be the newest state download. FEMA now updates state data in batches; use the latest state GDB where available after identifying the official current download link.
-- **Current action:** this PR adds a bounded address-area audit for 2185 Clifton Ave, retaining returned polygons, address/occupancy fields, imagery date, and validation method as a research artifact. It will establish whether USA Structures contains a footprint at this address and nearby homes. It is not wired into runtime.
+- **Current action:** this PR adds a bounded address-area audit for the residential QA location, retaining returned polygons, address/occupancy fields, imagery date, and validation method as a research artifact. It will establish whether USA Structures contains a footprint at this address and nearby homes. It is not wired into runtime.
 
 ### 2. Overture Buildings — essential independent conflation check
 
@@ -29,7 +29,7 @@ The research points to a consistent pattern: large-scale real-world game worlds 
 - Its building theme is ODbL; compatible source licenses are checked before inclusion.
 - Overture gives OSM highest priority, then adds compatible sources where they do not overlap. Its documentation notes that ML detections can include false positives and that some true small structures may be filtered by area/geometry rules.
 - STL already has a citywide Overture research export/reconciliation pipeline. The current citywide runtime package is Microsoft + OSM; Overture has not yet been adopted as canonical production geometry.
-- **Action:** extract Overture around Clifton and compare its source attribution with Microsoft/OSM and USA Structures. Overture may add Esri Community Maps buildings, but it can also share Microsoft/OSM lineage; do not count shared provenance as independent evidence.
+- **Action:** extract Overture around the residential QA area and compare its source attribution with Microsoft/OSM and USA Structures. Overture may add Esri Community Maps buildings, but it can also share Microsoft/OSM lineage; do not count shared provenance as independent evidence.
 
 ### 3. Missouri 2023/2024 six-inch aerial imagery — highest-priority image source
 
