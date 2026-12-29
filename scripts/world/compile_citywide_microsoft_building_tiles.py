@@ -322,6 +322,119 @@ def compile_citywide_tiles(
     return raw_index
 
 
+def validate_tile_package(root: Path) -> dict[str, Any]:
+    manifest = _read_json(root / "manifest.json")
+    index_path = root / "building-tile-index.json"
+    index_bytes = index_path.read_bytes()
+    if _sha256(index_bytes) != manifest.get("index_sha256"):
+        raise CitywideBuildingTileError("building tile index checksum mismatch")
+    index = _read_json(index_path)
+    if index.get("type") != "STLPreviewBuildingTileIndex" or index.get("schema_version") != "1.0.0":
+        raise CitywideBuildingTileError("unsupported citywide building tile index")
+    tile_size = index.get("tile_size_m")
+    if isinstance(tile_size, bool) or not isinstance(tile_size, (int, float)) or not math.isfinite(tile_size) or tile_size < 250:
+        raise CitywideBuildingTileError("tile index size is invalid")
+    tiles = index.get("tiles")
+    if not isinstance(tiles, list) or not tiles or len(tiles) != index.get("summary", {}).get("tile_count"):
+        raise CitywideBuildingTileError("tile index is empty or has an inconsistent count")
+
+    seen_tiles: set[str] = set()
+    seen_features: set[str] = set()
+    height_counts = Counter()
+    semantic_counts = Counter()
+    context_count = 0
+    compressed_bytes = 0
+    uncompressed_bytes = 0
+    for entry in tiles:
+        tile_id = entry.get("tile_id")
+        tx, ty = entry.get("tile_x"), entry.get("tile_y")
+        if not isinstance(tile_id, str) or tile_id in seen_tiles or tile_id != f"preview-buildings/{tx}/{ty}":
+            raise CitywideBuildingTileError("tile IDs must be unique and match integer grid coordinates")
+        if isinstance(tx, bool) or not isinstance(tx, int) or isinstance(ty, bool) or not isinstance(ty, int):
+            raise CitywideBuildingTileError("tile coordinates must be integers")
+        seen_tiles.add(tile_id)
+        expected_bounds = [tx * tile_size, ty * tile_size, (tx + 1) * tile_size, (ty + 1) * tile_size]
+        bounds = entry.get("bounds_local_m")
+        if not isinstance(bounds, list) or len(bounds) != 4 or any(abs(float(a) - float(b)) > 1e-8 for a, b in zip(bounds, expected_bounds)):
+            raise CitywideBuildingTileError(f"{tile_id} has invalid local tile bounds")
+        asset = entry.get("asset") or {}
+        relative = asset.get("file")
+        if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
+            raise CitywideBuildingTileError(f"{tile_id} has an unsafe asset path")
+        raw = (root / relative).read_bytes()
+        if len(raw) != asset.get("bytes") or _sha256(raw) != asset.get("sha256"):
+            raise CitywideBuildingTileError(f"{tile_id} compressed asset integrity mismatch")
+        try:
+            payload = gzip.decompress(raw)
+        except OSError as error:
+            raise CitywideBuildingTileError(f"{tile_id} is not valid gzip: {error}") from error
+        if len(payload) != asset.get("uncompressed_bytes") or _sha256(payload) != asset.get("uncompressed_sha256"):
+            raise CitywideBuildingTileError(f"{tile_id} uncompressed asset integrity mismatch")
+        try:
+            document = json.loads(payload)
+        except json.JSONDecodeError as error:
+            raise CitywideBuildingTileError(f"{tile_id} contains invalid JSON") from error
+        if document.get("type") != "STLPreviewBuildingTile" or document.get("schema_version") != "1.0.0" or document.get("tile_id") != tile_id:
+            raise CitywideBuildingTileError(f"{tile_id} payload identity/schema mismatch")
+        features = document.get("features")
+        if not isinstance(features, list) or len(features) != entry.get("feature_count") or len(features) != document.get("feature_count"):
+            raise CitywideBuildingTileError(f"{tile_id} feature count mismatch")
+        for feature in features:
+            feature_id = feature.get("id")
+            if not isinstance(feature_id, str) or feature_id in seen_features:
+                raise CitywideBuildingTileError("building feature IDs must be globally unique")
+            seen_features.add(feature_id)
+            geometry = shape(feature.get("geometry") or {})
+            if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
+                raise CitywideBuildingTileError(f"{feature_id} has invalid tiled geometry")
+            point = geometry.representative_point()
+            if math.floor(point.x / tile_size) != tx or math.floor(point.y / tile_size) != ty:
+                raise CitywideBuildingTileError(f"{feature_id} is stored in the wrong owner tile")
+            height = feature.get("height") or {}
+            method = height.get("method")
+            status = feature.get("height_status")
+            if status == "imagery_ml_estimate":
+                value = height.get("metres")
+                if method != "imagery_ml_estimate" or height.get("confidence") != "low" or height.get("review_state") != "unreviewed" or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 1 <= value <= MAX_DISPLAY_HEIGHT_M:
+                    raise CitywideBuildingTileError(f"{feature_id} violates imagery ML height policy")
+            elif status in {"unknown", "quarantined_outlier"}:
+                if method != "unknown" or height.get("metres") is not None or height.get("confidence") != "unknown":
+                    raise CitywideBuildingTileError(f"{feature_id} has invalid missing/quarantined height")
+            else:
+                raise CitywideBuildingTileError(f"{feature_id} has unsupported height status")
+            semantic = feature.get("semantic") or {}
+            semantic_class = semantic.get("class")
+            if semantic_class not in {"residential", "non_residential", "ancillary", "unclassified", "unknown"} or not isinstance(semantic.get("residential_landuse_context"), bool):
+                raise CitywideBuildingTileError(f"{feature_id} has invalid semantic context")
+            height_counts[method] += 1
+            semantic_counts[semantic_class] += 1
+            context_count += int(semantic["residential_landuse_context"])
+        compressed_bytes += len(raw)
+        uncompressed_bytes += len(payload)
+
+    summary = index["summary"]
+    if len(seen_features) != summary.get("feature_count"):
+        raise CitywideBuildingTileError("aggregate feature count does not match tile contents")
+    if dict(sorted(height_counts.items())) != summary.get("height_method_counts"):
+        raise CitywideBuildingTileError("height method summary does not match tile contents")
+    if dict(sorted(semantic_counts.items())) != summary.get("semantic_class_counts"):
+        raise CitywideBuildingTileError("semantic summary does not match tile contents")
+    if context_count != summary.get("residential_landuse_context_count"):
+        raise CitywideBuildingTileError("residential context count does not match tile contents")
+    if compressed_bytes != summary.get("compressed_tile_bytes") or uncompressed_bytes != summary.get("uncompressed_tile_bytes"):
+        raise CitywideBuildingTileError("aggregate tile byte counts do not match assets")
+    return {
+        "valid": True,
+        "feature_count": len(seen_features),
+        "tile_count": len(seen_tiles),
+        "compressed_bytes": compressed_bytes,
+        "uncompressed_bytes": uncompressed_bytes,
+        "height_method_counts": dict(sorted(height_counts.items())),
+        "semantic_class_counts": dict(sorted(semantic_counts.items())),
+        "residential_landuse_context_count": context_count,
+    }
+
+
 def build_from_snapshots(microsoft_dir: Path, semantic_dir: Path, output_dir: Path, tile_size_m: float) -> dict[str, Any]:
     microsoft_manifest = _read_json(microsoft_dir / "manifest.json")
     semantic_manifest = _read_json(semantic_dir / "manifest.json")
