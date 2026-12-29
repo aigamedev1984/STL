@@ -264,12 +264,20 @@ def build_semantic_sidecar(
 
     sidecar = []
     semantic_counts = Counter()
+    semantic_counts_by_relation: dict[str, Counter] = {}
+    feature_counts_by_relation = Counter()
+    landuse_counts_by_relation = Counter()
     matched_count = 0
     for index, feature in enumerate(microsoft_features):
         properties = feature.get("properties") or {}
         osm_match = osm_matches[index]
         semantic_class = osm_match["semantic_class"] if osm_match else "unknown"
+        relation = str(properties.get("boundary_relation") or "unknown")
         semantic_counts[semantic_class] += 1
+        feature_counts_by_relation[relation] += 1
+        semantic_counts_by_relation.setdefault(relation, Counter())[semantic_class] += 1
+        if landuse_matches[index]:
+            landuse_counts_by_relation[relation] += 1
         if osm_match:
             matched_count += 1
         sidecar.append({
@@ -294,8 +302,17 @@ def build_semantic_sidecar(
         "residential_landuse_context_percent": round(
             100 * landuse_count / len(microsoft_features), 3
         ) if microsoft_features else 0.0,
+        "microsoft_feature_count_by_boundary_relation": dict(feature_counts_by_relation),
+        "residential_landuse_context_count_by_boundary_relation": dict(landuse_counts_by_relation),
+        "city_features_in_residential_landuse_context": landuse_counts_by_relation.get("inside", 0),
+        "city_residential_landuse_context_percent": round(
+            100 * landuse_counts_by_relation.get("inside", 0) / feature_counts_by_relation.get("inside", 1), 3
+        ) if feature_counts_by_relation.get("inside", 0) else 0.0,
         "microsoft_features_with_mutual_unique_osm_semantic_match": matched_count,
         "semantic_class_counts": dict(semantic_counts),
+        "semantic_class_counts_by_boundary_relation": {
+            relation: dict(counts) for relation, counts in sorted(semantic_counts_by_relation.items())
+        },
         "match_quality": match_summary,
     }
     return sidecar, summary
@@ -340,10 +357,13 @@ def analyze_snapshots(
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    asset = _write_gzip_jsonl(output_dir / "semantic-context.geojsonl.gz", sidecar)
+    asset = _write_gzip_jsonl(output_dir / "semantic-context.jsonl.gz", sidecar)
     manifest = {
         "schema_version": "1.0.0",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "license": "ODbL-1.0",
+        "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+        "attribution": "Contains OpenStreetMap-derived semantic data; © OpenStreetMap contributors.",
         "coordinate_reference_system": None,
         "geometry_included": False,
         "comparison_crs": COMPARISON_CRS,
@@ -374,6 +394,7 @@ def analyze_snapshots(
             "geometry_merge": False,
             "identity_merge": False,
             "missing_or_generic_osm_building_tags": "unclassified",
+            "sidecar_license": "ODbL-1.0 because the sidecar contains derived OSM semantic relationships; Microsoft geometry remains in its separate CDLA-Permissive-2.0 asset.",
         },
         "summary": summary,
         "assets": {"semantic_context": asset},
