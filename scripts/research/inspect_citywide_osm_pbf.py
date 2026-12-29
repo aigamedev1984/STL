@@ -167,18 +167,18 @@ def classify_tagged_object(object_kind: str, tags) -> list[str]:
             "landuse", "leisure", "natural", "water", "amenity",
             "tourism", "historic", "man_made", "aeroway", "highway",
         ):
-            if _tag_value(tags, key):
+            if _tag_is_present(tags, key):
                 categories.append(f"{key}_areas")
     elif object_kind == "way":
         for key in ("highway", "railway", "waterway", "barrier", "power", "man_made"):
-            if _tag_value(tags, key):
+            if _tag_is_present(tags, key):
                 categories.append(f"{key}_ways")
     elif object_kind == "node":
         for key in (
             "amenity", "tourism", "historic", "shop", "place",
             "public_transport", "power", "man_made",
         ):
-            if _tag_value(tags, key):
+            if _tag_is_present(tags, key):
                 categories.append(f"{key}_nodes")
         if _tag_value(tags, "natural") == "tree":
             categories.append("tree_nodes")
