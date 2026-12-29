@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import pyproj
@@ -17,6 +19,26 @@ GEOMETRY_DEPTHS = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineStrin
 
 class CoordinateTransformError(ValueError):
     """Raised when a coordinate transform cannot be performed safely."""
+
+
+def configure_proj_data_directory(path: str | Path | None = None) -> str | None:
+    """Add a local, pinned PROJ grid directory and disable network grid access.
+
+    If path is omitted, STL_PROJ_DATA_DIR is used. This keeps datum grids
+    explicit and build-time controlled; the browser runtime never downloads
+    projection grids.
+    """
+    configured = path if path is not None else os.environ.get("STL_PROJ_DATA_DIR")
+    if configured is not None:
+        directory = Path(configured).expanduser().resolve()
+        if not directory.is_dir():
+            raise CoordinateTransformError(f"PROJ data directory does not exist: {directory}")
+        pyproj.datadir.append_data_dir(str(directory))
+        configured_path = str(directory)
+    else:
+        configured_path = None
+    pyproj.network.set_network_enabled(False)
+    return configured_path
 
 
 @dataclass(frozen=True)
