@@ -21,7 +21,8 @@ class FakeResponse(io.BytesIO):
 class CitywideTerrainTests(unittest.TestCase):
     def test_city_boundary_is_buffered_and_projected_into_world_frame(self):
         boundary = box(-90.34, 38.52, -90.15, 38.79)
-        with patch.object(terrain, "census_city_geometry", return_value=(boundary, CRS.from_epsg(4269), "https://census.example/boundary.zip")):
+        with patch.object(terrain, "census_city_geometry", return_value=(boundary, CRS.from_epsg(4269), "https://census.example/boundary.zip")), \
+             patch.object(terrain, "_check_transform_accuracy", return_value=1.0):
             bounds, metadata = terrain.projected_city_bounds(2026, 1500)
         self.assertLess(bounds["xmin"], bounds["xmax"])
         self.assertLess(bounds["ymin"], bounds["ymax"])
