@@ -43,7 +43,7 @@ jobs:
           python -m unittest tests.research.test_citywide_overture -v
           python -m unittest tests.research.test_export_citywide_overture -v
 
-      - name: Export exact-AOI-filtered Overture buildings and parts
+      - name: Export Census-polygon-filtered Overture buildings and parts
         run: |
           python scripts/research/export_citywide_overture.py \
             --release 2026-12-16.0 \
