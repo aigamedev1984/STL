@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
-import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -61,9 +59,6 @@ def geocode_address(address: str) -> tuple[float, float, str]:
         "bounded": "1",
         "addressdetails": "1",
     })
-    results = _json_request(GEOCODER + "?" + params)
-    # Nominatim returns an array, so use the dedicated request below.
-    del results
     request = urllib.request.Request(
         GEOCODER + "?" + params,
         headers={"User-Agent": "STL-geographic-research/1.0 (open-data completeness audit)", "Accept": "application/json"},
