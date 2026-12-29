@@ -87,6 +87,22 @@ class TerrainOverlapComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(report["boundary_absolute_difference_max_metres"], 0.0)
         self.assertAlmostEqual(report["absolute_difference_max_metres"], 10.0)
 
+    def test_rejects_different_projected_preview_anchors(self):
+        citywide = np.full((3, 3), 10.0, dtype=np.float32)
+        downtown = np.full((3, 3), 10.0, dtype=np.float32)
+        other = header()
+        other["preview_frame"]["anchor_easting"] += 1.0
+        with self.assertRaisesRegex(TerrainOverlapError, "different projected preview anchors"):
+            compare_grids(header(), citywide, other, downtown)
+
+    def test_rejects_different_vertical_coordinate_systems(self):
+        citywide = np.full((3, 3), 10.0, dtype=np.float32)
+        downtown = np.full((3, 3), 10.0, dtype=np.float32)
+        other = header()
+        other["coordinate_reference"]["vertical"] = "EPSG:5702"
+        with self.assertRaisesRegex(TerrainOverlapError, "different or unspecified vertical"):
+            compare_grids(header(), citywide, other, downtown)
+
     def test_rejects_non_overlapping_grids(self):
         citywide = np.full((3, 3), 10.0, dtype=np.float32)
         downtown = np.full((3, 3), 10.0, dtype=np.float32)
