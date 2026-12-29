@@ -244,6 +244,10 @@ def compile_citywide_tiles(
             context_counts["residential_landuse_context"] += 1
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    tile_root = output_dir / "tiles"
+    tile_root.mkdir(parents=True, exist_ok=True)
+    for stale_asset in tile_root.glob("*.json.gz"):
+        stale_asset.unlink()
     tile_index = []
     for tile in sorted(tile_features):
         tx, ty = tile
@@ -330,6 +334,10 @@ def validate_tile_package(root: Path) -> dict[str, Any]:
     if _sha256(index_bytes) != manifest.get("index_sha256"):
         raise CitywideBuildingTileError("building tile index checksum mismatch")
     index = _read_json(index_path)
+    if manifest.get("tiles") != index.get("tiles") or manifest.get("summary") != index.get("summary"):
+        raise CitywideBuildingTileError("manifest and standalone tile index disagree")
+    if manifest.get("source", {}).get("license") != "CDLA-Permissive-2.0" or manifest.get("semantic_source", {}).get("license") != "ODbL-1.0":
+        raise CitywideBuildingTileError("tile package source licenses are invalid")
     if index.get("type") != "STLPreviewBuildingTileIndex" or index.get("schema_version") != "1.0.0":
         raise CitywideBuildingTileError("unsupported citywide building tile index")
     tile_size = index.get("tile_size_m")
