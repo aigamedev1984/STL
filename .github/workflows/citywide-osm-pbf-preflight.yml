@@ -18,6 +18,14 @@ on:
         required: true
         default: "https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf"
         type: string
+  push:
+    branches:
+      - citywide/osm-pbf-preflight
+    paths:
+      - ".github/workflows/citywide-osm-pbf-preflight.yml"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "requirements-research-osm.txt"
 
 permissions:
   contents: read
@@ -53,10 +61,10 @@ jobs:
 
       - name: Download and inspect citywide Geofabrik PBF
         run: |
-          python scripts/research/inspect_citywide_osm_pbf.py \
-            --pbf-url "${{ inputs.pbf_url }}" \
-            --boundary-year "${{ inputs.boundary_year }}" \
-            --context-margin-m "${{ inputs.context_margin_m }}" \
+          python -m scripts.research.inspect_citywide_osm_pbf \
+            --pbf-url "${{ inputs.pbf_url || 'https://download.geofabrik.de/north-america/us/missouri-latest.osm.pbf' }}" \
+            --boundary-year "${{ inputs.boundary_year || '2026' }}" \
+            --context-margin-m "${{ inputs.context_margin_m || '1500' }}" \
             --working-dir /tmp/stl-citywide-osm \
             --output artifacts/citywide-osm-inventory.json \
             --aoi-output artifacts/stl-city-aoi.geojson
