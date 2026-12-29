@@ -13,7 +13,7 @@ class ResidentialAttributeEstimateTests(unittest.TestCase):
             "type": "Feature",
             "id": feature_id,
             "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]]},
-            "properties": {"OCC_CLS": "Residential", "VAL_METHOD": "Manual", "PRIM_OCC": occupancy, "SQMETERS": area},
+            "properties": {"OCC_CLS": "Residential", "SOURCE": "ORNL", "VAL_METHOD": "Manual", "source_tier": "ornl_manual_2024", "PRIM_OCC": occupancy, "SQMETERS": area},
         }
 
     def test_estimate_is_deterministic_and_bounded(self):
