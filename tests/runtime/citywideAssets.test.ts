@@ -61,7 +61,7 @@ describe("citywide terrain asset loader", () => {
       if (url.includes("terrain-citywide.json")) {
         return new Response(JSON.stringify(header), { status: 200 });
       }
-      return new Response(fixture.compressed, { status: 200 });
+      return new Response(fixture.compressed.buffer as ArrayBuffer, { status: 200 });
     }) as typeof fetch;
 
     const result = await loadCitywideTerrain();
@@ -109,7 +109,7 @@ describe("citywide terrain asset loader", () => {
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       return String(input).includes("terrain-citywide.json")
         ? new Response(JSON.stringify(header), { status: 200 })
-        : new Response(fixture.compressed, { status: 200 });
+        : new Response(fixture.compressed.buffer as ArrayBuffer, { status: 200 });
     }) as typeof fetch;
     await expect(loadCitywideTerrain()).rejects.toThrow(/compressed integrity/);
   });
