@@ -278,6 +278,7 @@ def inspect_selected_tiles(candidate: dict, chunk_size: int, temporary_path: Pat
             download = download_tile_without_content_length(tile["dataUrl"], local_path)
         result = inspect_tile(tile, local_path, download, chunk_size)
         result["availabilityStatus"] = availability.get("status")
+        result["sourceMirror"] = tile.get("sourceMirror") or urlparse(tile.get("dataUrl", "")).netloc
         tile_results.append(result)
         local_path.unlink(missing_ok=True)
 
@@ -341,6 +342,7 @@ def sanitize_point_inventory(point_inventory: dict, radius_m: float) -> dict:
             "downloadSha256": download.get("sha256"),
             "downloadSizeVerified": download.get("sizeVerified"),
             "availabilityStatus": tile.get("availabilityStatus"),
+            "sourceMirror": tile.get("sourceMirror"),
             "classificationCounts": tile.get("classificationCounts"),
             "returnNumberCounts": tile.get("returnNumberCounts"),
             "numberOfReturnsCounts": tile.get("numberOfReturnsCounts"),
@@ -517,6 +519,11 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
         report = sanitize_point_inventory(point_inventory, radius_m)
         report["status"] = "2017-lidar-tiles-found-and-validated"
         report["source"]["tileIds"] = [tile.get("id") for tile in tiles]
+        report["source"]["vpcCatalogUrl"] = candidate.get("vpcUrl")
+        report["source"]["tileSourceMirrors"] = sorted({
+            str(tile.get("sourceMirror") or urlparse(tile.get("dataUrl", "")).netloc)
+            for tile in tiles
+        })
         report["source"]["tilePointCount"] = sum(
             int(tile.get("pointCount") or 0) for tile in tiles
         )
