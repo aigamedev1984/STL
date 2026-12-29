@@ -20,7 +20,8 @@ A regional Saint Louis extract published by 314maps contains 194,388 Overture bu
 - Downloads a regional Geofabrik OpenStreetMap PBF, clips it locally with Osmium, and extracts buildings, roads, paths, parks, water, and coastline. It avoids depending on rate-limited Overpass requests.
 - Combines OSM geometry with terrain and available city parcel/story data.
 - Generates building massing from explicit height tags, floor counts, then documented building-type/footprint-area estimates.
-- Bakes 2 km tiles into a compact custom binary format. Full-detail tiles load near the camera; simplified LOD tiles load farther away. One merged mesh per layer per tile keeps draw calls low.
+- Bakes 2 km tiles into a compact custom binary format. Vertex positions are int16 tenths-of-a-metre relative to each tile center; per-vertex colors are RGB bytes. Full-detail tiles load near the camera; a separate LOD file keeps only buildings at least 12 m tall or 600 m² and major roads farther away. One merged mesh per layer per tile keeps draw calls low.
+- Uses a clear height priority: mapped height, then floor count × 3.3 m, then building-type defaults, then footprint-area bands. These are visual massing rules, not survey claims.
 - Includes regression tests for geometry winding, height priority, road ribbons, bridge profiles, tile packing, and bridge/tile continuity.
 
 This is the closest reference for STL's offline compiler and walkable city runtime. Its source code is a reference, not a drop-in replacement; its assumptions and data contracts need independent review.
