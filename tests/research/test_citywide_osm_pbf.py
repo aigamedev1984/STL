@@ -29,6 +29,13 @@ class CitywideOsmTagClassificationTests(unittest.TestCase):
             ],
         )
 
+
+    def test_negative_building_tag_is_not_counted_as_building(self):
+        self.assertEqual(
+            classify_tagged_object("area", {"building": "no", "landuse": "residential"}),
+            ["landuse_areas"],
+        )
+
     def test_way_tags_classify_transport_and_utilities(self):
         categories = classify_tagged_object(
             "way",
