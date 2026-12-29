@@ -55,6 +55,35 @@ class TerrainOverlapComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(worst["signed_difference_m"], 10.0)
         self.assertAlmostEqual(worst["absolute_difference_m"], 10.0)
 
+    def test_samples_using_the_runtime_terrain_triangle_diagonal(self):
+        citywide = np.array([[0.0, 0.0], [0.0, 10.0]], dtype=np.float32)
+        downtown = np.array([[0.0]], dtype=np.float32)
+        report = compare_grids(
+            header(origin_east=0.75, origin_north=1.25),
+            citywide,
+            header(origin_east=0.75, origin_north=1.25),
+            downtown,
+        )
+        # fx=fy=0.75 lies in the lower-right triangle; the runtime mesh
+        # interpolates halfway from the diagonal to the 10m bottom-right node.
+        self.assertAlmostEqual(
+            report["worst_absolute_difference_sample"]["citywide_absolute_elevation_m"],
+            105.0,
+        )
+        self.assertEqual(
+            report["citywide_sample_interpolation"],
+            "piecewise_linear_on_runtime_top_right_to_bottom_left_triangle_diagonal",
+        )
+
+    def test_reports_overlay_boundary_residuals_separately_from_interior(self):
+        citywide = np.full((3, 3), 10.0, dtype=np.float32)
+        downtown = np.full((3, 3), 10.0, dtype=np.float32)
+        downtown[1, 1] = 0.0
+        report = compare_grids(header(), citywide, header(), downtown)
+        self.assertEqual(report["downtown_overlap_boundary_sample_count"], 8)
+        self.assertAlmostEqual(report["boundary_absolute_difference_max_metres"], 0.0)
+        self.assertAlmostEqual(report["absolute_difference_max_metres"], 10.0)
+
     def test_rejects_non_overlapping_grids(self):
         citywide = np.full((3, 3), 10.0, dtype=np.float32)
         downtown = np.full((3, 3), 10.0, dtype=np.float32)
