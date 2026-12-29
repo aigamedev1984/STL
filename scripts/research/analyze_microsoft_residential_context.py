@@ -46,6 +46,15 @@ RESIDENTIAL_BUILDING_VALUES = {
     "static_caravan",
     "ger",
 }
+ANCILLARY_BUILDING_VALUES = {
+    "garage",
+    "garages",
+    "shed",
+    "roof",
+    "farm_auxiliary",
+    "barn",
+    "hangar",
+}
 NON_RESIDENTIAL_BUILDING_VALUES = {
     "commercial",
     "industrial",
@@ -65,13 +74,6 @@ NON_RESIDENTIAL_BUILDING_VALUES = {
     "hotel",
     "restaurant",
     "parking",
-    "garage",
-    "garages",
-    "shed",
-    "roof",
-    "farm_auxiliary",
-    "barn",
-    "hangar",
 }
 
 
@@ -101,10 +103,14 @@ def classify_osm_building(tags: dict[str, Any]) -> str:
         return "residential"
     if building_use in NON_RESIDENTIAL_BUILDING_VALUES:
         return "non_residential"
+    if building_use in ANCILLARY_BUILDING_VALUES:
+        return "ancillary"
     if building in RESIDENTIAL_BUILDING_VALUES:
         return "residential"
     if building in NON_RESIDENTIAL_BUILDING_VALUES:
         return "non_residential"
+    if building in ANCILLARY_BUILDING_VALUES:
+        return "ancillary"
     return "unclassified"
 
 
