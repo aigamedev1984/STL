@@ -1,0 +1,38 @@
+name: FEMA USA Structures citywide source audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/research/extract_fema_usa_structures_aoi.py"
+      - "tests/research/test_fema_usa_structures_aoi.py"
+      - ".github/workflows/fema-usa-structures-citywide-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned research query dependency
+        run: python -m pip install duckdb==1.4.3
+      - name: Run offline extraction tests
+        run: python -m unittest tests.research.test_fema_usa_structures_aoi -v
+      - name: Extract FEMA structures in STL citywide context
+        run: |
+          python scripts/research/extract_fema_usa_structures_aoi.py \
+            --output artifacts/fema-usa-structures-citywide/fema-structures.geojsonl.gz \
+            --summary artifacts/fema-usa-structures-citywide/summary.json
+      - name: Upload citywide comparison artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fema-usa-structures-citywide-audit
+          path: artifacts/fema-usa-structures-citywide/
+          retention-days: 30
