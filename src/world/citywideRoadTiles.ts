@@ -200,6 +200,8 @@ export class CitywideRoadTileStreamer {
   private lastError: string | null = null;
   private combinedGroup: Group | null = null;
   private skippedNoDataEdges = 0;
+  private rebuildScheduled = false;
+  private disposed = false;
 
   constructor(
     private readonly scene: Group,
@@ -254,7 +256,7 @@ export class CitywideRoadTileStreamer {
         evicted = true;
       }
     }
-    if (evicted) this.rebuildCombinedRoadMesh();
+    if (evicted) this.scheduleCombinedRoadMeshRebuild();
 
     for (const tile of selected) {
       if (this.resident.has(tile.tile_id) || this.inFlight.has(tile.tile_id) || this.failed.has(tile.tile_id)) continue;
@@ -277,6 +279,7 @@ export class CitywideRoadTileStreamer {
   dispose(): void {
     for (const controller of this.inFlight.values()) controller.abort();
     this.inFlight.clear();
+    this.disposed = true;
     this.resident.clear();
     if (this.combinedGroup) {
       this.scene.remove(this.combinedGroup);
@@ -293,7 +296,7 @@ export class CitywideRoadTileStreamer {
         if (!this.desired.has(tile.tile_id) || controller.signal.aborted) return;
         this.resident.set(tile.tile_id, { features, fragmentCount: features.length });
         this.lastError = null;
-        this.rebuildCombinedRoadMesh();
+        this.scheduleCombinedRoadMeshRebuild();
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -356,16 +359,27 @@ export class CitywideRoadTileStreamer {
     }));
   }
 
+  private scheduleCombinedRoadMeshRebuild(): void {
+    if (this.rebuildScheduled || this.disposed) return;
+    this.rebuildScheduled = true;
+    requestAnimationFrame(() => {
+      this.rebuildScheduled = false;
+      if (!this.disposed) this.rebuildCombinedRoadMesh();
+    });
+  }
+
   private rebuildCombinedRoadMesh(): void {
     const features = [...this.resident.values()].flatMap(tile => tile.features)
       .sort((a, b) => a.id.localeCompare(b.id));
-    if (this.combinedGroup) {
-      this.scene.remove(this.combinedGroup);
-      disposeGroup(this.combinedGroup);
-      this.combinedGroup = null;
-    }
     this.skippedNoDataEdges = 0;
-    if (features.length === 0) return;
+    if (features.length === 0) {
+      if (this.combinedGroup) {
+        this.scene.remove(this.combinedGroup);
+        disposeGroup(this.combinedGroup);
+        this.combinedGroup = null;
+      }
+      return;
+    }
     const layer: PreviewRoadLayer = {
       type: "STLPreviewRoadLayer",
       schema_version: "1.0.0",
@@ -375,7 +389,12 @@ export class CitywideRoadTileStreamer {
     const preview = createRoadPreview(layer, this.baseY, this.terrainHeightAt);
     preview.group.name = "citywide-osm-road-preview";
     this.skippedNoDataEdges = preview.skippedEdgeCount;
-    this.combinedGroup = preview.group;
     this.scene.add(preview.group);
+    const previous = this.combinedGroup;
+    this.combinedGroup = preview.group;
+    if (previous) {
+      this.scene.remove(previous);
+      disposeGroup(previous);
+    }
   }
 }
