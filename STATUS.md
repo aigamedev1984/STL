@@ -7,7 +7,7 @@
 
 ## Microsoft Global ML building footprints — source assessment
 
-- Direct Microsoft Global ML Building Footprints release indexed 2026-11-12 is now acquired through an automated, checksum-recorded L9 tile workflow. Only the St. Louis AOI tile `023111311` (74,698,571 compressed bytes) is downloaded; raw global data is never fetched or committed.
+- Direct Microsoft Global ML Building Footprints release indexed 2026-11-12 is now acquired through an automated, SHA-256-pinned L9 tile workflow. Only the St. Louis AOI tile `023111311` (74,698,571 compressed bytes) is downloaded; raw global data is never fetched or committed.
 - The 2026 Census city + 1,500 m context extract contains 152,283 Microsoft footprints: 113,349 inside the city polygon, 245 crossing it, and 38,689 context features. 152,143 have positive model-derived height estimates (99.908%); 140 are unmeasured and five invalid/unsupported records are quarantined. No confidence attribute is provided.
 - Source CRS is EPSG:4326 and geometry is preserved unchanged. The recorded 4 m coordinate-operation estimate applies only to research boundary classification; it is not a claim about footprint positional accuracy. Microsoft height estimates remain unvalidated visual-massing inputs, not surveyed heights.
 - A reproducible comparison against the Overture 2026-12-16.0 Microsoft ML subset found 105,070 near-identical geometry matches (IoU at least 0.99), 117,124 high-overlap matches (IoU at least 0.8), and 12,877 more direct Microsoft records than Overture's Microsoft-derived subset. Of 117,074 high-overlap pairs with both heights, 117,073 are identical within 0.000001 m. The two distributions are not independent sources and must not be double-counted.
