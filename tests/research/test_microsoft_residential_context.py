@@ -58,6 +58,8 @@ class MicrosoftResidentialContextTests(unittest.TestCase):
         self.assertEqual(classify_osm_building({"building": "apartments"}), "residential")
         self.assertEqual(classify_osm_building({"building:use": "residential"}), "residential")
         self.assertEqual(classify_osm_building({"building": "industrial"}), "non_residential")
+        self.assertEqual(classify_osm_building({"building": "garage"}), "ancillary")
+        self.assertEqual(classify_osm_building({"building": "shed"}), "ancillary")
         self.assertEqual(classify_osm_building({"building": "yes"}), "unclassified")
         self.assertEqual(classify_osm_building({}), "unclassified")
 
