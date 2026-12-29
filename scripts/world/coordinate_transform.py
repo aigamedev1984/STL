@@ -12,8 +12,16 @@ from typing import Any
 
 import pyproj
 from pyproj import CRS, Transformer
+from pyproj.aoi import AreaOfInterest
+from pyproj.transformer import TransformerGroup
 
 PROJECT_CRS = "EPSG:6344"
+PROJECT_AOI = AreaOfInterest(
+    west_lon_degree=-90.33771567496971,
+    south_lat_degree=38.51850425421473,
+    east_lon_degree=-90.14946765520892,
+    north_lat_degree=38.78779295866304,
+)
 GEOMETRY_DEPTHS = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
 
 
@@ -168,7 +176,27 @@ def build_transform(source_crs: str, *, grid_dir: str | None = None) -> tuple[Tr
         target = CRS.from_user_input(PROJECT_CRS)
         if not target.is_projected or not target.axis_info or any(axis.unit_name.lower() != "metre" for axis in target.axis_info[:2]):
             raise CoordinateTransformError("project CRS must be projected with metre axes")
-        transformer = Transformer.from_crs(source, target, always_xy=True, allow_ballpark=False, only_best=True)
+        group = TransformerGroup(
+            source,
+            target,
+            always_xy=True,
+            area_of_interest=PROJECT_AOI,
+            allow_ballpark=False,
+        )
+        if not group.best_available:
+            missing = sorted({
+                grid.short_name
+                for operation in group.unavailable_operations
+                for grid in operation.grids
+                if not grid.available
+            })
+            detail = f"; missing required grids: {', '.join(missing)}" if missing else ""
+            raise CoordinateTransformError(
+                f"best available non-ballpark operation is unavailable for {source.to_string()}{detail}"
+            )
+        if not group.transformers:
+            raise CoordinateTransformError(f"no non-ballpark coordinate operation exists for {source.to_string()}")
+        transformer = group.transformers[0]
     except CoordinateTransformError:
         raise
     except Exception as exc:
