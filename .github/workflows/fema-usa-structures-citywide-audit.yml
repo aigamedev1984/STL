@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       persist_to_repository:
-        description: Commit the research-only gap candidate file to research/results on main
+        description: Commit research-only footprint candidates and approximate residential attributes to research/results on main
         required: false
         type: boolean
         default: false
@@ -191,7 +191,7 @@ jobs:
           retention-days: 30
 
   persist:
-    if: github.event_name == 'workflow_dispatch' && inputs.persist_to_repository
+    if: (github.event_name == 'workflow_dispatch' && inputs.persist_to_repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: candidates
     runs-on: ubuntu-latest
     permissions:
@@ -210,9 +210,11 @@ jobs:
           mkdir -p research/results
           cp artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/
           cp artifacts/refined-citywide-residential-gap-candidates/manifest.json research/results/ornl-manual-residential-gap-candidates.manifest.json
+          cp artifacts/refined-citywide-residential-gap-candidates/ornl-manual-residential-gap-estimated-attributes.geojsonl.gz research/results/
+          cp artifacts/refined-citywide-residential-gap-candidates/estimated-attributes-manifest.json research/results/ornl-manual-residential-gap-estimated-attributes.manifest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/results/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/ornl-manual-residential-gap-candidates.manifest.json
+          git add research/results/ornl-manual-residential-gap-candidates.geojsonl.gz research/results/ornl-manual-residential-gap-candidates.manifest.json research/results/ornl-manual-residential-gap-estimated-attributes.geojsonl.gz research/results/ornl-manual-residential-gap-estimated-attributes.manifest.json
           if git diff --cached --quiet; then
             echo "Research candidate layer is already current."
           else
