@@ -106,9 +106,12 @@ def audit_source(source_text: str) -> dict[str, Any]:
     }
 
 
-def build_report(grid_dir: str | None = None) -> dict[str, Any]:
+def build_report(
+    grid_dir: str | None = None, require_best_available: bool = False
+) -> dict[str, Any]:
     if grid_dir:
         pyproj.datadir.append_data_dir(str(Path(grid_dir).resolve()))
+    pyproj.network.set_network_enabled(False)
     results = []
     for source in SOURCE_CRSES:
         try:
@@ -133,7 +136,8 @@ def build_report(grid_dir: str | None = None) -> dict[str, Any]:
             "proj_network_enabled": pyproj.network.is_network_enabled(),
         },
         "sources": results,
-        "ncat_control_validation": _validate_ncat_control() if grid_dir else None,
+        "ncat_control_validation": _validate_ncat_controls() if grid_dir else None,
+        "require_best_available": require_best_available,
         "safety": [
             "No source coordinates or production geometry are transformed by this audit.",
             "No ballpark operation is accepted.",
@@ -145,42 +149,77 @@ def build_report(grid_dir: str | None = None) -> dict[str, Any]:
     }
 
 
-def _validate_ncat_control() -> dict[str, Any]:
-    # Original NGS PID API/datasheet coordinates for JC0188 in NAD83(1986).
-    # Do not use the transformed latitude/longitude from the NCAT result as input.
-    # This is a datum-operation cross-check, not a statement of monument accuracy
-    # (the source position is estimated +/- 3 m).
-    source_lon, source_lat = -90.1851111111, 38.6241500000
-    expected_easting, expected_northing = 745052.345, 4278828.094
-    transformer = Transformer.from_crs(
-        "EPSG:4269", TARGET_CRS, always_xy=True,
-        allow_ballpark=False, only_best=True,
+def _validate_ncat_controls() -> list[dict[str, Any]]:
+    """Compare source-frame coordinates with published NOAA NGS NCAT outputs."""
+    controls = (
+        {
+            "pid": "JC0188",
+            "source_crs": "EPSG:4269",
+            "source_frame": "NAD83(1986)",
+            "source_lon": -90.18511111111111,
+            "source_lat": 38.62415,
+            "ncat_easting_m": 745052.345,
+            "ncat_northing_m": 4278828.094,
+            "tolerance_m": 0.05,
+            "source_position_note": "NGS datasheet horizontal position estimate +/- 3 m.",
+        },
+        {
+            "pid": "JC1598",
+            "source_crs": "EPSG:4152",
+            "source_frame": "NAD83(HARN), mapped from Missouri NAD83(1997:MO)",
+            "source_lon": -90.18930172777779,
+            "source_lat": 38.6256908,
+            "ncat_easting_m": 744682.340,
+            "ncat_northing_m": 4278988.444,
+            "tolerance_m": 0.05,
+            "source_position_note": "NGS third-order horizontal position; no numeric local/network accuracy is published in the datasheet.",
+        },
+        {
+            "pid": "JC1590",
+            "source_crs": "EPSG:4152",
+            "source_frame": "NAD83(HARN), mapped from Missouri NAD83(1997:MO)",
+            "source_lon": -90.20532486111111,
+            "source_lat": 38.612415472222224,
+            "ncat_easting_m": 743332.107,
+            "ncat_northing_m": 4277472.340,
+            "tolerance_m": 0.05,
+            "source_position_note": "NGS third-order horizontal position; no numeric local/network accuracy is published in the datasheet.",
+        },
     )
-    east, north = transformer.transform(source_lon, source_lat, errcheck=True)
-    east_residual = float(east - expected_easting)
-    north_residual = float(north - expected_northing)
-    return {
-        "pid": "JC0188",
-        "source_datum": "NAD83(1986), EPSG:4269",
-        "target_datum": "NAD83(2011), EPSG:6344",
-        "source_longitude_latitude": [source_lon, source_lat],
-        "proj_easting_northing_m": [float(east), float(north)],
-        "ncat_easting_northing_m": [expected_easting, expected_northing],
-        "residual_east_m": east_residual,
-        "residual_north_m": north_residual,
-        "horizontal_residual_m": (east_residual ** 2 + north_residual ** 2) ** 0.5,
-        "acceptance_limit_m": 0.10,
-        "within_acceptance_limit": (east_residual ** 2 + north_residual ** 2) ** 0.5 <= 0.10,
-        "caveat": "NCAT transformation residual only; source monument horizontal position remains approximately +/- 3 m.",
-    }
+    results = []
+    for control in controls:
+        transformer = Transformer.from_crs(
+            control["source_crs"],
+            TARGET_CRS,
+            always_xy=True,
+            allow_ballpark=False,
+            only_best=True,
+        )
+        east, north = transformer.transform(
+            control["source_lon"], control["source_lat"], errcheck=True
+        )
+        east_residual = float(east - control["ncat_easting_m"])
+        north_residual = float(north - control["ncat_northing_m"])
+        residual = (east_residual ** 2 + north_residual ** 2) ** 0.5
+        results.append({
+            **control,
+            "proj_easting_m": float(east),
+            "proj_northing_m": float(north),
+            "residual_east_m": east_residual,
+            "residual_north_m": north_residual,
+            "horizontal_residual_m": residual,
+            "within_acceptance_limit": residual <= control["tolerance_m"],
+        })
+    return results
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="artifacts/coordinate-operation-audit.json")
     parser.add_argument("--grid-dir", default=None, help="Additional directory containing locally pinned PROJ grids")
+    parser.add_argument("--require-best-available", action="store_true", help="Fail unless every listed source CRS has a non-ballpark operation")
     args = parser.parse_args()
-    report = build_report(args.grid_dir)
+    report = build_report(args.grid_dir, args.require_best_available)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -203,8 +242,13 @@ def main() -> int:
         ],
     }, indent=2, sort_keys=True))
     sources_ok = all("error" not in item for item in report["sources"])
-    control_ok = report["ncat_control_validation"] is None or report["ncat_control_validation"]["within_acceptance_limit"]
-    return 0 if sources_ok and control_ok else 1
+    control_ok = report["ncat_control_validation"] is None or all(
+        item["within_acceptance_limit"] for item in report["ncat_control_validation"]
+    )
+    best_available_ok = not args.require_best_available or all(
+        item.get("best_available") is True for item in report["sources"]
+    )
+    return 0 if sources_ok and control_ok and best_available_ok else 1
 
 
 if __name__ == "__main__":
