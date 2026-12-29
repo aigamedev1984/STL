@@ -195,6 +195,8 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
         || junction.connecting_way_count < 2) {
       throw new Error("Road junction metadata is invalid.");
     }
+    // Legacy source packages may still contain two-way caps; never render them.
+    if (junction.connecting_way_count < 3) continue;
     const roadClass = STYLES[junction.road_class] ? junction.road_class : "unknown";
     const batch = junctionBatches.get(roadClass) ?? { positions: [], indices: [] };
     junctionBatches.set(roadClass, batch);

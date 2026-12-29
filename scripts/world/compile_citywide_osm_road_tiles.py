@@ -367,7 +367,7 @@ def compile_citywide_road_tiles(
     junction_count = 0
     for node_id, references in node_road_references.items():
         distinct = {item["way_id"]: item for item in references}
-        if len(distinct) < 2:
+        if len(distinct) < 3:
             continue
         refs = list(distinct.values())
         levels = {(item["layer"], item["bridge"], item["tunnel"]) for item in refs}
@@ -380,7 +380,7 @@ def compile_citywide_road_tiles(
         tile_junctions[(tile_x, tile_y)].append({
             "id": f"osm:junction:{node_id}",
             "position_local_m": [east, north],
-            "radius_m": max(1.5, widest / math.sqrt(2.0) + 0.15),
+            "radius_m": max(1.0, widest * 0.55),
             "road_class": _junction_class(refs),
             "source_node_id": node_id,
             "connecting_way_count": len(refs),
