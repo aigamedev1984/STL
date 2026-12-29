@@ -57,7 +57,7 @@ class CitywideResidentialEstimateTileTests(unittest.TestCase):
             source = root / "estimates.geojsonl.gz"
             manifest = root / "manifest.json"
             with gzip.open(source, "wt", encoding="utf-8") as stream:
-                stream.write(json.dumps(feature()) + "\\n")
+                stream.write(json.dumps(feature()) + "\n")
             manifest.write_text(json.dumps({
                 "package_type": "STLResidentialEstimatedAttributes",
                 "status": "research_only_not_measured_or_runtime_approved",
