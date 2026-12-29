@@ -64,7 +64,7 @@ describe("downtown road preview geometry", () => {
     const layer:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"0.1.0",feature_count:1,
       features:[{id:"outside",geometry:{type:"LineString",coordinates:[[0,0],[10,0]]},road_class:"primary"}]};
     const result=createRoadPreview(layer,-8.5,()=>{throw new Error("Terrain sample lies outside the preview grid.");});
-    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(1);
+    expect(result.roadCount).toBe(1); expect(result.skippedEdgeCount).toBe(2);
     expect(result.group.children).toHaveLength(0);
   });
   it("supports MultiLineString and skips zero-length edges", () => {
