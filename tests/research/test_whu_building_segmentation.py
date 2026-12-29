@@ -118,6 +118,12 @@ class WhuSegmentationResearchTests(unittest.TestCase):
             self.assertEqual(properties["nearest_fema_validation_method"], "Manual")
             self.assertAlmostEqual(properties["nearest_fema_distance_m"], 0.0, places=5)
             self.assertAlmostEqual(properties["best_fema_iou"], 1.0, places=5)
+            self.assertEqual(summary["nearest_fema_to_address"][0]["uuid"], "test-fema-uuid")
+            self.assertAlmostEqual(
+                summary["nearest_fema_to_address"][0]["distance_to_address_point_m"],
+                0.0,
+                places=5,
+            )
 
 
 if __name__ == "__main__":
