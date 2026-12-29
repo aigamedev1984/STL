@@ -18,7 +18,6 @@ MODEL_REVISION = "09df9efd323bbd3d56b98b4857129eb9b5baa2d3"
 MODEL_LICENSE = "Apache-2.0"
 TRAINING_DATASET = "giswqs/WHU-Building-Dataset"
 TRAINING_DATASET_LICENSE = "CC BY 4.0"
-GEOAI_VERSION = "0.45.0"
 IMAGERY_ATTRIBUTION = "Missouri Spatial Data Information Service (MSDIS), 2023/2024 6-inch statewide aerial imagery"
 IMAGERY_LICENSE = "CC BY 4.0"
 
@@ -113,7 +112,12 @@ def run_pinned_model(
     mask_tif: Path,
     probability_tif: Path,
 ) -> dict[str, Any]:
-    import geoai
+    """Run the pinned SMP checkpoint with bounded overlapping CPU windows."""
+    import os
+    import numpy as np
+    import rasterio
+    import torch
+    import segmentation_models_pytorch as smp
     from huggingface_hub import hf_hub_download
 
     model_path = Path(hf_hub_download(
@@ -131,38 +135,97 @@ def run_pinned_model(
     ):
         raise RuntimeError("Pinned WHU model configuration differs from the expected architecture.")
 
-    geoai.timm_semantic_segmentation(
-        input_path=str(input_tif),
-        output_path=str(mask_tif),
-        model_path=str(model_path),
+    torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
+    model = smp.UnetPlusPlus(
         encoder_name=config["encoder_name"],
-        architecture=config["architecture"],
-        num_channels=config["num_channels"],
-        num_classes=config["num_classes"],
-        window_size=512,
-        overlap=256,
-        batch_size=1,
-        device="cpu",
-        quiet=False,
-        probability_path=str(probability_tif),
-        probability_threshold=0.5,
-        save_class_probabilities=True,
+        encoder_weights=None,
+        in_channels=config["num_channels"],
+        classes=config["num_classes"],
     )
+    checkpoint = torch.load(model_path, map_location="cpu", weights_only=True)
+    if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
+        checkpoint = checkpoint["state_dict"]
+    model.load_state_dict(checkpoint, strict=True)
+    model.eval()
+
+    window_size = 512
+    stride = 256
+    mean = np.asarray([0.485, 0.456, 0.406], dtype=np.float32)[:, None, None]
+    std = np.asarray([0.229, 0.224, 0.225], dtype=np.float32)[:, None, None]
+
+    def starts(length: int) -> list[int]:
+        final_start = max(0, length - window_size)
+        values = list(range(0, final_start + 1, stride))
+        if not values or values[-1] != final_start:
+            values.append(final_start)
+        return values
+
+    mask_tif.parent.mkdir(parents=True, exist_ok=True)
+    probability_tif.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(input_tif) as source:
+        if source.count < 3:
+            raise RuntimeError("Aerial input must contain three RGB bands.")
+        height, width = source.height, source.width
+        profile = source.profile.copy()
+        sums = np.zeros((height, width), dtype=np.float32)
+        counts = np.zeros((height, width), dtype=np.uint16)
+
+        with torch.inference_mode():
+            for top in starts(height):
+                for left in starts(width):
+                    bottom = min(height, top + window_size)
+                    right = min(width, left + window_size)
+                    tile = source.read((1, 2, 3), window=((top, bottom), (left, right)))
+                    tile_height, tile_width = tile.shape[1:]
+                    pad_h = window_size - tile_height
+                    pad_w = window_size - tile_width
+                    if pad_h or pad_w:
+                        tile = np.pad(
+                            tile,
+                            ((0, 0), (0, pad_h), (0, pad_w)),
+                            mode="reflect" if tile_height > 1 and tile_width > 1 else "edge",
+                        )
+                    tensor = tile.astype(np.float32) / 255.0
+                    tensor = (tensor - mean) / std
+                    logits = model(torch.from_numpy(tensor[None, ...]))
+                    building_probability = torch.softmax(logits, dim=1)[0, 1].cpu().numpy()
+                    valid_probability = building_probability[:tile_height, :tile_width]
+                    sums[top:bottom, left:right] += valid_probability
+                    counts[top:bottom, left:right] += 1
+
+    if np.any(counts == 0):
+        raise RuntimeError("Sliding-window inference left uncovered image pixels.")
+    building = sums / counts.astype(np.float32)
+    background = 1.0 - building
+    mask = (building >= 0.5).astype(np.uint8)
+
+    profile.update(count=1, dtype="uint8", compress="deflate", predictor=2, nodata=0)
+    with rasterio.open(mask_tif, "w", **profile) as destination:
+        destination.write(mask, 1)
+
+    probability_profile = profile.copy()
+    probability_profile.update(count=2, dtype="float32", nodata=None, predictor=3)
+    with rasterio.open(probability_tif, "w", **probability_profile) as destination:
+        destination.write(background.astype(np.float32), 1)
+        destination.write(building.astype(np.float32), 2)
+
     return {
         "model_repo": MODEL_REPO,
         "model_revision": MODEL_REVISION,
         "model_license": MODEL_LICENSE,
         "training_dataset": TRAINING_DATASET,
         "training_dataset_license": TRAINING_DATASET_LICENSE,
-        "geoai_version": GEOAI_VERSION,
+        "inference_backend": "PyTorch + segmentation-models-pytorch + timm",
+        "torch_version": torch.__version__,
         "model_file_sha256": sha256(model_path),
         "config_file_sha256": sha256(config_path),
         "mask_sha256": sha256(mask_tif),
         "probability_sha256": sha256(probability_tif),
         "threshold": 0.5,
-        "window_size": 512,
-        "overlap": 256,
+        "window_size": window_size,
+        "overlap": window_size - stride,
         "device": "cpu",
+        "normalization": "ImageNet RGB mean/std",
     }
 
 
