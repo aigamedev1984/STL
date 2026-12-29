@@ -1,0 +1,104 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "research" / "audit_address_lidar_coverage.py"
+SPEC = importlib.util.spec_from_file_location("audit_address_lidar_coverage", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class AddressLidarCoverageTests(unittest.TestCase):
+    def test_builds_closed_wgs84_discovery_polygon_without_address_text(self):
+        feature_collection = MODULE.build_aoi_feature(-90.2, 38.6, 150.0)
+        feature = feature_collection["features"][0]
+        ring = feature["geometry"]["coordinates"][0]
+        self.assertEqual(ring[0], ring[-1])
+        self.assertEqual(len(ring), 5)
+        self.assertEqual(feature["properties"]["radiusMeters"], 150.0)
+        self.assertTrue(
+            feature["properties"]["addressCoordinatesOmittedFromRetainedReport"]
+        )
+        longitude_width = ring[1][0] - ring[0][0]
+        latitude_height = ring[2][1] - ring[1][1]
+        self.assertGreater(longitude_width, 0)
+        self.assertGreater(latitude_height, 0)
+
+    def test_rejects_invalid_radius_and_coordinates(self):
+        with self.assertRaises(ValueError):
+            MODULE.build_aoi_feature(-90.2, 38.6, 10.0)
+        with self.assertRaises(ValueError):
+            MODULE.build_aoi_feature(-190.2, 38.6, 150.0)
+
+    def test_selects_and_deduplicates_2017_st_louis_tiles(self):
+        tile_a = {"id": "tile-a"}
+        tile_b = {"id": "tile-b"}
+        report = {
+            "candidateResourceInspections": [
+                {
+                    "project": "MO_Saint_Louis_Lidar_2017_B17",
+                    "workunit": "MO_StLouis_2017",
+                    "vpcInventory": {
+                        "featureCount": 10,
+                        "intersectingTiles": [tile_b, tile_a],
+                    },
+                },
+                {
+                    "project": "MO_Saint_Louis_Lidar_2017_B17",
+                    "workunit": "MO_StLouis_2017",
+                    "vpcInventory": {
+                        "featureCount": 10,
+                        "intersectingTiles": [tile_a],
+                    },
+                },
+                {
+                    "project": "MO_Other_2012",
+                    "workunit": "MO_Other_2012",
+                    "vpcInventory": {"intersectingTiles": [{"id": "wrong"}]},
+                },
+            ],
+        }
+        selected = MODULE.select_2017_candidate_resources(report)
+        self.assertEqual(
+            [tile["id"] for tile in selected["vpcInventory"]["intersectingTiles"]],
+            ["tile-a", "tile-b"],
+        )
+        self.assertEqual(selected["vpcInventory"]["intersectingTileCount"], 2)
+
+    def test_sanitized_report_omits_address_coordinates(self):
+        point_inventory = {
+            "project": "MO_Saint_Louis_Lidar_2017_B17",
+            "workunit": "MO_StLouis_2017",
+            "horizontalCRS": "EPSG:6344",
+            "verticalCRS": "EPSG:5703",
+            "geoid": "GEOID12B",
+            "tileCount": 1,
+            "totalPointCount": 123,
+            "totalDownloadedBytes": 456,
+            "totalDownloadedMiB": 0.001,
+            "combinedClassificationCounts": {"1": 100, "2": 23},
+            "classificationNames": {"1": "Unclassified", "2": "Ground"},
+            "tiles": [{
+                "id": "tile-a",
+                "download": {"bytes": 456, "sha256": "abc"},
+                "las": {"pointCount": 123, "maxBoundDifferenceFromVPCm": 0.01},
+                "classificationCounts": {"1": 100, "2": 23},
+                "returnNumberCounts": {"1": 123},
+                "numberOfReturnsCounts": {"1": 123},
+                "classReturnNumberCounts": {},
+                "classZRangesMeters": {},
+                "pointDensityPerSquareMeterOfHeaderBounds": 3.0,
+                "intensity": {"minimum": 1, "maximum": 255, "mean": 120},
+            }],
+            "method": {"chunkSize": 1000000},
+        }
+        sanitized = MODULE.sanitize_point_inventory(point_inventory, 150.0)
+        self.assertTrue(sanitized["query"]["coordinatesOmitted"])
+        self.assertNotIn("longitude", str(sanitized).lower())
+        self.assertNotIn("latitude", str(sanitized).lower())
+        self.assertEqual(sanitized["coverage"]["tiles"][0]["downloadSha256"], "abc")
+        self.assertEqual(sanitized["coverage"]["totalPointCount"], 123)
+
+
+if __name__ == "__main__":
+    unittest.main()
