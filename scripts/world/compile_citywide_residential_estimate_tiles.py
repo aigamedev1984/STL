@@ -150,6 +150,7 @@ def _feature_record(
         "source_provider": properties.get("source_provider", "National Geospatial-Intelligence Agency via FEMA USA Structures" if source_tier == "legacy_nga_unverified_2012" else "FEMA / Oak Ridge National Laboratory USA Structures"),
         "source_release": properties.get("source_release", "2025-09-13"),
         "source_license": SOURCE_LICENSE,
+        "source_original_license": properties.get("source_license", "U.S. Government Works (Data.gov catalog)"),
         "source_attribution": ("National Geospatial-Intelligence Agency; FEMA Geospatial Response Office" if source_tier == "legacy_nga_unverified_2012" else "Oak Ridge National Laboratory; FEMA Geospatial Response Office"),
         "source_validation_method": validation_method,
         "source_tier": source_tier,
