@@ -79,6 +79,27 @@ def compare_grids(citywide_header: dict, citywide: np.ndarray, downtown_header: 
     downtown_absolute = downtown_relative + downtown_header["anchor_elevation_metres"]
     differences = city_absolute - downtown_absolute
     absolute = np.abs(differences)
+    # Keep the maximum residual traceable to a projected location and to both
+    # source grids. Summary statistics alone can hide a localized visible defect.
+    worst_index = int(np.argmax(absolute))
+    downtown_rows = rows[valid][samples_valid]
+    downtown_cols = cols[valid][samples_valid]
+    worst_row = int(downtown_rows[worst_index])
+    worst_col = int(downtown_cols[worst_index])
+    worst_city_col = float(city_col[valid][samples_valid][worst_index])
+    worst_city_row = float(city_row[valid][samples_valid][worst_index])
+    worst_sample = {
+        "east_m": float(east[valid][samples_valid][worst_index]),
+        "north_m": float(north[valid][samples_valid][worst_index]),
+        "downtown_row": worst_row,
+        "downtown_column": worst_col,
+        "citywide_row_fractional": worst_city_row,
+        "citywide_column_fractional": worst_city_col,
+        "citywide_absolute_elevation_m": float(city_absolute[worst_index]),
+        "downtown_absolute_elevation_m": float(downtown_absolute[worst_index]),
+        "signed_difference_m": float(differences[worst_index]),
+        "absolute_difference_m": float(absolute[worst_index]),
+    }
     return {
         "sample_count": int(differences.size),
         "downtown_valid_sample_count": int(np.isfinite(downtown).sum()),
@@ -94,6 +115,7 @@ def compare_grids(citywide_header: dict, citywide: np.ndarray, downtown_header: 
         "absolute_difference_p95_metres": float(np.percentile(absolute, 95)),
         "absolute_difference_p99_metres": float(np.percentile(absolute, 99)),
         "absolute_difference_max_metres": float(np.max(absolute)),
+        "worst_absolute_difference_sample": worst_sample,
         "difference_min_metres": float(np.min(differences)),
         "difference_max_metres": float(np.max(differences)),
         "citywide_spacing_east_m": citywide_header["spacing_east"],
