@@ -364,6 +364,96 @@ def vectorize_predictions(
     }
 
 
+
+def compare_with_fema_candidates(
+    geojson_path: Path,
+    audit_json: Path,
+) -> dict[str, Any]:
+    """Correlate image-derived roof masks with nearby FEMA/ORNL source polygons."""
+    from pyproj import Transformer
+    from shapely.geometry import Point, shape
+    from shapely.ops import transform as shapely_transform
+
+    audit = json.loads(audit_json.read_text(encoding="utf-8"))
+    query = audit.get("query") or {}
+    address_lon = float(query["longitude"])
+    address_lat = float(query["latitude"])
+    to_projected = Transformer.from_crs(
+        4326, 26915, always_xy=True, allow_ballpark=False
+    )
+    address_x, address_y = to_projected.transform(address_lon, address_lat)
+    address_point = Point(address_x, address_y)
+
+    fema_features = []
+    for feature in (audit.get("result") or {}).get("features") or []:
+        geometry_json = feature.get("geometry")
+        if not geometry_json:
+            continue
+        geometry = shape(geometry_json)
+        if geometry.is_empty or not geometry.is_valid:
+            continue
+        projected = shapely_transform(to_projected.transform, geometry)
+        if projected.is_empty or not projected.is_valid:
+            continue
+        fema_features.append((projected, feature.get("attributes") or {}))
+
+    collection = json.loads(geojson_path.read_text(encoding="utf-8"))
+    comparisons = []
+    for feature in collection.get("features") or []:
+        geometry = shape(feature["geometry"])
+        projected = shapely_transform(to_projected.transform, geometry)
+        best_iou = 0.0
+        best_iou_attributes = {}
+        nearest_distance = float("inf")
+        nearest_attributes = {}
+        for fema_geometry, attributes in fema_features:
+            distance = float(projected.distance(fema_geometry))
+            if distance < nearest_distance:
+                nearest_distance = distance
+                nearest_attributes = attributes
+            intersection_area = float(projected.intersection(fema_geometry).area)
+            if intersection_area > 0:
+                union_area = float(projected.union(fema_geometry).area)
+                iou = intersection_area / union_area if union_area > 0 else 0.0
+                if iou > best_iou:
+                    best_iou = iou
+                    best_iou_attributes = attributes
+
+        props = feature.setdefault("properties", {})
+        props["distance_to_address_point_m"] = float(projected.distance(address_point))
+        props["nearest_fema_uuid"] = nearest_attributes.get("UUID")
+        props["nearest_fema_distance_m"] = (
+            nearest_distance if math.isfinite(nearest_distance) else None
+        )
+        props["nearest_fema_source"] = nearest_attributes.get("SOURCE")
+        props["nearest_fema_validation_method"] = nearest_attributes.get("VAL_METHOD")
+        props["nearest_fema_imagery_date"] = nearest_attributes.get("IMAGE_DATE")
+        props["best_fema_iou"] = best_iou
+        props["best_iou_fema_uuid"] = best_iou_attributes.get("UUID")
+        comparisons.append({
+            "id": feature.get("id"),
+            "area_m2": props.get("area_m2"),
+            "distance_to_address_point_m": props["distance_to_address_point_m"],
+            "nearest_fema_uuid": props["nearest_fema_uuid"],
+            "nearest_fema_distance_m": props["nearest_fema_distance_m"],
+            "nearest_fema_source": props["nearest_fema_source"],
+            "nearest_fema_validation_method": props["nearest_fema_validation_method"],
+            "nearest_fema_imagery_date": props["nearest_fema_imagery_date"],
+            "best_fema_iou": best_iou,
+            "best_iou_fema_uuid": props["best_iou_fema_uuid"],
+        })
+
+    geojson_path.write_text(
+        json.dumps(collection, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
+    return {
+        "fema_feature_count": len(fema_features),
+        "image_candidate_count": len(comparisons),
+        "candidates": comparisons,
+        "geojson_sha256": sha256(geojson_path),
+    }
+
+
 def run_pipeline(
     image_png: Path,
     audit_json: Path,
@@ -380,6 +470,7 @@ def run_pipeline(
     imagery = create_projected_geotiff(image_png, audit_json, geotiff, resolution_m)
     model = run_pinned_model(geotiff, mask, probability)
     vector = vectorize_predictions(mask, probability, geojson, min_area_m2)
+    fema_comparison = compare_with_fema_candidates(geojson, audit_json)
     report = {
         "schema_version": "1.0.0",
         "status": "research-only-not-approved-runtime-geometry",
@@ -391,6 +482,7 @@ def run_pipeline(
         },
         "model": model,
         "vectorization": vector,
+        "fema_comparison": fema_comparison,
         "limitations": [
             "The model's published 0.9054 IoU is measured on the WHU benchmark, not Saint Louis.",
             "Predicted masks may confuse roofs, trees, shadows, roads, vehicles, and accessory structures.",
@@ -415,7 +507,10 @@ def main() -> int:
     report = run_pipeline(
         args.image_png, args.audit_json, args.output_dir, args.resolution_m, args.min_area_m2
     )
-    print(json.dumps(report["vectorization"], indent=2, sort_keys=True))
+    print(json.dumps({
+        "vectorization": report["vectorization"],
+        "fema_comparison": report["fema_comparison"],
+    }, indent=2, sort_keys=True))
     return 0
 
 
