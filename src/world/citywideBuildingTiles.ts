@@ -62,7 +62,7 @@ interface SemanticTile {
 }
 
 const BASE_URL = "./data/citywide-building-tiles/";
-const MAX_RESIDENT_TILES = 8;
+const MAX_RESIDENT_TILES = 16;
 const MAX_RESIDENT_FEATURES = 7000;
 const MAX_IN_FLIGHT = 2;
 const UPDATE_INTERVAL_MS = 250;
