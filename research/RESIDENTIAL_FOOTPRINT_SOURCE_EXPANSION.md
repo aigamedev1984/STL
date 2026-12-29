@@ -151,3 +151,18 @@ The reproducible candidate workflow completed successfully against the latest su
 - Median recorded footprint area is 599.4 sq ft; min 393.6 sq ft; max 29,739.1 sq ft. The source's approximate 450 sq ft inclusion threshold is not a strict lower bound in the returned polygons.
 - The package includes source UUID, release, imagery date, validation method, source/license attribution, input SHA-256 hashes, candidate asset SHA-256, and the exact selection policy.
 - The artifact is explicitly marked `research-candidates-not-approved-runtime-source`. No candidate has been added to production runtime.
+
+## Pinned aerial-image segmentation feasibility test
+
+A separate research workflow now runs the WHU Building U-Net++ / EfficientNet-B4 model against the MSDIS address-area aerial chip.
+
+- Model repository: `giswqs/whu-building-unetplusplus-efficientnet-b4`.
+- Model revision pinned to `09df9efd323bbd3d56b98b4857129eb9b5baa2d3`; model checkpoint license Apache-2.0.
+- Training dataset: WHU Building Dataset, CC BY 4.0.
+- Inference wrapper: `geoai-py==0.45.0` (MIT), CPU PyTorch 2.6.0, timm 1.0.24, segmentation-models-pytorch 0.5.0.
+- The 1024×1024 MSDIS 6-inch chip is georeferenced and reprojected to EPSG:26915 at 0.3 m/pixel to match the model's approximate training ground sample distance.
+- Sliding-window inference uses 512 px windows, 256 px overlap, CPU device, and a 0.5 building-probability threshold. The output mask is polygonized into WGS84 GeoJSON with area and mean probability attributes.
+- The workflow downloads the latest successful address-audit artifact, runs only on the one 200 m test chip, and retains the output for 30 days. It does not change the browser runtime.
+- The model's published 0.9054 IoU is a WHU benchmark result, not a Saint Louis accuracy measurement. Predicted roofs can be confused with tree canopy, shadows, roads, and accessory structures. All predictions remain research candidates.
+
+This experiment tests whether a licensed open model can recover roofs missed by Microsoft/OSM/FEMA without requiring paid imagery or paid inference. Citywide use is contingent on local precision/recall checks against manually reviewed blocks and current imagery.
