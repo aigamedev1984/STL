@@ -124,7 +124,8 @@ def build_city_aoi(
     if not projected.is_valid or projected.is_empty:
         raise ValueError("Census St. Louis boundary became invalid during EPSG:6344 projection")
     query_buffer_extra_m = max(boundary_accuracy, bbox_accuracy)
-    buffered = projected.buffer(margin_m + query_buffer_extra_m)
+    context_projected = projected.buffer(margin_m)
+    buffered = context_projected.buffer(query_buffer_extra_m)
 
     def geographic_transform(x, y):
         return to_geographic.transform(x, y, errcheck=True)
