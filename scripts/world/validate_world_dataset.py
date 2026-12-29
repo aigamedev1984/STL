@@ -116,6 +116,20 @@ def validate_dataset(data: Any) -> dict[str, int]:
         for p_index, source in enumerate(provenance):
             if not isinstance(source, dict) or not all(isinstance(source.get(k), str) and source[k].strip() for k in ("provider", "dataset", "source_id", "license")):
                 _fail(f"{label}.provenance[{p_index}] requires provider, dataset, source_id, and license")
+            property_path = source.get("property")
+            if property_path is not None and (
+                not isinstance(property_path, str)
+                or (property_path != "" and not property_path.startswith("/"))
+            ):
+                _fail(f"{label}.provenance[{p_index}].property must be an empty or absolute JSON Pointer")
+            source_confidence = source.get("confidence")
+            if source_confidence is not None:
+                _finite_number(source_confidence, f"{label}.provenance[{p_index}].confidence")
+                if not 0.0 <= source_confidence <= 1.0:
+                    _fail(f"{label}.provenance[{p_index}].confidence must be between 0 and 1")
+            update_time = source.get("update_time")
+            if update_time is not None and (not isinstance(update_time, str) or not update_time.strip()):
+                _fail(f"{label}.provenance[{p_index}].update_time must be a non-empty string when supplied")
         if kind == "building":
             height = feature.get("height")
             if not isinstance(height, dict):
