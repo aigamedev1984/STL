@@ -1,12 +1,6 @@
 name: Citywide data preflight
 
 on:
-  pull_request:
-    paths:
-      - ".github/workflows/citywide-data-preflight.yml"
-      - "requirements-research-citywide.txt"
-      - "scripts/research/inspect_citywide_overture.py"
-      - "tests/research/test_citywide_overture.py"
   workflow_dispatch:
     inputs:
       overture_release:
