@@ -153,8 +153,10 @@ def audit_projection_grids(output_dir: Path) -> dict[str, Any]:
     for filename in GRID_FILES:
         _download_grid(filename, grid_dir)
         metadata = _grid_metadata(grid_dir, filename)
-        if metadata.get("open_license") is not True:
-            raise ProjectionGridAuditError(f"PROJ-data does not mark {filename} as open-license")
+        if metadata.get("open_license") not in (True, "true", "True", 1):
+            raise ProjectionGridAuditError(
+                f"PROJ-data open-license metadata is not affirmative for {filename}: {metadata}"
+            )
         local_path = grid_dir / filename
         download_logs.append({
             "filename": filename,
