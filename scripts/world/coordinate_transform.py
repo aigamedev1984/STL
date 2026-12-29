@@ -123,11 +123,15 @@ def configure_grid_directory(grid_dir: str | None) -> str | None:
         manifest = json.loads(manifest_bytes)
     except (OSError, json.JSONDecodeError) as exc:
         raise CoordinateTransformError(f"unable to read pinned NADCON5 manifest: {exc}") from exc
+    if not isinstance(manifest, dict):
+        raise CoordinateTransformError("pinned NADCON5 manifest root must be an object")
     files = manifest.get("files")
     if manifest.get("schema_version") != "1.0.0" or manifest.get("target_crs") != PROJECT_CRS:
         raise CoordinateTransformError("pinned NADCON5 manifest schema or target CRS is invalid")
     if not isinstance(files, list) or len(files) != 4:
         raise CoordinateTransformError("pinned NADCON5 manifest must declare exactly four grids")
+    if not all(isinstance(item, dict) for item in files):
+        raise CoordinateTransformError("pinned NADCON5 manifest grid entries must be objects")
     if sum(item.get("bytes", 0) for item in files) != manifest.get("total_bytes"):
         raise CoordinateTransformError("pinned NADCON5 manifest byte total is inconsistent")
     for item in files:
@@ -138,7 +142,9 @@ def configure_grid_directory(grid_dir: str | None) -> str | None:
         expected_hash = item.get("sha256")
         if not isinstance(expected_size, int) or expected_size <= 0:
             raise CoordinateTransformError(f"invalid pinned grid size for {filename}")
-        if not isinstance(expected_hash, str) or len(expected_hash) != 64:
+        if not isinstance(expected_hash, str) or len(expected_hash) != 64 or any(
+            character not in "0123456789abcdef" for character in expected_hash.lower()
+        ):
             raise CoordinateTransformError(f"invalid pinned SHA-256 for {filename}")
         grid_path = directory / filename
         if not grid_path.is_file():
