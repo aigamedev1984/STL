@@ -130,6 +130,7 @@ def _feature_record(
     transformer: Transformer,
     anchor_e: float,
     anchor_n: float,
+    tile_size_m: float,
 ) -> tuple[dict[str, Any], tuple[int, int], list[float]]:
     feature_id = feature.get("id")
     properties = feature.get("properties") or {}
@@ -149,8 +150,8 @@ def _feature_record(
             raise CitywideBuildingTileError(f"{feature_id} became invalid after projection")
         local = translate(projected, xoff=-anchor_e, yoff=-anchor_n)
         representative = local.representative_point()
-        tile_x = math.floor(representative.x / DEFAULT_TILE_SIZE_M)
-        tile_y = math.floor(representative.y / DEFAULT_TILE_SIZE_M)
+        tile_x = math.floor(representative.x / tile_size_m)
+        tile_y = math.floor(representative.y / tile_size_m)
         bounds = [float(value) for value in local.bounds]
         if not all(math.isfinite(value) for value in bounds):
             raise CitywideBuildingTileError(f"{feature_id} has non-finite local bounds")
@@ -178,11 +179,12 @@ def _feature_record(
         "geometry": mapping(local),
         "height": {
             "metres": height_m,
-            "method": height_status,
+            "method": "imagery_ml_estimate" if height_status == "imagery_ml_estimate" else "unknown",
             "confidence": "low" if height_status == "imagery_ml_estimate" else "unknown",
             "review_state": "unreviewed",
-            "method_version": "microsoft-global-ml-footprints-2026-11-12" if height_status == "imagery_ml_estimate" else None,
+            **({"method_version": "microsoft-global-ml-footprints-2026-11-12"} if height_status == "imagery_ml_estimate" else {}),
         },
+        "height_status": height_status,
         "semantic": {
             "class": semantic_class,
             "residential_landuse_context": bool(semantic.get("residential_landuse_context", False)),
@@ -227,16 +229,14 @@ def compile_citywide_tiles(
             raise CitywideBuildingTileError(f"duplicate Microsoft feature ID: {feature_id}")
         seen.add(feature_id)
         record, tile, bounds = _feature_record(
-            feature, semantic_by_id.get(feature_id), transformer, anchor_e, anchor_n
+            feature, semantic_by_id.get(feature_id), transformer, anchor_e, anchor_n, float(tile_size_m)
         )
         tile_features.setdefault(tile, []).append(record)
         existing = tile_bounds.get(tile)
         if existing is None:
-            tile_bounds[tile] = bounds
-        else:
             tile_bounds[tile] = [
-                min(existing[0], bounds[0]), min(existing[1], bounds[1]),
-                max(existing[2], bounds[2]), max(existing[3], bounds[3]),
+                tile[0] * float(tile_size_m), tile[1] * float(tile_size_m),
+                (tile[0] + 1) * float(tile_size_m), (tile[1] + 1) * float(tile_size_m),
             ]
         height_counts[record["height"]["method"]] += 1
         semantic_counts[record["semantic"]["class"]] += 1
