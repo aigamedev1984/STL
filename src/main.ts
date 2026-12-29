@@ -97,6 +97,21 @@ const loadLocalWorld = async ():Promise<void> => {
   loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
   loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
  ]);
+ let citywideIndex=indexResult;
+ if(citywideTerrain&&citywideIndex){
+  const [tileAnchorEast,tileAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
+  const terrainAnchorEast=citywideTerrain.header.preview_frame.anchor_easting;
+  const terrainAnchorNorth=citywideTerrain.header.preview_frame.anchor_northing;
+  if(!Number.isFinite(tileAnchorEast)||!Number.isFinite(tileAnchorNorth)
+      ||Math.abs(tileAnchorEast-terrainAnchorEast)>0.01
+      ||Math.abs(tileAnchorNorth-terrainAnchorNorth)>0.01){
+    console.error("Citywide terrain and building tiles use different projected preview anchors; disabling citywide buildings.");
+    citywideIndex=null;
+  }
+ }else if(citywideIndex){
+  console.warn("Citywide building tiles require the matching citywide terrain; retaining downtown buildings.");
+  citywideIndex=null;
+ }
  if(citywideTerrain)world.add(citywideTerrain.group);
  const terrain=createTerrainPreview(assets.terrainHeader,assets.terrainElevations,citywideTerrain?-8.45:-8.5);
  world.add(terrain.group);
@@ -111,9 +126,9 @@ const loadLocalWorld = async ():Promise<void> => {
  const roads=createRoadPreview(assets.roads,-8.5,terrainSampler);
  world.add(roads.group);
  previewStatus.roads=roads.roadCount+" centerlines / "+roads.skippedEdgeCount+" edges over NoData";
- if(indexResult){
-  citywideStreamer=new CitywideBuildingTileStreamer(world,indexResult,terrainSampler,-8.5);
-  previewStatus.citywide=indexResult.tiles.length+" tiles indexed; streaming near camera";
+ if(citywideIndex){
+  citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5);
+  previewStatus.citywide=citywideIndex.tiles.length+" tiles indexed; streaming near camera";
  }else previewStatus.citywide="tile package unavailable";
  refreshPreviewStatus();
  console.info("Loaded local STL map snapshot.",assets.manifest.summary);
