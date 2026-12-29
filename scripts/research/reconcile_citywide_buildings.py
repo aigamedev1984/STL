@@ -464,7 +464,7 @@ def reconcile_snapshots(
         "dataset": "stl-citywide-building-reconciliation",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
-        "clip_crs": "EPSG:26915",
+        "clip_crs": "EPSG:6344",
         "boundary_geoid": overture_manifest["boundary"]["geoid"],
         "context_margin_m": overture_manifest["boundary"]["context_margin_m"],
         "analysis_crs": "EPSG:6344",
