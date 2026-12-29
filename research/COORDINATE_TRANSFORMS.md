@@ -82,6 +82,19 @@ python3 -m venv .venv-projection
 .venv-projection/bin/python -m unittest tests.world.test_coordinate_transform -v
 ```
 
+For a source whose verified datum requires NADCON5 (for example, a confirmed NAD83(1986) EPSG:4269 source), pass the local grid directory explicitly:
+
+```sh
+.venv-projection/bin/python scripts/world/coordinate_transform.py \
+  --dataset resolved-world-dataset.json \
+  --source-crs EPSG:4269 \
+  --source-vertical-crs EPSG:5703 \
+  --grid-dir artifacts/nadcon5-grids \
+  --coordinate -90.1851111111 38.62415 136.310
+```
+
+When `--grid-dir` is supplied, the converter verifies all four files against the committed `research/NADCON5_GRID_MANIFEST.json` (exact byte sizes and SHA-256) before registering the directory with PROJ. It disables PROJ network access, fails closed if a file is missing or modified, and records the resolved grid directory and manifest SHA-256 in the transform report. The grid files must first be acquired through `scripts/world/acquire_nadcon5_grids.py`; do not pass an arbitrary or unverified folder.
+
 The example coordinate is illustrative input only, not an accepted surveyed origin or production feature. The repository's Gateway Arch origin remains unresolved; therefore no production local-coordinate dataset can yet be emitted.
 
 ## Explicit non-goals

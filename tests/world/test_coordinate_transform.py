@@ -64,6 +64,10 @@ class CoordinateTransformTests(unittest.TestCase):
         with self.assertRaises(CoordinateTransformError):
             build_transform("NOT_A_REAL_CRS")
 
+    def test_nad83_grid_operation_fails_closed_without_pinned_grids(self):
+        with self.assertRaisesRegex(CoordinateTransformError, "best available non-ballpark operation is unavailable"):
+            build_transform("EPSG:4269")
+
     def test_unresolved_origin_is_rejected(self):
         with self.assertRaisesRegex(CoordinateTransformError, "must be resolved"):
             origin_from_dataset({"local_origin": {"status": "unresolved"}})
