@@ -30,6 +30,7 @@ export interface RoadPreviewResult {
 
 const MAX_DRAPED_SEGMENT_LENGTH_M = 6;
 const ROAD_SURFACE_CLEARANCE_M = 0.3;
+const MAX_MITER_MULTIPLIER = 2.5;
 
 const STYLES: Record<string, { width: number; color: number }> = {
   motorway: { width: 10, color: 0xb7a18b }, motorway_link: { width: 6.5, color: 0xb7a18b },
@@ -68,7 +69,6 @@ function roadWidth(feature: PreviewRoadFeature, fallback: number): number {
   }
   return fallback;
 }
-
 function finite(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`Road preview ${label} must be finite.`);
   return value;
@@ -77,6 +77,44 @@ function pathsOf(feature: PreviewRoadFeature): number[][][] {
   if (feature.geometry.type === "LineString") return [feature.geometry.coordinates];
   if (feature.geometry.type === "MultiLineString") return feature.geometry.coordinates;
   throw new Error(`Road ${feature.id} has unsupported geometry.`);
+}
+
+interface RibbonPoint { east: number; north: number; offsetEast: number; offsetNorth: number; }
+
+function drapedPath(path: number[][], halfWidth: number): RibbonPoint[] {
+  const source: Array<{ east: number; north: number }> = [];
+  for (let index = 0; index < path.length - 1; index += 1) {
+    const start = path[index], end = path[index + 1];
+    const x1 = finite(start[0], "easting"), n1 = finite(start[1], "northing");
+    const x2 = finite(end[0], "easting"), n2 = finite(end[1], "northing");
+    const dx = x2 - x1, dn = n2 - n1, length = Math.hypot(dx, dn);
+    if (length < 0.001) continue;
+    const subdivisions = Math.max(1, Math.ceil(length / MAX_DRAPED_SEGMENT_LENGTH_M));
+    if (source.length === 0) source.push({ east: x1, north: n1 });
+    for (let step = 1; step <= subdivisions; step += 1) {
+      const t = step / subdivisions;
+      source.push({ east: x1 + dx * t, north: n1 + dn * t });
+    }
+  }
+  if (source.length < 2) return [];
+  return source.map((point, index) => {
+    const previous = source[Math.max(0, index - 1)];
+    const next = source[Math.min(source.length - 1, index + 1)];
+    const prevLength = Math.hypot(point.east - previous.east, point.north - previous.north) || 1;
+    const nextLength = Math.hypot(next.east - point.east, next.north - point.north) || 1;
+    const prevNormal = { east: (point.north - previous.north) / prevLength, north: -(point.east - previous.east) / prevLength };
+    const nextNormal = { east: (next.north - point.north) / nextLength, north: -(next.east - point.east) / nextLength };
+    if (index === 0) return { ...point, offsetEast: nextNormal.east * halfWidth, offsetNorth: nextNormal.north * halfWidth };
+    if (index === source.length - 1) return { ...point, offsetEast: prevNormal.east * halfWidth, offsetNorth: prevNormal.north * halfWidth };
+    let miterEast = prevNormal.east + nextNormal.east;
+    let miterNorth = prevNormal.north + nextNormal.north;
+    const miterLength = Math.hypot(miterEast, miterNorth);
+    if (miterLength < 1e-6) return { ...point, offsetEast: nextNormal.east * halfWidth, offsetNorth: nextNormal.north * halfWidth };
+    miterEast /= miterLength; miterNorth /= miterLength;
+    const denominator = miterEast * nextNormal.east + miterNorth * nextNormal.north;
+    const scale = Math.min(halfWidth / Math.max(0.2, denominator), halfWidth * MAX_MITER_MULTIPLIER);
+    return { ...point, offsetEast: miterEast * scale, offsetNorth: miterNorth * scale };
+  });
 }
 
 export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrainHeightAt?: TerrainHeightSampler): RoadPreviewResult {
@@ -88,9 +126,9 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
   const batches = new Map<string, { positions: number[]; indices: number[] }>();
   const classCounts: Record<string, number> = {};
   let roadCount = 0, pathCount = 0, skippedEdgeCount = 0;
-  const safeTerrainSample = (east:number,north:number):number|null => {
+  const safeTerrainSample = (east: number, north: number): number | null => {
     if (!terrainHeightAt) return 0;
-    try { return terrainHeightAt(east,north); }
+    try { return terrainHeightAt(east, north); }
     catch (error) { if (error instanceof Error && error.message.includes("outside the preview grid")) return null; throw error; }
   };
 
@@ -105,49 +143,35 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     batches.set(roadClass, batch);
     classCounts[roadClass] = (classCounts[roadClass] ?? 0) + 1;
     roadCount += 1;
-
     const halfWidth = roadWidth(feature, style.width) * 0.5;
     for (const path of pathsOf(feature)) {
       if (!Array.isArray(path) || path.length < 2) throw new Error(`Road ${feature.id} centerline must contain at least two points.`);
       pathCount += 1;
-      for (let index = 0; index < path.length - 1; index += 1) {
-        const start = path[index], end = path[index + 1];
-        const x1 = finite(start[0], "easting"), z1 = -finite(start[1], "northing");
-        const x2 = finite(end[0], "easting"), z2 = -finite(end[1], "northing");
-        const dx = x2 - x1, dz = z2 - z1, length = Math.hypot(dx, dz);
-        if (length < 0.001) continue;
-        const ox = (-dz / length) * halfWidth, oz = (dx / length) * halfWidth;
-        // Long OSM edges can span several coarse DEM cells. Split only the
-        // rendered ribbon, never the source centerline, so its surface can
-        // follow the sampled ground rather than bridging across terrain relief.
-        const subdivisions = Math.max(1, Math.ceil(length / MAX_DRAPED_SEGMENT_LENGTH_M));
-        for (let step = 0; step < subdivisions; step += 1) {
-          const t0 = step / subdivisions, t1 = (step + 1) / subdivisions;
-          const sx = x1 + dx * t0, sz = z1 + dz * t0;
-          const ex = x1 + dx * t1, ez = z1 + dz * t1;
-          const eastA = sx + ox, northA = -(sz + oz);
-          const eastB = sx - ox, northB = -(sz - oz);
-          const eastC = ex + ox, northC = -(ez + oz);
-          const eastD = ex - ox, northD = -(ez - oz);
-          const heightA = safeTerrainSample(eastA, northA);
-          const heightB = safeTerrainSample(eastB, northB);
-          const heightC = safeTerrainSample(eastC, northC);
-          const heightD = safeTerrainSample(eastD, northD);
-          if (heightA === null || heightB === null || heightC === null || heightD === null) {
-            skippedEdgeCount += 1;
-            continue;
-          }
-          const base = batch.positions.length / 3;
-          const yA = baseY + heightA + ROAD_SURFACE_CLEARANCE_M;
-          const yB = baseY + heightB + ROAD_SURFACE_CLEARANCE_M;
-          const yC = baseY + heightC + ROAD_SURFACE_CLEARANCE_M;
-          const yD = baseY + heightD + ROAD_SURFACE_CLEARANCE_M;
-          batch.positions.push(
-            eastA,yA,sz + oz, eastB,yB,sz - oz,
-            eastC,yC,ez + oz, eastD,yD,ez - oz,
-          );
-          batch.indices.push(base,base+2,base+1, base+2,base+3,base+1);
+      const points = drapedPath(path, halfWidth);
+      if (points.length < 2) continue;
+      const samples = points.map(point => {
+        const leftEast = point.east + point.offsetEast;
+        const leftNorth = point.north + point.offsetNorth;
+        const rightEast = point.east - point.offsetEast;
+        const rightNorth = point.north - point.offsetNorth;
+        const leftHeight = safeTerrainSample(leftEast, leftNorth);
+        const rightHeight = safeTerrainSample(rightEast, rightNorth);
+        return { leftEast, leftNorth, rightEast, rightNorth, leftHeight, rightHeight };
+      });
+      for (let index = 0; index < samples.length - 1; index += 1) {
+        const a = samples[index], b = samples[index + 1];
+        if (a.leftHeight === null || a.rightHeight === null || b.leftHeight === null || b.rightHeight === null) {
+          skippedEdgeCount += 1;
+          continue;
         }
+        const base = batch.positions.length / 3;
+        batch.positions.push(
+          a.leftEast, baseY + a.leftHeight + ROAD_SURFACE_CLEARANCE_M, -a.leftNorth,
+          a.rightEast, baseY + a.rightHeight + ROAD_SURFACE_CLEARANCE_M, -a.rightNorth,
+          b.leftEast, baseY + b.leftHeight + ROAD_SURFACE_CLEARANCE_M, -b.leftNorth,
+          b.rightEast, baseY + b.rightHeight + ROAD_SURFACE_CLEARANCE_M, -b.rightNorth,
+        );
+        batch.indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
       }
     }
   }
@@ -159,9 +183,17 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     geometry.setIndex(batch.indices);
     geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
     const style = STYLES[roadClass] ?? STYLES.unknown;
-    const material = new MeshStandardMaterial({ color: style.color, roughness: 0.94, metalness: 0 });
+    const material = new MeshStandardMaterial({
+      color: style.color,
+      roughness: 0.94,
+      metalness: 0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
     const mesh = new Mesh(geometry, material);
     mesh.name = `road-class-${roadClass}`;
+    mesh.renderOrder = Object.keys(STYLES).indexOf(roadClass) + 1;
     group.add(mesh);
   }
   return { group, roadCount, pathCount, classCounts, skippedEdgeCount };

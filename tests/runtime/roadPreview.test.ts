@@ -27,12 +27,32 @@ describe("downtown road preview geometry", () => {
     const mesh=result.group.children[0] as Mesh;
     const positions=mesh.geometry.getAttribute("position");
     expect(positions.count).toBe(8);
-    expect(samples).toBe(8);
+    expect(samples).toBe(6);
     expect(positions.getY(0)).toBeCloseTo(-8.2);
     expect(positions.getY(2)).toBeCloseTo(-7.6);
     expect(positions.getY(4)).toBeCloseTo(-7.6);
     expect(positions.getY(6)).toBeCloseTo(-7.0);
     mesh.geometry.dispose(); (mesh.material as import("three").Material).dispose();
+  });
+  it("shares mitered corner vertices so bent roads have no open seams or spikes", () => {
+    const layer: PreviewRoadLayer = {
+      type: "STLPreviewRoadLayer", schema_version: "1.0.0", feature_count: 1,
+      features: [{ id: "right-angle", geometry: { type: "LineString", coordinates: [[0, 0], [10, 0], [10, 10]] }, road_class: "residential" }],
+    };
+    const result = createRoadPreview(layer);
+    const mesh = result.group.children[0] as Mesh;
+    const positions = mesh.geometry.getAttribute("position");
+    // The incoming and outgoing ribbons reuse the exact same mitered edge
+    // coordinates at the bend, instead of leaving butt-cap gaps.
+    expect(positions.getX(6)).toBeCloseTo(positions.getX(8));
+    expect(positions.getY(6)).toBeCloseTo(positions.getY(8));
+    expect(positions.getZ(6)).toBeCloseTo(positions.getZ(8));
+    expect(positions.getX(7)).toBeCloseTo(positions.getX(9));
+    expect(positions.getZ(7)).toBeCloseTo(positions.getZ(9));
+    expect(positions.getX(6)).toBeCloseTo(12);
+    expect(positions.getZ(6)).toBeCloseTo(2);
+    mesh.geometry.dispose();
+    (mesh.material as import("three").Material).dispose();
   });
   it("uses mapped width and lane metadata before class defaults", () => {
     const explicit:PreviewRoadLayer={type:"STLPreviewRoadLayer",schema_version:"1.0.0",feature_count:1,

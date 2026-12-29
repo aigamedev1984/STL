@@ -2,7 +2,7 @@ import {
   Box3, BufferGeometry, Camera, Frustum, Group, Material, Matrix4, Object3D, Vector3,
 } from "three";
 import {
-  createRoadPreview, type PreviewRoadFeature, type PreviewRoadLayer,
+  createRoadPreview, type PreviewRoadFeature,
 } from "./roadPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
@@ -193,7 +193,7 @@ export interface CitywideRoadTileStreamerStats {
 }
 
 export class CitywideRoadTileStreamer {
-  private readonly resident = new Map<string, { features: PreviewRoadFeature[]; fragmentCount: number }>();
+  private readonly resident = new Map<string, { group: Group; fragmentCount: number; skippedEdgeCount: number }>();
   private readonly inFlight = new Map<string, AbortController>();
   private readonly failed = new Set<string>();
   private readonly frustum = new Frustum();
@@ -201,9 +201,7 @@ export class CitywideRoadTileStreamer {
   private lastUpdate = -Infinity;
   private desired = new Set<string>();
   private lastError: string | null = null;
-  private combinedGroup: Group | null = null;
   private skippedNoDataEdges = 0;
-  private rebuildScheduled = false;
   private disposed = false;
 
   constructor(
@@ -252,14 +250,14 @@ export class CitywideRoadTileStreamer {
       }
     }
 
-    let evicted = false;
-    for (const tileId of this.resident.keys()) {
+    for (const [tileId, resident] of this.resident) {
       if (!desired.has(tileId)) {
+        this.scene.remove(resident.group);
+        disposeGroup(resident.group);
         this.resident.delete(tileId);
-        evicted = true;
+        this.skippedNoDataEdges -= resident.skippedEdgeCount;
       }
     }
-    if (evicted) this.scheduleCombinedRoadMeshRebuild();
 
     for (const tile of selected) {
       if (this.resident.has(tile.tile_id) || this.inFlight.has(tile.tile_id) || this.failed.has(tile.tile_id)) continue;
@@ -283,12 +281,12 @@ export class CitywideRoadTileStreamer {
     for (const controller of this.inFlight.values()) controller.abort();
     this.inFlight.clear();
     this.disposed = true;
-    this.resident.clear();
-    if (this.combinedGroup) {
-      this.scene.remove(this.combinedGroup);
-      disposeGroup(this.combinedGroup);
-      this.combinedGroup = null;
+    for (const resident of this.resident.values()) {
+      this.scene.remove(resident.group);
+      disposeGroup(resident.group);
     }
+    this.resident.clear();
+    this.skippedNoDataEdges = 0;
   }
 
   private load(tile: CitywideRoadTileEntry): void {
@@ -296,10 +294,22 @@ export class CitywideRoadTileStreamer {
     this.inFlight.set(tile.tile_id, controller);
     void this.loadTile(tile, controller.signal)
       .then(features => {
-        if (!this.desired.has(tile.tile_id) || controller.signal.aborted) return;
-        this.resident.set(tile.tile_id, { features, fragmentCount: features.length });
+        if (!this.desired.has(tile.tile_id) || controller.signal.aborted || this.disposed) return;
+        const preview = createRoadPreview({
+          type: "STLPreviewRoadLayer",
+          schema_version: "1.0.0",
+          feature_count: features.length,
+          features,
+        }, this.baseY, this.terrainHeightAt);
+        preview.group.name = "citywide-osm-road-tile-" + tile.tile_id.replaceAll("/", "-");
+        this.scene.add(preview.group);
+        this.resident.set(tile.tile_id, {
+          group: preview.group,
+          fragmentCount: features.length,
+          skippedEdgeCount: preview.skippedEdgeCount,
+        });
+        this.skippedNoDataEdges += preview.skippedEdgeCount;
         this.lastError = null;
-        this.scheduleCombinedRoadMeshRebuild();
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -371,42 +381,4 @@ export class CitywideRoadTileStreamer {
     }));
   }
 
-  private scheduleCombinedRoadMeshRebuild(): void {
-    if (this.rebuildScheduled || this.disposed) return;
-    this.rebuildScheduled = true;
-    requestAnimationFrame(() => {
-      this.rebuildScheduled = false;
-      if (!this.disposed) this.rebuildCombinedRoadMesh();
-    });
-  }
-
-  private rebuildCombinedRoadMesh(): void {
-    const features = [...this.resident.values()].flatMap(tile => tile.features)
-      .sort((a, b) => a.id.localeCompare(b.id));
-    this.skippedNoDataEdges = 0;
-    if (features.length === 0) {
-      if (this.combinedGroup) {
-        this.scene.remove(this.combinedGroup);
-        disposeGroup(this.combinedGroup);
-        this.combinedGroup = null;
-      }
-      return;
-    }
-    const layer: PreviewRoadLayer = {
-      type: "STLPreviewRoadLayer",
-      schema_version: "1.0.0",
-      feature_count: features.length,
-      features,
-    };
-    const preview = createRoadPreview(layer, this.baseY, this.terrainHeightAt);
-    preview.group.name = "citywide-osm-road-preview";
-    this.skippedNoDataEdges = preview.skippedEdgeCount;
-    this.scene.add(preview.group);
-    const previous = this.combinedGroup;
-    this.combinedGroup = preview.group;
-    if (previous) {
-      this.scene.remove(previous);
-      disposeGroup(previous);
-    }
-  }
 }
