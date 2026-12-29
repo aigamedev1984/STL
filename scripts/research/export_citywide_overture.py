@@ -333,7 +333,9 @@ def export_citywide(
                             )
                         projected_geometry = shapely_transform(
                             source_geometry,
-                            aoi["source_transformer"].transform,
+                            lambda x, y: aoi["source_transformer"].transform(
+                                x, y, errcheck=True
+                            ),
                             interleaved=False,
                         )
                         relation = classify_projected_geometry(
