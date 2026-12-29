@@ -131,7 +131,7 @@ def _feature_record(
     anchor_e: float,
     anchor_n: float,
     tile_size_m: float,
-) -> tuple[dict[str, Any], tuple[int, int], list[float]]:
+) -> tuple[dict[str, Any], dict[str, Any], tuple[int, int], list[float]]:
     feature_id = feature.get("id")
     properties = feature.get("properties") or {}
     if not isinstance(feature_id, str) or not feature_id.startswith("microsoft:global:"):
@@ -375,7 +375,7 @@ def validate_tile_package(root: Path) -> dict[str, Any]:
     uncompressed_geometry_bytes = 0
     uncompressed_semantic_bytes = 0
 
-    def read_asset(tile_id: str, asset: dict[str, Any]) -> dict[str, Any]:
+    def read_asset(tile_id: str, asset: dict[str, Any]) -> tuple[dict[str, Any], int, int]:
         relative = asset.get("file")
         if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
             raise CitywideBuildingTileError(f"{tile_id} has an unsafe asset path")
