@@ -12,6 +12,34 @@ This is a preprocessing-only contract. The browser runtime and Three.js renderer
 - The converter performs **no vertical datum conversion**. Source and origin vertical CRS identifiers must match exactly. GEOID03, GEOID09, GEOID12B, ellipsoidal height, and NAVD88 labels must not be treated as interchangeable.
 - Ballpark-only operations, absent CRS metadata, non-finite values, failed transforms, and missing origin evidence are rejected.
 
+## Source-specific operation audit
+
+Do not assign one transformation accuracy to the entire city dataset. Source CRS and datum realization must be identified per source before the transformation is selected.
+
+The current source inventory includes materially different cases:
+
+| Source | Published/input CRS evidence | Handling |
+|---|---|---|
+| Overture and OpenStreetMap GeoJSON | Geographic longitude/latitude; expected WGS 84 / EPSG:4326 | Audit the selected WGS 84-to-EPSG:6344 operation; do not relabel as NAD83(2011). |
+| Census TIGER/Line boundary | NAD83 geographic / EPSG:4269 metadata | Confirm source vintage and realization, then use the matching operation. |
+| Missouri GRS control service | EPSG:26915 layer metadata | Realization is not identified by the layer CRS label alone; cross-check each station against its current NGS record. |
+| CityWorks building layer | Web Mercator / EPSG:3857 | Inverse-project and transform with a documented operation; source geometry remains research-only. |
+| USGS 2017 LiDAR | EPSG:6344 horizontal, EPSG:5703 vertical, GEOID12B | Already in the project horizontal CRS; preserve the compound horizontal/vertical metadata and do not reproject unnecessarily. |
+| NGS survey controls | Varies by PID and epoch | Use the actual datasheet/API datum realization and authoritative NGS NCAT/NADCON operation; preserve source position uncertainty separately. |
+
+The 4.0 m value in `research/results/citywide-data-inventory-2026-12-28.json` describes the temporary AOI bounding-box inverse-projection/acquisition calculation in EPSG:26915. It is not a measured error for Overture/OSM building geometry and is not an allowed production geometry transformation. The inventory explicitly limits that operation to buffered acquisition.
+
+An earlier interim note suggesting a 0.2 m transformation for the project must not be treated as established. The repository's existing NCAT research reports local transformation-error estimates for specific NGS marks (for example, roughly 0.02 m for the JC0188 NAD83(1986)-to-NAD83(2011) operation), but those values are datum- and station-specific and do not establish a general 0.2 m operation for WGS 84, NAD83, OSM, or Overture.
+
+The source-specific audit script `scripts/world/audit_coordinate_operations.py` uses pyproj's `TransformerGroup` over the St. Louis AOI, rejects ballpark-only candidates, and reports:
+- all available operation candidates and their stated accuracies;
+- unavailable candidates and the grid files they require;
+- each required grid's availability, URL, and download/license metadata where supplied;
+- the pyproj/PROJ versions and PROJ data directory;
+- whether PROJ network access was enabled.
+
+The audit is metadata-only. It does not download missing grids, transform source data, choose a source datum by guess, or change production assets. Its CI report is retained as a workflow artifact. A grid may be pinned only after the correct operation is matched to a verified source realization and its official provenance/license/checksum are recorded.
+
 ## Operation provenance
 
 Every conversion report records source and target CRS, axis policy, selected PROJ operation description, reported operation accuracy (when supplied by PROJ), pyproj version, PROJ version, and the explicit absence of vertical conversion. Reported operation accuracy describes the coordinate operation, not the source survey's positional accuracy.
