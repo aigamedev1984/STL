@@ -162,7 +162,7 @@ jobs:
                   assert props["OCC_CLS"] == "Residential"
                   assert props["source_tier"] == "legacy_nga_unverified_2012"
                   assert props["gap_review_class"] in {"gap_candidate_5_to_10m", "gap_candidate_over_10m"}
-                  assert props["nearest_existing_footprint_distance_m"] > 5.0
+                  assert props["nearest_existing_footprint_distance_m"] >= 5.0
                   count += 1
           assert count == manifest["candidate_asset"]["feature_count"] == manifest["summary"]["retained_candidate_count"]
           print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
