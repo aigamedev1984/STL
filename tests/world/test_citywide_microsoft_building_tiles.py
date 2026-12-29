@@ -70,22 +70,28 @@ class CitywideMicrosoftBuildingTileTests(unittest.TestCase):
             self.assertTrue(validation["valid"])
             self.assertEqual(validation["feature_count"], 2)
 
-            tile_files = sorted((root / "tiles" / "tiles").glob("*.json.gz"))
-            decoded = []
-            for path in tile_files:
+            geometry_files = sorted((root / "tiles" / "tiles").glob("geometry_*.json.gz"))
+            semantic_files = sorted((root / "tiles" / "tiles").glob("semantic_*.json.gz"))
+            geometry_tiles, semantic_tiles = [], []
+            for path in geometry_files:
                 with gzip.open(path, "rt", encoding="utf-8") as stream:
-                    decoded.append(json.load(stream))
-            compiled = {feature["id"]: feature for tile in decoded for feature in tile["features"]}
+                    geometry_tiles.append(json.load(stream))
+            for path in semantic_files:
+                with gzip.open(path, "rt", encoding="utf-8") as stream:
+                    semantic_tiles.append(json.load(stream))
+            compiled = {feature["id"]: feature for tile in geometry_tiles for feature in tile["features"]}
+            semantics = {row["microsoft_feature_id"]: row for tile in semantic_tiles for row in tile["features"]}
             first = compiled[features[0]["id"]]
             self.assertEqual(first["height"]["method"], "imagery_ml_estimate")
             self.assertEqual(first["height"]["confidence"], "low")
             self.assertEqual(first["height"]["review_state"], "unreviewed")
             self.assertEqual(first["height"]["metres"], 12.5)
-            self.assertEqual(first["semantic"]["class"], "residential")
-            self.assertTrue(first["semantic"]["residential_landuse_context"])
+            self.assertEqual(semantics[features[0]["id"]]["semantic_class"], "residential")
+            self.assertTrue(semantics[features[0]["id"]]["residential_landuse_context"])
             second = compiled[features[1]["id"]]
             self.assertEqual(second["height"]["method"], "unknown")
             self.assertIsNone(second["height"]["metres"])
+            self.assertNotIn("semantic", second)
 
     def test_tile_output_is_deterministic(self):
         features = [microsoft_feature("a", -90.185, 12.5)]
@@ -127,7 +133,7 @@ class CitywideMicrosoftBuildingTileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "package"
             compile_citywide_tiles(features, semantic, root, tile_size_m=500)
-            tile_path = next((root / "tiles").glob("*.json.gz"))
+            tile_path = next((root / "tiles").glob("geometry_*.json.gz"))
             tile_path.write_bytes(tile_path.read_bytes() + b"corruption")
             with self.assertRaisesRegex(CitywideBuildingTileError, "compressed asset integrity"):
                 validate_tile_package(root)
