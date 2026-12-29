@@ -33,6 +33,10 @@ on:
       - "tests/world/test_compare_citywide_downtown_terrain.py"
       - "requirements-research-citywide.txt"
       - "requirements-research-terrain.txt"
+      - "scripts/research/extract_fema_usa_structures_aoi.py"
+      - "scripts/research/conflate_fema_usa_structures.py"
+      - "tests/research/test_fema_usa_structures_aoi.py"
+      - "tests/research/test_conflate_fema_usa_structures.py"
       - "requirements-research-osm.txt"
   push:
     branches:
@@ -97,6 +101,8 @@ jobs:
 
       - name: Run source and semantic contract tests
         run: |
+          python -m unittest tests.research.test_conflate_fema_usa_structures -v
+          python -m unittest tests.research.test_fema_usa_structures_aoi -v
           python -m unittest tests.research.test_microsoft_building_footprints -v
           python -m unittest tests.research.test_microsoft_residential_context -v
           python -m unittest tests.research.test_citywide_osm_pbf -v
@@ -121,6 +127,48 @@ jobs:
             --output-dir artifacts/source/osm
           python -m scripts.research.validate_citywide_osm_export \
             --input-dir artifacts/source/osm
+
+      - name: Extract FEMA / ORNL USA Structures in the same citywide context AOI
+        run: |
+          python -m scripts.research.extract_fema_usa_structures_aoi \
+            --output artifacts/source/fema-usa-structures/fema-structures.geojsonl.gz \
+            --summary artifacts/source/fema-usa-structures/summary.json
+
+      - name: Conflate ORNL manually validated residential footprints against Microsoft and OSM
+        run: |
+          python -m scripts.research.conflate_fema_usa_structures \
+            --fema artifacts/source/fema-usa-structures/fema-structures.geojsonl.gz \
+            --microsoft artifacts/source/microsoft/buildings.geojsonl.gz \
+            --osm artifacts/source/osm/features.geojsonl.gz \
+            --output-dir artifacts/citywide-fema-candidates \
+            --centroid-match-distance-m 3.0
+
+      - name: Validate FEMA candidate package provenance and checksums
+        run: |
+          python - <<'PY'
+          import gzip, hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/citywide-fema-candidates")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["status"] == "research-candidates-not-approved-runtime-source"
+          assert manifest["source"]["release"] == "2025-09-13"
+          assert manifest["source"]["license"] == "U.S. Government Works (Data.gov catalog)"
+          asset = manifest["candidate_asset"]
+          path = root / asset["path"]
+          assert hashlib.sha256(path.read_bytes()).hexdigest() == asset["sha256"]
+          with gzip.open(path, "rt", encoding="utf-8") as stream:
+              count = 0
+              for line in stream:
+                  feature = json.loads(line)
+                  props = feature["properties"]
+                  assert props["SOURCE"] == "ORNL"
+                  assert props["OCC_CLS"] == "Residential"
+                  assert props["VAL_METHOD"] == "Manual"
+                  assert props["source_license"] == manifest["source"]["license"]
+                  count += 1
+          assert count == asset["feature_count"] == manifest["summary"]["candidate_feature_count"]
+          print(json.dumps(manifest["summary"], indent=2))
+          PY
 
       - name: Build conservative Microsoft-to-OSM residential semantic sidecar
         run: |
@@ -214,6 +262,8 @@ jobs:
           path: |
             artifacts/source/microsoft/
             artifacts/source/osm/
+            artifacts/source/fema-usa-structures/
+            artifacts/citywide-fema-candidates/
             artifacts/residential-context/
             artifacts/citywide-building-tiles/
             artifacts/citywide-road-tiles/
