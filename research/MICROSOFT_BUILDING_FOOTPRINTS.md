@@ -41,7 +41,7 @@ The exporter downloads only the L9 tile intersecting the buffered St. Louis AOI,
 | Confidence attributes | 0 |
 | Invalid/unsupported records quarantined | 5 |
 
-Microsoft height estimates in this AOI have a median of 4.542 m, p90 of 6.705 m, p95 of 7.388 m, and maximum of 30.544 m. These are model-derived values, not field measurements. The absence of a confidence attribute means no per-footprint confidence should be invented or inferred.
+Microsoft height estimates in this AOI have a median of 4.542 m, p90 of 6.705 m, p95 of 7.388 m, and maximum of 30.544 m. 673 estimates are below 1 m and should be retained with a plausibility-review flag rather than silently clamped; none exceed 150 m. These are model-derived values, not field measurements. The absence of a confidence attribute means no per-footprint confidence should be invented or inferred.
 
 The source exporter retains EPSG:4326 geometry unchanged. A 4 m coordinate-operation estimate is recorded for the research-only transformation used to classify footprints against the Census city/context polygons. That value is not the footprint's positional accuracy and must not be presented as such.
 
