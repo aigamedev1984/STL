@@ -32,7 +32,7 @@ class RoadSurfaceGeometryBenchmarkTests(unittest.TestCase):
         self.assertAlmostEqual(result["union_area_m2"], 976.0, places=7)
         self.assertLessEqual(result["constrained"]["outside_area_m2"], 1e-7)
         self.assertAlmostEqual(
-            result["constrained"]["triangle_area_m2"], 984.0, places=6
+            result["constrained"]["triangle_area_m2"], 976.0, places=6
         )
 
     def test_separate_parallel_corridors_remain_separate(self):
