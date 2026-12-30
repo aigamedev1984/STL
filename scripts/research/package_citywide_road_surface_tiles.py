@@ -336,8 +336,10 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
             raise RoadSurfaceTilePackageError(f"tile coordinate metadata mismatch: {tile_id}")
         if payload.get("bounds_local_m") != bounds:
             raise RoadSurfaceTilePackageError(f"tile bounds mismatch: {tile_id}")
-        if payload.get("preview_frame", {}).get("status") != index.get("preview_frame", {}).get("status")
-                or payload.get("preview_frame", {}).get("anchor_projected_m") != index.get("preview_frame", {}).get("anchor_projected_m"):
+        if (
+            payload.get("preview_frame", {}).get("status") != index.get("preview_frame", {}).get("status")
+            or payload.get("preview_frame", {}).get("anchor_projected_m") != index.get("preview_frame", {}).get("anchor_projected_m")
+        ):
             raise RoadSurfaceTilePackageError(f"tile coordinate frame mismatch: {tile_id}")
         positions = payload.get("positions_east_up_minus_north")
         if not isinstance(positions, list) or len(positions) != entry["vertex_count"] * 3 or len(positions) % 9:
