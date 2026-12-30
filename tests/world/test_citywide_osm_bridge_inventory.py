@@ -1,0 +1,61 @@
+import unittest
+
+from shapely.geometry import LineString, Polygon
+
+from scripts.world.compile_citywide_osm_bridge_inventory import identify_bridge_records
+
+
+class CitywideBridgeInventoryTests(unittest.TestCase):
+    def setUp(self):
+        self.water = [("osm:way:900", "river", Polygon([(-2, -5), (2, -5), (2, 5), (-2, 5)]))]
+
+    def road(self, way_id="osm:way:100", tags=None, geometry=None):
+        return {
+            "way_id": way_id,
+            "source_object_id": way_id.rsplit(":", 1)[-1],
+            "tags": {"highway": "primary", **(tags or {})},
+            "geometry": geometry or LineString([(-10, 0), (10, 0)]),
+        }
+
+    def test_explicit_osm_bridge_is_source_tagged_and_preserves_full_way(self):
+        road = self.road(tags={"bridge": "yes"})
+        records = identify_bridge_records([road], self.water)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["classification"], "explicit_osm_bridge")
+        self.assertEqual(records[0]["confidence"], "source_tagged")
+        self.assertAlmostEqual(records[0]["length_m"], 20.0)
+        self.assertEqual(records[0]["water_source_ids"], [])
+
+    def test_untagged_road_is_clipped_to_exact_water_crossing_span(self):
+        records = identify_bridge_records([self.road()], self.water)
+        self.assertEqual(len(records), 1)
+        record = records[0]
+        self.assertEqual(record["classification"], "inferred_water_crossing")
+        self.assertEqual(record["water_source_ids"], ["osm:way:900"])
+        self.assertAlmostEqual(record["length_m"], 4.0)
+        self.assertAlmostEqual(record["geometry"]["coordinates"][0][0], -2.0)
+        self.assertAlmostEqual(record["geometry"]["coordinates"][-1][0], 2.0)
+
+    def test_non_crossing_and_tunnel_are_not_inferred_as_bridges(self):
+        away = self.road(geometry=LineString([(-10, 20), (10, 20)]))
+        tunnel = self.road(tags={"tunnel": "yes"})
+        self.assertEqual(identify_bridge_records([away, tunnel], self.water), [])
+
+    def test_explicit_no_tag_is_retained_as_conflicting_candidate_evidence(self):
+        records = identify_bridge_records([self.road(tags={"bridge": "no"})], self.water)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["classification"], "inferred_water_crossing")
+        self.assertEqual(records[0]["bridge_tag"], "no")
+
+    def test_output_order_is_deterministic(self):
+        roads = [
+            self.road("osm:way:200"),
+            self.road("osm:way:100"),
+        ]
+        first = identify_bridge_records(roads, self.water)
+        second = identify_bridge_records(list(reversed(roads)), self.water)
+        self.assertEqual([item["id"] for item in first], [item["id"] for item in second])
+
+
+if __name__ == "__main__":
+    unittest.main()
