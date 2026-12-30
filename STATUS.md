@@ -762,3 +762,10 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Citywide OSM workflow run 52684835590 completed successfully on the pinned NADCON5 transform branch.
 - The retained road IR manifest declares `pinned_nadcon5_shared_coordinate_operation`; the frame audit reports a 0.000 m numeric difference between the road anchor and the reconstructed terrain-build anchor (0.010 m tolerance), with identical transform operation and grid-manifest SHA-256.
 - This confirms road compilation and terrain anchor reconstruction use the same pinned coordinate operation. The actual citywide terrain raster header was not separately loaded in that run; no stronger claim is made.
+
+
+## Preview NoData recovery cross-check (2026-12-30)
+- USGS 3DHP returned one NHD-lineage river polygon intersecting the gap (55,340.56 m²); OSM water polygon is 51,317.41 m²; IoU 0.8366.
+- On the exact preview grid, 2,613 of 38,386 original NoData nodes fall inside the 3DHP polygon; 32 are OSM-only; zero are 3DHP-only. The research candidate fills 35,741 nodes and **zero** of those fall inside the 3DHP polygon. All 2,645 water/uncertain nodes remain NoData.
+- The USGS project breakline FileGDB has 24 bridge line features intersecting the gap but no intersecting river/stream, island, or pond/lake features. It is useful for bridge QA, not a definitive water mask in this location.
+- Findings are research-only; no production terrain/road assets or deployment changed.
