@@ -217,6 +217,10 @@ export function createWaterTilePreview(
     geometry: BufferGeometry;
     sourceFeatureId: string;
     fragmentId: string;
+    name: string | null;
+    tags: Record<string, string>;
+    renderWidthM: number | null;
+    widthSource: string | null;
   }>>();
   const categoryCounts: Record<string, number> = {};
   let renderedPolygonCount = 0;
@@ -278,6 +282,10 @@ export function createWaterTilePreview(
         geometry,
         sourceFeatureId: feature.source_feature_id,
         fragmentId: feature.fragment_id,
+        name: feature.name,
+        tags: feature.tags,
+        renderWidthM: feature.render_width_m ?? null,
+        widthSource: feature.width_source ?? null,
       });
       geometries.set(category, list);
       categoryCounts[category] = (categoryCounts[category] ?? 0) + 1;
@@ -293,6 +301,10 @@ export function createWaterTilePreview(
         triangleCount,
         sourceFeatureId: part.sourceFeatureId,
         fragmentId: part.fragmentId,
+        name: part.name,
+        tags: part.tags,
+        renderWidthM: part.renderWidthM,
+        widthSource: part.widthSource,
       };
       firstTriangle += triangleCount;
       return range;
