@@ -7,10 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 
 from scripts.research.build_road_corridor_ir import build_road_corridor_ir
 from scripts.research.build_road_surface_components import (
+    RoadSurfaceComponentError,
     _triangulate_polygon,
     build_road_surface_components,
     validate_road_surface_components,
@@ -149,7 +150,7 @@ class RoadSurfaceComponentTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["summary"]["surface_count"] += 1
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            with self.assertRaises(Exception):
+            with self.assertRaises(RoadSurfaceComponentError):
                 validate_road_surface_components(output)
 
 
