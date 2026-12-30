@@ -127,8 +127,7 @@ jobs:
         run: |
           python -m scripts.research.build_road_corridor_ir \
             --input-dir artifacts/citywide-osm-export \
-            --output-dir artifacts/citywide-osm-export/road-corridor-ir \\
-            --grid-dir artifacts/nadcon5-grids
+            --output-dir artifacts/citywide-osm-export/road-corridor-ir --grid-dir artifacts/nadcon5-grids
 
       - name: Build citywide terrain in the same pinned coordinate frame
         env:
