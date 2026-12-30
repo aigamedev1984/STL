@@ -38,6 +38,8 @@ class CitywideWaterTileTests(unittest.TestCase):
             result=compile_water_tiles(features,output,IdentityTransformer(),0.0,0.0,"a"*64,500.0)
             validation=validate_water_tiles(output)
             self.assertEqual(result["summary"]["source_feature_count"],2)
+            self.assertEqual(result["summary"]["scanned_feature_count"],3)
+            self.assertEqual(result["summary"]["water_tagged_feature_count"],2)
             self.assertEqual(result["summary"]["tile_count"],1)
             self.assertEqual(validation["status"],"passed")
             payload=json.loads(__import__("gzip").decompress(next((output/"tiles").glob("*.json.gz")).read_bytes()))
