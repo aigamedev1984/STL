@@ -223,3 +223,11 @@ The self-audit also found the focused workflow's push-branch allowlist did not i
 - The citywide terrain builder's CRS84 anchor projection now uses that same shared operation rather than a separate default `Transformer.from_crs` selection. This closes the implementation-level operation-selection mismatch; the actual citywide artifact anchor comparison still must pass at the 0.01 m gate.
 - Unit-test helper calls without a grid retain a clearly labeled legacy compatibility path. The production CLI requires `--grid-dir`, and the citywide OSM workflow acquires all pinned grids before building.
 - No production road renderer, road surface package, or deployed site is changed by this work.
+
+
+### Numeric shared-anchor verification (implementation detail)
+
+- Production road IR and citywide terrain now both obtain the Gateway Arch preview anchor through `build_transform("OGC:CRS84", grid_dir=...)`, using the same checksum-pinned NADCON5 grid set and PyProj/PROJ versions.
+- `scripts/research/validate_road_terrain_anchor_transform.py` independently reconstructs the exact transform used by the terrain builder and compares its numeric projected anchor with the road IR manifest at a 0.01 m tolerance. It also requires matching operation description, pinned grid-manifest SHA-256, PyProj version, and PROJ version.
+- This anchor audit deliberately does not download or rebuild the USGS DEM. Two consecutive citywide workflow attempts encountered upstream USGS ImageServer HTTP 502 responses during source-inventory retrieval, including after bounded retries. The DEM acquisition failure is external and does not invalidate the coordinate-operation check.
+- The citywide terrain builder records the same operation and grid/version provenance in its output header when a terrain build succeeds. The actual full DEM header comparison remains a later integration check; no citywide DEM output or production road renderer was changed by this work.
