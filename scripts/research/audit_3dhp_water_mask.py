@@ -127,7 +127,9 @@ def audit_3dhp_water_mask(osm_snapshot_path: Path, grid_dir: Path, output_path: 
         anchor_e + bounds["east_max"],
         anchor_n + bounds["north_max"],
     )
-    transformer, transform_report = build_transform("OGC:CRS84", grid_dir=str(grid_dir))
+    transformer, _source_crs = build_transform("OGC:CRS84", grid_dir=str(grid_dir))
+    grid_manifest = Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json"
+    grid_manifest_sha256 = hashlib.sha256(grid_manifest.read_bytes()).hexdigest()
     world_corners = [
         (world_bounds[0], world_bounds[1]),
         (world_bounds[0], world_bounds[3]),
@@ -193,9 +195,9 @@ def audit_3dhp_water_mask(osm_snapshot_path: Path, grid_dir: Path, output_path: 
             "query_bounds_wgs84": list(query_bounds),
             "query_object_id_count": len(features),
             "coordinate_transform": {
-                "operation": transform_report.operation,
-                "accuracy_m": transform_report.operation_accuracy_m,
-                "grid_manifest_sha256": transform_report.grid_manifest_sha256,
+                "operation": transformer.description,
+                "accuracy_m": transformer.accuracy if transformer.accuracy is not None and transformer.accuracy >= 0 else None,
+                "grid_manifest_sha256": grid_manifest_sha256,
             },
         },
         "osm_snapshot_sha256": hashlib.sha256(snapshot_bytes).hexdigest(),
