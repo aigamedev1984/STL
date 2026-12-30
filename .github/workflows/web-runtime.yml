@@ -61,6 +61,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Offline geometry research is isolated from the browser build and runtime dependencies.
   road-surface-research:
     runs-on: ubuntu-latest
     timeout-minutes: 10
