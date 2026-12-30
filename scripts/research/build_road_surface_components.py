@@ -483,6 +483,16 @@ def build_road_surface_components(
             "excluded_corridors": excluded_asset,
         },
     }
+    write_seconds = time.perf_counter() - write_started
+    manifest["performance"] = {
+        "source_read_seconds": source_read_seconds,
+        "topology_and_buffer_seconds": topology_build_seconds,
+        "surface_union_and_triangulation_seconds": surface_build_seconds,
+        "overlap_detection_seconds": overlap_detection_seconds,
+        "asset_write_seconds": write_seconds,
+        "total_seconds": time.perf_counter() - build_started,
+        "peak_rss_mb": _peak_rss_mb(),
+    }
     manifest["manifest_sha256"] = _sha256(_canonical(manifest) + b"\n")
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
