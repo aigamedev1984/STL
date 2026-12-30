@@ -729,14 +729,23 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
                 raise CitywideRoadTileError(f"{tile_id} contains a non-object road junction record")
             junction_id = junction.get("id")
             position = junction.get("position_local_m")
-            radius = junction.get("radius_m")
+            polygon = junction.get("polygon_local_m")
+            valid_polygon = (
+                isinstance(polygon, list) and 3 <= len(polygon) <= 16
+                and all(
+                    isinstance(point, list) and len(point) == 2
+                    and all(not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value) for value in point)
+                    and west - 30 <= point[0] <= east + 30 and south - 30 <= point[1] <= north + 30
+                    for point in polygon
+                )
+            )
             if (
                 not isinstance(junction_id, str) or not junction_id.startswith("osm:junction:")
                 or junction_id in junction_ids
                 or not isinstance(position, list) or len(position) != 2
                 or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in position)
                 or not (west - 1e-6 <= position[0] <= east + 1e-6 and south - 1e-6 <= position[1] <= north + 1e-6)
-                or isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or not 1 <= radius <= 40
+                or not valid_polygon
                 or not isinstance(junction.get("road_class"), str)
                 or isinstance(junction.get("source_node_id"), bool) or not isinstance(junction.get("source_node_id"), int)
                 or junction_id != f"osm:junction:{junction['source_node_id']}"
