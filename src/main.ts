@@ -175,18 +175,20 @@ const loadLocalWorld = async ():Promise<void> => {
   console.warn("Terrain-conformed road surfaces require matching citywide terrain and buildings; disabling road surfaces.");
   citywideRoadSurfaceIndex=null;
  }
- if(citywideRoadIndex&&citywideTerrain&&citywideIndex&&!citywideRoadSurfaceIndex){
-  const [roadAnchorEast,roadAnchorNorth]=citywideRoadIndex.preview_frame.anchor_projected_m;
-  const [buildingAnchorEast,buildingAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
-  if(citywideRoadIndex.tile_size_m!==citywideIndex.tile_size_m
-      ||Math.abs(roadAnchorEast-buildingAnchorEast)>0.01
-      ||Math.abs(roadAnchorNorth-buildingAnchorNorth)>0.01){
-    console.error("Citywide OSM roads and building tiles use different projected frames; disabling citywide roads.");
+ if(citywideRoadIndex&&!citywideRoadSurfaceIndex){
+  if(citywideTerrain&&citywideIndex){
+    const [roadAnchorEast,roadAnchorNorth]=citywideRoadIndex.preview_frame.anchor_projected_m;
+    const [buildingAnchorEast,buildingAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
+    if(citywideRoadIndex.tile_size_m!==citywideIndex.tile_size_m
+        ||Math.abs(roadAnchorEast-buildingAnchorEast)>0.01
+        ||Math.abs(roadAnchorNorth-buildingAnchorNorth)>0.01){
+      console.error("Citywide OSM roads and building tiles use different projected frames; disabling citywide roads.");
+      citywideRoadIndex=null;
+    }
+  }else{
+    console.warn("Citywide OSM roads require the matching citywide terrain/building frame; retaining downtown roads.");
     citywideRoadIndex=null;
   }
- }else if(citywideRoadIndex){
-  console.warn("Citywide OSM roads require the matching citywide terrain/building frame; retaining downtown roads.");
-  citywideRoadIndex=null;
  }
  const citywideBaseY=-8.5;
  if(citywideTerrain)world.add(citywideTerrain.group);
