@@ -13,9 +13,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from pyproj import Transformer
 from shapely.affinity import translate
-from shapely.geometry import box, shape
+from shapely.geometry import Point, box, shape
 from shapely.ops import transform as transform_geometry, unary_union
 
 from scripts.research.audit_preview_terrain_nodata import DEFAULT_HEADER
@@ -84,9 +83,7 @@ def _review_windows(report_path: Path) -> list[dict[str, Any]]:
         matching = [
             item for item in outliers[:20]
             if geometry.covers(
-                __import__("shapely").geometry.Point(
-                    float(item["local_east_m"]), float(item["local_north_m"])
-                )
+                Point(float(item["local_east_m"]), float(item["local_north_m"]))
             )
         ]
         windows.append({
@@ -120,9 +117,9 @@ def audit_vertical_outliers(
     transformer = build_transform("OGC:CRS84", grid_dir=grid_dir)
 
     results = []
-    seen: set[str] = set()
     for window in windows:
         matches = []
+        seen: set[str] = set()
         for key in ("features", "relations"):
             with gzip.open(paths[key], "rt", encoding="utf-8") as source:
                 for line in source:
