@@ -54,7 +54,7 @@ describe("downtown road preview geometry", () => {
     mesh.geometry.dispose();
     (mesh.material as import("three").Material).dispose();
   });
-  it("adds a terrain-draped cap only for a true three-way road intersection", () => {
+  it("renders a terrain-draped polygon fitted to connected road widths instead of a circular cap", () => {
     const layer: PreviewRoadLayer = {
       type: "STLPreviewRoadLayer", schema_version: "1.0.0", feature_count: 2,
       features: [
@@ -62,7 +62,7 @@ describe("downtown road preview geometry", () => {
         { id: "east-west", geometry: { type: "LineString", coordinates: [[-12, 0], [12, 0]] }, road_class: "service" },
       ],
       junctions: [{
-        id: "osm:junction:42", position_local_m: [0, 0], radius_m: 2.2,
+        id: "osm:junction:42", position_local_m: [0, 0], polygon_local_m: [[-2, 0], [0, -2], [2, 0], [0, 2]],
         road_class: "residential", source_node_id: 42, connecting_way_count: 3,
       }],
     };
@@ -70,9 +70,10 @@ describe("downtown road preview geometry", () => {
     const junction = result.group.children.find(child => child.name === "road-junctions-residential") as Mesh;
     expect(junction).toBeDefined();
     expect(junction.renderOrder).toBe(100);
-    expect(junction.geometry.getAttribute("position").count).toBe(17);
-    expect(junction.geometry.getIndex()?.count).toBe(48);
+    expect(junction.geometry.getAttribute("position").count).toBe(4);
+    expect(junction.geometry.getIndex()?.count).toBe(6);
     expect(junction.geometry.getAttribute("position").getY(0)).toBeCloseTo(-6.185);
+    expect(junction.geometry.getAttribute("position").getX(0)).toBeCloseTo(-2);
     result.group.traverse(object => {
       if (object instanceof Mesh) {
         object.geometry.dispose();
