@@ -14,6 +14,7 @@ import re
 import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
+from urllib.parse import unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 import numpy as np
@@ -23,7 +24,7 @@ from shapely.geometry import Point, box
 from shapely.ops import unary_union
 
 from scripts.research.query_usgs_lidar import fetch_features, load_aoi
-from scripts.research.inspect_usgs_lidar_resources import list_lpc_directory
+from scripts.research.inspect_usgs_lidar_resources import DirectoryLinkParser, request_bytes
 from scripts.world.coordinate_transform import build_transform
 
 USER_AGENT = "STL-3D-Explorer-Research/1.0"
@@ -77,6 +78,43 @@ def _select_tile(files: list[dict], tile_id: str) -> dict:
             f"{[item.get('name') for item in matches]}"
         )
     return matches[0]
+
+
+def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict, list[str]]:
+    base = urlparse(directory_url)
+    queue = [(directory_url.rstrip("/") + "/", 0)]
+    visited: list[str] = []
+    matches = []
+    seen_urls = set()
+    while queue and len(visited) < 20:
+        current, depth = queue.pop(0)
+        if current in seen_urls:
+            continue
+        seen_urls.add(current)
+        visited.append(current)
+        html = request_bytes(current, limit=5_000_000).decode("utf-8", errors="replace")
+        parser = DirectoryLinkParser()
+        parser.feed(html)
+        for href in parser.links:
+            absolute = urljoin(current, href)
+            parsed = urlparse(absolute)
+            if parsed.netloc != base.netloc or not parsed.path.startswith(base.path):
+                continue
+            name = unquote(parsed.path.rstrip("/").rsplit("/", 1)[-1])
+            if not name or name in (".", ".."):
+                continue
+            if href.endswith("/"):
+                if depth < 3 and absolute not in seen_urls:
+                    queue.append((absolute.rstrip("/") + "/", depth + 1))
+                continue
+            if tile_id in name and parsed.path.lower().endswith((".laz", ".las")):
+                matches.append({"name": name, "url": absolute})
+    if len(matches) != 1:
+        raise ValueError(
+            f"expected one point-cloud tile matching {tile_id}; found "
+            f"{[item['name'] for item in matches]} after inspecting {visited}"
+        )
+    return matches[0], visited
 
 
 def _download(url: str, destination: Path) -> dict:
@@ -301,8 +339,7 @@ def inspect_lpc_outlier_tile(
     ring, aoi_properties = load_aoi(aoi_path)
     features, query_metadata = fetch_features(ring)
     workunit = _select_workunit(features, expected_workunit_id)
-    files = list_lpc_directory(str(workunit["lpc_link"]))
-    tile = _select_tile(files, tile_id)
+    tile, searched_directories = _find_tile_in_directory_tree(str(workunit["lpc_link"]), tile_id)
     preview_header = json.loads(preview_header_path.read_text(encoding="utf-8"))
 
     with tempfile.TemporaryDirectory(prefix="stl-lpc-outlier-") as directory:
@@ -332,6 +369,7 @@ def inspect_lpc_outlier_tile(
             "tile_id": tile_id,
             "filename": tile["name"],
             "url": tile["url"],
+            "searched_directories": searched_directories,
             "download": download,
         },
         "point_cloud": point_report,
