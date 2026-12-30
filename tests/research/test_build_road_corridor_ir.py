@@ -44,7 +44,9 @@ def _write_export(root: Path, *, corrupt_checksum=False):
     ]
     # A non-network sibling with the same source way ID must not shadow the road line.
     sibling = _feature(1001, [101, 500, 102], [[-90.201, 38.6], center, [-90.199, 38.6]], {"building": "yes"}, aligned=False, layers=["buildings"])
+    unaligned_network_sibling = _feature(1001, [101, 500, 102], [[-90.201, 38.6], center, [-90.199, 38.6]], {"highway": "residential"}, aligned=False)
     features.insert(0, sibling)
+    features.insert(1, unaligned_network_sibling)
     payload = b"".join(json.dumps(item, sort_keys=True, separators=(",", ":")).encode() + b"\n" for item in features)
     asset = root / "features.jsonl.gz"
     with asset.open("wb") as raw:
@@ -97,7 +99,14 @@ class RoadCorridorIRTests(unittest.TestCase):
 
             with gzip.open(output / "quarantine.jsonl.gz", "rt", encoding="utf-8") as stream:
                 quarantined = [json.loads(line) for line in stream]
-            self.assertEqual(quarantined, [{"reason": "missing_or_unaligned_node_sequence", "source_way_id": "osm:way:1005"}])
+            self.assertEqual(
+                {(item["source_way_id"], item["reason"]) for item in quarantined},
+                {
+                    ("osm:way:1001", "missing_or_unaligned_node_sequence"),
+                    ("osm:way:1005", "missing_or_unaligned_node_sequence"),
+                },
+            )
+            self.assertIn("osm:way:1001", by_id)
 
     def test_outputs_are_deterministic(self):
         with tempfile.TemporaryDirectory() as temporary:
