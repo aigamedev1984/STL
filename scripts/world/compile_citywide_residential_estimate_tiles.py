@@ -90,8 +90,15 @@ def _feature_record(
     properties = feature.get("properties") or {}
     if not isinstance(feature_id, str) or not feature_id.startswith("fema-usa-structures:"):
         raise ResidentialEstimateTileError("estimated residential feature lacks a stable FEMA/ORNL identity")
-    if properties.get("OCC_CLS") != "Residential" or properties.get("VAL_METHOD") != "Manual":
-        raise ResidentialEstimateTileError(f"{feature_id} is not a manually validated residential source feature")
+    source = properties.get("SOURCE")
+    validation_method = properties.get("source_validation_method") or properties.get("VAL_METHOD")
+    source_tier = properties.get("source_tier")
+    if source_tier is None and source == "ORNL" and validation_method == "Manual":
+        source_tier = "ornl_manual_2024"
+    valid_ornl = source_tier == "ornl_manual_2024" and source == "ORNL" and validation_method == "Manual"
+    valid_nga = source_tier == "legacy_nga_unverified_2012" and source == "NGA" and validation_method == "Unverified"
+    if properties.get("OCC_CLS") != "Residential" or not (valid_ornl or valid_nga):
+        raise ResidentialEstimateTileError(f"{feature_id} is not an approved residential estimate source tier")
     if properties.get("estimate_status") != "research_only_not_measured":
         raise ResidentialEstimateTileError(f"{feature_id} has no explicit approximate-estimate status")
     if properties.get("source_license") not in {"U.S. Government Works (Data.gov catalog)", "ODbL-1.0"}:
@@ -142,11 +149,13 @@ def _feature_record(
     semantic_record = {
         "feature_id": feature_id,
         "source_feature_id": properties.get("source_feature_id") or properties.get("UUID"),
-        "source_provider": properties.get("source_provider", "FEMA / Oak Ridge National Laboratory USA Structures"),
+        "source_provider": properties.get("source_provider", "National Geospatial-Intelligence Agency via FEMA USA Structures" if source_tier == "legacy_nga_unverified_2012" else "FEMA / Oak Ridge National Laboratory USA Structures"),
         "source_release": properties.get("source_release", "2025-09-13"),
         "source_license": SOURCE_LICENSE,
-        "source_attribution": "Oak Ridge National Laboratory; FEMA Geospatial Response Office",
-        "source_validation_method": "Manual",
+        "source_original_license": properties.get("source_license", "U.S. Government Works (Data.gov catalog)"),
+        "source_attribution": ("National Geospatial-Intelligence Agency; FEMA Geospatial Response Office" if source_tier == "legacy_nga_unverified_2012" else "Oak Ridge National Laboratory; FEMA Geospatial Response Office"),
+        "source_validation_method": validation_method,
+        "source_tier": source_tier,
         "source_image_date": properties.get("IMAGE_DATE"),
         "occupancy_class": properties.get("PRIM_OCC", "Residential"),
         "gap_review_class": properties.get("gap_review_class"),
@@ -174,6 +183,7 @@ def compile_tiles(features: list[dict[str, Any]], output_dir: Path, tile_size_m:
     seen: set[str] = set()
     height_methods = Counter()
     gap_classes = Counter()
+    source_tiers = Counter()
     for feature in features:
         feature_id = feature.get("id")
         if feature_id in seen:
@@ -186,6 +196,7 @@ def compile_tiles(features: list[dict[str, Any]], output_dir: Path, tile_size_m:
         semantics_by_tile.setdefault(tile, []).append(semantic)
         height_methods[semantic["estimate_method"]] += 1
         gap_classes[semantic["gap_review_class"]] += 1
+        source_tiers[semantic["source_tier"]] += 1
 
     output_dir.mkdir(parents=True, exist_ok=True)
     tile_dir = output_dir / "tiles"
@@ -250,12 +261,12 @@ def compile_tiles(features: list[dict[str, Any]], output_dir: Path, tile_size_m:
             "anchor_projected_m": [anchor_e, anchor_n],
         },
         "source": {
-            "provider": "FEMA / Oak Ridge National Laboratory USA Structures",
+            "provider": "FEMA USA Structures (ORNL Manual and NGA Unverified residential sources)",
             "release": "2025-09-13",
             "license": SOURCE_LICENSE,
-            "attribution": "Oak Ridge National Laboratory; FEMA Geospatial Response Office",
-            "geometry": "2024 imagery, manually validated residential source polygons",
-            "estimated_attributes": "deterministic residential typology priors; not measured",
+            "attribution": "National Geospatial-Intelligence Agency; Oak Ridge National Laboratory; FEMA Geospatial Response Office",
+            "geometry": "source-specific residential polygons; ORNL Manual 2024 and NGA Unverified 2012",
+            "estimated_attributes": "deterministic residential typology priors; not measured; legacy NGA receives lower confidence",
         },
         "tiles": entries,
         "summary": {
@@ -263,6 +274,7 @@ def compile_tiles(features: list[dict[str, Any]], output_dir: Path, tile_size_m:
             "feature_count": len(seen),
             "height_method_counts": dict(sorted(height_methods.items())),
             "gap_review_class_counts": dict(sorted(gap_classes.items())),
+            "source_tier_counts": dict(sorted(source_tiers.items())),
         },
     }
     index_bytes = (json.dumps(index, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")

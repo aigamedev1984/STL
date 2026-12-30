@@ -28,7 +28,7 @@ export interface PreviewBuildingLayer {
   schema_version: string;
   feature_count: number;
   features: PreviewBuildingFeature[];
-  source?: { attribution?: string; release?: string; kind?: "observed" | "estimated_residential" };
+  source?: { attribution?: string; release?: string; kind?: "observed" | "estimated_residential" | "estimated_residential_legacy" };
   preview_frame?: { status?: string };
 }
 export interface BuildingPreviewResult {
@@ -191,9 +191,9 @@ export function createBuildingPreview(
     merged.computeVertexNormals();
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
-    const material = new MeshStandardMaterial({ color: layer.source?.kind === "estimated_residential" ? 0x9a8b76 : 0x899995, roughness: 0.9, metalness: 0.02 });
+    const material = new MeshStandardMaterial({ color: layer.source?.kind === "estimated_residential_legacy" ? 0xb3a58f : layer.source?.kind === "estimated_residential" ? 0x9a8b76 : 0x899995, roughness: 0.9, metalness: 0.02 });
     const buildings = new Mesh(merged, material);
-    buildings.name = layer.source?.kind === "estimated_residential" ? "estimated-residential-building-massing" : "overture-source-tagged-building-massing";
+    buildings.name = layer.source?.kind === "estimated_residential_legacy" ? "legacy-estimated-residential-building-massing" : layer.source?.kind === "estimated_residential" ? "estimated-residential-building-massing" : "overture-source-tagged-building-massing";
     group.add(buildings);
   }
   if (outlinePositions.length > 0) {
@@ -201,7 +201,7 @@ export function createBuildingPreview(
     geometry.setAttribute("position", new Float32BufferAttribute(outlinePositions, 3));
     const material = new LineBasicMaterial({ color: 0x263b3b, transparent: true, opacity: 0.82 });
     const outlines = new LineSegments(geometry, material);
-    outlines.name = layer.source?.kind === "estimated_residential" ? "estimated-residential-footprint-outlines" : "overture-building-footprint-outlines";
+    outlines.name = layer.source?.kind === "estimated_residential_legacy" ? "legacy-estimated-residential-footprint-outlines" : layer.source?.kind === "estimated_residential" ? "estimated-residential-footprint-outlines" : "overture-building-footprint-outlines";
     group.add(outlines);
   }
   return { group, footprintCount, extrudedBuildingCount, quarantinedHeightCount, skippedTerrainPolygonCount };

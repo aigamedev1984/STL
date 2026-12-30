@@ -143,6 +143,14 @@ The first runtime path is implemented as a distinct ODbL tile package rather tha
 
 Track per neighbourhood/tile: observed footprint count, estimated footprint count, unresolved candidate count, residential density, average frontage/depth distributions, overlap/road-collision rate, and percentage of estimates with image/structure corroboration. Audit spatial completeness by block and neighbourhood; do not use one address as a citywide accuracy proxy.
 
+### Legacy NGA residential fallback
+
+The FEMA USA Structures extract also contains 96,513 City of St. Louis residential records sourced from NGA with validation method `Unverified` and imagery vintage 2012-11-09. These are not treated as equivalent to ORNL's manually validated 2024 polygons.
+
+An exact-geometry citywide comparison against Microsoft, explicit OSM building polygons, and the ORNL Manual gap layer identified 976 additional low-overlap legacy candidates after filtering invalid geometry, duplicate/overlap cases, and features within 5 m of an existing footprint. The retained polygons are typically 5–10 m from a modern footprint, so they are plausible adjacent houses but still require caution. They are tagged `legacy_nga_unverified_2012`, keep the 2012 image date and NGA source identity, and receive 55% of the already conservative ORNL typology confidence. They are a low-confidence visual-completeness layer, not measured or verified 2024 building inventory.
+
+The combined estimated residential sidecar now contains the ORNL Manual and NGA Unverified source tiers separately in per-feature provenance. The tile package remains a distinct ODbL layer; the Microsoft CDLA geometry is not altered or merged into it.
+
 ## Estimation and acceptance rules
 
 1. **Footprint position and outline:** prefer the most recent directly observed polygon. Otherwise accept a model-derived outline only when high-resolution imagery and an independent source (LiDAR/NSI/ORNL/OSM) corroborate it.

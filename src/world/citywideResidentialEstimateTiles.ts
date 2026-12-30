@@ -76,8 +76,10 @@ interface SemanticTile {
     source_provider: string;
     source_release: string;
     source_license: "ODbL-1.0";
+    source_original_license: string;
     source_attribution: string;
     source_validation_method: string;
+    source_tier: "ornl_manual_2024" | "legacy_nga_unverified_2012";
     source_image_date: string | null;
     occupancy_class: string;
     gap_review_class: string;
@@ -311,6 +313,8 @@ export class CitywideResidentialEstimateTileStreamer {
       for (const row of semantic.features) {
         if (!featureIds.has(row.feature_id) || semanticIds.has(row.feature_id)
             || "geometry" in row || row.source_license !== "ODbL-1.0"
+              || !(row.source_tier === "ornl_manual_2024" && row.source_validation_method === "Manual"
+              || row.source_tier === "legacy_nga_unverified_2012" && row.source_validation_method === "Unverified")
             || row.estimate_status !== "approximate_not_measured"
             || !Number.isFinite(row.estimate_confidence) || row.estimate_confidence <= 0 || row.estimate_confidence > 1) {
           throw new Error(tile.tile_id + " residential estimate semantic sidecar is invalid or misaligned.");
@@ -319,32 +323,42 @@ export class CitywideResidentialEstimateTileStreamer {
       }
       if (semanticIds.size !== featureIds.size) throw new Error(tile.tile_id + " semantic sidecar is incomplete.");
 
-      const features: PreviewBuildingFeature[] = geometry.features.map(feature => ({
-        id: feature.id,
-        geometry: feature.geometry,
-        height_m: feature.height.metres,
-        height_status: "estimated_residential",
-      }));
-      const layer: PreviewBuildingLayer = {
-        type: "STLPreviewBuildingLayer",
-        schema_version: "0.1.0",
-        feature_count: features.length,
-        features,
-        source: {
-          kind: "estimated_residential",
-          attribution: "FEMA / Oak Ridge National Laboratory USA Structures; ODbL-1.0",
-          release: "2025-09-13",
-        },
-        preview_frame: { status: "temporary-simulation-frame-not-production-world-origin" },
-      };
-      const preview = createBuildingPreview(layer, this.baseY, this.terrainHeightAt);
+      const semanticById = new Map(semantic.features.map(row => [row.feature_id, row]));
+      const parent = new Group();
+      let renderedFeatureCount = 0;
+      for (const tier of ["ornl_manual_2024", "legacy_nga_unverified_2012"] as const) {
+        const features: PreviewBuildingFeature[] = geometry.features
+          .filter(feature => semanticById.get(feature.id)?.source_tier === tier)
+          .map(feature => ({
+            id: feature.id,
+            geometry: feature.geometry,
+            height_m: feature.height.metres,
+            height_status: "estimated_residential",
+          }));
+        if (features.length === 0) continue;
+        const layer: PreviewBuildingLayer = {
+          type: "STLPreviewBuildingLayer",
+          schema_version: "0.1.0",
+          feature_count: features.length,
+          features,
+          source: {
+            kind: tier === "legacy_nga_unverified_2012" ? "estimated_residential_legacy" : "estimated_residential",
+            attribution: "National Geospatial-Intelligence Agency; Oak Ridge National Laboratory; FEMA Geospatial Response Office; ODbL-1.0",
+            release: "2025-09-13",
+          },
+          preview_frame: { status: "temporary-simulation-frame-not-production-world-origin" },
+        };
+        const preview = createBuildingPreview(layer, this.baseY, this.terrainHeightAt);
+        parent.add(preview.group);
+        renderedFeatureCount += features.length;
+      }
       if (controller.signal.aborted || !this.desired.has(tile.tile_id)) {
-        disposeGroup(preview.group);
+        disposeGroup(parent);
         return;
       }
-      preview.group.name = "citywide-residential-estimate-tile-" + tile.tile_id;
-      this.scene.add(preview.group);
-      this.resident.set(tile.tile_id, { group: preview.group, featureCount: features.length });
+      parent.name = "citywide-residential-estimate-tile-" + tile.tile_id;
+      this.scene.add(parent);
+      this.resident.set(tile.tile_id, { group: parent, featureCount: renderedFeatureCount });
       this.failed.delete(tile.tile_id);
     } catch (error) {
       if (!controller.signal.aborted) {

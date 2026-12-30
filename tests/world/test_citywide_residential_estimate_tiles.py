@@ -26,6 +26,8 @@ def feature(feature_id="fema-usa-structures:test-1", longitude=-90.1848, latitud
         },
         "properties": {
             "OCC_CLS": "Residential",
+            "SOURCE": "ORNL",
+            "source_tier": "ornl_manual_2024",
             "VAL_METHOD": "Manual",
             "source_license": "U.S. Government Works (Data.gov catalog)",
             "source_feature_id": feature_id.split(":")[-1],
@@ -83,6 +85,30 @@ class CitywideResidentialEstimateTileTests(unittest.TestCase):
             self.assertEqual(report["feature_count"], 1)
             self.assertEqual(report["license"], "ODbL-1.0")
             self.assertTrue((root / "residential-estimate-tile-index.json").exists())
+
+    def test_infers_source_tier_for_older_ornl_estimate_sidecars(self):
+        item = feature()
+        item["properties"].pop("source_tier")
+        item["properties"].pop("source_validation_method", None)
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = compile_tiles([item], Path(directory))
+            self.assertEqual(manifest["summary"]["source_tier_counts"], {"ornl_manual_2024": 1})
+
+    def test_compiles_legacy_nga_candidate_with_lower_confidence_provenance(self):
+        item = feature()
+        item["properties"].update({
+            "SOURCE": "NGA",
+            "source_tier": "legacy_nga_unverified_2012",
+            "VAL_METHOD": "Unverified",
+            "source_validation_method": "Unverified",
+            "estimate_confidence": 0.264,
+            "estimate_method": "legacy_nga_unverified_single_family_prior",
+        })
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = compile_tiles([item], Path(directory))
+            report = validate_package(Path(directory))
+            self.assertEqual(report["feature_count"], 1)
+            self.assertEqual(manifest["summary"]["source_tier_counts"], {"legacy_nga_unverified_2012": 1})
 
     def test_rejects_source_feature_without_manual_residential_validation(self):
         item = feature()
