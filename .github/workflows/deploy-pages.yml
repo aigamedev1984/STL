@@ -161,6 +161,8 @@ jobs:
             python -m scripts.world.compile_citywide_osm_water_tiles \
               --input-dir artifacts/citywide-source/source/osm \
               --output-dir public/data/citywide-water-tiles --validate-only
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::The main-branch source artifact predates water tiles; the source workflow for this PR builds and validates the full water package."
           else
             echo "::error::The citywide source artifact is missing the full-scan water package."
             exit 1
