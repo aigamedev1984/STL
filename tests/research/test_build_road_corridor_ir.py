@@ -9,6 +9,7 @@ from pathlib import Path
 
 from scripts.research.build_road_corridor_ir import (
     RoadCorridorIRError,
+    _grade_value,
     build_road_corridor_ir,
     validate_road_corridor_ir,
 )
@@ -66,6 +67,11 @@ def _write_export(root: Path, *, corrupt_checksum=False):
 
 
 class RoadCorridorIRTests(unittest.TestCase):
+    def test_common_boardwalk_and_culvert_values_are_grade_classified(self):
+        self.assertEqual(_grade_value({"highway": "path", "bridge": "boardwalk", "layer": "1"})["classification"], "bridge")
+        self.assertEqual(_grade_value({"highway": "service", "tunnel": "culvert", "layer": "-1"})["classification"], "tunnel")
+        self.assertEqual(_grade_value({"highway": "path", "bridge": "construction"})["classification"], "ambiguous")
+
     def test_builds_grade_separated_groups_without_joining_them(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "source"
