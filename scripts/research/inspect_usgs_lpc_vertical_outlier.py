@@ -131,13 +131,18 @@ def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict
     return matches[0], visited
 
 def _download(url: str, destination: Path, expected_bytes: int | None = None) -> dict:
+    pinned_expected_bytes = expected_bytes
     request = Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
     with urlopen(request, timeout=60) as response:
-        expected_bytes = int(response.headers.get("Content-Length", "0"))
-    if expected_bytes <= 0 or expected_bytes > MAX_DOWNLOAD_BYTES:
-        raise ValueError(f"LAZ tile has invalid or excessive Content-Length: {expected_bytes}")
-    if expected_bytes is not None and expected_bytes != int(response.headers.get("Content-Length", "0")):
-        raise ValueError("LAZ Content-Length differs from the pinned VPC inventory")
+        content_length = int(response.headers.get("Content-Length", "0"))
+    if content_length <= 0 or content_length > MAX_DOWNLOAD_BYTES:
+        raise ValueError(f"LAZ tile has invalid or excessive Content-Length: {content_length}")
+    if pinned_expected_bytes is not None and content_length != pinned_expected_bytes:
+        raise ValueError(
+            f"LAZ Content-Length differs from the pinned inventory: "
+            f"{content_length} != {pinned_expected_bytes}"
+        )
+    expected_bytes = content_length
     request = Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
