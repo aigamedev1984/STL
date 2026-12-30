@@ -153,9 +153,10 @@ jobs:
       - name: Inspect classified USGS 3DEP point returns at the terrain outlier clusters
         run: |
           python -m scripts.research.inspect_usgs_lpc_vertical_outlier \
-            --aoi research/aois/arch-downtown-preflight.geojson \
             --vertical-report artifacts/terrain-water-grade-audit.json \
             --preview-header public/data/terrain-preview.ce4b89f810288e4f.json \
+            --preview-lidar-inventory research/results/usgs-2017-arch-aoi-vpc-inventory.json \
+            --lpc-tile-manifest research/results/usgs-2020-lpc-outlier-tile.json \
             --grid-dir artifacts/nadcon5-grids \
             --output artifacts/terrain-lpc-outlier-audit.json
 
