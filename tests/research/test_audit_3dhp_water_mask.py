@@ -1,3 +1,5 @@
+import gzip
+import hashlib
 import json
 import tempfile
 import unittest
@@ -91,6 +93,43 @@ class ThreeDHPWaterMaskTests(unittest.TestCase):
         self.assertEqual(len(result), 3)
         self.assertEqual(request.call_count, 2)
         self.assertEqual(request.call_args_list[1].args[1]["objectIds"], "1,2,3")
+
+    def test_grid_overlap_keeps_all_3dhp_water_nodes_unfilled(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            preview = np.array([[np.nan, np.nan], [3.0, 4.0]], dtype="<f4")
+            candidate = np.array([[np.nan, 5.0], [3.0, 4.0]], dtype="<f4")
+            preview_raw = preview.tobytes()
+            preview_gzip = gzip.compress(preview_raw, mtime=0)
+            candidate_gzip = gzip.compress(candidate.tobytes(), mtime=0)
+            (root / "preview.bin.gz").write_bytes(preview_gzip)
+            candidate_path = root / "candidate.bin.gz"
+            candidate_path.write_bytes(candidate_gzip)
+            header = {
+                "width": 2,
+                "height": 2,
+                "origin_east": 0.0,
+                "origin_north": 2.0,
+                "spacing_east": 1.0,
+                "spacing_north": 1.0,
+                "data_file": "preview.bin.gz",
+                "data_gzip_sha256": hashlib.sha256(preview_gzip).hexdigest(),
+                "data_sha256": hashlib.sha256(preview_raw).hexdigest(),
+                "no_data_count": 2,
+            }
+            header_path = root / "header.json"
+            header_path.write_text(json.dumps(header), encoding="utf-8")
+            water = box(-0.2, 1.8, 0.2, 2.2)
+
+            result = _audit_grid_overlap(header_path, candidate_path, water, water)
+
+            self.assertEqual(result["original_nodata_nodes"], 2)
+            self.assertEqual(result["candidate_filled_nodes"], 1)
+            self.assertEqual(result["remaining_nodata_nodes"], 1)
+            self.assertEqual(result["usgs_3dhp_water_polygon"]["original_nodata_nodes_inside"], 1)
+            self.assertEqual(result["usgs_3dhp_water_polygon"]["candidate_filled_nodes_inside"], 0)
+            self.assertEqual(result["candidate_filled_nodes_inside_any_usgs_3dhp_water"], 0)
+            self.assertEqual(result["policy_result"], "passed_no_candidate_fill_overlaps_3dhp_water")
 
     def test_rejects_invalid_snapshot_license(self):
         with tempfile.TemporaryDirectory() as directory:
