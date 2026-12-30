@@ -126,7 +126,7 @@ const loadLocalWorld = async ():Promise<void> => {
   loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
   loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
   loadCitywideRoadTileIndex().catch((error:unknown)=>{console.warn("Citywide OSM road tiles unavailable; retaining downtown roads.",error);return null;}),
-  loadCitywideRoadSurfaceTileIndex().catch((error:unknown)=>{console.info("Terrain-conformed road surface tiles are not deployed yet; using the existing OSM road layer.",error);return null;}),
+  loadCitywideRoadSurfaceTileIndex().catch((error:unknown)=>{console.info("Terrain-conformed road surface tiles are unavailable or fail coverage/frame validation; using the existing OSM road layer.",error);return null;}),
   loadCitywideResidentialEstimateTileIndex().catch((error:unknown)=>{console.warn("Citywide residential estimate tiles unavailable; using observed source buildings only.",error);return null;}),
  ]);
  let citywideIndex=indexResult;
