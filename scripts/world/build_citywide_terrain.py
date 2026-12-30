@@ -191,10 +191,7 @@ def build_citywide_terrain(
     bounds, aoi = projected_city_bounds(year, margin_m)
     inventory = fetch_source_inventory(bounds)
     tiff, request_info = export_dem(bounds, width, height)
-    anchor_transformer = Transformer.from_crs(
-        CRS.from_user_input("OGC:CRS84"), CRS.from_epsg(TARGET_EPSG),
-        always_xy=True, allow_ballpark=False, only_best=True,
-    )
+    anchor_transformer, _ = build_transform("OGC:CRS84", grid_dir=grid_directory)
     _check_transform_accuracy(anchor_transformer, "Anchor to EPSG:6344")
     anchor_e, anchor_n = anchor_transformer.transform(ANCHOR["longitude"], ANCHOR["latitude"], errcheck=True)
     header, compressed = build_products(tiff, bounds, float(anchor_e), float(anchor_n), width, height)
@@ -225,6 +222,11 @@ def build_citywide_terrain(
     header["source"]["export_sha256"] = hashlib.sha256(tiff).hexdigest()
     header["source"]["export_bytes"] = len(tiff)
     header["preview_frame"]["anchor_elevation_is_vertical_normalization_only"] = True
+    header["preview_frame"]["anchor_transform_operation"] = anchor_transformer.description
+    header["preview_frame"]["anchor_transform_accuracy_m"] = (
+        None if anchor_transformer.accuracy is None or anchor_transformer.accuracy < 0
+        else float(anchor_transformer.accuracy)
+    )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     header_path = output_dir / "terrain-citywide.json"
