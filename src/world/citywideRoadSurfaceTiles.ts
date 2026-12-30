@@ -236,7 +236,7 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
     throw new Error("Citywide road surface tile aggregate counts are invalid.");
   }
   const omittedText = await fetchTextAsset(manifest.omitted_ground_asset, "Omitted-ground road surface sidecar");
-  const omittedRecords = omittedText.split(/\\r?\\n/).filter(line => line.trim().length > 0).map(line => {
+  const omittedRecords = omittedText.split(/\r?\n/).filter(line => line.trim().length > 0).map(line => {
     try {
       return JSON.parse(line) as {
         grade_classification?: string;
