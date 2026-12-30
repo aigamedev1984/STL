@@ -4,11 +4,15 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+
+import numpy as np
+from shapely.geometry import box
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.research.audit_3dhp_water_mask import (
     HydrographyAuditError,
+    _audit_grid_overlap,
     _query_waterbodies,
     audit_3dhp_water_mask,
 )
