@@ -57,7 +57,7 @@ describe("building category markers", () => {
       civic: 1,
       industrial: 1,
     });
-    expect(result.group.children).toHaveLength(4);
+    expect(result.group.children).toHaveLength(5);
     const categories = new Map(result.group.children.map(marker => [
       marker.userData.category as string,
       marker.userData.sourceFeatureIds as string[],
