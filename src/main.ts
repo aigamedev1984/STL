@@ -480,6 +480,7 @@ window.addEventListener("beforeunload", () => {
   resizeObserver.disconnect();
   citywideStreamer?.dispose();
   citywideRoadStreamer?.dispose();
+  citywideRoadSurfaceStreamer?.dispose();
   citywideResidentialEstimateStreamer?.dispose();
   renderer.dispose();
   world.traverse((object) => { if (object instanceof Mesh) { object.geometry.dispose(); const material=object.material; if(Array.isArray(material)) material.forEach((item)=>item.dispose()); else material.dispose(); } });
