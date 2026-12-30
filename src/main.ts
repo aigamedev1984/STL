@@ -510,13 +510,7 @@ const renderFrame = (now: number): void => {
     refreshPreviewStatus();
   }
 
-  if(citywideBridgeStreamer){
-    citywideBridgeStreamer.update(camera,now);
-    const bridgeStats=citywideBridgeStreamer.getStats();
-    if(bridgeStats.residentBridges>0){
-      previewStatus.roads+=" · "+bridgeStats.residentBridges+" bridges nearby ("+bridgeStats.sourceTagged+" tagged / "+bridgeStats.inferredCandidates+" inferred)";
-    }
-  }
+  if(citywideBridgeStreamer) citywideBridgeStreamer.update(camera,now);
 
   if(citywideGreenSpaceStreamer){
     citywideGreenSpaceStreamer.update(camera,now);
