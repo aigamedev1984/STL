@@ -395,7 +395,8 @@ def validate_citywide_terrain_conformed_road_surfaces(
     ground_records = list(_iter_jsonl_gzip(output_dir / ground_asset["path"]))
     separate_records = list(_iter_jsonl_gzip(output_dir / separate_asset["path"]))
     max_residual = 0.0
-    emitted_triangle_count = 0
+    source_triangle_count = emitted_triangle_count = 0
+    source_area = emitted_area = no_data_area = outside_area = balance_error = 0.0
     for record in ground_records:
         if record.get("grade_classification") != "ground":
             raise CitywideRoadTerrainConformanceError("non-ground grade found in ground asset")
@@ -403,13 +404,23 @@ def validate_citywide_terrain_conformed_road_surfaces(
             tuple(tuple(point) for point in triangle)
             for triangle in record.get("triangles", [])
         )
+        if record.get("emitted_triangle_count") != len(triangles):
+            raise CitywideRoadTerrainConformanceError("ground surface emitted triangle count mismatch")
+        if (record.get("status") == "valid") != bool(triangles):
+            raise CitywideRoadTerrainConformanceError("ground surface status does not match emitted geometry")
         report = validate_conformed_triangles(
             triangles, terrain,
             clearance=float(manifest["parameters"]["clearance_m"]),
             vertical_tolerance_m=float(manifest["parameters"]["vertical_tolerance_m"]),
         )
         max_residual = max(max_residual, report.max_vertical_residual_m)
+        source_triangle_count += int(record["source_triangle_count"])
         emitted_triangle_count += report.triangle_count
+        source_area += float(record["source_area_m2"])
+        emitted_area += float(record["emitted_area_m2"])
+        no_data_area += float(record["no_data_omitted_area_m2"])
+        outside_area += float(record["outside_grid_omitted_area_m2"])
+        balance_error += float(record["area_balance_error_m2"])
     for record in separate_records:
         if record.get("grade_classification") == "ground" or "triangles" in record:
             raise CitywideRoadTerrainConformanceError("separate-grade asset contains ground elevations")
@@ -418,12 +429,32 @@ def validate_citywide_terrain_conformed_road_surfaces(
     summary = manifest["summary"]
     if summary["ground_surface_count"] != len(ground_records) or summary["separate_grade_surface_count"] != len(separate_records):
         raise CitywideRoadTerrainConformanceError("terrain-conformed road surface counts mismatch")
-    if summary["emitted_ground_triangle_count"] != emitted_triangle_count:
-        raise CitywideRoadTerrainConformanceError("terrain-conformed triangle count mismatch")
+    if summary["source_surface_count"] != len(ground_records) + len(separate_records):
+        raise CitywideRoadTerrainConformanceError("terrain-conformed source surface count mismatch")
+    expected_values = {
+        "source_ground_triangle_count": source_triangle_count,
+        "emitted_ground_triangle_count": emitted_triangle_count,
+        "source_ground_area_m2": source_area,
+        "emitted_ground_area_m2": emitted_area,
+        "no_data_omitted_area_m2": no_data_area,
+        "outside_grid_omitted_area_m2": outside_area,
+        "area_balance_error_m2": balance_error,
+    }
+    for key, actual in expected_values.items():
+        expected = summary[key]
+        if isinstance(actual, int):
+            if expected != actual:
+                raise CitywideRoadTerrainConformanceError(f"terrain-conformed {key} mismatch")
+        elif abs(float(expected) - actual) > max(1e-6, abs(actual) * 1e-9):
+            raise CitywideRoadTerrainConformanceError(f"terrain-conformed {key} mismatch")
     if abs(max_residual - summary["max_vertical_residual_m"]) > 1e-9:
         raise CitywideRoadTerrainConformanceError("terrain-conformed vertical residual summary mismatch")
-    if summary["area_balance_error_m2"] > AREA_BALANCE_TOLERANCE_M2:
+    if balance_error > AREA_BALANCE_TOLERANCE_M2:
         raise CitywideRoadTerrainConformanceError("terrain-conformed road area accounting failed")
+    coverage_tolerance = max(1e-6, source_area * 1e-9)
+    expected_coverage_complete = no_data_area + outside_area <= coverage_tolerance
+    if summary["ground_coverage_complete"] is not expected_coverage_complete:
+        raise CitywideRoadTerrainConformanceError("terrain-conformed ground coverage flag mismatch")
     return {"status": "passed", "summary": summary}
 
 
