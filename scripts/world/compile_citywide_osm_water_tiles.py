@@ -175,7 +175,14 @@ def compile_water_tiles(
     water_tagged_feature_count = sum(
         1 for feature in features
         if isinstance((feature.get("properties") or {}).get("tags"), dict)
-        and any((feature.get("properties") or {}).get("tags", {}).get(key) for key in ("waterway", "water", "wetland"))
+        and (
+            (feature.get("properties") or {}).get("tags", {}).get("waterway")
+            or (feature.get("properties") or {}).get("tags", {}).get("water")
+            or (feature.get("properties") or {}).get("tags", {}).get("wetland")
+            or (feature.get("properties") or {}).get("tags", {}).get("natural") in {"water", "wetland"}
+            or (feature.get("properties") or {}).get("tags", {}).get("landuse") in {"reservoir", "basin"}
+            or (feature.get("properties") or {}).get("tags", {}).get("leisure") == "swimming_pool"
+        )
     )
     tile_records: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
     tile_bounds: dict[tuple[int, int], list[float]] = {}
@@ -272,7 +279,7 @@ def compile_water_tiles(
                     fragment_counts[category] += 1
 
     if not tile_records:
-        raise CitywideWaterError("OSM source contains no supported water polygons")
+        raise CitywideWaterError("OSM source contains no supported water features")
     output_dir.mkdir(parents=True, exist_ok=True)
     tile_root = output_dir / "tiles"
     tile_root.mkdir(parents=True, exist_ok=True)
