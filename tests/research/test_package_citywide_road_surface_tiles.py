@@ -154,6 +154,8 @@ class CitywideRoadSurfaceTilePackageTests(unittest.TestCase):
             self.assertEqual(validation["status"], "passed")
             self.assertEqual(packaged["summary"]["surface_count"], 1)
             self.assertEqual(packaged["summary"]["source_ground_surface_count"], 2)
+            self.assertEqual(packaged["summary"]["source_corridor_count"], 2)
+            self.assertEqual(packaged["summary"]["rendered_source_corridor_count"], 1)
             self.assertEqual(packaged["summary"]["omitted_ground_surface_count"], 1)
             self.assertEqual(packaged["summary"]["omitted_ground_source_corridor_count"], 1)
             self.assertAlmostEqual(packaged["summary"]["omitted_ground_area_m2"], 25.0)
