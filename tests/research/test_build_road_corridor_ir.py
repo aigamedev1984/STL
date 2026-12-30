@@ -10,6 +10,7 @@ from pathlib import Path
 from scripts.research.build_road_corridor_ir import (
     RoadCorridorIRError,
     _grade_value,
+    _operational_status,
     build_road_corridor_ir,
     validate_road_corridor_ir,
 )
@@ -42,6 +43,7 @@ def _write_export(root: Path, *, corrupt_checksum=False):
         _feature(1003, [301, 500, 302], [[-90.201, 38.599], center, [-90.199, 38.601]], {"highway": "service", "width": "5.5m"}),
         _feature(1004, [401, 500, 402], [[-90.201, 38.601], center, [-90.199, 38.599]], {"highway": "primary", "bridge": "yes", "layer": "1"}),
         _feature(1006, [501, 500, 502], [[-90.202, 38.601], center, [-90.198, 38.599]], {"highway": "service", "bridge": "construction"}),
+        _feature(1007, [701, 500, 702], [[-90.2015, 38.6], center, [-90.1985, 38.6]], {"highway": "proposed", "name": "Future BRT"}),
         _feature(1005, [601, 602], [[-90.202, 38.6], [-90.203, 38.6]], {"highway": "residential"}, aligned=False),
     ]
     # A non-network sibling with the same source way ID must not shadow the road line.
@@ -71,6 +73,8 @@ class RoadCorridorIRTests(unittest.TestCase):
         self.assertEqual(_grade_value({"highway": "path", "bridge": "boardwalk", "layer": "1"})["classification"], "bridge")
         self.assertEqual(_grade_value({"highway": "service", "tunnel": "culvert", "layer": "-1"})["classification"], "tunnel")
         self.assertEqual(_grade_value({"highway": "path", "bridge": "construction"})["classification"], "ambiguous")
+        self.assertEqual(_operational_status({"highway": "proposed"}), "non_operational")
+        self.assertEqual(_operational_status({"highway": "primary", "construction": "minor"}), "non_operational")
 
     def test_builds_grade_separated_groups_without_joining_them(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -82,7 +86,7 @@ class RoadCorridorIRTests(unittest.TestCase):
             validation = validate_road_corridor_ir(output)
             manifest = result["manifest"]
             self.assertEqual(validation["status"], "passed")
-            self.assertEqual(manifest["summary"]["aligned_corridor_count"], 5)
+            self.assertEqual(manifest["summary"]["aligned_corridor_count"], 6)
             self.assertEqual(manifest["summary"]["quarantined_count"], 2)
             self.assertEqual(manifest["summary"]["shared_node_count"], 1)
             self.assertEqual(manifest["summary"]["cross_grade_shared_node_count"], 1)
@@ -92,7 +96,7 @@ class RoadCorridorIRTests(unittest.TestCase):
             self.assertTrue(junction["cross_grade_shared_node"])
             groups = {item["grade_classification"]: item for item in junction["grade_groups"]}
             self.assertEqual(groups["ground"]["connection_status"], "same_grade_connection_candidate")
-            self.assertEqual(len(groups["ground"]["corridor_ids"]), 3)
+            self.assertEqual(len(groups["ground"]["corridor_ids"]), 4)
             self.assertEqual(groups["bridge"]["connection_status"], "grade_conflict_do_not_union")
             self.assertEqual(len(groups["bridge"]["corridor_ids"]), 1)
             self.assertEqual(groups["ambiguous"]["connection_status"], "ambiguous_grade_do_not_union")
@@ -106,6 +110,7 @@ class RoadCorridorIRTests(unittest.TestCase):
             self.assertEqual(by_id["osm:way:1002"]["width"]["method"], "lane_count_estimate")
             self.assertEqual(by_id["osm:way:1003"]["width"]["method"], "explicit_width_tag")
             self.assertEqual(by_id["osm:way:1004"]["grade"]["classification"], "bridge")
+            self.assertEqual(by_id["osm:way:1007"]["operational_status"], "non_operational")
 
             with gzip.open(output / "quarantine.jsonl.gz", "rt", encoding="utf-8") as stream:
                 quarantined = [json.loads(line) for line in stream]
