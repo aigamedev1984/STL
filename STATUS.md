@@ -699,3 +699,13 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - The 3 m width is only a test-fixture assumption, not authoritative road geometry. This is a bounded preview-area sample, not a citywide compile.
 - Remaining gates: source corridor polygon coverage, NoData omission area accounting, near-degenerate stress, bridge/tunnel grade handling, adjacent 500 m tile seams, largest-component/full-city performance, offline compiler integration, runtime integration, and browser QA. No production road renderer, road assets, or deployment changed.
 - References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #266.
+
+## Stage 4 terrain coverage accounting (2026-12-30)
+
+- PR #267 merged as `dbac59d29e930345ad4e55798e3a28c453ee71ee`.
+- Added `conform_triangle_with_coverage` to account for emitted road area, NoData-omitted area, outside-grid area, and unexplained area-balance error. Kept `conform_triangle` as a compatibility wrapper.
+- The real St. Louis preview sample now includes road segments touching NoData and partially outside terrain bounds instead of filtering them out.
+- Final GitHub Actions run `52682411250`: **19 tests passed**. Real sample: 128 road segments, 256 source triangles, 2,018 emitted triangles, 1,910.6171098863895 m² source area, 1,534.038406928901 m² emitted area (80.2902%), 376.5787029574874 m² NoData-omitted area (19.7098%), approximately 7.95e-12 m² outside-grid area, and approximately 6.69e-12 m² area-balance error. Maximum/p95/p99 vertical residual was 0.0 m in double-precision reference output.
+- Earlier near-100% preview coverage was selection-biased: road segments touching NoData cells had been excluded. Corrected sampling shows about 19.71% NoData omission. This is a terrain data coverage issue, not an accepted road geometry gap; do not mask it.
+- Stage 4 remains research-only. Outstanding work includes citywide terrain coverage/gap recovery, coordinate-frame transform validation, bridge/tunnel treatment, source-polygon coverage, tile seams, and compiler/runtime integration. No production renderer, road assets, or deployment changed.
+- Reference: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #267.
