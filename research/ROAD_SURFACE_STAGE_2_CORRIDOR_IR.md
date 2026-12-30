@@ -26,6 +26,7 @@ One record per eligible OSM highway way:
 - Original ordered OSM node IDs.
 - Full projected source centerline coordinates; no snapping, simplification, or centerline movement.
 - Road class and every tag retained by the validated OSM export allowlist (the export already excludes addresses and personal/contact fields).
+- Operational status distinguishing current/unspecified roads from proposed, planned, and under-construction corridors. Non-operational source ways remain in the IR and are not discarded.
 - Width in metres with explicit evidence:
   - `explicit_width_tag`: parsed source width tag;
   - `lane_count_estimate`: lane count multiplied by the documented 3.2 m estimate;
