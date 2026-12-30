@@ -1,6 +1,6 @@
 # Road Surface Stage 4 — Exact Terrain-Triangle Conformance
 
-**Status:** Design contract merged in PR #260; dependency-free facet-clipping reference algorithm and synthetic CI tests merged in PR #261. No production renderer or asset changes.
+**Status:** Design contract and reference clipper merged in PRs #260–#261; numeric/renderer-alignment self-audit fixes merged in PR #263. No production renderer or asset changes.
 **Depends on:** Stage 3 unified road-surface compiler (merged in PR #259).
 **Purpose:** Ensure every ground-road triangle describes the same piecewise-planar surface as the rendered terrain, plus one documented clearance offset.
 
@@ -140,3 +140,17 @@ Stage 4 is complete only when the conformance compiler, independent validator, s
 - Added `tests/research/test_terrain_facet_conformance.py` and a focused GitHub Actions workflow. The corrected CI run **52676361952** passed all five tests, covering flat terrain/clearance, diagonal splitting, non-planar saddle-cell plane evaluation, NoData exclusion, and invalid inputs.
 - The first CI attempt exposed a test-fixture mistake: the supposedly invalid road triangle was actually wholly inside the valid facet. The fixture was corrected to target the NoData facet, and the rerun passed. The implementation was not weakened to satisfy the test.
 - This is a synthetic algorithm proof only. It does not yet establish real citywide coverage, independent residual validation, multi-cell seam correctness, compiler performance, or runtime integration. Stage 4 remains in progress.
+
+
+## 10. Self-audit findings and corrections (PR #263)
+
+A source-level review compared the reference algorithm directly with `src/world/terrainPreview.ts` and found two correctness/robustness issues before compiler integration:
+
+1. **Projected-coordinate area precision.** The original shoelace calculation multiplied large absolute projected coordinates. It was replaced with a translated-origin calculation so the area sum operates on local coordinate differences. A regression uses EPSG:6344-scale coordinates around easting 600,000 m and northing 4,300,000 m while preserving an 18 m by 18 m right-triangle area.
+2. **NoData cell topology.** The runtime terrain renderer emits neither triangle when any of a cell's four corner elevations is non-finite. The initial reference algorithm skipped only an individual facet containing NoData, which could emit one road facet over a terrain cell that the renderer had removed entirely. The reference algorithm now skips the entire cell, matching runtime behavior. A regression places a road in the otherwise-valid facet of a partially NoData cell and verifies no triangles are emitted.
+
+Additional regressions cover multi-cell clipping/area conservation and a road edge exactly coincident with a terrain grid edge. The focused CI run **52680356950** completed successfully; its test step passed.
+
+The self-audit also found the focused workflow's push-branch allowlist did not include the new audit branch. The branch was added to the workflow trigger. This was a CI coverage issue, not a geometry failure.
+
+**Audit conclusion:** the reference clipper now matches the inspected runtime cell diagonal and cell-level NoData omission rule, and its synthetic suite passes. Remaining risks are not closed: independent residual/coverage validation, adversarial near-degenerate predicates, actual terrain binary/NaN adaptation, real road/terrain samples, tile seams, performance, and production compiler integration are still required.
