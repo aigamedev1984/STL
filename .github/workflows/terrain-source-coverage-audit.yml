@@ -104,6 +104,7 @@ jobs:
             artifacts/terrain-source-coverage.json
             artifacts/terrain-opr-tile-inspection.json
             artifacts/terrain-water-grade-audit.json
+            artifacts/terrain-nodata-osm-mask.json
             artifacts/candidate-terrain-preview.bin.gz
             artifacts/terrain-water-mask.bin.gz
             artifacts/terrain-opr-tiles/*.tif
