@@ -388,6 +388,8 @@ def inspect_products(
     local_bounds = terrain["largest_component_bounds_local_m"]
     header_path = Path("public/data/terrain-preview.ce4b89f810288e4f.json")
     header = json.loads(header_path.read_text(encoding="utf-8"))
+    if terrain.get("data_gzip_sha256") != header.get("data_gzip_sha256"):
+        raise ValueError("pinned TNMAccess terrain-source snapshot does not match the checked-in preview grid")
     binary_path = Path("public/data") / header["data_file"]
     compressed = binary_path.read_bytes()
     if hashlib.sha256(compressed).hexdigest() != header["data_gzip_sha256"]:
