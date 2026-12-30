@@ -88,6 +88,7 @@ jobs:
           python -m unittest tests.world.test_citywide_terrain -v
           python -m unittest tests.research.test_build_road_surface_components -v
           python -m unittest tests.research.test_build_citywide_terrain_conformed_road_surfaces -v
+          python -m unittest tests.research.test_package_citywide_road_surface_tiles -v
 
       - name: Find latest successful citywide OSM snapshot run
         id: find_cached_snapshot
@@ -192,6 +193,15 @@ jobs:
             --terrain-dir artifacts/citywide-source/citywide-terrain \
             --output-dir artifacts/citywide-osm-export/road-terrain-conformance \
             --source-run-id "${{ steps.find_citywide_terrain.outputs.run_id }}"
+
+      - name: Package terrain-conformed ground roads into runtime 500 m tiles
+        run: |
+          python -m scripts.research.package_citywide_road_surface_tiles \
+            --conformance-dir artifacts/citywide-osm-export/road-terrain-conformance \
+            --output-dir artifacts/citywide-osm-export/road-surface-runtime-tiles
+          python -m scripts.research.package_citywide_road_surface_tiles \
+            --conformance-dir artifacts/citywide-osm-export/road-terrain-conformance \
+            --output-dir artifacts/citywide-osm-export/road-surface-runtime-tiles --validate-only
 
       - name: Retain citywide road and terrain frame audit
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
