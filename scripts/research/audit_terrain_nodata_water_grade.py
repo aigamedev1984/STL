@@ -230,6 +230,8 @@ def audit_and_build_candidate(
     water_union, water_features, invalid_water = _load_water_polygons(
         osm_paths, osm_transformer, region, anchor_e, anchor_n
     )
+    if invalid_water:
+        raise ValueError(f"invalid OSM water geometries intersect the NoData region: {invalid_water}")
     if water_union is None:
         water_mask = np.zeros((height, width), dtype=bool)
         water_intersection_area = 0.0
@@ -321,6 +323,8 @@ def audit_and_build_candidate(
             })
 
     source_valid = np.isfinite(source_elevation_m)
+    if not np.any(no_data & source_valid):
+        raise ValueError("no preview NoData grid nodes received valid OPR elevations")
     valid_nodata = no_data & source_valid
     land_fill = land_nodata & source_valid
     candidate = preview.copy()
