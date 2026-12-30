@@ -31,6 +31,8 @@ on:
       - "requirements-research-projection.txt"
       - "requirements-research-terrain.txt"
       - "scripts/world/coordinate_transform.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain.py"
       - "scripts/world/acquire_nadcon5_grids.py"
       - "research/NADCON5_GRID_MANIFEST.json"
 
