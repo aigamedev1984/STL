@@ -161,11 +161,6 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
       || JSON.stringify(index.source) !== JSON.stringify(manifest.source)) {
     throw new Error("Citywide road surface manifest and index disagree.");
   }
-  if (index.summary.vertex_count !== index.tiles.reduce((sum, tile) => sum + tile.vertex_count, 0)
-      || index.summary.triangle_count !== index.tiles.reduce((sum, tile) => sum + tile.triangle_count, 0)
-      || index.summary.surface_count !== index.tiles.reduce((sum, tile) => sum + tile.surface_count, 0)) {
-    throw new Error("Citywide road surface tile aggregate counts are invalid.");
-  }
   const ids = new Set<string>();
   for (const tile of index.tiles) {
     if (!tile || typeof tile.tile_id !== "string" || ids.has(tile.tile_id)
@@ -182,6 +177,11 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
     }
     ids.add(tile.tile_id);
     safeAssetUrl(tile.geometry_asset);
+  }
+  if (index.summary.vertex_count !== index.tiles.reduce((sum, tile) => sum + tile.vertex_count, 0)
+      || index.summary.triangle_count !== index.tiles.reduce((sum, tile) => sum + tile.triangle_count, 0)
+      || index.summary.surface_count !== index.tiles.reduce((sum, tile) => sum + tile.surface_count, 0)) {
+    throw new Error("Citywide road surface tile aggregate counts are invalid.");
   }
   return index;
 }
