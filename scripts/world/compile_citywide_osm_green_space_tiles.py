@@ -14,7 +14,7 @@ from typing import Any, Iterable
 from pyproj import Transformer
 from shapely.affinity import translate
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, box, mapping, shape
-from shapely.ops import transform as geometry_transform
+from shapely import transform as shapely_transform
 
 from scripts.world.compile_citywide_microsoft_building_tiles import (
     DEFAULT_TILE_SIZE_M, PREVIEW_ANCHOR, TARGET_CRS, _transformer,
@@ -194,7 +194,7 @@ def compile_green_space_tiles(
                 raise CitywideGreenSpaceError(f"{source_id} has invalid source geometry")
             if source_geometry.geom_type not in {"Polygon", "MultiPolygon"}:
                 raise CitywideGreenSpaceError(f"{source_id} is not polygonal")
-            projected = geometry_transform(transformer.transform, source_geometry)
+            projected = shapely_transform(source_geometry, transformer.transform, interleaved=False)
             if projected.is_empty or not projected.is_valid:
                 raise CitywideGreenSpaceError(f"{source_id} became invalid after projection")
             local = translate(projected, xoff=-anchor_e, yoff=-anchor_n)
