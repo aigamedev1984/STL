@@ -662,3 +662,12 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Artifact: `stl-citywide-osm-geometry-snapshot`, ID `18202148802`, 59,329,590 bytes; retained until 2027-03-30.
 - **Stage 3 remains in progress.** Remaining gates are largest connected-component stress, dense urban and grade-separated cases, broader real-geometry tile seam validation, and full source-way accounting. Stage 4 exact terrain-triangle conformance and Stage 5 full citywide 500 m compilation remain separate gates.
 - References: `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md` and `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md`.
+
+
+## Road surface programme — Stage 3 stress and Stage 4 terrain conformance (2026-12-30)
+
+- PR #259 merged to `main` as `42e002b2b2293c2d7f5c97de842dcf5e9fec5b46`. The final CI run `52662924200` passed all source, corridor IR, unified-surface build, and asset validation steps, including the strengthened conflict/quarantine metadata consistency checks. The expanded 64-tile sample and local overlap quarantine remain offline research; production road assets and rendering are unchanged.
+- PR #260 merged the Stage 4 exact terrain-triangle conformance contract as `8176425f83e97992407eb2a233d4ee3871136dcd`. It defines the terrain-facet clipping invariant, single ground-road clearance, NoData treatment, deterministic tile ownership, independent residual validation, grade separation, and release gates.
+- PR #261 merged the dependency-free reference clipping algorithm and five synthetic tests as `691e0655f5df1c1f836c29e2dafa4fc28331d2a7`. Focused CI run `52676361952` passed. The reference algorithm clips each horizontal road triangle against the exact TL-BL-TR / TR-BL-BR terrain facets and evaluates output vertices on the corresponding facet plane plus one clearance.
+- **Stage 4 remains in progress.** The current proof is synthetic only. Remaining work includes broader multi-cell/grid-edge fixtures, independent coverage and vertical-residual validation, NoData-area accounting, real OSM/terrain sample compilation, adjacent-tile seam checks, performance benchmarking, and integration into the offline Stage 3 compiler. No runtime renderer, production road package, or deployed site has changed.
+- References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PRs #259–#261.
