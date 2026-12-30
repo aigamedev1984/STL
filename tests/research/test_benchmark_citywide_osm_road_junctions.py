@@ -116,6 +116,37 @@ class CitywideOSMRoadJunctionSamplerTests(unittest.TestCase):
             self.assertEqual(fixture["constrained"]["absolute_area_error_m2"], 0.0)
             self.assertEqual(fixture["constrained"]["outside_area_m2"], 0.0)
 
+
+    def test_non_transport_sibling_feature_is_ignored_when_way_is_loaded(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._make_export(root)
+            path = root / "features.geojsonl.gz"
+            with gzip.open(path, "rt", encoding="utf-8") as stream:
+                features = [json.loads(line) for line in stream]
+            decoy = json.loads(json.dumps(features[0]))
+            decoy["id"] = "osm:way:1001:line:non-network-sibling"
+            decoy["properties"]["layers"] = ["buildings"]
+            decoy["properties"]["way_node_alignment"] = False
+            features.insert(0, decoy)
+            payload = b"".join(
+                json.dumps(feature, sort_keys=True, separators=(",", ":")).encode() + b"\\n"
+                for feature in features
+            )
+            with path.open("wb") as raw:
+                with gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as stream:
+                    stream.write(payload)
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+            manifest["assets"]["features"]["feature_count"] = len(features)
+            manifest["assets"]["features"]["compressed_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            report = benchmark_citywide_osm_junctions(root)
+            used_ids = {
+                way_id for fixture in report["fixtures"].values()
+                for way_id in fixture["source_way_ids"]
+            }
+            self.assertIn("osm:way:1001", used_ids)
+
     def test_feature_asset_checksum_is_enforced(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
