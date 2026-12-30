@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile OSM park, recreation, woodland, and green-land polygons into local 500 m tiles."""
+"""Compile the full citywide OSM water inventory into local 500 m runtime tiles."""
 from __future__ import annotations
 
 import argparse
