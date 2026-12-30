@@ -10,6 +10,8 @@ on:
       - "tsconfig.json"
       - "vite.config.ts"
       - "vitest.config.ts"
+      - "scripts/research/benchmark_road_surface_geometry.py"
+      - "tests/research/test_road_surface_geometry_benchmark.py"
       - ".github/workflows/web-runtime.yml"
   push:
     branches: [main]
