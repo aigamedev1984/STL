@@ -19,6 +19,7 @@ from typing import Any
 
 from pyproj.enums import TransformDirection
 import numpy as np
+import shapely
 from shapely.affinity import translate
 from shapely.geometry import Polygon, box, mapping, shape
 from shapely.ops import transform as transform_geometry, unary_union
