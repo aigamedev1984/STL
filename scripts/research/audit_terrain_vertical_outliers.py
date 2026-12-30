@@ -114,7 +114,7 @@ def audit_vertical_outliers(
     anchor_n = float(frame["anchor_northing"])
     windows = _review_windows(vertical_report_path)
     paths, provenance = _load_osm_export(osm_export_dir)
-    transformer = build_transform("OGC:CRS84", grid_dir=grid_dir)
+    transformer = build_transform("OGC:CRS84", grid_dir=str(grid_dir))
 
     results = []
     for window in windows:
