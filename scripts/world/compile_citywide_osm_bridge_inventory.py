@@ -17,10 +17,9 @@ from pathlib import Path
 from typing import Any
 
 from pyproj import CRS
-from shapely import STRtree
+from shapely import STRtree, transform as shapely_transform
 from shapely.affinity import translate
 from shapely.geometry import GeometryCollection, LineString, MultiLineString, mapping, shape
-from shapely.ops import transform as geometry_transform
 
 from scripts.world.compile_citywide_microsoft_building_tiles import _transformer
 from scripts.world.compile_citywide_osm_road_tiles import _iter_source_features, _read_source_manifest
@@ -69,7 +68,7 @@ def _water_geometry(feature: dict[str, Any], transformer: Any, anchor_e: float, 
     geometry = shape(feature.get("geometry") or {})
     if geometry.is_empty or not geometry.is_valid:
         raise CitywideBridgeError(f"{source_id} has invalid water geometry")
-    projected = geometry_transform(transformer.transform, geometry)
+    projected = shapely_transform(geometry, transformer.transform, interleaved=False)
     if role == "line":
         raw = str(tags.get("width") or "").strip().lower().replace("meters", "").replace("meter", "").replace("m", "").strip()
         try:
@@ -174,7 +173,7 @@ def compile_bridge_inventory(source_dir: Path, output_dir: Path, tile_size_m: fl
             source_geometry = shape(feature.get("geometry") or {})
             if source_geometry.is_empty or not source_geometry.is_valid or source_geometry.geom_type not in {"LineString", "MultiLineString"}:
                 raise CitywideBridgeError(f"{way_id} has invalid line geometry")
-            local = translate(geometry_transform(transformer.transform, source_geometry), xoff=-anchor_e, yoff=-anchor_n)
+            local = translate(shapely_transform(source_geometry, transformer.transform, interleaved=False), xoff=-anchor_e, yoff=-anchor_n)
             roads.append({"way_id": way_id, "source_object_id": object_id, "tags": tags, "geometry": local})
         if role in {"area", "line"}:
             water_id, category, geometry = _water_geometry(feature, transformer, anchor_e, anchor_n)
