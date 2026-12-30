@@ -91,3 +91,15 @@ The contractor's Block_2_West report confirms that the survey area includes St. 
 3. **OSM water polygons** — contextual cross-check only; not authoritative for terrain masking.
 
 No water mask is accepted until project-specific breakline classes and the 3DHP/OSM comparisons have been inspected. The OPR candidate remains research-only.
+
+
+## Citywide road/terrain coordinate-operation verification (2026-12-30)
+
+The citywide OSM geometry workflow run [52684835590](https://github.com/aigamedev1984/STL/actions/runs/52684835590) completed successfully using the pinned NADCON5 grid set. Its retained road IR manifest records `pinned_nadcon5_shared_coordinate_operation`, PyProj 3.8.0 / PROJ 9.8.1, the pinned grid-manifest SHA-256, and the selected operation description. The companion frame-audit artifact reports:
+
+- Road IR anchor: [745068.2996751404, 4278870.558401982] m.
+- Reconstructed terrain-build anchor: [745068.2996751404, 4278870.558401982] m.
+- Numeric delta: **0.000 m**, against a 0.010 m tolerance.
+- Both artifacts use the same grid-manifest SHA-256 and coordinate-operation description; operation accuracy metadata is 2.0 m.
+
+This proves the citywide road IR was compiled with the same pinned coordinate operation used by the terrain builder and that the numeric anchor reconstruction agrees exactly. It is not a claim that the citywide terrain raster header itself was directly loaded and compared in that run. The current research workflow now independently rebuilds the road IR from the retained OSM snapshot and reruns this anchor validator.
