@@ -70,3 +70,23 @@ No runtime renderer, terrain asset, road asset, or deployment is changed by this
 2. Review the isolated North Overlook residual against the source tile and 2017 preview at finer resolution; quarantine only if a distinct surface is confirmed.
 3. Carry the same source/vertical-datum and water/bridge policy into citywide terrain compilation. The small downtown preview result does not replace the pending full citywide terrain-header comparison or citywide coverage proof.
 4. Only after those gates pass may the candidate be compiled into preview assets for visual QA. No runtime renderer, production terrain asset, road asset, or deployment has changed.
+
+
+## Project-specific USGS hydrographic source discovered (2026-12-30)
+
+The OSM water mask is not the best available source for this gap. The OPR tiles belong to USGS work unit `IL_HicksDome_FluorsparDist_3_2019` (work unit 222509), Block 3 West, which includes St. Clair County. The official project report identifies this work unit as QL2, horizontal EPSG:6457, vertical EPSG:6360 / GEOID12B, with a 2.0-unit DEM ground sample distance (the project report specifies US-survey-foot units). It also states that the project hydro treatment is hydro-flattened.
+
+- Project report: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/USGS_IL_HicksDome_FluorsparDistrict_2019_D19_PRJ_Report.pdf
+- Block 3 West breakline directory: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/breaklines/
+- Project breakline archive: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/breaklines.zip
+- The breakline archive is approximately 10.8 MB and contains a FileGDB. A CI-only inspector now inventories its feature classes and extracts geometry intersecting the preview NoData region, retaining native attributes and CRS.
+
+The contractor's published Block 3 West report states that hydro-breaklines were collected for water features and used in DEM hydroflattening; it describes waterbody point classification and ignored-ground buffers around hydroflattened features, and separate bridge-deck classification. This project-specific data is a stronger authority for waterbody boundaries than the generalized OSM mask or national 3DHP service. The 3DHP service remains a useful independent cross-check because it can contain a mix of elevation-derived hydrography and legacy NHD, depending on area.
+
+### Updated source hierarchy for this gap
+
+1. **USGS Block 3 West project breakline FileGDB** — preferred source for project-specific hydroflattening boundaries and bridge breaklines.
+2. **USGS 3DHP Waterbody layer** — independent generalized hydrography comparison, with source lineage recorded per feature where available.
+3. **OSM water polygons** — contextual cross-check only; not authoritative for terrain masking.
+
+No water mask is accepted until project-specific breakline classes and the 3DHP/OSM comparisons have been inspected. The OPR candidate remains research-only.
