@@ -8,6 +8,10 @@ on:
       - "scripts/research/validate_terrain_conformance.py"
       - "tests/research/test_terrain_facet_conformance.py"
       - "tests/research/test_validate_terrain_conformance.py"
+      - "scripts/research/validate_preview_road_terrain_sample.py"
+      - "tests/research/test_preview_road_terrain_sample.py"
+      - "scripts/research/validate_preview_road_terrain_sample.py"
+      - "tests/research/test_preview_road_terrain_sample.py"
       - ".github/workflows/road-terrain-conformance.yml"
   pull_request:
     paths:
