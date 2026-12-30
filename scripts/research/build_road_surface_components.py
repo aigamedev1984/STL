@@ -151,6 +151,42 @@ def _triangle_parts(geometry: Any) -> list[Polygon]:
     ]
 
 
+def _polygon_payload(parts: list[Polygon]) -> dict[str, Any]:
+    def rings(part: Polygon):
+        return [
+            [[float(x), float(y)] for x, y in ring.coords]
+            for ring in [part.exterior, *part.interiors]
+        ]
+    if not parts:
+        return {"type": "Polygon", "coordinates": []}
+    if len(parts) == 1:
+        return {"type": "Polygon", "coordinates": rings(parts[0])}
+    return {"type": "MultiPolygon", "coordinates": [rings(part) for part in parts]}
+
+
+def _triangulate_parts(parts: list[Polygon]) -> tuple[list[list[list[float]]], dict[str, Any]]:
+    triangles: list[list[list[float]]] = []
+    metrics = {
+        "triangle_count": 0,
+        "surface_area_m2": 0.0,
+        "triangle_area_m2": 0.0,
+        "absolute_area_error_m2": 0.0,
+        "outside_area_m2": 0.0,
+        "invalid_triangle_count": 0,
+        "hole_count": 0,
+    }
+    for part in parts:
+        part_triangles, part_metrics = _triangulate_polygon(part)
+        triangles.extend(part_triangles)
+        for key in ("triangle_count", "surface_area_m2", "triangle_area_m2", "outside_area_m2", "invalid_triangle_count", "hole_count"):
+            metrics[key] += part_metrics[key]
+    metrics["absolute_area_error_m2"] = abs(metrics["triangle_area_m2"] - metrics["surface_area_m2"])
+    tolerance = max(AREA_EPSILON_M2, metrics["surface_area_m2"] * 1e-9)
+    if metrics["outside_area_m2"] > tolerance or metrics["absolute_area_error_m2"] > tolerance:
+        raise RoadSurfaceComponentError("multi-part constrained triangulation failed aggregate coverage")
+    return triangles, metrics
+
+
 def _tile_range(bounds: tuple[float, float, float, float], tile_size: float) -> tuple[range, range]:
     min_x, min_y, max_x, max_y = bounds
     min_tile_x = math.floor(min_x / tile_size)
@@ -389,9 +425,10 @@ def build_road_surface_components(
     surface_build_seconds = time.perf_counter() - surface_build_started
     overlap_started = time.perf_counter()
     # Do not hide same-grade XY overlaps between graph-disconnected components.
-    # These indicate missing/ambiguous source topology, not permission to union.
+    # Quarantine only the ambiguous overlap region, not the entire connected road
+    # component. Safe portions of both surfaces remain triangulated.
     conflicts = []
-    surface_to_quarantine: set[int] = set()
+    conflict_geometries_by_surface: dict[int, list[Any]] = defaultdict(list)
     by_tile_grade: dict[tuple[str, str], list[int]] = defaultdict(list)
     for index, surface in enumerate(surfaces):
         by_tile_grade[(surface["tile_id"], surface["grade_group_key"])].append(index)
@@ -400,44 +437,80 @@ def build_road_surface_components(
             continue
         geometries = [surface_geometries[index] for index in indexes]
         tree = STRtree(geometries)
+        pairs = set()
         for local_index, geometry in enumerate(geometries):
             for other_local in tree.query(geometry, predicate="intersects"):
                 other_local = int(other_local)
-                if other_local <= local_index:
-                    continue
-                overlap_area = float(geometry.intersection(geometries[other_local]).area)
-                if overlap_area <= overlap_tolerance_m2:
-                    continue
-                left_index = indexes[local_index]
-                right_index = indexes[other_local]
-                surface_to_quarantine.update((left_index, right_index))
-                conflicts.append({
-                    "tile_id": tile_id,
-                    "grade_group_key": grade_key,
-                    "left_surface_id": surfaces[left_index]["surface_id"],
-                    "right_surface_id": surfaces[right_index]["surface_id"],
-                    "overlap_area_m2": overlap_area,
-                    "reason": "same_grade_surface_overlap_without_shared_source_topology",
-                })
+                if other_local > local_index:
+                    pairs.add((local_index, other_local))
+        for local_left, local_right in sorted(pairs):
+            left_index = indexes[local_left]
+            right_index = indexes[local_right]
+            overlap_parts = _polygon_parts(geometries[local_left].intersection(geometries[local_right]))
+            overlap_geometry = unary_union(overlap_parts) if overlap_parts else None
+            if overlap_geometry is None or overlap_geometry.area <= overlap_tolerance_m2:
+                continue
+            left_id = surfaces[left_index]["surface_id"]
+            right_id = surfaces[right_index]["surface_id"]
+            conflict_id = "conflict:" + _sha256(_canonical([tile_id, grade_key, left_id, right_id]))[:20]
+            source_corridor_ids = sorted(
+                set(surfaces[left_index]["source_corridor_ids"])
+                | set(surfaces[right_index]["source_corridor_ids"])
+            )
+            geometry_parts = sorted(_polygon_parts(overlap_geometry), key=lambda part: (part.bounds, part.area))
+            record = {
+                "conflict_region_id": conflict_id,
+                "tile_id": tile_id,
+                "grade_group_key": grade_key,
+                "left_surface_id": left_id,
+                "right_surface_id": right_id,
+                "source_surface_ids": sorted((left_id, right_id)),
+                "source_corridor_ids": source_corridor_ids,
+                "overlap_area_m2": float(overlap_geometry.area),
+                "reason": "same_grade_surface_overlap_without_shared_source_topology",
+                "geometry": _polygon_payload(geometry_parts),
+            }
+            conflicts.append(record)
+            conflict_geometries_by_surface[left_index].append(overlap_geometry)
+            conflict_geometries_by_surface[right_index].append(overlap_geometry)
 
     quarantined = []
-    for index in sorted(surface_to_quarantine):
+    for index, conflict_geometries in sorted(conflict_geometries_by_surface.items()):
+        removed_geometry = unary_union(conflict_geometries)
+        safe_geometry = surface_geometries[index].difference(removed_geometry)
+        safe_parts = sorted(_polygon_parts(safe_geometry), key=lambda part: (part.bounds, part.area))
+        triangles, metrics = _triangulate_parts(safe_parts)
         surface = surfaces[index]
-        surface["status"] = "quarantined_same_grade_topology_overlap"
-        surface["triangles"] = []
-        quarantined.append({
-            "surface_id": surface["surface_id"],
-            "tile_id": surface["tile_id"],
-            "source_corridor_ids": surface["source_corridor_ids"],
-            "reason": "same_grade_surface_overlap_without_shared_source_topology",
-        })
+        surface["polygon"] = _polygon_payload(safe_parts)
+        surface["triangles"] = triangles
+        surface["triangulation"] = metrics
+        surface["status"] = "valid" if safe_parts else "fully_quarantined"
+        surface["conflict_region_ids"] = sorted(
+            record["conflict_region_id"]
+            for record in conflicts
+            if surface["surface_id"] in record["source_surface_ids"]
+        )
+        surface["quarantined_area_m2"] = float(removed_geometry.area)
+        if not safe_parts:
+            surface["triangles"] = []
+        quarantined.extend(
+            {
+                "conflict_region_id": record["conflict_region_id"],
+                "tile_id": record["tile_id"],
+                "source_surface_ids": record["source_surface_ids"],
+                "source_corridor_ids": record["source_corridor_ids"],
+                "area_m2": record["overlap_area_m2"],
+                "reason": record["reason"],
+                "geometry": record["geometry"],
+            }
+            for record in conflicts
+            if surface["surface_id"] in record["source_surface_ids"]
+        )
 
-    overlap_detection_seconds = time.perf_counter() - overlap_started
-    write_started = time.perf_counter()
     output_dir.mkdir(parents=True, exist_ok=True)
     surfaces.sort(key=lambda item: item["surface_id"])
     conflicts.sort(key=lambda item: (item["tile_id"], item["left_surface_id"], item["right_surface_id"]))
-    quarantined.sort(key=lambda item: item["surface_id"])
+    quarantined.sort(key=lambda item: item["conflict_region_id"])
     surface_asset = _write_gzip(output_dir / "surfaces.jsonl.gz", surfaces)
     conflict_asset = _write_gzip(output_dir / "overlap-conflicts.jsonl.gz", conflicts)
     quarantine_asset = _write_gzip(output_dir / "quarantine.jsonl.gz", quarantined)
@@ -476,7 +549,9 @@ def build_road_surface_components(
             "selected_tiles": tile_summaries,
             "surface_count": len(surfaces),
             "valid_surface_count": sum(item["status"] == "valid" for item in surfaces),
-            "quarantined_surface_count": len(quarantined),
+            "quarantined_surface_count": sum(item["status"] == "fully_quarantined" for item in surfaces),
+            "quarantined_region_count": len(conflicts),
+            "conflict_participant_surface_count": len(conflict_geometries_by_surface),
             "same_grade_overlap_conflict_count": len(conflicts),
             "triangle_count": sum(len(item["triangles"]) for item in surfaces),
             "hole_count": sum(item["triangulation"]["hole_count"] for item in surfaces),
