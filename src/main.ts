@@ -126,19 +126,21 @@ const disposeBuildingGroup = (group: Group):void => {
 };
 const loadLocalWorld = async ():Promise<void> => {
  const assets=await loadLocalMapAssets();
- const [citywideTerrain,indexResult,roadIndexResult,roadSurfaceIndexResult,residentialEstimateIndexResult,greenSpaceIndexResult]=await Promise.all([
+ const [citywideTerrain,indexResult,roadIndexResult,roadSurfaceIndexResult,residentialEstimateIndexResult,greenSpaceIndexResult,waterIndexResult]=await Promise.all([
   loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
   loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
   loadCitywideRoadTileIndex().catch((error:unknown)=>{console.warn("Citywide OSM road tiles unavailable; retaining downtown roads.",error);return null;}),
   loadCitywideRoadSurfaceTileIndex().catch((error:unknown)=>{console.info("Terrain-conformed road surface tiles are unavailable or fail coverage/frame validation; using the existing OSM road layer.",error);return null;}),
   loadCitywideResidentialEstimateTileIndex().catch((error:unknown)=>{console.warn("Citywide residential estimate tiles unavailable; using observed source buildings only.",error);return null;}),
   loadCitywideGreenSpaceTileIndex().catch((error:unknown)=>{console.warn("Citywide green-space tiles unavailable; retaining terrain and building layers.",error);return null;}),
+  loadCitywideWaterTileIndex().catch((error:unknown)=>{console.warn("Citywide water tiles unavailable; retaining other map layers.",error);return null;}),
  ]);
  let citywideIndex=indexResult;
  let citywideRoadIndex=roadIndexResult;
  let citywideRoadSurfaceIndex=roadSurfaceIndexResult;
  let residentialEstimateIndex=residentialEstimateIndexResult;
  let greenSpaceIndex=greenSpaceIndexResult;
+ let waterIndex=waterIndexResult;
  if(citywideTerrain&&citywideIndex){
   const [tileAnchorEast,tileAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
   const terrainAnchorEast=citywideTerrain.header.preview_frame.anchor_easting;
