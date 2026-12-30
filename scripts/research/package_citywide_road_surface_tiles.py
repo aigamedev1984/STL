@@ -182,8 +182,15 @@ def build_citywide_road_surface_tile_package(
             if triangles not in ([], None) or record.get("emitted_triangle_count") != 0:
                 raise RoadSurfaceTilePackageError("terrain-omitted surface unexpectedly contains emitted geometry")
             source_area = record.get("source_area_m2")
-            if isinstance(source_area, bool) or not isinstance(source_area, (int, float)) or not math.isfinite(source_area) or source_area < 0:
-                raise RoadSurfaceTilePackageError("terrain-omitted surface has invalid source area")
+            no_data_area = record.get("no_data_omitted_area_m2", 0.0)
+            outside_area = record.get("outside_grid_omitted_area_m2", 0.0)
+            if (
+                isinstance(source_area, bool) or not isinstance(source_area, (int, float))
+                or not math.isfinite(source_area) or source_area < 0
+                or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                       or not math.isfinite(value) or value < 0 for value in (no_data_area, outside_area))
+            ):
+                raise RoadSurfaceTilePackageError("terrain-omitted surface has invalid area accounting")
             omitted_records.append({
                 "surface_id": record.get("surface_id"),
                 "tile_id": record.get("tile_id"),
@@ -194,12 +201,13 @@ def build_citywide_road_surface_tile_package(
                 "source_triangle_count": record.get("source_triangle_count"),
                 "emitted_triangle_count": 0,
                 "source_area_m2": float(source_area),
-                "no_data_omitted_area_m2": float(record.get("no_data_omitted_area_m2", 0.0)),
-                "outside_grid_omitted_area_m2": float(record.get("outside_grid_omitted_area_m2", 0.0)),
+                "no_data_omitted_area_m2": float(no_data_area),
+                "outside_grid_omitted_area_m2": float(outside_area),
+                "omitted_area_m2": float(no_data_area + outside_area),
                 "area_balance_error_m2": float(record.get("area_balance_error_m2", 0.0)),
             })
             omitted_corridor_ids.update(corridor_refs)
-            omitted_ground_area_m2 += float(source_area)
+            omitted_ground_area_m2 += float(no_data_area + outside_area)
             continue
         if status != "valid":
             raise RoadSurfaceTilePackageError("ground asset contains an unsupported surface status")
@@ -441,7 +449,8 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
     omitted_area = 0.0
     for record in omitted_records:
         ids = record.get("source_corridor_ids")
-        area = record.get("source_area_m2")
+        no_data_area = record.get("no_data_omitted_area_m2")
+        outside_area = record.get("outside_grid_omitted_area_m2")
         if (
             record.get("grade_classification") != "ground"
             or record.get("status") != "omitted_by_terrain_coverage"
@@ -450,11 +459,12 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
             or record.get("triangles", []) not in ([], None)
             or not isinstance(ids, list) or not ids
             or any(not isinstance(value, str) or not value for value in ids)
-            or isinstance(area, bool) or not isinstance(area, (int, float)) or not math.isfinite(area) or area < 0
+            or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                   or not math.isfinite(value) or value < 0 for value in (no_data_area, outside_area))
         ):
             raise RoadSurfaceTilePackageError("omitted-ground sidecar contains invalid source accounting")
         omitted_corridor_ids.update(ids)
-        omitted_area += float(area)
+        omitted_area += float(no_data_area + outside_area)
     if (
         len(omitted_records) != summary.get("omitted_ground_surface_count")
         or len(omitted_corridor_ids) != summary.get("omitted_ground_source_corridor_count")
