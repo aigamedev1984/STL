@@ -221,8 +221,14 @@ def _inspect_laz(
             vertical_source = source_crs.sub_crs_list[1]
         else:
             raise ValueError("LAZ header must declare horizontal and vertical CRS components")
-        if horizontal_source.to_epsg() != CRS.from_user_input(horizontal_crs).to_epsg():
-            raise ValueError("LAZ horizontal CRS does not match the USGS index record")
+        index_horizontal_crs = CRS.from_user_input(horizontal_crs)
+        if not horizontal_source.equals(index_horizontal_crs):
+            raise ValueError(
+                "LAZ horizontal CRS does not match the USGS index record: "
+                f"header={horizontal_source.to_string()} (EPSG:{horizontal_source.to_epsg()}), "
+                f"index={index_horizontal_crs.to_string()} (EPSG:{index_horizontal_crs.to_epsg()}); "
+                f"header WKT={horizontal_source.to_wkt()}"
+            )
         if "GEOID12B" not in source_crs.to_wkt().upper():
             raise ValueError("LAZ vertical CRS does not explicitly declare GEOID12B")
         unit_factor = float(horizontal_source.axis_info[0].unit_conversion_factor)
