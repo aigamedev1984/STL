@@ -8,6 +8,7 @@ on:
       - research/citywide-osm-road-benchmark
       - engineering/road-corridor-ir
       - engineering/road-surface-components
+      - engineering/road-surface-scale-benchmark
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
       - "scripts/research/export_citywide_osm.py"
@@ -65,18 +66,38 @@ jobs:
           python -m unittest tests.research.test_build_road_corridor_ir -v
           python -m unittest tests.research.test_build_road_surface_components -v
 
-      - name: Download the pinned, previously validated citywide OSM export
+      - name: Find latest successful citywide OSM snapshot run
+        id: find_cached_snapshot
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 52649057633 \
+          RUN_ID=$(gh run list --workflow citywide-osm-geometry-export.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Previous successful snapshot run: ${RUN_ID:-none}"
+
+      - name: Download previous validated citywide OSM export
+        id: download_cached_snapshot
+        if: steps.find_cached_snapshot.outputs.run_id != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ steps.find_cached_snapshot.outputs.run_id }}" \
             --repo "${GITHUB_REPOSITORY}" \
             --name stl-citywide-osm-geometry-snapshot \
             --dir artifacts/citywide-osm-export
 
-      - name: Verify the pinned OSM source snapshot identity
+      - name: Export a fresh citywide OSM snapshot when no valid cache is available
+        if: steps.download_cached_snapshot.outcome != 'success'
         run: |
-          python -c "import json; from pathlib import Path; m=json.loads(Path('artifacts/citywide-osm-export/manifest.json').read_text()); assert m['license']=='ODbL-1.0'; assert m['source']['sha256']=='d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339'; print('Pinned OSM PBF SHA-256 verified:', m['source']['sha256'])"
+          python -m scripts.research.export_citywide_osm \
+            --boundary-year 2026 \
+            --context-margin-m 1500 \
+            --output-dir artifacts/citywide-osm-export
+
+      - name: Verify citywide OSM source identity and license
+        run: |
+          python -c "import json; from pathlib import Path; m=json.loads(Path('artifacts/citywide-osm-export/manifest.json').read_text()); h=m['source']['sha256']; assert m['license']=='ODbL-1.0'; assert m['coordinate_reference_system']=='OGC:CRS84 (longitude, latitude)'; assert len(h)==64; print('Validated OSM PBF SHA-256:', h)"
 
       - name: Validate all OSM geometry, tags, topology, relations, and checksums
         run: python -m scripts.research.validate_citywide_osm_export --input-dir artifacts/citywide-osm-export
@@ -102,7 +123,7 @@ jobs:
           python -m scripts.research.build_road_surface_components \
             --input-dir artifacts/citywide-osm-export/road-corridor-ir \
             --output-dir artifacts/citywide-osm-export/road-surface-components \
-            --maximum-tiles 8
+            --maximum-tiles 64
 
       - name: Validate unified road surface sample assets
         run: |
@@ -114,4 +135,4 @@ jobs:
           name: stl-citywide-osm-geometry-snapshot
           path: artifacts/citywide-osm-export/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90

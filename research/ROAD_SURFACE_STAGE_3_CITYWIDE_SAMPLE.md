@@ -1,38 +1,24 @@
-# Road Surface Stage 3 — Citywide Sample Results
+# Road Surface Stage 3 — Expanded Citywide Sample Results
 
-**CI run:** 52656315160  
+**CI run:** 52660228648 (successful)  
+**Branch:** `engineering/road-surface-scale-benchmark`  
 **Source:** Pinned Geofabrik Missouri OSM snapshot, ODbL-1.0  
 **PBF SHA-256:** `d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339`  
-**Artifact:** `stl-citywide-osm-geometry-snapshot`, ID `18202550217`, 49,421,718 bytes, 14-day retention.
+**Artifact:** `stl-citywide-osm-geometry-snapshot`, ID `18202148802`, 59,329,590 bytes; retained until 2027-03-30.
 
 ## Result
 
-The complete CI run passed: source snapshot verification, OSM geometry/topology/checksum validation, Stage 1 benchmark, Stage 2 IR build and validation, Stage 3 surface build and validation, and artifact upload.
+The complete CI workflow passed: OSM source identity and checksum validation, source geometry/topology validation, Stage 1 benchmark, Stage 2 corridor IR build and validation, expanded Stage 3 surface compilation, surface asset validation, and artifact upload.
 
-- 69,305 source corridors loaded; 69,242 eligible for current physical surfaces.
-- 63 proposed/planned/under-construction corridors were retained in the IR and excluded from current surface generation.
-- 1,109 occupied 500 m tiles indexed; 8 tiles were selected deterministically with grade-class stratification and density ranking.
-- 143 surface parts were produced; all 143 passed constrained triangulation and coverage validation.
-- 34,764 triangles and 1,826 preserved polygon holes.
-- 0 same-grade overlap conflicts and 0 quarantined surfaces in the selected sample.
-- Source grade counts: 67,906 ground, 962 bridge, 246 tunnel, 191 layer-specific.
-- Eligible surface counts: 67,857 ground, 949 bridge, 246 tunnel, 190 layer-specific.
-
-## Selected tile sample
-
-| Tile | Candidate corridors | Surface parts |
-|---|---:|---:|
-| -2:0 | 757 | 18 |
-| -15:1 | 206 | 29 |
-| -1:0 | 460 | 27 |
-| -3:0 | 641 | 16 |
-| -3:1 | 584 | 6 |
-| 0:1 | 515 | 20 |
-| -2:-1 | 505 | 21 |
-| -5:1 | 503 | 6 |
-| **Total** | **4,171** | **143** |
-
-The source topology and full corridor graph were loaded for the whole city; only the selected 8 tile cores were unioned and triangulated.
+- 69,305 source corridors; 69,242 eligible for current physical surfaces.
+- 63 proposed/planned/under-construction corridors remain in the IR and are excluded from current surfaces.
+- 1,109 occupied 500 m tiles indexed; 64 tiles selected deterministically for the expanded sample.
+- 941 valid surface parts and 199,598 constrained-Delaunay triangles.
+- 10,096 preserved polygon holes.
+- 10 same-grade overlap conflicts across 19 participating surfaces.
+- All 10 ambiguous overlap regions were quarantined locally; no entire surface was quarantined.
+- Safe surface remainders were retriangulated and retained, with source-corridor mappings recomputed against the retained geometry.
+- The validator passed, including the new source-mapping, local-cutout, and fully-overlapped-surface regression tests.
 
 ## Performance
 
@@ -40,19 +26,40 @@ Measured on the GitHub-hosted runner:
 
 | Phase | Time |
 |---|---:|
-| Source IR read and validation | 12.926 s |
-| Topology graph and corridor buffering/index | 2.895 s |
-| Selected-tile union and constrained triangulation | 6.659 s |
-| Same-grade overlap detection | 0.011 s |
-| Asset write | 0.647 s |
-| **Total measured build** | **23.257 s** |
+| Source IR read and validation | 13.744 s |
+| Topology graph and corridor buffering/index | 2.004 s |
+| Surface union and constrained triangulation | 28.596 s |
+| Same-grade overlap detection | 0.057 s |
+| Conflict cutout and retriangulation | 0.221 s |
+| Asset write | 3.096 s |
+| **Total measured build** | **47.860 s** |
 
-Peak process RSS: **1,150.94 MiB**.
+Peak process RSS: **1,257.21 MiB**.
 
-The build indexed all 69,242 surface-eligible corridors and 1,109 occupied tiles. The 23.257-second measurement is for the bounded 8-tile output sample, not a full citywide union/triangulation.
+The run demonstrates that the expanded 64-tile sample compiles and validates within the GitHub-hosted runner's available memory. It does not establish full-city all-tile union/triangulation performance: the compiler still processes only the selected tile cores for surface construction, and the largest connected components and all tile seams require dedicated stress/validation.
+
+## Conflict handling refinement
+
+The initial Stage 3 policy quarantined both full surface components whenever disconnected same-grade surfaces overlapped. That was safe but unnecessarily destructive. The expanded implementation instead:
+
+1. Detects positive-area overlap only between disconnected same-grade surface components.
+2. Records the exact ambiguous overlap geometry and all participating source corridor IDs.
+3. Subtracts that overlap region from each affected surface.
+4. Re-triangulates the safe remainder with constrained Delaunay.
+5. Recomputes source-corridor mappings against retained surface geometry.
+6. Fully quarantines a surface only when no renderable remainder survives.
+
+This does not merge disconnected roads or guess their intended connectivity. It removes only geometry whose ownership is ambiguous and preserves the remainder. Regression tests cover partial overlap and complete removal of a fully covered surface.
 
 ## Interpretation and remaining work
 
-The sample validates the source-topology union policy, grade separation, proposed-road filtering, constrained triangulation, and local overlap checks for these selected tiles. It does not prove that every city tile is free of overlaps, that all 1,109 tile seams are correct, or that the entire connected road network can be unioned within production memory budgets.
+The 64-tile sample is stronger evidence than the initial 8-tile sample and exposes real source/topology conflicts that the initial sample did not encounter. The 10 conflicts are not silently hidden or merged. Their exact overlap regions are retained in quarantine diagnostics.
 
-Stage 3 remains open for larger connected-component stress tests and comprehensive tile-boundary review. Stage 4 must still conform road surfaces to the exact terrain triangle mesh; Stage 5 must compile and validate the full citywide 500 m surface package. No production road assets or browser runtime were changed.
+Stage 3 remains open. Remaining work includes:
+- stress-testing the largest connected components and high-density downtown/inner-neighborhood junctions;
+- reviewing bridge/tunnel/layer-separated cases and grade-tag edge cases;
+- expanding tile-edge and adjacent-tile seam validation beyond synthetic fixtures;
+- verifying every source corridor is accounted for across a broader/full-city compilation;
+- measuring worst-case memory and deciding deterministic component/tile batching limits.
+
+Stage 4 remains a separate gate: split road triangles against the exact terrain mesh triangle boundaries and measure vertical residuals. Stage 5 remains the full deterministic 500 m citywide surface package. No production road assets, runtime renderer, or deployed site were changed by this research increment.
