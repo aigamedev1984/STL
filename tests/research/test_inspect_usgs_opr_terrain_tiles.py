@@ -53,7 +53,7 @@ class USGSOPRTerrainTileTests(unittest.TestCase):
                         "items": [
                             {
                                 "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7090",
-                                "downloadURL": "https://example.test/tile.tif",
+                                "downloadURL": "https://example.test/IL_HicksDome_FluorsparDistrict_2019_D19/tile.tif",
                                 "sizeInBytes": 1000,
                                 "format": "GeoTIFF",
                             }
