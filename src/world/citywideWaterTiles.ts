@@ -260,8 +260,9 @@ export function createWaterTilePreview(
       if (valid) {
         for (let index = 0; index < positions.count; index += 1) {
           const elevation = elevations[index] ?? fallbackElevation;
-          positions.setY(index, baseY + elevation + 0.22);
-          positions.setZ(index, -north);
+          const east = positions.getX(index);
+          const north = positions.getY(index);
+          positions.setXYZ(index, east, baseY + elevation + 0.22, -north);
         }
       }
       if (!valid) {
