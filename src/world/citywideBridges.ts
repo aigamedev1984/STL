@@ -110,7 +110,7 @@ export async function loadCitywideBridgeInventory(): Promise<{ manifest: BridgeM
   return { manifest, records };
 }
 
-function roadWidth(highway: string | null): number {
+export function bridgeRoadWidth(highway: string | null): number {
   switch (highway) {
     case "motorway": case "motorway_link": return 11.5;
     case "trunk": case "trunk_link": return 10;
@@ -135,7 +135,7 @@ function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeight
   group.userData.sourceWayId = record.source_way_id;
   group.userData.confidence = record.confidence;
   group.userData.classification = record.classification;
-  const width = roadWidth(record.highway);
+  const width = bridgeRoadWidth(record.highway);
   const deckMaterial = new MeshStandardMaterial({ color: 0x454849, roughness: 0.9, metalness: 0.05 });
   const beamMaterial = new MeshStandardMaterial({ color: 0x62696b, roughness: 0.72, metalness: 0.28 });
   const railMaterial = new MeshStandardMaterial({ color: 0x9ba5a5, roughness: 0.55, metalness: 0.5 });
@@ -176,7 +176,7 @@ function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeight
     for (let i = 0; i < left.length; i += 1) vertices.push(left[i].x, left[i].y, left[i].z, right[i].x, right[i].y, right[i].z);
     for (let i = 0; i < left.length - 1; i += 1) {
       const a = i * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
     const deckGeometry = new BufferGeometry();
     deckGeometry.setAttribute("position", new BufferAttribute(new Float32Array(vertices), 3));
