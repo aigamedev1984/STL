@@ -15,7 +15,6 @@ import tempfile
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
-from urllib.parse import unquote, urljoin, urlparse
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -25,8 +24,6 @@ from pyproj.enums import TransformDirection
 from shapely.geometry import Point, box
 from shapely.ops import unary_union
 
-from scripts.research.query_usgs_lidar import fetch_features, load_aoi
-from scripts.research.inspect_usgs_lidar_resources import DirectoryLinkParser
 from scripts.world.coordinate_transform import build_transform
 
 USER_AGENT = "STL-3D-Explorer-Research/1.0"
@@ -48,112 +45,25 @@ def _tile_id_from_outliers(outliers: list[dict]) -> str:
     return match.group(1)
 
 
-def _select_workunit(features: list[dict], expected_workunit_id: str) -> dict:
-    matches = []
-    for feature in features:
-        attributes = feature.get("attributes") or {}
-        if str(attributes.get("workunit_id", "")) == expected_workunit_id:
-            matches.append(attributes)
-    unique = {
-        (item.get("lpc_link"), item.get("horiz_crs"), item.get("geoid")): item
-        for item in matches
-    }
-    if len(unique) != 1:
+def _load_pinned_lpc_tile_manifest(manifest_path: Path, expected_tile_id: str) -> tuple[dict, dict]:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != "1.0.0" or manifest.get("status") != "verified_download":
+        raise ValueError("pinned 2020 USGS point-cloud manifest is not a verified v1.0.0 record")
+    source = manifest.get("source") or {}
+    tile = manifest.get("tile") or {}
+    if tile.get("tile_id") != expected_tile_id:
         raise ValueError(
-            f"expected one USGS 3DEP point-cloud work unit {expected_workunit_id}, "
-            f"found {len(unique)} unique source records"
+            f"pinned 2020 point-cloud tile {tile.get('tile_id')} does not match "
+            f"the OPR outlier tile {expected_tile_id}"
         )
-    selected = next(iter(unique.values()))
-    if not selected.get("lpc_link"):
-        raise ValueError("USGS 3DEP index record has no point-cloud directory link")
-    return selected
+    if not tile.get("url") or not tile.get("filename"):
+        raise ValueError("pinned 2020 point-cloud manifest is missing its URL or filename")
+    if int(tile.get("bytes", 0)) <= 0 or not re.fullmatch(r"[0-9a-f]{64}", str(tile.get("sha256", ""))):
+        raise ValueError("pinned 2020 point-cloud manifest has invalid byte or SHA-256 metadata")
+    if source.get("workunit_id") != 222509 or source.get("horizontal_crs") != "EPSG:6457":
+        raise ValueError("pinned 2020 point-cloud source identity does not match the audited USGS work unit")
+    return source, tile
 
-
-def _select_tile(files: list[dict], tile_id: str) -> dict:
-    matches = [
-        item for item in files
-        if tile_id in str(item.get("name", "")) and str(item.get("name", "")).lower().endswith(".laz")
-    ]
-    if len(matches) != 1:
-        raise ValueError(
-            f"expected one LAZ tile matching {tile_id}, found "
-            f"{[item.get('name') for item in matches]}"
-        )
-    return matches[0]
-
-
-def _request_directory_bytes(url: str, limit: int = 5_000_000) -> bytes:
-    request = Request(
-        url,
-        headers={"Accept": "application/xml,text/html,*/*", "User-Agent": USER_AGENT},
-    )
-    for attempt in range(5):
-        try:
-            with urlopen(request, timeout=60) as response:
-                payload = response.read(limit + 1)
-            if len(payload) > limit:
-                raise ValueError("USGS point-cloud directory listing exceeded the size limit")
-            return payload
-        except HTTPError as error:
-            if error.code not in {429, 500, 502, 503, 504} or attempt == 4:
-                raise
-            time.sleep(_retry_delay(error, attempt))
-        except (URLError, TimeoutError):
-            if attempt == 4:
-                raise
-            time.sleep(min(2 ** (attempt + 1), 30))
-    raise RuntimeError("USGS point-cloud directory request retry budget exhausted")
-
-
-def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict, list[str]]:
-    base = urlparse(directory_url)
-    queue = [(directory_url.rstrip("/") + "/", 0)]
-    visited: list[str] = []
-    directory_children: dict[str, list[str]] = {}
-    matches = []
-    seen_urls = set()
-    while queue and len(visited) < 10:
-        current, depth = queue.pop(0)
-        if current in seen_urls:
-            continue
-        seen_urls.add(current)
-        visited.append(current)
-        html = _request_directory_bytes(current, limit=5_000_000).decode("utf-8", errors="replace")
-        parser = DirectoryLinkParser()
-        parser.feed(html)
-        child_names = []
-        for href in parser.links:
-            absolute = urljoin(current, href)
-            parsed = urlparse(absolute)
-            if parsed.netloc != base.netloc or not parsed.path.startswith(base.path):
-                continue
-            name = unquote(parsed.path.rstrip("/").rsplit("/", 1)[-1])
-            if not name or name in (".", ".."):
-                continue
-            if href.endswith("/"):
-                child_names.append(name)
-                relevant_directory = any(
-                    token in name.lower()
-                    for token in ("laz", "las", "dist_3", "3_2019", "block_2_west", "west")
-                )
-                if depth < 3 and relevant_directory and absolute not in seen_urls:
-                    queue.append((absolute.rstrip("/") + "/", depth + 1))
-                continue
-            if tile_id in name and parsed.path.lower().endswith((".laz", ".las")):
-                matches.append({"name": name, "url": absolute})
-        directory_children[current] = sorted(child_names)
-    print(json.dumps({
-        "point_cloud_directory_root": directory_url,
-        "searched_directories": visited,
-        "child_directories": directory_children,
-        "matching_tile_names": [item["name"] for item in matches],
-    }, sort_keys=True))
-    if len(matches) != 1:
-        raise ValueError(
-            f"expected one point-cloud tile matching {tile_id}; found "
-            f"{[item['name'] for item in matches]} after inspecting {visited}"
-        )
-    return matches[0], visited
 
 def _select_preview_source_tile(
     inventory_path: Path,
@@ -466,12 +376,11 @@ def _inspect_laz(
 
 
 def inspect_lpc_outlier_tile(
-    aoi_path: Path,
     vertical_report_path: Path,
     preview_header_path: Path,
     preview_lidar_inventory_path: Path,
+    lpc_tile_manifest_path: Path,
     grid_dir: Path,
-    expected_workunit_id: str = "222509",
 ) -> dict:
     vertical_report = json.loads(vertical_report_path.read_text(encoding="utf-8"))
     outliers = (
@@ -483,12 +392,8 @@ def inspect_lpc_outlier_tile(
     tile_id = _tile_id_from_outliers(outliers)
     clusters = _cluster_windows(outliers)
 
-    ring, aoi_properties = load_aoi(aoi_path)
-    features, query_metadata = fetch_features(ring)
-    workunit = _select_workunit(features, expected_workunit_id)
-    print(json.dumps({key: workunit.get(key) for key in ("project", "workunit", "workunit_id", "horiz_crs", "vert_crs", "geoid", "lpc_link")}, sort_keys=True))
-    tile, searched_directories = _find_tile_in_directory_tree(str(workunit["lpc_link"]), tile_id)
     preview_header = json.loads(preview_header_path.read_text(encoding="utf-8"))
+    workunit, tile = _load_pinned_lpc_tile_manifest(lpc_tile_manifest_path, tile_id)
     preview_source_tile = _select_preview_source_tile(
         preview_lidar_inventory_path, outliers, preview_header
     )
@@ -500,10 +405,12 @@ def inspect_lpc_outlier_tile(
 
     with tempfile.TemporaryDirectory(prefix="stl-lpc-outlier-") as directory:
         root = Path(directory)
-        laz_path = root / str(tile["name"])
-        download = _download(str(tile["url"]), laz_path)
+        laz_path = root / str(tile["filename"])
+        download = _download(str(tile["url"]), laz_path, int(tile["bytes"]))
+        if download["sha256"] != tile["sha256"]:
+            raise ValueError("downloaded 2020 USGS LAZ SHA-256 does not match the pinned manifest")
         point_report = _inspect_laz(
-            laz_path, str(workunit["horiz_crs"]), grid_dir, preview_header, clusters
+            laz_path, str(workunit["horizontal_crs"]), grid_dir, preview_header, clusters
         )
 
         preview_source_laz_path = root / preview_source_name
@@ -518,23 +425,13 @@ def inspect_lpc_outlier_tile(
         "schema_version": "1.0.0",
         "status": "completed",
         "research_only": True,
-        "source": {
-            "provider": "USGS 3DEP Lidar Point Cloud index",
-            "workunit_id": expected_workunit_id,
-            "project": workunit.get("project"),
-            "workunit": workunit.get("workunit"),
-            "horizontal_crs": workunit.get("horiz_crs"),
-            "vertical_crs": workunit.get("vert_crs"),
-            "geoid": workunit.get("geoid"),
-            "point_cloud_directory": workunit.get("lpc_link"),
-            "aoi_properties": aoi_properties,
-            "query": query_metadata,
-        },
+        "source": workunit,
         "tile": {
             "tile_id": tile_id,
-            "filename": tile["name"],
+            "filename": tile["filename"],
             "url": tile["url"],
-            "searched_directories": searched_directories,
+            "pinned_bytes": tile["bytes"],
+            "pinned_sha256": tile["sha256"],
             "download": download,
         },
         "point_cloud": point_report,
@@ -561,17 +458,16 @@ def inspect_lpc_outlier_tile(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--aoi", type=Path, default=Path("research/aois/arch-downtown-preflight.geojson"))
     parser.add_argument("--vertical-report", type=Path, default=Path("artifacts/terrain-water-grade-audit.json"))
     parser.add_argument("--preview-header", type=Path, default=Path("public/data/terrain-preview.ce4b89f810288e4f.json"))
     parser.add_argument("--preview-lidar-inventory", type=Path, default=Path("research/results/usgs-2017-arch-aoi-vpc-inventory.json"))
+    parser.add_argument("--lpc-tile-manifest", type=Path, default=Path("research/results/usgs-2020-lpc-outlier-tile.json"))
     parser.add_argument("--grid-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/terrain-lpc-outlier-audit.json"))
-    parser.add_argument("--expected-workunit-id", default="222509")
     args = parser.parse_args()
     report = inspect_lpc_outlier_tile(
-        args.aoi, args.vertical_report, args.preview_header, args.preview_lidar_inventory, args.grid_dir,
-        args.expected_workunit_id,
+        args.vertical_report, args.preview_header, args.preview_lidar_inventory,
+        args.lpc_tile_manifest, args.grid_dir,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n"
