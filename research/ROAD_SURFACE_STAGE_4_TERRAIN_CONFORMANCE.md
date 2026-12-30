@@ -1,0 +1,132 @@
+# Road Surface Stage 4 — Exact Terrain-Triangle Conformance
+
+**Status:** Design contract and implementation plan; no production renderer or asset changes.
+**Depends on:** Stage 3 unified road-surface compiler (merged in PR #259).
+**Purpose:** Ensure every ground-road triangle describes the same piecewise-planar surface as the rendered terrain, plus one documented clearance offset.
+
+## 1. Problem statement
+
+The terrain preview is a regular grid. Each valid grid cell is split into two triangles along the top-right to bottom-left diagonal:
+
+- Triangle A: top-left, bottom-left, top-right.
+- Triangle B: top-right, bottom-left, bottom-right.
+
+The runtime terrain sampler uses piecewise-linear interpolation on those same two triangles. The current road preview samples terrain at ribbon vertices and connects those vertices into larger triangles. If a road triangle crosses a terrain grid edge or the cell diagonal, its planar interpolation can differ from the terrain mesh in the triangle interior even when all road vertices have correct sampled heights. This can produce floating or buried patches and edge artifacts.
+
+Stage 4 must make the road mesh conform to the terrain mesh topology, not merely sample it more frequently.
+
+## 2. Authoritative coordinate and surface contract
+
+1. Horizontal positions are projected local-metre coordinates in the existing EPSG:6344-derived local frame. Do not transform or move OSM centerlines.
+2. Terrain grid origin, spacing, row direction, diagonal, NoData rules, base elevation, and float precision are authoritative inputs from the terrain package.
+3. Terrain height is piecewise planar on the exact two triangles emitted by the terrain renderer. No bilinear interpolation.
+4. Ground-road surface elevation is terrain elevation plus exactly one configured clearance: initially 0.30 m, subject to the existing renderer's verified policy.
+5. Clearance is applied after terrain interpolation and uniformly to every ground-road vertex. Remove the legacy junction-only +0.015 m adjustment and all polygon-offset/render-order workarounds in the replacement path.
+6. Bridge decks and tunnel/underground surfaces are separate grade classes. They must not be conformed to the ground terrain unless a separate explicit deck/lining elevation source and policy is supplied.
+7. NoData is a hard boundary. Never interpolate through a cell containing a NoData corner. Emit a diagnostic and quarantine or omit only the affected surface fragment according to the offline package policy.
+
+## 3. Required algorithm
+
+### 3.1 Split against the actual terrain facets
+
+For each ground-road polygon/triangle:
+
+1. Compute its horizontal bounding box and enumerate only terrain cells intersecting that box.
+2. For each intersecting cell, construct its two exact terrain facet triangles using the renderer's vertex ordering and diagonal.
+3. Clip the road polygon/triangle against each facet triangle in 2D using robust polygon clipping. The intersection is convex when the input is a triangle and the clipping region is a terrain facet triangle.
+4. Discard only zero-area intersections within a documented numeric tolerance.
+5. Triangulate each retained convex intersection as a fan (or use constrained triangulation if the input fragment can be non-convex or contain holes).
+6. For every resulting vertex, evaluate height from the plane of that specific terrain facet. Do not re-sample through a different facet or use bilinear interpolation.
+7. Apply the single ground-road clearance and emit the resulting triangles.
+8. Preserve source surface/corridor IDs, tile ownership, and stable deterministic ordering.
+
+The critical invariant is that every emitted ground-road triangle lies entirely within one terrain facet. Its three vertices are evaluated on that facet's plane; therefore its interior is coplanar with the terrain facet, apart from the constant clearance.
+
+### 3.2 Boundary ownership and precision
+
+- Use a deterministic half-open ownership convention for terrain cell/facet boundaries to prevent duplicate fragments.
+- Shared boundaries may be represented by adjacent facets, but must not create positive-area duplicate coverage or cracks.
+- Use double precision for clipping/intersection and plane evaluation; quantize only at the declared output boundary.
+- Canonicalize vertex ordering and triangle ordering before hashing.
+- Avoid arbitrary coordinate nudges. If robust predicates require a precision grid, document its size and prove its maximum positional/vertical error is within the acceptance tolerance.
+- Use the same terrain grid hash and sampling contract in the road package manifest. A road package built against a different terrain grid must fail validation.
+
+### 3.3 Tile boundaries
+
+- Compile with terrain neighbor context sufficient to evaluate every facet intersecting a road surface in the tile core.
+- Clip final ownership to the existing 500 m road tile core only after terrain-facet splitting, or prove an equivalent order produces byte-identical shared boundaries.
+- A terrain facet crossing a road tile boundary must use the same source elevations and plane on both sides.
+- Emit seam diagnostics for duplicated, missing, or mismatched edge fragments.
+
+## 4. Runtime integration contract
+
+The runtime must not perform polygon Boolean operations or triangulation. The offline compiler emits already-conformed triangle meshes or compact per-tile buffers. Runtime loading validates:
+
+- schema and compiler version;
+- terrain package identity/hash;
+- source snapshot and coordinate frame;
+- clearance value and units;
+- tile bounds and ownership;
+- finite coordinates, valid indices, and triangle counts;
+- declared conformance residual and NoData/quarantine summaries.
+
+The runtime may continue to use existing tile streaming and material batching, but must not merge incompatible grade classes. Old road ribbons and junction fans are not mixed with the new unified surface package in a tile.
+
+## 5. Automated validation
+
+### Geometry invariants
+
+- Every ground-road triangle lies within exactly one valid terrain facet, within horizontal clipping tolerance.
+- Every vertex height equals the corresponding facet-plane height plus the one clearance, within 0.01 m in double-precision compiler output.
+- Random interior barycentric samples of each emitted triangle agree with terrain-facet height plus clearance within 0.01 m.
+- No triangle crosses a terrain grid edge or the top-right-to-bottom-left cell diagonal.
+- NoData facets receive no ground-road triangles.
+- No zero-area, inverted, non-finite, or duplicate positive-area fragments.
+- Union of emitted fragments matches the source ground-road polygon within declared area tolerance, except explicitly quarantined NoData/invalid regions.
+
+### Required fixtures
+
+1. Flat terrain; road wholly inside one facet.
+2. Road crossing a vertical grid edge.
+3. Road crossing a horizontal grid edge.
+4. Road crossing the terrain cell diagonal.
+5. Road crossing multiple cells and both facet types.
+6. Non-planar saddle cell where bilinear and piecewise-triangle interpolation differ.
+7. Curved road boundary and acute polygon corners.
+8. Road tile edge coincident with a terrain grid edge.
+9. Road tile edge crossing a terrain facet.
+10. NoData corner, NoData cell, and a road partly/fully covered by NoData.
+11. Steep slope and ridge/valley transitions.
+12. Deterministic repeat build and adjacent-tile seam comparison.
+13. Bridge/ground and tunnel/ground XY crossings, proving only ground surfaces are terrain-conformed.
+
+### Metrics
+
+Report maximum, p95, and p99 vertical residual after subtracting the configured clearance; maximum horizontal coverage error; area difference; triangle count; NoData/quarantine area; duplicate-fragment count; seam mismatch count; compile time; and peak RSS.
+
+Initial acceptance target: maximum vertical residual <= 0.05 m, with an internal compiler target <= 0.01 m. The 0.05 m target is not permission to hide larger systematic errors; all outliers must be spatially identified and explained. Tighten the target where source precision permits.
+
+## 6. Implementation sequence
+
+1. Add a small, independent terrain-facet clipping/conformance module with explicit inputs and deterministic outputs.
+2. Add unit tests for all fixtures above, including an adversarial saddle-cell case that fails vertex-only draping.
+3. Add a residual/coverage validator that independently reconstructs the terrain facet plane from the terrain grid rather than trusting compiler-reported values.
+4. Integrate the module into the offline Stage 3 surface compiler, preserving source mappings and grade classes.
+5. Benchmark representative 500 m tiles, dense intersections, and the largest surface components. Use spatial indexing; do not scan the entire terrain grid for every road triangle.
+6. Validate real adjacent-tile seams and NoData behavior.
+7. Only after offline evidence passes, add a versioned runtime asset reader behind a fail-closed compatibility gate.
+8. Keep the legacy renderer as the active production path until a complete validated package and browser QA are available.
+
+## 7. Explicit non-goals
+
+- No road centerline or source topology changes.
+- No bilinear terrain approximation.
+- No arbitrary vertex densification as a substitute for facet splitting.
+- No renderer depth tricks, polygon offsets, per-junction elevation nudges, or address-specific patches.
+- No ground draping of bridges or tunnels.
+- No runtime Boolean geometry operations or triangulation.
+- No deployment or production asset replacement in this stage.
+
+## 8. Exit gate
+
+Stage 4 is complete only when the conformance compiler, independent validator, synthetic fixtures, real-geometry tile tests, deterministic builds, NoData handling, and terrain/road seam checks all pass. Production integration remains a later gate and requires browser verification at the previously reported road-defect location and representative citywide areas.
