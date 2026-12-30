@@ -213,7 +213,11 @@ export function createGreenSpaceTilePreview(
 ): GreenSpacePreviewResult {
   const group = new Group();
   group.name = "citywide-green-space-tile";
-  const geometries = new Map<GreenSpaceCategory, BufferGeometry[]>();
+  const geometries = new Map<GreenSpaceCategory, Array<{
+    geometry: BufferGeometry;
+    sourceFeatureId: string;
+    fragmentId: string;
+  }>>();
   const categoryCounts: Record<string, number> = {};
   let renderedPolygonCount = 0;
   let skippedTerrainPolygonCount = 0;
@@ -258,15 +262,31 @@ export function createGreenSpaceTilePreview(
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
       const list = geometries.get(category) ?? [];
-      list.push(geometry);
+      list.push({
+        geometry,
+        sourceFeatureId: feature.source_feature_id,
+        fragmentId: feature.fragment_id,
+      });
       geometries.set(category, list);
       categoryCounts[category] = (categoryCounts[category] ?? 0) + 1;
       renderedPolygonCount += 1;
     }
   }
   for (const [category, parts] of geometries) {
-    const merged = mergeGeometries(parts, false);
-    parts.forEach(part => part.dispose());
+    let firstTriangle = 0;
+    const sourceFeatureRanges = parts.map(part => {
+      const triangleCount = (part.geometry.index?.count ?? part.geometry.getAttribute("position").count) / 3;
+      const range = {
+        firstTriangle,
+        triangleCount,
+        sourceFeatureId: part.sourceFeatureId,
+        fragmentId: part.fragmentId,
+      };
+      firstTriangle += triangleCount;
+      return range;
+    });
+    const merged = mergeGeometries(parts.map(part => part.geometry), false);
+    parts.forEach(part => part.geometry.dispose());
     if (!merged) throw new Error("Unable to merge green-space polygon geometry for " + category + ".");
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
@@ -282,6 +302,7 @@ export function createGreenSpaceTilePreview(
     const mesh = new Mesh(merged, material);
     mesh.name = "green-space-" + category;
     mesh.userData.category = category;
+    mesh.userData.sourceFeatureRanges = sourceFeatureRanges;
     group.add(mesh);
   }
   return { group, renderedPolygonCount, skippedTerrainPolygonCount, categoryCounts };
