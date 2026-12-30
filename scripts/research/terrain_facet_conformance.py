@@ -40,7 +40,17 @@ def _cross(a: Point2, b: Point2, p: Point2) -> float:
 
 
 def _signed_area(poly: Sequence[Point2]) -> float:
-    return 0.5 * sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
+    # Translate to a local origin before the shoelace sum. Projected city
+    # coordinates can be hundreds of kilometres from zero; subtracting large
+    # absolute-coordinate products needlessly loses low-order precision.
+    if len(poly) < 3:
+        return 0.0
+    origin_x, origin_y = poly[0]
+    return 0.5 * sum(
+        (poly[i][0] - origin_x) * (poly[(i + 1) % len(poly)][1] - origin_y)
+        - (poly[(i + 1) % len(poly)][0] - origin_x) * (poly[i][1] - origin_y)
+        for i in range(len(poly))
+    )
 
 
 def _clip_convex(subject: Sequence[Point2], clip: Sequence[Point2]) -> list[Point2]:
