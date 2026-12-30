@@ -64,6 +64,30 @@ class CitywideTerrainTests(unittest.TestCase):
         self.assertEqual(rows[0]["vertical_datum"], "NAVD88 GEOID12B")
         self.assertEqual(rows[0]["dataset_id"], "abc")
 
+    def test_source_inventory_retries_transient_gateway_errors(self):
+        from urllib.error import HTTPError
+        response = FakeResponse(json.dumps({"features": [{"attributes": {
+            "Name": "Recovered", "Dataset_ID": "retry", "VerticalDatum": "NAVD88",
+            "Resolution_X": 1, "Resolution_Y": 1, "Source": "USGS", "Best": 1,
+            "AcquisitionDate": None, "StartDate": None, "EndDate": None,
+        }}]}).encode("utf-8"))
+        transient = HTTPError("https://usgs.example/query", 502, "Bad Gateway", {}, None)
+        with patch.object(terrain, "urlopen", side_effect=[transient, response]) as mocked:
+            with patch.object(terrain.time, "sleep") as sleep:
+                rows = terrain.fetch_source_inventory({"xmin": 1, "ymin": 2, "xmax": 3, "ymax": 4})
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["dataset_id"], "retry")
+        self.assertEqual(mocked.call_count, 2)
+        sleep.assert_called_once_with(1)
+
+    def test_permanent_http_errors_are_not_retried(self):
+        from urllib.error import HTTPError
+        permanent = HTTPError("https://usgs.example/query", 400, "Bad Request", {}, None)
+        with patch.object(terrain, "urlopen", side_effect=permanent) as mocked:
+            with self.assertRaises(HTTPError):
+                terrain.fetch_source_inventory({"xmin": 1, "ymin": 2, "xmax": 3, "ymax": 4})
+        mocked.assert_called_once()
+
     def test_empty_source_inventory_fails_closed(self):
         with patch.object(terrain, "urlopen", return_value=FakeResponse(b'{"features": []}')):
             with self.assertRaises(terrain.CitywideTerrainError):
