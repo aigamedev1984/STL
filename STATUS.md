@@ -766,6 +766,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 
 ## Preview NoData recovery cross-check (2026-12-30)
 - USGS 3DHP returned one NHD-lineage river polygon intersecting the gap (55,340.56 m²); OSM water polygon is 51,317.41 m²; IoU 0.8366.
-- On the exact preview grid, 2,613 of 38,386 original NoData nodes fall inside the 3DHP polygon; 32 are OSM-only; zero are 3DHP-only. The research candidate fills 35,741 nodes and **zero** of those fall inside the 3DHP polygon. All 2,645 water/uncertain nodes remain NoData.
+- On the exact preview grid, the initial strict-interior test found 2,613 of 38,386 original NoData nodes inside the 3DHP polygon and 32 OSM-only nodes. A boundary-inclusive covers test then identified **428 additional nodes on the 3DHP polygon boundary** that the first-pass mask had missed. The corrected combined OSM + 3DHP mask excludes 3,073 nodes; the OPR candidate fills 35,313 nodes. No node classified as water/uncertain is filled.
 - The USGS project breakline FileGDB has 24 bridge line features intersecting the gap but no intersecting river/stream, island, or pond/lake features. It is useful for bridge QA, not a definitive water mask in this location.
 - Findings are research-only; no production terrain/road assets or deployment changed.
+
+
+## Conservative hydrography boundary correction (2026-12-30)
+- CI run [52753603848](https://github.com/aigamedev1984/STL/actions/runs/52753603848) completed successfully after adding exact grid-node boundary coverage and regression tests.
+- The 3DHP polygon boundary exposed 428 additional NoData grid nodes that were not captured by the prior OSM mask. The corrected mask uses polygon covers semantics (boundary nodes count as water/uncertain), unions OSM and 3DHP coverage, and removes those 428 nodes from the candidate.
+- Final research-only accounting: 38,386 original NoData nodes = 35,313 candidate-filled land nodes + 3,073 remaining NoData/water/uncertain nodes. Candidate and mask checksums are recorded in the CI artifact.
+- The earlier draft claim that 35,741 candidate fills had zero 3DHP overlap is superseded and must not be used. The corrected conservative mask is now the active audit result.
+- No production terrain assets, runtime code, road geometry, or deployment changed.
