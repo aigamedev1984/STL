@@ -81,6 +81,7 @@ jobs:
           python -m unittest tests.research.test_benchmark_citywide_osm_road_junctions -v
           python -m unittest tests.research.test_build_road_corridor_ir -v
           python -m unittest tests.research.test_validate_road_terrain_anchor_transform -v
+          python -m unittest tests.world.test_citywide_terrain -v
           python -m unittest tests.research.test_build_road_surface_components -v
 
       - name: Find latest successful citywide OSM snapshot run
