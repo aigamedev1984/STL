@@ -390,6 +390,8 @@ def audit_and_build_candidate(
         },
         "candidate_grid": {
             "file": str(candidate_output),
+            "grid_shape": [height, width],
+            "dtype": "float32 little-endian",
             "compressed_bytes": len(candidate_bytes),
             "sha256": hashlib.sha256(candidate_bytes).hexdigest(),
             "filled_land_grid_nodes": int(np.count_nonzero(land_fill)),
@@ -398,6 +400,8 @@ def audit_and_build_candidate(
         },
         "water_mask_grid": {
             "file": str(water_mask_output),
+            "grid_shape": [height, width],
+            "dtype": "uint8",
             "compressed_bytes": len(water_bytes),
             "sha256": hashlib.sha256(water_bytes).hexdigest(),
             "grid_nodes_marked_water": int(np.count_nonzero(water_mask)),
