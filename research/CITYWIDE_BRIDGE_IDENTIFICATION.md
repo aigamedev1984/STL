@@ -48,3 +48,16 @@ The first end-to-end compile was validated against the latest successful full-ci
 - 1,243 bridge records across 1,243 unique road ways.
 
 These counts describe that exact source snapshot and may change on the next fresh source scan. They are inventory counts, not a claim that all 281 geometric candidates are confirmed bridge structures.
+
+## Runtime beam-bridge construction
+
+The browser runtime consumes the validated inventory as a separate semantic layer and streams nearby structures with the city map. No reusable, source-verified 3D bridge models were present in the inventory, so the runtime uses a consistent beam-bridge fallback:
+
+- Asphalt deck follows the exact source-tagged bridge way or exact inferred water-crossing centerline.
+- Deck width is selected from the OSM highway class, with a conservative fallback for unknown classes.
+- Deck ends meet the terrain-conformed road surface at the inventory geometry endpoints; a shallow raised profile clears the mapped water surface between them.
+- Two longitudinal structural beams and paired safety rails make the crossing legible as a bridge rather than a road ribbon.
+- Geometry is created only for nearby bridge records and disposed when the camera moves away; source records remain immutable.
+- Runtime metadata retains source way ID, bridge classification, and confidence. Explicit OSM bridge tags remain distinct from geometric water-crossing candidates.
+
+The inventory's inferred candidates remain candidates: the visual beam-bridge treatment is a deliberate gameplay/map presentation decision, not a new claim that each candidate was independently surveyed as a bridge. Terrain samples are required at both ends; records without defensible endpoint terrain are skipped rather than assigned invented elevations. Decks use the current temporary simulation frame and are disabled if their anchor does not match the citywide terrain.
