@@ -225,7 +225,7 @@ export function createWaterTilePreview(
   for (const feature of features) {
     if (!feature || typeof feature.fragment_id !== "string" || !feature.fragment_id
         || typeof feature.source_feature_id !== "string" || !feature.source_feature_id.startsWith("osm:")
-        || !Object.prototype.hasOwnProperty.call(GREEN_COLORS, feature.category)) {
+        || !Object.prototype.hasOwnProperty.call(WATER_COLORS, feature.category)) {
       throw new Error("Green-space tile contains an invalid feature record.");
     }
     const category = feature.category;
@@ -234,12 +234,13 @@ export function createWaterTilePreview(
       const geometry = new ShapeGeometry(shape, 1);
       const positions = geometry.getAttribute("position");
       let valid = true;
+      const elevations: Array<number | null> = [];
       for (let index = 0; index < positions.count; index += 1) {
         const east = positions.getX(index);
         const north = positions.getY(index);
-        let elevation: number | null;
         try {
-          elevation = terrainHeightAt(east, north);
+          const elevation = terrainHeightAt(east, north);
+          elevations.push(elevation !== null && Number.isFinite(elevation) ? elevation : null);
         } catch (error) {
           if (error instanceof Error && error.message.includes("outside the preview grid")) {
             valid = false;
@@ -247,11 +248,21 @@ export function createWaterTilePreview(
           }
           throw error;
         }
-        if (elevation === null || !Number.isFinite(elevation)) {
-          valid = false;
-          break;
+      }
+      const validElevations = elevations.filter((value): value is number => value !== null).sort((a, b) => a - b);
+      const taggedElevation = Number.parseFloat(feature.tags?.ele ?? "");
+      const fallbackElevation = Number.isFinite(taggedElevation)
+        ? taggedElevation
+        : validElevations.length > 0
+          ? validElevations[Math.floor(validElevations.length / 2)]
+          : null;
+      if (fallbackElevation === null || elevations.length !== positions.count) valid = false;
+      if (valid) {
+        for (let index = 0; index < positions.count; index += 1) {
+          const elevation = elevations[index] ?? fallbackElevation;
+          positions.setY(index, baseY + elevation + 0.22);
+          positions.setZ(index, -north);
         }
-        positions.setXYZ(index, east, baseY + elevation + 0.22, -north);
       }
       if (!valid) {
         geometry.dispose();
@@ -292,7 +303,7 @@ export function createWaterTilePreview(
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
     const material = new MeshStandardMaterial({
-      color: GREEN_COLORS[category],
+      color: WATER_COLORS[category],
       roughness: 1,
       metalness: 0,
       transparent: true,
@@ -412,7 +423,7 @@ export class CitywideWaterTileStreamer {
       for (const feature of payload.features) {
         if (!feature || typeof feature.fragment_id !== "string" || seen.has(feature.fragment_id)
             || typeof feature.source_feature_id !== "string" || !feature.source_feature_id.startsWith("osm:")
-            || !Object.prototype.hasOwnProperty.call(GREEN_COLORS, feature.category) || !feature.geometry
+            || !Object.prototype.hasOwnProperty.call(WATER_COLORS, feature.category) || !feature.geometry
             || !["Polygon", "MultiPolygon"].includes(feature.geometry.type)
             || !feature.tags || typeof feature.tags !== "object") {
           throw new Error(tile.tile_id + " contains an invalid water feature.");
