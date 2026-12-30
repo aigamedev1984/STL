@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.research.inspect_usgs_opr_terrain_tiles import (
     _source_bounds_for_projected_region,
