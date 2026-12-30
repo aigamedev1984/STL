@@ -212,14 +212,22 @@ def _load_projected_ways(
     result: dict[str, LineString] = {}
     for feature in _iter_features(path, expected_count):
         properties = feature.get("properties") or {}
-        if properties.get("source_object_type") != "way":
+        # A single OSM way can be exported into more than one semantic layer or
+        # geometry role. Only the aligned transportation line is the network
+        # geometry used by the source-node index; ignore sibling feature records.
+        if (
+            properties.get("source_object_type") != "way"
+            or properties.get("geometry_role") != "line"
+            or "transportation" not in (properties.get("layers") or [])
+            or properties.get("way_node_alignment") is not True
+        ):
             continue
         object_id = properties.get("source_object_id")
-        way_id = f"osm:way:{object_id}"
-        if way_id not in selected_way_ids:
+        if not isinstance(object_id, str) or not object_id.isdigit():
             continue
-        if properties.get("geometry_role") != "line" or properties.get("way_node_alignment") is not True:
-            raise CitywideRoadBenchmarkError(f"{way_id} is not an aligned network line")
+        way_id = f"osm:way:{object_id}"
+        if way_id not in selected_way_ids or way_id in result:
+            continue
         geometry = shape(feature.get("geometry") or {})
         if geometry.geom_type != "LineString" or not geometry.is_valid:
             raise CitywideRoadBenchmarkError(f"{way_id} has unsupported or invalid line geometry")
