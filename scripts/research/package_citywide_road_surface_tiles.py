@@ -424,6 +424,44 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
         raise RoadSurfaceTilePackageError("road surface tile package aggregate accounting mismatch")
     if len(corridor_ids) != summary["source_corridor_count"]:
         raise RoadSurfaceTilePackageError("road surface source corridor accounting mismatch")
+    omitted = manifest.get("omitted_ground_asset")
+    if not isinstance(omitted, dict) or not isinstance(omitted.get("file"), str):
+        raise RoadSurfaceTilePackageError("omitted-ground sidecar descriptor is missing")
+    omitted_path = output_dir / omitted["file"]
+    omitted_bytes = omitted_path.read_bytes()
+    if len(omitted_bytes) != omitted.get("bytes") or _sha256(omitted_bytes) != omitted.get("sha256"):
+        raise RoadSurfaceTilePackageError("omitted-ground sidecar compressed checksum mismatch")
+    omitted_raw = gzip.decompress(omitted_bytes)
+    if len(omitted_raw) != omitted.get("uncompressed_bytes") or _sha256(omitted_raw) != omitted.get("uncompressed_sha256"):
+        raise RoadSurfaceTilePackageError("omitted-ground sidecar uncompressed checksum mismatch")
+    omitted_records = [json.loads(line) for line in omitted_raw.splitlines() if line.strip()]
+    if len(omitted_records) != omitted.get("record_count"):
+        raise RoadSurfaceTilePackageError("omitted-ground sidecar record count mismatch")
+    omitted_corridor_ids: set[str] = set()
+    omitted_area = 0.0
+    for record in omitted_records:
+        ids = record.get("source_corridor_ids")
+        area = record.get("source_area_m2")
+        if (
+            record.get("grade_classification") != "ground"
+            or record.get("status") != "omitted_by_terrain_coverage"
+            or record.get("emitted_triangle_count") != 0
+            or not isinstance(record.get("triangles", []), list)
+            or record.get("triangles", []) not in ([], None)
+            or not isinstance(ids, list) or not ids
+            or any(not isinstance(value, str) or not value for value in ids)
+            or isinstance(area, bool) or not isinstance(area, (int, float)) or not math.isfinite(area) or area < 0
+        ):
+            raise RoadSurfaceTilePackageError("omitted-ground sidecar contains invalid source accounting")
+        omitted_corridor_ids.update(ids)
+        omitted_area += float(area)
+    if (
+        len(omitted_records) != summary.get("omitted_ground_surface_count")
+        or len(omitted_corridor_ids) != summary.get("omitted_ground_source_corridor_count")
+        or abs(omitted_area - summary.get("omitted_ground_area_m2", math.inf)) > max(1e-6, omitted_area * 1e-9)
+        or total_surfaces + len(omitted_records) != summary.get("source_ground_surface_count")
+    ):
+        raise RoadSurfaceTilePackageError("omitted-ground surface accounting mismatch")
     separate = manifest.get("separate_grade_asset")
     if not isinstance(separate, dict) or not isinstance(separate.get("file"), str):
         raise RoadSurfaceTilePackageError("separate-grade sidecar descriptor is missing")
