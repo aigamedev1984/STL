@@ -1,0 +1,362 @@
+"""Package terrain-conformed ground road meshes into runtime-streamable 500 m tiles.
+
+This stage preserves the research conformance output and creates a separate,
+deterministic runtime package. Separate-grade road surfaces remain in a sidecar
+and are never rendered at ground elevation.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+from typing import Any, Iterable
+
+SCHEMA_VERSION = "1.0.0"
+TILE_SIZE_M = 500.0
+FRAME_STATUS = "temporary-simulation-frame-not-production-world-origin"
+
+
+class RoadSurfaceTilePackageError(ValueError):
+    """Raised when terrain-conformed road geometry cannot be safely tiled."""
+
+
+def _canonical(value: Any) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise RoadSurfaceTilePackageError(f"cannot read {path}: {error}") from error
+    if not isinstance(value, dict):
+        raise RoadSurfaceTilePackageError(f"{path} must contain a JSON object")
+    return value
+
+
+def _verified_jsonl(path: Path, descriptor: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    compressed = path.read_bytes()
+    if len(compressed) != descriptor.get("bytes") or _sha256(compressed) != descriptor.get("sha256"):
+        raise RoadSurfaceTilePackageError(f"compressed source asset integrity mismatch: {path.name}")
+    try:
+        raw = gzip.decompress(compressed)
+    except (OSError, EOFError) as error:
+        raise RoadSurfaceTilePackageError(f"cannot decompress {path.name}: {error}") from error
+    if len(raw) != descriptor.get("uncompressed_bytes") or _sha256(raw) != descriptor.get("uncompressed_sha256"):
+        raise RoadSurfaceTilePackageError(f"uncompressed source asset integrity mismatch: {path.name}")
+    count = 0
+    for line_number, line in enumerate(raw.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise RoadSurfaceTilePackageError(f"{path.name}:{line_number} contains invalid JSON") from error
+        if not isinstance(record, dict):
+            raise RoadSurfaceTilePackageError(f"{path.name}:{line_number} is not an object")
+        count += 1
+        yield record
+    if count != descriptor.get("record_count"):
+        raise RoadSurfaceTilePackageError(f"record count mismatch in {path.name}")
+
+
+def _write_gzip(path: Path, payload: bytes) -> dict[str, Any]:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as raw_file:
+        with gzip.GzipFile(fileobj=raw_file, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
+            stream.write(payload)
+    compressed = path.read_bytes()
+    return {
+        "file": path.name,
+        "compression": "gzip",
+        "media_type": "application/gzip",
+        "bytes": len(compressed),
+        "sha256": _sha256(compressed),
+        "uncompressed_bytes": len(payload),
+        "uncompressed_sha256": _sha256(payload),
+    }
+
+
+def _tile_coordinates(tile_id: Any) -> tuple[int, int]:
+    if not isinstance(tile_id, str) or tile_id.count(":") != 1:
+        raise RoadSurfaceTilePackageError("surface tile ID must be '<integer>:<integer>'")
+    west, south = tile_id.split(":")
+    try:
+        x, y = int(west), int(south)
+    except ValueError as error:
+        raise RoadSurfaceTilePackageError("surface tile ID contains non-integer coordinates") from error
+    if str(x) != west or str(y) != south:
+        raise RoadSurfaceTilePackageError("surface tile ID is not canonical")
+    return x, y
+
+
+def _surface_positions(record: dict[str, Any], bounds: list[float]) -> tuple[list[float], int]:
+    triangles = record.get("triangles")
+    if not isinstance(triangles, list) or not triangles:
+        raise RoadSurfaceTilePackageError("ground surface has no conformed triangles")
+    positions: list[float] = []
+    for triangle in triangles:
+        if not isinstance(triangle, list) or len(triangle) != 3:
+            raise RoadSurfaceTilePackageError("conformed triangle must contain exactly three vertices")
+        for point in triangle:
+            if not isinstance(point, list) or len(point) != 3:
+                raise RoadSurfaceTilePackageError("conformed vertex must be [east, north, elevation]")
+            east, north, elevation = point
+            if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+                   for value in (east, north, elevation)):
+                raise RoadSurfaceTilePackageError("conformed vertex contains non-finite coordinates")
+            if east < bounds[0] - 1e-4 or east > bounds[2] + 1e-4 or north < bounds[1] - 1e-4 or north > bounds[3] + 1e-4:
+                raise RoadSurfaceTilePackageError("conformed road vertex escapes its owning 500 m tile")
+            # Three.js uses east=X, elevation=Y, and -north=Z.
+            positions.extend((float(east), float(elevation), -float(north)))
+    return positions, len(triangles)
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def build_citywide_road_surface_tile_package(
+    conformance_dir: Path,
+    output_dir: Path,
+) -> dict[str, Any]:
+    conformance_dir = conformance_dir.resolve()
+    output_dir = output_dir.resolve()
+    source = _read_json(conformance_dir / "manifest.json")
+    if source.get("type") != "STLCitywideTerrainConformedRoadSurfaceResearchPackage" or source.get("status") != "passed":
+        raise RoadSurfaceTilePackageError("source is not a validated terrain-conformed road package")
+    expected_hash = source.get("manifest_sha256")
+    source_without_hash = dict(source)
+    source_without_hash.pop("manifest_sha256", None)
+    if not isinstance(expected_hash, str) or _sha256(_canonical(source_without_hash) + b"\n") != expected_hash:
+        raise RoadSurfaceTilePackageError("source conformance manifest checksum mismatch")
+    if source.get("coordinate_frame_validation", {}).get("status") != "passed":
+        raise RoadSurfaceTilePackageError("source road/terrain frame validation did not pass")
+    anchor = source["coordinate_frame_validation"].get("anchor_projected_m")
+    if not isinstance(anchor, list) or len(anchor) != 2 or any(not math.isfinite(float(v)) for v in anchor):
+        raise RoadSurfaceTilePackageError("source projected anchor is invalid")
+    assets = source.get("assets", {})
+    ground_descriptor = assets.get("ground_surfaces")
+    separate_descriptor = assets.get("separate_grade_surfaces")
+    if not isinstance(ground_descriptor, dict) or not isinstance(separate_descriptor, dict):
+        raise RoadSurfaceTilePackageError("source conformance asset descriptors are missing")
+
+    tiles: dict[tuple[int, int], dict[str, Any]] = {}
+    source_surface_count = 0
+    source_corridor_ids: set[str] = set()
+    total_triangle_count = 0
+    for record in _verified_jsonl(conformance_dir / ground_descriptor["path"], ground_descriptor):
+        source_surface_count += 1
+        if record.get("grade_classification") != "ground" or record.get("status") != "valid":
+            raise RoadSurfaceTilePackageError("ground asset contains invalid or non-ground surface")
+        x, y = _tile_coordinates(record.get("tile_id"))
+        key = (x, y)
+        bounds = [x * TILE_SIZE_M, y * TILE_SIZE_M, (x + 1) * TILE_SIZE_M, (y + 1) * TILE_SIZE_M]
+        tile = tiles.setdefault(key, {
+            "tile_id": f"road-surfaces/{x}/{y}",
+            "tile_x": x,
+            "tile_y": y,
+            "bounds_local_m": bounds,
+            "positions": [],
+            "surfaces": [],
+            "triangle_count": 0,
+        })
+        positions, triangle_count = _surface_positions(record, bounds)
+        start_vertex = len(tile["positions"]) // 3
+        tile["positions"].extend(positions)
+        tile["surfaces"].append({
+            "surface_id": record["surface_id"],
+            "grade_group_key": record["grade_group_key"],
+            "source_corridor_ids": record["source_corridor_ids"],
+            "start_vertex": start_vertex,
+            "vertex_count": triangle_count * 3,
+        })
+        tile["triangle_count"] += triangle_count
+        total_triangle_count += triangle_count
+        source_corridor_ids.update(record["source_corridor_ids"])
+
+    if source_surface_count != source["summary"]["ground_surface_count"]:
+        raise RoadSurfaceTilePackageError("ground surface count differs from conformance summary")
+    if total_triangle_count != source["summary"]["emitted_ground_triangle_count"]:
+        raise RoadSurfaceTilePackageError("ground triangle count differs from conformance summary")
+    if not tiles:
+        raise RoadSurfaceTilePackageError("no terrain-conformed ground road tiles were produced")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    entries = []
+    total_vertices = 0
+    max_tile_triangles = 0
+    for key in sorted(tiles):
+        tile = tiles[key]
+        positions = tile.pop("positions")
+        total_vertices += len(positions) // 3
+        max_tile_triangles = max(max_tile_triangles, tile["triangle_count"])
+        payload = {
+            "type": "STLCitywideRoadSurfaceTile",
+            "schema_version": SCHEMA_VERSION,
+            "tile_id": tile["tile_id"],
+            "tile_x": tile["tile_x"],
+            "tile_y": tile["tile_y"],
+            "tile_size_m": TILE_SIZE_M,
+            "bounds_local_m": tile["bounds_local_m"],
+            "preview_frame": {
+                "status": FRAME_STATUS,
+                "projected_crs": "EPSG:6344",
+                "anchor_projected_m": [float(anchor[0]), float(anchor[1])],
+            },
+            "surface_count": len(tile["surfaces"]),
+            "triangle_count": tile["triangle_count"],
+            "vertex_count": len(positions) // 3,
+            "positions_east_up_minus_north": positions,
+            "surfaces": tile["surfaces"],
+        }
+        raw = _canonical(payload) + b"\n"
+        asset = _write_gzip(output_dir / f"tile-{tile['tile_x']}-{tile['tile_y']}.json.gz", raw)
+        entries.append({
+            "tile_id": tile["tile_id"],
+            "tile_x": tile["tile_x"],
+            "tile_y": tile["tile_y"],
+            "bounds_local_m": tile["bounds_local_m"],
+            "surface_count": len(tile["surfaces"]),
+            "triangle_count": tile["triangle_count"],
+            "vertex_count": len(positions) // 3,
+            "geometry_asset": asset,
+        })
+
+    index = {
+        "type": "STLCitywideRoadSurfaceTileIndex",
+        "schema_version": SCHEMA_VERSION,
+        "tile_size_m": TILE_SIZE_M,
+        "coordinate_reference": {
+            "projected": "EPSG:6344",
+            "units": "metres",
+            "axis_order": ["east", "north"],
+            "vertical": "NAVD88 metres relative to the project anchor elevation",
+        },
+        "preview_frame": {"status": FRAME_STATUS, "anchor_projected_m": [float(anchor[0]), float(anchor[1])]},
+        "source": {
+            "provider": "OpenStreetMap contributors",
+            "license": "ODbL-1.0",
+            "conformance_manifest_sha256": expected_hash,
+            "terrain_header_sha256": source["source"]["terrain_header_sha256"],
+            "terrain_binary_gzip_sha256": source["source"]["terrain_binary_gzip_sha256"],
+        },
+        "summary": {
+            "tile_count": len(entries),
+            "surface_count": source_surface_count,
+            "triangle_count": total_triangle_count,
+            "vertex_count": total_vertices,
+            "source_corridor_count": len(source_corridor_ids),
+            "max_tile_triangle_count": max_tile_triangles,
+            "ground_coverage_complete": bool(source["summary"]["ground_coverage_complete"]),
+            "outside_terrain_grid_omitted_area_m2": float(source["summary"]["outside_grid_omitted_area_m2"]),
+        },
+        "tiles": entries,
+    }
+    index_bytes = _canonical(index) + b"\n"
+    index_path = output_dir / "road-surface-tile-index.json"
+    index_path.write_bytes(index_bytes)
+    manifest = dict(index)
+    manifest["index_sha256"] = _sha256(index_bytes)
+    manifest["source_conformance_manifest_sha256"] = expected_hash
+    manifest["separate_grade_asset"] = separate_descriptor
+    _write_json(output_dir / "manifest.json", manifest)
+    return {"status": "passed", "summary": index["summary"], "index_sha256": manifest["index_sha256"]}
+
+
+def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, Any]:
+    output_dir = output_dir.resolve()
+    manifest = _read_json(output_dir / "manifest.json")
+    if manifest.get("type") != "STLCitywideRoadSurfaceTileIndex" or manifest.get("schema_version") != SCHEMA_VERSION:
+        raise RoadSurfaceTilePackageError("unsupported road surface tile package")
+    index_path = output_dir / "road-surface-tile-index.json"
+    index_bytes = index_path.read_bytes()
+    if _sha256(index_bytes) != manifest.get("index_sha256"):
+        raise RoadSurfaceTilePackageError("road surface tile index checksum mismatch")
+    index = json.loads(index_bytes)
+    for key in ("type", "schema_version", "tile_size_m", "coordinate_reference", "preview_frame", "source", "summary", "tiles"):
+        if index.get(key) != manifest.get(key):
+            raise RoadSurfaceTilePackageError(f"road surface manifest and index disagree on {key}")
+    tile_ids: set[str] = set()
+    total_triangles = total_vertices = total_surfaces = 0
+    for entry in index["tiles"]:
+        tile_id = entry["tile_id"]
+        if tile_id in tile_ids:
+            raise RoadSurfaceTilePackageError("duplicate road surface tile ID")
+        tile_ids.add(tile_id)
+        asset = entry["geometry_asset"]
+        path = output_dir / asset["file"]
+        compressed = path.read_bytes()
+        if len(compressed) != asset["bytes"] or _sha256(compressed) != asset["sha256"]:
+            raise RoadSurfaceTilePackageError(f"tile compressed checksum mismatch: {tile_id}")
+        raw = gzip.decompress(compressed)
+        if len(raw) != asset["uncompressed_bytes"] or _sha256(raw) != asset["uncompressed_sha256"]:
+            raise RoadSurfaceTilePackageError(f"tile uncompressed checksum mismatch: {tile_id}")
+        payload = json.loads(raw)
+        x, y = int(entry["tile_x"]), int(entry["tile_y"])
+        bounds = [x * TILE_SIZE_M, y * TILE_SIZE_M, (x + 1) * TILE_SIZE_M, (y + 1) * TILE_SIZE_M]
+        if payload.get("type") != "STLCitywideRoadSurfaceTile" or payload.get("tile_id") != tile_id:
+            raise RoadSurfaceTilePackageError(f"tile identity mismatch: {tile_id}")
+        if payload.get("bounds_local_m") != bounds or entry.get("bounds_local_m") != bounds:
+            raise RoadSurfaceTilePackageError(f"tile bounds mismatch: {tile_id}")
+        positions = payload.get("positions_east_up_minus_north")
+        if not isinstance(positions, list) or len(positions) != entry["vertex_count"] * 3 or len(positions) % 9:
+            raise RoadSurfaceTilePackageError(f"tile position count mismatch: {tile_id}")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in positions):
+            raise RoadSurfaceTilePackageError(f"tile has non-finite positions: {tile_id}")
+        triangle_count = len(positions) // 9
+        if triangle_count != entry["triangle_count"] or triangle_count != payload.get("triangle_count"):
+            raise RoadSurfaceTilePackageError(f"tile triangle count mismatch: {tile_id}")
+        if payload.get("vertex_count") != entry["vertex_count"] or payload.get("surface_count") != entry["surface_count"]:
+            raise RoadSurfaceTilePackageError(f"tile aggregate count mismatch: {tile_id}")
+        surfaces = payload.get("surfaces")
+        if not isinstance(surfaces, list) or len(surfaces) != entry["surface_count"]:
+            raise RoadSurfaceTilePackageError(f"tile surface metadata mismatch: {tile_id}")
+        for surface in surfaces:
+            start, count = surface.get("start_vertex"), surface.get("vertex_count")
+            if not isinstance(start, int) or not isinstance(count, int) or start < 0 or count <= 0 or count % 3 or start + count > entry["vertex_count"]:
+                raise RoadSurfaceTilePackageError(f"tile surface vertex range invalid: {tile_id}")
+            if not isinstance(surface.get("source_corridor_ids"), list) or not surface["source_corridor_ids"]:
+                raise RoadSurfaceTilePackageError(f"tile surface source mapping missing: {tile_id}")
+        total_triangles += triangle_count
+        total_vertices += len(positions) // 3
+        total_surfaces += len(surfaces)
+    summary = index["summary"]
+    if total_triangles != summary["triangle_count"] or total_vertices != summary["vertex_count"] or total_surfaces != summary["surface_count"]:
+        raise RoadSurfaceTilePackageError("road surface tile package aggregate accounting mismatch")
+    return {"status": "passed", "summary": summary}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--conformance-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--validate-only", action="store_true")
+    args = parser.parse_args()
+    if args.validate_only:
+        result = validate_citywide_road_surface_tile_package(args.output_dir)
+    else:
+        result = build_citywide_road_surface_tile_package(args.conformance_dir, args.output_dir)
+        validation = validate_citywide_road_surface_tile_package(args.output_dir)
+        print(json.dumps(validation, sort_keys=True, indent=2))
+    print(json.dumps(result, sort_keys=True, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
