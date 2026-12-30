@@ -84,9 +84,10 @@ def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict
     base = urlparse(directory_url)
     queue = [(directory_url.rstrip("/") + "/", 0)]
     visited: list[str] = []
+    directory_children: dict[str, list[str]] = {}
     matches = []
     seen_urls = set()
-    while queue and len(visited) < 20:
+    while queue and len(visited) < 10:
         current, depth = queue.pop(0)
         if current in seen_urls:
             continue
@@ -95,6 +96,7 @@ def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict
         html = request_bytes(current, limit=5_000_000).decode("utf-8", errors="replace")
         parser = DirectoryLinkParser()
         parser.feed(html)
+        child_names = []
         for href in parser.links:
             absolute = urljoin(current, href)
             parsed = urlparse(absolute)
@@ -104,18 +106,29 @@ def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict
             if not name or name in (".", ".."):
                 continue
             if href.endswith("/"):
-                if depth < 3 and absolute not in seen_urls:
+                child_names.append(name)
+                relevant_directory = any(
+                    token in name.lower()
+                    for token in ("laz", "las", "dist_3", "3_2019", "block_2_west", "west")
+                )
+                if depth < 3 and relevant_directory and absolute not in seen_urls:
                     queue.append((absolute.rstrip("/") + "/", depth + 1))
                 continue
             if tile_id in name and parsed.path.lower().endswith((".laz", ".las")):
                 matches.append({"name": name, "url": absolute})
+        directory_children[current] = sorted(child_names)
+    print(json.dumps({
+        "point_cloud_directory_root": directory_url,
+        "searched_directories": visited,
+        "child_directories": directory_children,
+        "matching_tile_names": [item["name"] for item in matches],
+    }, sort_keys=True))
     if len(matches) != 1:
         raise ValueError(
             f"expected one point-cloud tile matching {tile_id}; found "
             f"{[item['name'] for item in matches]} after inspecting {visited}"
         )
     return matches[0], visited
-
 
 def _download(url: str, destination: Path) -> dict:
     request = Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
@@ -339,6 +352,7 @@ def inspect_lpc_outlier_tile(
     ring, aoi_properties = load_aoi(aoi_path)
     features, query_metadata = fetch_features(ring)
     workunit = _select_workunit(features, expected_workunit_id)
+    print(json.dumps({key: workunit.get(key) for key in ("project", "workunit", "workunit_id", "horiz_crs", "vert_crs", "geoid", "lpc_link")}, sort_keys=True))
     tile, searched_directories = _find_tile_in_directory_tree(str(workunit["lpc_link"]), tile_id)
     preview_header = json.loads(preview_header_path.read_text(encoding="utf-8"))
 
