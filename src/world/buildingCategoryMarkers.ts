@@ -1,13 +1,14 @@
 import {
   Group, InstancedMesh, Matrix4, MeshStandardMaterial, OctahedronGeometry, Vector3,
 } from "three";
+import type { PreviewBuildingFeature } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
 export type BuildingMarkerCategory = "residential" | "commercial" | "civic" | "industrial";
 
 export interface BuildingMarkerFeature {
   id: string;
-  geometry: { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
+  geometry: PreviewBuildingFeature["geometry"];
   height_m: number | null;
   semantic_class: string;
   building: string | null;
