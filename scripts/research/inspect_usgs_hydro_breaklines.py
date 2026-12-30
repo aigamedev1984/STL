@@ -21,7 +21,7 @@ import fiona
 from pyproj.enums import TransformDirection
 from shapely.affinity import translate
 from shapely.geometry import box, mapping, shape
-from shapely.ops import transform as transform_geometry
+from shapely.ops import transform as transform_geometry, unary_union
 
 from scripts.world.coordinate_transform import build_transform
 
@@ -95,10 +95,47 @@ def extract_archive(archive_path: Path, output_dir: Path) -> Path:
     return geodatabases[0]
 
 
+def _build_review_windows(region, audit_report_path: Path | None):
+    windows = [{"id": "preview_nodata_region", "geometry": region, "kind": "nodata_region"}]
+    outliers = []
+    if audit_report_path is not None:
+        report = json.loads(audit_report_path.read_text(encoding="utf-8"))
+        outliers = (
+            report.get("vertical_overlap_comparison_source_minus_preview", {})
+            .get("largest_land_residual_outliers", [])
+        )
+    boxes = []
+    for item in outliers[:20]:
+        east = float(item["local_east_m"])
+        north = float(item["local_north_m"])
+        radius = 15.0
+        boxes.append(box(east - radius, north - radius, east + radius, north + radius))
+    if boxes:
+        merged = unary_union(boxes)
+        clusters = list(merged.geoms) if hasattr(merged, "geoms") else [merged]
+        for index, geometry in enumerate(sorted(clusters, key=lambda value: (value.bounds[0], value.bounds[1])), start=1):
+            windows.append({
+                "id": f"land_residual_cluster_{index}",
+                "geometry": geometry,
+                "kind": "vertical_residual_review",
+            })
+    inspection_region = unary_union([item["geometry"] for item in windows])
+    report_windows = [
+        {
+            "id": item["id"],
+            "kind": item["kind"],
+            "local_bounds_m": list(item["geometry"].bounds),
+        }
+        for item in windows
+    ]
+    return inspection_region, windows, report_windows
+
+
 def inspect_breaklines(
     geodatabase: Path,
     osm_snapshot_path: Path,
     grid_dir: Path,
+    audit_report_path: Path | None = None,
 ) -> dict[str, Any]:
     snapshot = json.loads(osm_snapshot_path.read_text(encoding="utf-8"))
     frame = snapshot["coordinate_reference"]
@@ -106,6 +143,7 @@ def inspect_breaklines(
     anchor_n = float(frame["anchor_northing"])
     bounds = snapshot["no_data_region_local_m"]
     region = box(bounds["east_min"], bounds["north_min"], bounds["east_max"], bounds["north_max"])
+    inspection_region, review_windows, report_windows = _build_review_windows(region, audit_report_path)
     layers = fiona.listlayers(str(geodatabase))
     if not layers:
         raise BreaklineInspectionError("USGS breakline FileGDB contains no feature classes")
@@ -124,6 +162,8 @@ def inspect_breaklines(
                 (anchor_e + bounds["east_max"], anchor_n + bounds["north_min"]),
                 (anchor_e + bounds["east_max"], anchor_n + bounds["north_max"]),
             ]
+            review_bounds = inspection_region.bounds
+            world_corners = [\n                (anchor_e + review_bounds[0], anchor_n + review_bounds[1]),\n                (anchor_e + review_bounds[0], anchor_n + review_bounds[3]),\n                (anchor_e + review_bounds[2], anchor_n + review_bounds[1]),\n                (anchor_e + review_bounds[2], anchor_n + review_bounds[3]),\n            ]
             source_x, source_y = inverse(
                 [point[0] for point in world_corners],
                 [point[1] for point in world_corners],
@@ -144,10 +184,14 @@ def inspect_breaklines(
                     continue
                 projected = transform_geometry(transformer.transform, geometry)
                 local = translate(projected, xoff=-anchor_e, yoff=-anchor_n)
-                clipped = local.intersection(region)
+                clipped = local.intersection(inspection_region)
                 if clipped.is_empty:
                     continue
                 intersect_count += 1
+                review_window_ids = [
+                    item["id"] for item in review_windows
+                    if clipped.intersects(item["geometry"])
+                ]
                 properties = dict(feature.get("properties") or {})
                 if sample_properties is None:
                     sample_properties = sorted(properties.keys())
@@ -155,6 +199,7 @@ def inspect_breaklines(
                     "layer": layer_name,
                     "source_fid": feature.get("id"),
                     "geometry_type": clipped.geom_type,
+                    "review_window_ids": review_window_ids,
                     "properties": properties,
                     "geometry_local_m": mapping(clipped),
                     "intersection_area_m2": float(clipped.area) if hasattr(clipped, "area") else 0.0,
@@ -189,6 +234,8 @@ def inspect_breaklines(
         },
         "coordinate_reference": frame,
         "region_local_m": bounds,
+        "review_windows": report_windows,
+        "review_window_source_report": str(audit_report_path) if audit_report_path is not None else None,
         "layer_count": len(inventory),
         "layer_inventory": inventory,
         "intersecting_feature_count": len(intersecting_features),
@@ -207,11 +254,12 @@ def main() -> int:
     parser.add_argument("--grid-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/usgs-hydro-breaklines"))
     parser.add_argument("--report", type=Path, default=Path("artifacts/terrain-usgs-hydro-breakline-audit.json"))
+    parser.add_argument("--audit-report", type=Path, default=Path("artifacts/terrain-water-grade-audit.json"))
     args = parser.parse_args()
     archive = args.output_dir / "breaklines.zip"
     archive_info = download_source(archive)
     geodatabase = extract_archive(archive, args.output_dir / "extracted")
-    report = inspect_breaklines(geodatabase, args.osm_snapshot, args.grid_dir)
+    report = inspect_breaklines(geodatabase, args.osm_snapshot, args.grid_dir, args.audit_report)
     report["source"].update(archive_info)
     report["source"]["archive_sha256"] = archive_info["sha256"]
     args.report.parent.mkdir(parents=True, exist_ok=True)
