@@ -87,6 +87,7 @@ jobs:
           python -m unittest tests.research.test_validate_road_terrain_anchor_transform -v
           python -m unittest tests.world.test_citywide_terrain -v
           python -m unittest tests.research.test_build_road_surface_components -v
+          python -m unittest tests.research.test_build_citywide_terrain_conformed_road_surfaces -v
 
       - name: Find latest successful citywide OSM snapshot run
         id: find_cached_snapshot
