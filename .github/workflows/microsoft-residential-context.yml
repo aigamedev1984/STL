@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/citywide-water-layer
+      - feature/citywide-bridge-identification
     paths:
       - ".github/workflows/microsoft-residential-context.yml"
       - "scripts/research/analyze_microsoft_residential_context.py"
@@ -22,6 +23,8 @@ on:
       - "scripts/world/compile_citywide_osm_road_tiles.py"
       - "scripts/world/compile_citywide_osm_green_space_tiles.py"
       - "scripts/world/compile_citywide_osm_water_tiles.py"
+      - "scripts/world/compile_citywide_osm_bridge_inventory.py"
+      - "tests/world/test_citywide_osm_bridge_inventory.py"
       - "tests/world/test_citywide_osm_green_space_tiles.py"
       - "tests/world/test_citywide_osm_water_tiles.py"
       - "scripts/world/validate_citywide_osm_road_tiles.py"
@@ -113,6 +116,7 @@ jobs:
           python -m unittest tests.world.test_citywide_osm_road_tiles -v
           python -m unittest tests.world.test_citywide_osm_green_space_tiles -v
           python -m unittest tests.world.test_citywide_osm_water_tiles -v
+          python -m unittest tests.world.test_citywide_osm_bridge_inventory -v
           python -m unittest tests.world.test_citywide_terrain tests.world.test_citywide_terrain_validator tests.world.test_compare_citywide_downtown_terrain -v
 
       - name: Export SHA-256-pinned Microsoft building footprints
@@ -175,6 +179,16 @@ jobs:
           python -m scripts.world.compile_citywide_osm_water_tiles \
             --input-dir artifacts/source/osm \
             --output-dir artifacts/citywide-water-tiles --validate-only
+
+      - name: Identify explicit bridges and scan all road-water crossings citywide
+        run: |
+          python -m scripts.world.compile_citywide_osm_bridge_inventory \
+            --input-dir artifacts/source/osm \
+            --output-dir artifacts/citywide-bridge-inventory \
+            --tile-size-m 500
+          python -m scripts.world.compile_citywide_osm_bridge_inventory \
+            --input-dir artifacts/source/osm \
+            --output-dir artifacts/citywide-bridge-inventory --validate-only
 
       - name: Acquire pinned NOAA NADCON5 grids for EPSG:6344 transforms
         run: |
@@ -247,6 +261,7 @@ jobs:
             artifacts/citywide-road-tiles/
             artifacts/citywide-green-space-tiles/
             artifacts/citywide-water-tiles/
+            artifacts/citywide-bridge-inventory/
             artifacts/citywide-terrain/
           if-no-files-found: error
           retention-days: 90
