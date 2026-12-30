@@ -37,7 +37,7 @@ The tile samples are a bounded algorithm/robustness experiment, not the complete
 - No union based on XY overlap alone.
 - No union across bridge/tunnel/layer grade signatures.
 - Ambiguous grade corridors remain independent.
-- Same-grade disconnected components with positive-area overlap are quarantined; the compiler does not guess which source topology is wrong.
+- Same-grade disconnected components with positive-area overlap are not unioned. Only the ambiguous overlap region is quarantined and removed from both surfaces; safe remainders are re-triangulated and retained.
 - Source centerlines and source node IDs are never moved or rewritten.
 - No renderer offsets, polygon offsets, z-fighting tricks, or address-specific patches.
 - Surface meshes are accepted only after constrained triangulation coverage checks pass.
@@ -47,7 +47,7 @@ The tile samples are a bounded algorithm/robustness experiment, not the complete
 - Same-grade corridors connected by shared OSM source nodes union into one surface.
 - Bridge and ground surfaces sharing XY remain separate.
 - Ambiguous grade corridors remain isolated.
-- Two same-grade roads crossing in XY without a shared source node are not unioned; both overlapping surfaces are quarantined.
+- Two same-grade roads crossing in XY without a shared source node are not unioned; only their overlapping region is quarantined, while both non-overlapping surface remainders remain renderable.
 - Polygon holes remain excluded by constrained triangulation.
 - Deterministic compressed sidecar hashes.
 - Manifest and asset checksum enforcement.
