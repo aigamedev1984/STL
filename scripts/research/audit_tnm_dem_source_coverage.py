@@ -31,6 +31,8 @@ TNM_PRODUCTS_URL = "https://tnmaccess.nationalmap.gov/api/v1/products"
 USER_AGENT = "STL-world-data-research/1.0"
 QUERY_DATASETS = (
     "Digital Elevation Model (DEM) 1 meter",
+    "Seamless 1-m DEM (S1M)",
+    "Original Product Resolution (OPR) Digital Elevation Model (DEM)",
     "Digital Elevation Model (DEM) 1/3 arc-second",
 )
 
