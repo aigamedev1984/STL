@@ -262,7 +262,7 @@ export function createWaterTilePreview(
         for (let index = 0; index < positions.count; index += 1) {
           const east = positions.getX(index);
           const north = positions.getY(index);
-          positions.setXYZ(index, east, baseY + waterElevation + 0.22, -north);
+          positions.setXYZ(index, east, baseY + waterElevation + 0.26, -north);
         }
       }
       if (!valid) {
