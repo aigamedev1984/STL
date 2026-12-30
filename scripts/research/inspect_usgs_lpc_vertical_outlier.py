@@ -130,12 +130,14 @@ def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict
         )
     return matches[0], visited
 
-def _download(url: str, destination: Path) -> dict:
+def _download(url: str, destination: Path, expected_bytes: int | None = None) -> dict:
     request = Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
     with urlopen(request, timeout=60) as response:
         expected_bytes = int(response.headers.get("Content-Length", "0"))
     if expected_bytes <= 0 or expected_bytes > MAX_DOWNLOAD_BYTES:
         raise ValueError(f"LAZ tile has invalid or excessive Content-Length: {expected_bytes}")
+    if expected_bytes is not None and expected_bytes != int(response.headers.get("Content-Length", "0")):
+        raise ValueError("LAZ Content-Length differs from the pinned VPC inventory")
     request = Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
@@ -236,13 +238,20 @@ def _inspect_laz(
         if "GEOID12B" not in source_crs.to_wkt().upper():
             raise ValueError("LAZ vertical CRS does not explicitly declare GEOID12B")
         unit_factor = float(horizontal_source.axis_info[0].unit_conversion_factor)
-        if not np.isclose(unit_factor, METRES_PER_US_SURVEY_FOOT, rtol=0.0, atol=1e-12):
-            raise ValueError("LAZ horizontal units are not US survey feet")
+        expected_horizontal_factor = float(CRS.from_epsg(header_epsg).axis_info[0].unit_conversion_factor)
+        if not np.isclose(unit_factor, expected_horizontal_factor, rtol=0.0, atol=1e-12):
+            raise ValueError("LAZ horizontal unit conversion does not match its EPSG CRS")
         vertical_factor = float(vertical_source.axis_info[0].unit_conversion_factor)
-        if not np.isclose(vertical_factor, METRES_PER_US_SURVEY_FOOT, rtol=0.0, atol=1e-12):
-            raise ValueError("LAZ vertical units are not US survey feet")
+        vertical_epsg = vertical_source.to_epsg(min_confidence=0)
+        if vertical_epsg is None:
+            raise ValueError("LAZ vertical CRS has no resolvable EPSG identifier")
+        expected_vertical_factor = float(CRS.from_epsg(vertical_epsg).axis_info[0].unit_conversion_factor)
+        if not np.isclose(vertical_factor, expected_vertical_factor, rtol=0.0, atol=1e-12):
+            raise ValueError("LAZ vertical unit conversion does not match its EPSG CRS")
 
-        transformer, _ = build_transform(horizontal_source.to_string(), grid_dir=str(grid_dir))
+        transformer = None
+        if header_epsg != 6344:
+            transformer, _ = build_transform(horizontal_source.to_string(), grid_dir=str(grid_dir))
         frame = preview_header["preview_frame"]
         anchor_e = float(frame["anchor_easting"])
         anchor_n = float(frame["anchor_northing"])
@@ -250,11 +259,14 @@ def _inspect_laz(
         for cluster in clusters:
             centres = []
             for item in cluster["outliers"]:
-                x, y = transformer.transform(
-                    anchor_e + float(item["local_east_m"]),
-                    anchor_n + float(item["local_north_m"]),
-                    direction=TransformDirection.INVERSE,
-                )
+                target_x = anchor_e + float(item["local_east_m"])
+                target_y = anchor_n + float(item["local_north_m"])
+                if transformer is None:
+                    x, y = target_x, target_y
+                else:
+                    x, y = transformer.transform(
+                        target_x, target_y, direction=TransformDirection.INVERSE
+                    )
                 centres.append((float(x) * unit_factor, float(y) * unit_factor))
             point_centres.append(centres)
 
@@ -342,7 +354,7 @@ def _inspect_laz(
             "point_count": int(header.point_count),
             "points_read": points_read,
             "horizontal_crs_epsg": header_epsg,
-            "vertical_crs_epsg": vertical_source.to_epsg(min_confidence=0),
+            "vertical_crs_epsg": vertical_epsg,
             "horizontal_unit_to_metres": unit_factor,
             "vertical_unit_to_metres": vertical_factor,
             "clusters": cluster_reports,
