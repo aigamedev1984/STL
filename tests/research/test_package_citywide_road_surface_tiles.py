@@ -69,6 +69,8 @@ class CitywideRoadSurfaceTilePackageTests(unittest.TestCase):
                 "ground_surface_count": 1,
                 "separate_grade_surface_count": 1,
                 "emitted_ground_triangle_count": 1,
+                "source_ground_area_m2": 50.0,
+                "emitted_ground_area_m2": 50.0,
                 "ground_coverage_complete": True,
                 "outside_grid_omitted_area_m2": 0.0,
             },
@@ -141,6 +143,8 @@ class CitywideRoadSurfaceTilePackageTests(unittest.TestCase):
             manifest["summary"]["ground_surface_count"] = 2
             manifest["summary"]["ground_coverage_complete"] = False
             manifest["summary"]["outside_grid_omitted_area_m2"] = 25.0
+            manifest["summary"]["source_ground_area_m2"] = 75.0
+            manifest["summary"]["emitted_ground_area_m2"] = 50.0
             manifest["manifest_sha256"] = hashlib.sha256(
                 _canonical({key: value for key, value in manifest.items() if key != "manifest_sha256"}) + b"\n"
             ).hexdigest()
