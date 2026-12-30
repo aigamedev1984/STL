@@ -82,14 +82,16 @@ def _sample_roads(roads: dict[str, Any], mask: list[bool], header: dict[str, Any
     dx, dy = float(header["spacing_east"]), float(header["spacing_north"])
     step = min(dx, dy) * 0.5
     inside = nodata = outside = 0
-    affected: dict[str, str] = {}
+    affected: list[dict[str, Any]] = []
     by_class: Counter[str] = Counter()
     for feature in roads.get("features", []):
         geometry = feature.get("geometry") or {}
         if geometry.get("type") != "LineString":
             continue
         coords = geometry.get("coordinates") or []
-        feature_hit = False
+        hit_count = 0
+        hit_easts: list[float] = []
+        hit_norths: list[float] = []
         for first, second in zip(coords, coords[1:]):
             x0, y0 = map(float, first[:2])
             x1, y1 = map(float, second[:2])
@@ -107,22 +109,44 @@ def _sample_roads(roads: dict[str, Any], mask: list[bool], header: dict[str, Any
                 inside += 1
                 if mask[row * width + col]:
                     nodata += 1
-                    feature_hit = True
-        if feature_hit:
-            feature_id = str(feature.get("id", "unknown"))
-            affected[feature_id] = str(feature.get("road_class") or "unknown")
-            by_class[str(feature.get("road_class") or "unknown")] += 1
+                    hit_count += 1
+                    hit_easts.append(east)
+                    hit_norths.append(north)
+        if hit_count:
+            road_class = str(feature.get("road_class") or "unknown")
+            sources = [
+                {
+                    key: source.get(key)
+                    for key in ("provider", "dataset", "record_id", "resource", "version", "license")
+                    if source.get(key) is not None
+                }
+                for source in feature.get("sources", [])
+                if isinstance(source, dict)
+            ]
+            affected.append({
+                "id": str(feature.get("id", "unknown")),
+                "name": feature.get("name"),
+                "road_class": road_class,
+                "road_subclass": feature.get("road_subclass"),
+                "nodata_sample_count": hit_count,
+                "hit_bounds_local_m": {
+                    "east_min": min(hit_easts), "east_max": max(hit_easts),
+                    "north_min": min(hit_norths), "north_max": max(hit_norths),
+                },
+                "sources": sources,
+            })
+            by_class[road_class] += 1
+    affected.sort(key=lambda item: (-item["nodata_sample_count"], item["id"]))
     return {
         "sampling_interval_m_max": step,
         "sampled_points_inside_grid": inside,
         "sampled_points_outside_grid": outside,
         "sampled_centerline_points_on_nodata": nodata,
         "features_with_centerline_samples_on_nodata": len(affected),
-        "affected_feature_ids": sorted(affected),
         "affected_feature_counts_by_road_class": dict(sorted(by_class.items())),
+        "affected_features": affected,
         "limitation": "Centerline sampling only; this is not a buffered road-footprint area measurement.",
     }
-
 
 def audit(header_path: Path, binary_path: Path, roads_path: Path) -> dict[str, Any]:
     header = json.loads(header_path.read_text(encoding="utf-8"))
