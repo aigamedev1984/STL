@@ -22,6 +22,8 @@ on:
       - "research/results/residential-gap-estimated-attributes.manifest.json"
       - "tests/world/test_citywide_residential_estimate_tiles.py"
       - "scripts/world/validate_citywide_osm_road_tiles.py"
+      - "scripts/research/package_citywide_road_surface_tiles.py"
+      - ".github/workflows/citywide-osm-geometry-export.yml"
       - "scripts/world/validate_map_assets.py"
       - "tests/world/test_map_asset_package.py"
       - "tests/world/test_citywide_osm_road_tiles.py"
@@ -50,6 +52,7 @@ on:
     workflows:
       - "Refresh local map datasets"
       - "Microsoft residential semantic context (research)"
+      - "Citywide OSM geometry and topology export (research)"
     types: [completed]
     branches: [main]
 permissions:
@@ -116,6 +119,47 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ steps.citywide-source.outputs.run_id }}
           path: artifacts/citywide-source
+      - name: Resolve successful citywide terrain-conformed road package
+        id: citywide-road-surface
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_WORKFLOW_NAME: ${{ github.event.workflow_run.name || '' }}
+          SOURCE_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id || '' }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_run" && "$SOURCE_WORKFLOW_NAME" == "Citywide OSM geometry and topology export (research)" ]]; then
+            RUN_ID="$SOURCE_WORKFLOW_RUN_ID"
+          else
+            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/citywide-osm-geometry-export.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty' || true)"
+          fi
+          if [[ -z "$RUN_ID" ]]; then
+            if [[ "$EVENT_NAME" == "workflow_run" && "$SOURCE_WORKFLOW_NAME" == "Citywide OSM geometry and topology export (research)" ]]; then
+              echo "::error::The citywide road geometry workflow succeeded without exposing a run ID."
+              exit 1
+            fi
+            echo "::warning::No successful main-branch terrain-conformed road package is available yet; the validated OSM road layer remains active."
+            exit 0
+          fi
+          ARTIFACT_COUNT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "stl-citywide-osm-geometry-snapshot" and .expired == false)] | length' || echo 0)"
+          if [[ "$ARTIFACT_COUNT" -lt 1 ]]; then
+            if [[ "$EVENT_NAME" == "workflow_run" && "$SOURCE_WORKFLOW_NAME" == "Citywide OSM geometry and topology export (research)" ]]; then
+              echo "::error::The successful citywide road workflow has no unexpired geometry/runtime artifact."
+              exit 1
+            fi
+            echo "::warning::No unexpired citywide road geometry artifact is available; the existing OSM road layer remains active."
+            exit 0
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Download successful citywide road geometry and runtime package
+        if: steps.citywide-road-surface.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stl-citywide-osm-geometry-snapshot
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.citywide-road-surface.outputs.run_id }}
+          path: artifacts/citywide-road-geometry
 
       - name: Generate dependency lock
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
@@ -152,6 +196,15 @@ jobs:
           else
             echo "::warning::The latest citywide source artifact predates green-space tiles; this deployment will retain the current map layers until the next source refresh completes."
           fi
+          if [ -d artifacts/citywide-road-geometry/road-surface-runtime-tiles ]; then
+            mkdir -p public/data/citywide-road-surface-tiles
+            cp -a artifacts/citywide-road-geometry/road-surface-runtime-tiles/. public/data/citywide-road-surface-tiles/
+            python -m scripts.research.package_citywide_road_surface_tiles \
+              --conformance-dir artifacts/citywide-road-geometry/road-terrain-conformance \
+              --output-dir public/data/citywide-road-surface-tiles --validate-only
+          else
+            echo "::warning::No validated terrain-conformed road tile package is available; the citywide OSM road ribbons remain the active fallback."
+          fi
           python -m scripts.world.validate_citywide_terrain public/data/citywide-terrain
           python -m scripts.world.validate_citywide_microsoft_building_tiles public/data/citywide-building-tiles
           if [ -f research/results/residential-gap-estimated-attributes.geojsonl.gz ] && [ -f research/results/residential-gap-estimated-attributes.manifest.json ]; then
@@ -171,7 +224,7 @@ jobs:
             echo "No generated local map package committed yet; deployment is a scaffold only."
           fi
       - name: Test geographic transformation and asset packaging rules
-        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.world.test_citywide_osm_road_tiles tests.world.test_citywide_residential_estimate_tiles tests.research.test_overture_roads -v
+        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.world.test_citywide_osm_road_tiles tests.world.test_citywide_residential_estimate_tiles tests.research.test_package_citywide_road_surface_tiles tests.research.test_overture_roads -v
       - name: Build static explorer
         run: npm run build
       - name: Run runtime unit tests
