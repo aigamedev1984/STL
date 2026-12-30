@@ -4,6 +4,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from shapely.geometry import box
+
 from scripts.research.inspect_usgs_hydro_breaklines import (
     BreaklineInspectionError,
     _build_review_windows,
