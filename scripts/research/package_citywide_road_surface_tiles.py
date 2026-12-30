@@ -310,12 +310,17 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
         if index.get(key) != manifest.get(key):
             raise RoadSurfaceTilePackageError(f"road surface manifest and index disagree on {key}")
     tile_ids: set[str] = set()
+    corridor_ids: set[str] = set()
     total_triangles = total_vertices = total_surfaces = 0
     for entry in index["tiles"]:
         tile_id = entry["tile_id"]
         if tile_id in tile_ids:
             raise RoadSurfaceTilePackageError("duplicate road surface tile ID")
         tile_ids.add(tile_id)
+        x, y = int(entry["tile_x"]), int(entry["tile_y"])
+        bounds = [x * TILE_SIZE_M, y * TILE_SIZE_M, (x + 1) * TILE_SIZE_M, (y + 1) * TILE_SIZE_M]
+        if tile_id != f"road-surfaces/{x}/{y}" or entry.get("bounds_local_m") != bounds:
+            raise RoadSurfaceTilePackageError(f"tile index identity or bounds mismatch: {tile_id}")
         asset = entry["geometry_asset"]
         path = output_dir / asset["file"]
         compressed = path.read_bytes()
@@ -325,17 +330,25 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
         if len(raw) != asset["uncompressed_bytes"] or _sha256(raw) != asset["uncompressed_sha256"]:
             raise RoadSurfaceTilePackageError(f"tile uncompressed checksum mismatch: {tile_id}")
         payload = json.loads(raw)
-        x, y = int(entry["tile_x"]), int(entry["tile_y"])
-        bounds = [x * TILE_SIZE_M, y * TILE_SIZE_M, (x + 1) * TILE_SIZE_M, (y + 1) * TILE_SIZE_M]
         if payload.get("type") != "STLCitywideRoadSurfaceTile" or payload.get("tile_id") != tile_id:
             raise RoadSurfaceTilePackageError(f"tile identity mismatch: {tile_id}")
-        if payload.get("bounds_local_m") != bounds or entry.get("bounds_local_m") != bounds:
+        if payload.get("tile_size_m") != TILE_SIZE_M or payload.get("tile_x") != x or payload.get("tile_y") != y:
+            raise RoadSurfaceTilePackageError(f"tile coordinate metadata mismatch: {tile_id}")
+        if payload.get("bounds_local_m") != bounds:
             raise RoadSurfaceTilePackageError(f"tile bounds mismatch: {tile_id}")
+        if payload.get("preview_frame", {}).get("status") != index.get("preview_frame", {}).get("status")
+                or payload.get("preview_frame", {}).get("anchor_projected_m") != index.get("preview_frame", {}).get("anchor_projected_m"):
+            raise RoadSurfaceTilePackageError(f"tile coordinate frame mismatch: {tile_id}")
         positions = payload.get("positions_east_up_minus_north")
         if not isinstance(positions, list) or len(positions) != entry["vertex_count"] * 3 or len(positions) % 9:
             raise RoadSurfaceTilePackageError(f"tile position count mismatch: {tile_id}")
         if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in positions):
             raise RoadSurfaceTilePackageError(f"tile has non-finite positions: {tile_id}")
+        for vertex in range(0, len(positions), 3):
+            east, _, negative_north = positions[vertex:vertex + 3]
+            north = -negative_north
+            if east < bounds[0] - 1e-3 or east > bounds[2] + 1e-3 or north < bounds[1] - 1e-3 or north > bounds[3] + 1e-3:
+                raise RoadSurfaceTilePackageError(f"tile vertex escapes tile bounds: {tile_id}")
         triangle_count = len(positions) // 9
         if triangle_count != entry["triangle_count"] or triangle_count != payload.get("triangle_count"):
             raise RoadSurfaceTilePackageError(f"tile triangle count mismatch: {tile_id}")
@@ -344,18 +357,37 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
         surfaces = payload.get("surfaces")
         if not isinstance(surfaces, list) or len(surfaces) != entry["surface_count"]:
             raise RoadSurfaceTilePackageError(f"tile surface metadata mismatch: {tile_id}")
+        next_vertex = 0
         for surface in surfaces:
             start, count = surface.get("start_vertex"), surface.get("vertex_count")
-            if not isinstance(start, int) or not isinstance(count, int) or start < 0 or count <= 0 or count % 3 or start + count > entry["vertex_count"]:
+            if not isinstance(start, int) or not isinstance(count, int) or start != next_vertex or count <= 0 or count % 3 or start + count > entry["vertex_count"]:
                 raise RoadSurfaceTilePackageError(f"tile surface vertex range invalid: {tile_id}")
             if not isinstance(surface.get("source_corridor_ids"), list) or not surface["source_corridor_ids"]:
                 raise RoadSurfaceTilePackageError(f"tile surface source mapping missing: {tile_id}")
+            corridor_ids.update(surface["source_corridor_ids"])
+            next_vertex += count
+        if next_vertex != entry["vertex_count"]:
+            raise RoadSurfaceTilePackageError(f"tile surface ranges do not cover vertices: {tile_id}")
         total_triangles += triangle_count
         total_vertices += len(positions) // 3
         total_surfaces += len(surfaces)
     summary = index["summary"]
     if total_triangles != summary["triangle_count"] or total_vertices != summary["vertex_count"] or total_surfaces != summary["surface_count"]:
         raise RoadSurfaceTilePackageError("road surface tile package aggregate accounting mismatch")
+    if len(corridor_ids) != summary["source_corridor_count"]:
+        raise RoadSurfaceTilePackageError("road surface source corridor accounting mismatch")
+    separate = manifest.get("separate_grade_asset")
+    if not isinstance(separate, dict) or not isinstance(separate.get("file"), str):
+        raise RoadSurfaceTilePackageError("separate-grade sidecar descriptor is missing")
+    separate_path = output_dir / separate["file"]
+    separate_bytes = separate_path.read_bytes()
+    if len(separate_bytes) != separate.get("bytes") or _sha256(separate_bytes) != separate.get("sha256"):
+        raise RoadSurfaceTilePackageError("separate-grade sidecar compressed checksum mismatch")
+    separate_raw = gzip.decompress(separate_bytes)
+    if len(separate_raw) != separate.get("uncompressed_bytes") or _sha256(separate_raw) != separate.get("uncompressed_sha256"):
+        raise RoadSurfaceTilePackageError("separate-grade sidecar uncompressed checksum mismatch")
+    if sum(1 for line in separate_raw.splitlines() if line.strip()) != separate.get("record_count"):
+        raise RoadSurfaceTilePackageError("separate-grade sidecar record count mismatch")
     return {"status": "passed", "summary": summary}
 
 
