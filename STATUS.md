@@ -718,3 +718,11 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Final GitHub Actions run `52682555269`: **22 tests passed**.
 - Remaining gate: execute numeric-anchor comparison on actual citywide terrain and Stage 2 IR artifacts built in the same pinned transform environment. No runtime renderer, road assets, or deployment changed.
 - Reference: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #268.
+
+
+## Road/terrain pinned coordinate operation — implementation branch
+
+- Work is in progress on `engineering/road-terrain-pinned-transform`.
+- Production Stage 2 road IR builds now use the shared checksum-verified NADCON5 transformation policy and emit operation/accuracy/grid provenance plus numeric projected anchor coordinates. The production CLI fails closed without an explicit grid directory; only direct test-helper calls retain the labeled legacy compatibility path.
+- Citywide terrain anchor projection is being switched to the same shared CRS84 operation. The citywide anchor comparison remains a CI evidence gate and has not yet been claimed as passed.
+- No runtime road renderer, production road assets, or deployment changed.
