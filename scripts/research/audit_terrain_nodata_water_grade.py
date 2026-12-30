@@ -22,7 +22,7 @@ from affine import Affine
 from pyproj.enums import TransformDirection
 from rasterio.features import rasterize
 from shapely.affinity import translate
-from shapely.geometry import LineString, box, shape
+from shapely.geometry import LineString, box, mapping, shape
 from shapely.ops import transform as transform_geometry, unary_union
 
 from scripts.research.audit_preview_terrain_nodata import (
@@ -122,6 +122,7 @@ def _load_water_polygons(
                     "source_object_id": (feature.get("properties") or {}).get("source_object_id"),
                     "tags": tags,
                     "intersection_area_m2": float(clipped.area),
+                    "geometry": mapping(clipped),
                 })
     return (unary_union(polygons) if polygons else None), details, invalid_count
 
@@ -173,6 +174,7 @@ def _audit_road_grades(corridors_path: Path, region_local: Any) -> dict[str, Any
                 "grade_classification": grade,
                 "grade_signature": (corridor.get("grade") or {}).get("signature"),
                 "intersection_length_m": float(clipped.length),
+                "geometry": mapping(clipped),
             })
     intersecting.sort(key=lambda item: (item["grade_classification"], item["name"] or "", item["osm_way_id"]))
     return {
@@ -190,6 +192,7 @@ def audit_and_build_candidate(
     grid_dir: Path,
     candidate_output: Path,
     water_mask_output: Path,
+    osm_mask_output: Path,
     osm_artifact_run_id: int,
 ) -> dict[str, Any]:
     header = json.loads(DEFAULT_HEADER.read_text(encoding="utf-8"))
@@ -366,6 +369,35 @@ def audit_and_build_candidate(
     corridor_report = _audit_road_grades(
         osm_paths["corridors"], region
     )
+    extract_timestamp = osm_info["geometry_manifest"].get("extract", {}).get("input_fileinfo", "").split("timestamp=")[-1].splitlines()[0]
+    osm_mask_snapshot = {
+        "schema_version": "1.0.0",
+        "license": "ODbL-1.0",
+        "attribution": "© OpenStreetMap contributors",
+        "source": {
+            "provider": "OpenStreetMap",
+            "extract": "Geofabrik Missouri PBF",
+            "extract_timestamp": extract_timestamp,
+            "geometry_manifest_sha256": osm_info["geometry_manifest_sha256"],
+            "corridor_manifest_sha256": osm_info["corridor_manifest_sha256"],
+            "github_artifact_run_id": osm_artifact_run_id,
+        },
+        "coordinate_reference": {
+            "crs": "EPSG:6344-local-preview-frame",
+            "units": "metres",
+            "anchor_easting": anchor_e,
+            "anchor_northing": anchor_n,
+        },
+        "no_data_region_local_m": region_bounds,
+        "water_features": water_features,
+        "road_corridors": corridor_report["corridors"],
+    }
+    osm_mask_output.parent.mkdir(parents=True, exist_ok=True)
+    osm_mask_payload = json.dumps(
+        osm_mask_snapshot, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False
+    ) + "\\n"
+    osm_mask_output.write_text(osm_mask_payload, encoding="utf-8")
+    osm_mask_sha256 = hashlib.sha256(osm_mask_output.read_bytes()).hexdigest()
     audit_report = audit_preview(DEFAULT_HEADER, DEFAULT_BINARY, DEFAULT_ROADS)
     land_residuals = np.concatenate(residual_land) if residual_land else np.array([], dtype=np.float64)
     water_residuals = np.concatenate(residual_water) if residual_water else np.array([], dtype=np.float64)
@@ -378,7 +410,14 @@ def audit_and_build_candidate(
         "osm_artifact_run_id": osm_artifact_run_id,
         "osm_geometry_manifest_sha256": osm_info["geometry_manifest_sha256"],
         "osm_corridor_manifest_sha256": osm_info["corridor_manifest_sha256"],
-        "osm_extract_timestamp": osm_info["geometry_manifest"].get("extract", {}).get("input_fileinfo", "").split("timestamp=")[-1].splitlines()[0],
+        "osm_extract_timestamp": extract_timestamp,
+        "osm_mask_snapshot": {
+            "file": str(osm_mask_output),
+            "sha256": osm_mask_sha256,
+            "water_feature_count": len(water_features),
+            "road_corridor_count": len(corridor_report["corridors"]),
+            "license": "ODbL-1.0",
+        },
         "no_data_region_local_m": region_bounds,
         "no_data_grid_nodes": int(np.count_nonzero(no_data)),
         "osm_water_mask": {
@@ -453,6 +492,7 @@ def main() -> int:
     parser.add_argument("--osm-artifact-run-id", type=int, required=True)
     parser.add_argument("--candidate-output", type=Path, default=Path("artifacts/candidate-terrain-preview.bin.gz"))
     parser.add_argument("--water-mask-output", type=Path, default=Path("artifacts/terrain-water-mask.bin.gz"))
+    parser.add_argument("--osm-mask-output", type=Path, default=Path("artifacts/terrain-nodata-osm-mask.json"))
     parser.add_argument("--report", type=Path, default=Path("artifacts/terrain-water-grade-audit.json"))
     args = parser.parse_args()
     report = audit_and_build_candidate(
@@ -461,6 +501,7 @@ def main() -> int:
         args.grid_dir,
         args.candidate_output,
         args.water_mask_output,
+        args.osm_mask_output,
         args.osm_artifact_run_id,
     )
     payload = json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
