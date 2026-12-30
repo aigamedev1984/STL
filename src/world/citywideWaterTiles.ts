@@ -257,11 +257,12 @@ export function createWaterTilePreview(
           ? validElevations[Math.floor(validElevations.length / 2)]
           : null;
       if (fallbackElevation === null || elevations.length !== positions.count) valid = false;
+      const waterElevation = fallbackElevation ?? 0;
       if (valid) {
         for (let index = 0; index < positions.count; index += 1) {
           const east = positions.getX(index);
           const north = positions.getY(index);
-          positions.setXYZ(index, east, baseY + fallbackElevation + 0.22, -north);
+          positions.setXYZ(index, east, baseY + waterElevation + 0.22, -north);
         }
       }
       if (!valid) {
