@@ -11,10 +11,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function greenFeature(category: GreenSpaceFeature["category"] = "park"): GreenSpaceFeature {
+function greenFeature(category: GreenSpaceFeature["category"] = "park", id = "1"): GreenSpaceFeature {
   return {
-    fragment_id: "osm:way:1@0/0/0",
-    source_feature_id: "osm:way:1",
+    fragment_id: "osm:way:" + id + "@0/0/0",
+    source_feature_id: "osm:way:" + id,
     category,
     name: "Sample Park",
     tags: { leisure: "park" },
@@ -35,13 +35,20 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 
 describe("citywide green-space tile renderer", () => {
   it("renders polygon overlays using terrain elevations and category materials", () => {
-    const preview = createGreenSpaceTilePreview([greenFeature("park"), greenFeature("woodland")], () => 6, -8.5);
+    const preview = createGreenSpaceTilePreview([greenFeature("park", "1"), greenFeature("woodland", "2")], () => 6, -8.5);
     expect(preview.renderedPolygonCount).toBe(2);
     expect(preview.skippedTerrainPolygonCount).toBe(0);
     expect(preview.categoryCounts).toEqual({ park: 1, woodland: 1 });
     expect(preview.group.children.map(child => child.name).sort()).toEqual([
       "green-space-park", "green-space-woodland",
     ]);
+    const parkMesh = preview.group.children.find(child => child.name === "green-space-park");
+    expect(parkMesh?.userData.sourceFeatureRanges).toEqual([{
+      firstTriangle: 0,
+      triangleCount: expect.any(Number),
+      sourceFeatureId: "osm:way:1",
+      fragmentId: "osm:way:1@0/0/0",
+    }]);
   });
 
   it("skips polygons when terrain coverage is unavailable", () => {
