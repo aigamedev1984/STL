@@ -671,3 +671,13 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - PR #261 merged the dependency-free reference clipping algorithm and five synthetic tests as `691e0655f5df1c1f836c29e2dafa4fc28331d2a7`. Focused CI run `52676361952` passed. The reference algorithm clips each horizontal road triangle against the exact TL-BL-TR / TR-BL-BR terrain facets and evaluates output vertices on the corresponding facet plane plus one clearance.
 - **Stage 4 remains in progress.** The current proof is synthetic only. Remaining work includes broader multi-cell/grid-edge fixtures, independent coverage and vertical-residual validation, NoData-area accounting, real OSM/terrain sample compilation, adjacent-tile seam checks, performance benchmarking, and integration into the offline Stage 3 compiler. No runtime renderer, production road package, or deployed site has changed.
 - References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PRs #259–#261.
+
+
+## Road-surface Stage 4 self-audit update (2026-12-30)
+
+- PR #263 merged the numeric and renderer-alignment audit corrections (merge commit `cbaaace59e9ae5f9d2524ab8cdd134439ef1adad`). Focused GitHub Actions run `52680356950` completed successfully.
+- Self-audit compared `scripts/research/terrain_facet_conformance.py` against `src/world/terrainPreview.ts`. It found and fixed (1) avoidable precision loss from absolute-coordinate shoelace area calculations, now translated to a local origin, and (2) a NoData topology mismatch: runtime omits both terrain triangles when any of the four cell corners is non-finite, so the reference clipper now omits the whole cell rather than a single facet.
+- Added regressions for EPSG:6344-scale coordinates, multi-cell coverage area, exact grid-edge boundaries, and a partially NoData cell whose other facet would otherwise appear valid.
+- The focused CI workflow's push-branch allowlist also omitted the audit branch; this was corrected. The focused test run passed.
+- **Stage 4 remains research-only and incomplete.** Outstanding gates: independent residual/coverage validation, near-degenerate clipping predicates, Float32 NaN-to-NoData adaptation, real road/terrain sample compilation, tile seams, performance, and integration into the offline Stage 3 compiler. Production road assets, runtime renderer, and deployment remain unchanged.
+- References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #263.
