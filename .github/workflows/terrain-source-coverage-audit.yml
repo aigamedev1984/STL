@@ -20,6 +20,8 @@ on:
       - "tests/research/test_validate_road_terrain_anchor_transform.py"
       - "scripts/research/inspect_usgs_hydro_breaklines.py"
       - "tests/research/test_inspect_usgs_hydro_breaklines.py"
+      - "scripts/research/audit_terrain_vertical_outliers.py"
+      - "tests/research/test_audit_terrain_vertical_outliers.py"
       - "tests/research/test_audit_3dhp_water_mask.py"
       - "tests/research/test_audit_terrain_nodata_water_grade.py"
       - "requirements-research-terrain.txt"
@@ -71,6 +73,7 @@ jobs:
           python -m unittest tests.research.test_audit_tnm_dem_source_coverage -v
           python -m unittest tests.research.test_inspect_usgs_opr_terrain_tiles -v
           python -m unittest tests.research.test_audit_terrain_nodata_water_grade -v
+          python -m unittest tests.research.test_audit_terrain_vertical_outliers -v
 
       - name: Use the pinned TNMAccess terrain-source snapshot
         run: |
@@ -133,6 +136,14 @@ jobs:
             --output-dir artifacts/usgs-hydro-breaklines \
             --report artifacts/terrain-usgs-hydro-breakline-audit.json
 
+      - name: Audit OSM context around vertical residual clusters
+        run: |
+          python -m scripts.research.audit_terrain_vertical_outliers \
+            --osm-export-dir artifacts/citywide-osm-export \
+            --grid-dir artifacts/nadcon5-grids \
+            --vertical-report artifacts/terrain-water-grade-audit.json \
+            --report artifacts/terrain-vertical-outlier-context.json
+
       - name: Retain source coverage query report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -144,6 +155,7 @@ jobs:
             artifacts/terrain-nodata-osm-mask.json
             artifacts/terrain-3dhp-water-mask-audit.json
             artifacts/terrain-usgs-hydro-breakline-audit.json
+            artifacts/terrain-vertical-outlier-context.json
             artifacts/citywide-road-terrain-frame-validation.json
             artifacts/candidate-terrain-preview.bin.gz
             artifacts/terrain-water-mask.bin.gz
