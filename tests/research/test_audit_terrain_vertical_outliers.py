@@ -82,9 +82,10 @@ class TerrainVerticalOutlierContextTests(unittest.TestCase):
             with patch(
                 "scripts.research.audit_terrain_vertical_outliers.build_transform",
                 return_value=_IdentityTransformer(),
-            ):
+            ) as build:
                 report = audit_vertical_outliers(osm, Path(directory), vertical, header)
 
+        build.assert_called_once_with("OGC:CRS84", grid_dir=str(Path(directory)))
         self.assertEqual(len(report["windows"]), 1)
         window = report["windows"][0]
         self.assertEqual(window["nearby_feature_count"], 1)
