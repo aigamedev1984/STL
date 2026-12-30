@@ -709,3 +709,12 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Earlier near-100% preview coverage was selection-biased: road segments touching NoData cells had been excluded. Corrected sampling shows about 19.71% NoData omission. This is a terrain data coverage issue, not an accepted road geometry gap; do not mask it.
 - Stage 4 remains research-only. Outstanding work includes citywide terrain coverage/gap recovery, coordinate-frame transform validation, bridge/tunnel treatment, source-polygon coverage, tile seams, and compiler/runtime integration. No production renderer, road assets, or deployment changed.
 - Reference: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #267.
+
+## Stage 4 road/terrain frame contract (2026-12-30)
+
+- PR #268 merged as `4a65b3e5c9b716f44c4840bcc08dc02887ea5a32`.
+- Added fail-closed EPSG:6344 and east/north axis-order validation plus numeric projected-anchor comparison for Stage 2 IR versus citywide terrain headers (maximum allowed anchor delta 0.01 m).
+- Existing preview road and terrain artifacts are checked by exact anchor provenance identity; both preview builders use the same non-ballpark PyProj CRS84-to-EPSG:6344 construction. This preview check is not a numeric comparison because the older road asset lacks numeric anchor fields.
+- Final GitHub Actions run `52682555269`: **22 tests passed**.
+- Remaining gate: execute numeric-anchor comparison on actual citywide terrain and Stage 2 IR artifacts built in the same pinned transform environment. No runtime renderer, road assets, or deployment changed.
+- Reference: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #268.
