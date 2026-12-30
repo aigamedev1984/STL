@@ -117,10 +117,14 @@ def conform_triangle(triangle: Triangle2, terrain: TerrainGrid, clearance: float
             tr, ztr = terrain.vertex(col + 1, row)
             bl, zbl = terrain.vertex(col, row + 1)
             br, zbr = terrain.vertex(col + 1, row + 1)
+            # terrainPreview.ts emits both triangles only when all four
+            # cell corners are finite. Match that cell-level NoData rule;
+            # emitting one facet from a partially valid cell would create
+            # road geometry over a cell where the terrain mesh has no faces.
+            if any(z is None for z in (ztl, ztr, zbl, zbr)):
+                continue
             # Exact renderer topology: TL-BL-TR and TR-BL-BR.
             for facet in (((tl, ztl), (bl, zbl), (tr, ztr)), ((tr, ztr), (bl, zbl), (br, zbr))):
-                if any(z is None for _, z in facet):
-                    continue
                 polygon = _clip_convex(triangle, tuple(p for p, _ in facet))
                 if len(polygon) < 3 or abs(_signed_area(polygon)) <= _EPS:
                     continue
