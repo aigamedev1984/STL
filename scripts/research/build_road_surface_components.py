@@ -152,7 +152,7 @@ def _choose_tiles(
     grade_classes = ("ground", "bridge", "tunnel", "layer", "ambiguous")
     grade_counts: dict[tuple[int, int], Counter[str]] = {}
     for tile, indexes in tile_corridors.items():
-        grade_counts[tile] = Counter(surface_corridors[index]["grade"]["classification"] for index in indexes)
+        grade_counts[tile] = Counter(corridors[index]["grade"]["classification"] for index in indexes)
     for grade_class in grade_classes:
         candidates = sorted(
             (
@@ -302,7 +302,7 @@ def build_road_surface_components(
     for tile_x, tile_y in selected_tiles:
         tile_id = f"{tile_x}:{tile_y}"
         core = box(tile_x * tile_size_m, tile_y * tile_size_m, (tile_x + 1) * tile_size_m, (tile_y + 1) * tile_size_m)
-        indexes = sorted(set(tile_corridors[(tile_x, tile_y)]), key=lambda index: surface_surface_corridors[index]["corridor_id"])
+        indexes = sorted(set(tile_corridors[(tile_x, tile_y)]), key=lambda index: surface_corridors[index]["corridor_id"])
         by_component: dict[tuple[str, str], list[int]] = defaultdict(list)
         for index in indexes:
             clipped_area = polygons[index].intersection(core).area
@@ -322,7 +322,7 @@ def build_road_surface_components(
                 if part.area <= overlap_tolerance_m2:
                     continue
                 contributors = sorted({
-                    corridors[index]["corridor_id"]
+                    surface_corridors[index]["corridor_id"]
                     for index in component_indexes
                     if polygons[index].intersection(part).area > overlap_tolerance_m2
                 })
