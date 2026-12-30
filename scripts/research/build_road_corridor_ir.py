@@ -218,13 +218,13 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
         network_line_count += 1
         object_id = properties.get("source_object_id")
         if not isinstance(object_id, str) or not object_id.isdigit():
-            quarantined.append({"source_object_id": str(object_id), "reason": "invalid_source_way_identity"})
+            quarantined.append({"source_feature_id": feature.get("id"), "source_object_id": str(object_id), "reason": "invalid_source_way_identity"})
             quarantine_reasons["invalid_source_way_identity"] += 1
             continue
         way_id = f"osm:way:{object_id}"
         node_ids = properties.get("way_node_ids")
         if properties.get("way_node_alignment") is not True or not isinstance(node_ids, list) or len(node_ids) < 2 or any(isinstance(value, bool) or not isinstance(value, int) for value in node_ids):
-            quarantined.append({"source_way_id": way_id, "reason": "missing_or_unaligned_node_sequence"})
+            quarantined.append({"source_feature_id": feature.get("id"), "source_way_id": way_id, "reason": "missing_or_unaligned_node_sequence"})
             quarantine_reasons["missing_or_unaligned_node_sequence"] += 1
             continue
         try:
@@ -244,7 +244,7 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
                 "unsupported_or_invalid_line_geometry", "node_coordinate_count_mismatch",
                 "projected_node_alignment_or_coordinate_failure",
             } else "geometry_projection_failure"
-            quarantined.append({"source_way_id": way_id, "reason": reason})
+            quarantined.append({"source_feature_id": feature.get("id"), "source_way_id": way_id, "reason": reason})
             quarantine_reasons[reason] += 1
             continue
 
