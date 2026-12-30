@@ -103,3 +103,20 @@ The citywide OSM geometry workflow run [52684835590](https://github.com/aigamede
 - Both artifacts use the same grid-manifest SHA-256 and coordinate-operation description; operation accuracy metadata is 2.0 m.
 
 This proves the citywide road IR was compiled with the same pinned coordinate operation used by the terrain builder and that the numeric anchor reconstruction agrees exactly. It is not a claim that the citywide terrain raster header itself was directly loaded and compared in that run. The current research workflow now independently rebuilds the road IR from the retained OSM snapshot and reruns this anchor validator.
+
+
+## 3DHP and project breakline findings (2026-12-30)
+
+The 3DHP Waterbody query returned one intersecting feature, classified as `River`, with `workunit_id=NHD` (legacy National Hydrography Dataset lineage). Its clipped polygon area is 55,340.56 m². The OSM water polygon is 51,317.41 m²; their intersection-over-union is 0.8366, with 6,756.01 m² 3DHP-only and 2,732.85 m² OSM-only. These are boundary differences, not evidence that either source is a survey-grade water edge.
+
+A grid-node comparison against the exact 512 × 544 preview grid is more important for the recovery decision:
+
+- Original NoData nodes: 38,386.
+- Candidate nodes filled from the USGS OPR DEM: 35,741.
+- Remaining NoData nodes: 2,645.
+- Of the original NoData nodes, 2,613 are covered by the 3DHP river polygon; 32 fall in the OSM-only difference; zero fall in the 3DHP-only difference.
+- **Zero candidate-filled nodes lie inside the 3DHP river polygon.** All 2,645 water/uncertain nodes remain NoData, including the 32 OSM-only nodes. The 3DHP-only polygon difference lies outside the original NoData grid nodes.
+
+The project FileGDB contains four spatial layers: `Inland_Streams_Rivers`, `Bridges`, `Islands`, and `Inland_Ponds_Lakes`. Within the preview NoData region it contains 24 bridge line features, but no intersecting features in the streams/rivers, islands, or ponds/lakes layers. Therefore, this project package supplies useful bridge breaklines here, but **does not supply an explicit river bank polygon/line intersecting this particular gap**. Do not mistake the absence of a project breakline feature for proof of dry land.
+
+Decision: retain the current conservative NoData policy for this preview. The candidate fills 35,741 nodes without crossing the queried 3DHP river polygon; the remaining 2,645 nodes stay NoData. The 3DHP polygon is tagged as NHD lineage and remains a corroborating mask, not a replacement for project-specific surveyed water boundaries. The project bridge lines should be carried into the bridge/grade QA separately from ground terrain.
