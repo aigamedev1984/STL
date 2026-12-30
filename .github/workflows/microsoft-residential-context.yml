@@ -170,10 +170,10 @@ jobs:
       - name: Compile and validate citywide water polygons and waterways
         run: |
           python -m scripts.world.compile_citywide_osm_water_tiles \
-            --input-dir artifacts/citywide-osm-export \
+            --input-dir artifacts/source/osm \
             --output-dir artifacts/citywide-water-tiles
           python -m scripts.world.compile_citywide_osm_water_tiles \
-            --input-dir artifacts/citywide-osm-export \
+            --input-dir artifacts/source/osm \
             --output-dir artifacts/citywide-water-tiles --validate-only
 
       - name: Acquire pinned NOAA NADCON5 grids for EPSG:6344 transforms
