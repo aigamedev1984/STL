@@ -16,3 +16,5 @@ def test_real_st_louis_preview_roads_conform_and_account_for_all_source_area():
     )
     assert result["area_balance_error_m2"] <= 1e-7
     assert result["max_vertical_residual_m"] <= 0.01
+    assert result["coordinate_frame_validation"]["status"] == "passed"
+    assert result["coordinate_frame_validation"]["anchor_delta_m"] == 0.0
