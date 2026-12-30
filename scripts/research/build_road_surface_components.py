@@ -493,19 +493,18 @@ def build_road_surface_components(
         surface["quarantined_area_m2"] = float(removed_geometry.area)
         if not safe_parts:
             surface["triangles"] = []
-        quarantined.extend(
-            {
-                "conflict_region_id": record["conflict_region_id"],
-                "tile_id": record["tile_id"],
-                "source_surface_ids": record["source_surface_ids"],
-                "source_corridor_ids": record["source_corridor_ids"],
-                "area_m2": record["overlap_area_m2"],
-                "reason": record["reason"],
-                "geometry": record["geometry"],
-            }
-            for record in conflicts
-            if surface["surface_id"] in record["source_surface_ids"]
-        )
+    quarantined = [
+        {
+            "conflict_region_id": record["conflict_region_id"],
+            "tile_id": record["tile_id"],
+            "source_surface_ids": record["source_surface_ids"],
+            "source_corridor_ids": record["source_corridor_ids"],
+            "area_m2": record["overlap_area_m2"],
+            "reason": record["reason"],
+            "geometry": record["geometry"],
+        }
+        for record in conflicts
+    ]
 
     output_dir.mkdir(parents=True, exist_ok=True)
     surfaces.sort(key=lambda item: item["surface_id"])
