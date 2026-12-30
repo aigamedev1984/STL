@@ -7,9 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon, shape
+from pyproj import Transformer
 
 from scripts.research.build_road_corridor_ir import build_road_corridor_ir
+from scripts.world.compile_citywide_microsoft_building_tiles import _transformer
 from scripts.research.build_road_surface_components import (
     RoadSurfaceComponentError,
     _triangulate_polygon,
@@ -55,6 +57,31 @@ def _write_crossing_without_shared_node_export(root: Path):
         "source": {"url": "https://example.invalid/test.osm.pbf", "downloaded_at_utc": "2026-12-30T00:00:00Z", "sha256": "test-pbf-sha"},
         "extract": {"sha256": "test-extract-sha"},
         "assets": {"features": {"path": asset.name, "feature_count": len(features), "compressed_sha256": digest}},
+    }
+    (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def _write_tile_boundary_export(root: Path):
+    forward, anchor_e, anchor_n = _transformer()
+    inverse = Transformer.from_crs("EPSG:6344", "OGC:CRS84", always_xy=True, allow_ballpark=False, only_best=True)
+    coordinates = [
+        inverse.transform(anchor_e + x, anchor_n + 250.0)
+        for x in (400.0, 500.0, 600.0)
+    ]
+    feature = _feature(4001, [11, 12, 13], coordinates)
+    payload = json.dumps(feature, sort_keys=True, separators=(",", ":")).encode() + b"\\n"
+    asset = root / "features.jsonl.gz"
+    with asset.open("wb") as raw:
+        with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as stream:
+            stream.write(payload)
+    digest = hashlib.sha256(asset.read_bytes()).hexdigest()
+    manifest = {
+        "provider": "OpenStreetMap contributors",
+        "license": "ODbL-1.0",
+        "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
+        "source": {"url": "https://example.invalid/tile-seam.osm.pbf", "downloaded_at_utc": "2026-12-30T00:00:00Z", "sha256": "tile-seam-pbf-sha"},
+        "extract": {"sha256": "tile-seam-extract-sha"},
+        "assets": {"features": {"path": asset.name, "feature_count": 1, "compressed_sha256": digest}},
     }
     (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
@@ -122,6 +149,36 @@ class RoadSurfaceComponentTests(unittest.TestCase):
         self.assertGreater(conflicts[0]["overlap_area_m2"], 0)
         self.assertTrue(all(item["status"] == "quarantined_same_grade_topology_overlap" for item in surfaces))
         self.assertTrue(all(not item["triangles"] for item in surfaces))
+
+    def test_adjacent_tile_surface_clips_share_exact_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            _write_tile_boundary_export(source)
+            ir = root / "ir"
+            build_road_corridor_ir(source, ir)
+            output = root / "surfaces"
+            result = build_road_surface_components(ir, output, maximum_tiles=2)
+            validate_road_surface_components(output)
+            with gzip.open(output / "surfaces.jsonl.gz", "rt", encoding="utf-8") as stream:
+                surfaces = [json.loads(line) for line in stream]
+
+        by_tile = {
+            tile_id: shape({
+                "type": surface["polygon"]["type"],
+                "coordinates": surface["polygon"]["coordinates"],
+            })
+            for tile_id in ("0:0", "1:0")
+            for surface in surfaces if surface["tile_id"] == tile_id
+        }
+        self.assertEqual(set(by_tile), {"0:0", "1:0"})
+        boundary = LineString([(500.0, 0.0), (500.0, 500.0)])
+        left_cut = by_tile["0:0"].intersection(boundary)
+        right_cut = by_tile["1:0"].intersection(boundary)
+        self.assertGreater(left_cut.length, 0)
+        self.assertTrue(left_cut.equals(right_cut))
+        self.assertEqual(result["manifest"]["summary"]["same_grade_overlap_conflict_count"], 0)
 
     def test_constrained_triangulation_preserves_polygon_hole(self):
         polygon = Polygon(
