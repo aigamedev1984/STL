@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
 export type WaterCategory =
-  | "river" | "stream" | "canal" | "drainage" | "lake" | "pond" | "reservoir" | "basin" | "wetland" | "other_water";
+  | "river" | "stream" | "canal" | "drainage" | "lake" | "pond" | "reservoir" | "basin" | "other_water";
 
 export interface WaterPolygon {
   type: "Polygon" | "MultiPolygon";
@@ -72,7 +72,6 @@ const WATER_COLORS: Record<WaterCategory, number> = {
   pond: 0x3f91c4,
   reservoir: 0x216fa8,
   basin: 0x4a91b7,
-  wetland: 0x5d9c9b,
   other_water: 0x3989b7,
 };
 
