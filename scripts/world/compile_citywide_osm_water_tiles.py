@@ -168,6 +168,13 @@ def compile_water_tiles(
     if not isinstance(source_sha256, str) or len(source_sha256) != 64:
         raise CitywideWaterError("source snapshot SHA-256 is required")
 
+    features = list(features)
+    scanned_role_counts: Counter[str] = Counter(str((feature.get("properties") or {}).get("geometry_role") or "unknown") for feature in features)
+    water_tagged_feature_count = sum(
+        1 for feature in features
+        if isinstance((feature.get("properties") or {}).get("tags"), dict)
+        and any((feature.get("properties") or {}).get("tags", {}).get(key) for key in ("waterway", "water", "wetland"))
+    )
     tile_records: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
     tile_bounds: dict[tuple[int, int], list[float]] = {}
     source_ids: set[str] = set()
@@ -320,6 +327,9 @@ def compile_water_tiles(
         },
         "summary": {
             "source_feature_count": len(source_ids),
+            "scanned_feature_count": len(features),
+            "scanned_geometry_role_counts": dict(sorted(scanned_role_counts.items())),
+            "water_tagged_feature_count": water_tagged_feature_count,
             "fragment_count": sum(len(rows) for rows in tile_records.values()),
             "tile_count": len(tiles),
             "source_feature_counts_by_category": dict(sorted(source_counts.items())),
