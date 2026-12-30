@@ -1,6 +1,6 @@
 # Road Surface Stage 3 — Topology-Constrained Unified Surface Samples
 
-**Status:** Initial bounded tile-sample compiler implemented; citywide CI pending  
+**Status:** Initial bounded 8-tile citywide sample passed CI; Stage 3 remains in progress pending larger-component stress and tile-boundary gates  
 **Scope:** Offline research compiler only. No production road assets, runtime renderer, terrain draping, or deployment changes.
 
 ## Objective
@@ -55,6 +55,33 @@ The tile samples are a bounded algorithm/robustness experiment, not the complete
 - Deterministic compressed sidecar hashes.
 - Manifest and asset checksum enforcement.
 - Surface/quarantine/conflict references remain internally consistent.
+
+## Citywide sample results
+
+GitHub Actions run `52656315160` passed the complete research workflow against the pinned OSM snapshot (PBF SHA-256 `d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339`).
+
+- 69,305 source corridors loaded; 69,242 eligible for current physical surfaces.
+- 63 proposed/planned/under-construction corridors were retained in the IR and excluded from current surface meshes.
+- 1,109 occupied 500 m tiles were indexed; 8 tiles were selected with deterministic grade-class stratification and density ranking.
+- 143 surface parts were produced; all 143 passed constrained triangulation and coverage validation.
+- 34,764 triangles and 1,826 preserved polygon holes.
+- 0 same-grade overlap conflicts and 0 quarantined surfaces in the selected sample.
+- Source grade counts: 67,906 ground, 962 bridge, 246 tunnel, 191 layer-specific.
+- Eligible surface counts: 67,857 ground, 949 bridge, 246 tunnel, 190 layer-specific.
+- The source topology and full corridor graph were loaded for the whole city; only the selected 8 tile cores were unioned and triangulated.
+
+Measured on the GitHub-hosted runner:
+- Source IR read/validation: 12.926 s.
+- Topology graph and corridor buffering/index: 2.895 s.
+- Selected-tile union and constrained triangulation: 6.659 s.
+- Same-grade overlap detection: 0.011 s.
+- Asset write: 0.647 s.
+- Total measured build: 23.257 s.
+- Peak process RSS: 1,150.94 MiB.
+
+The complete source, IR, benchmark, and surface sample are retained in Actions artifact `stl-citywide-osm-geometry-snapshot`, ID `18202550217`, 49,421,718 bytes, 14-day retention.
+
+These results validate the bounded sample pipeline and the current topology/grade policy. They do **not** establish whole-city surface union memory, all 1,109 tile seam correctness, bridge/tunnel vertical deck placement, or terrain conformance. The 8 selected tiles are an algorithmic sample, not production coverage.
 
 ## Next gates
 
