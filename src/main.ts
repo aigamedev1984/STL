@@ -161,7 +161,7 @@ const loadLocalWorld = async ():Promise<void> => {
   console.warn("Citywide residential estimates require the matching citywide terrain; disabling estimates.");
   residentialEstimateIndex=null;
  }
- if(citywideRoadSurfaceIndex&&citywideTerrain&&citywideIndex){
+ if(citywideRoadSurfaceIndex&&citywideTerrain){
   const [surfaceAnchorEast,surfaceAnchorNorth]=citywideRoadSurfaceIndex.preview_frame.anchor_projected_m;
   const terrainAnchorEast=citywideTerrain.header.preview_frame.anchor_easting;
   const terrainAnchorNorth=citywideTerrain.header.preview_frame.anchor_northing;
@@ -172,7 +172,7 @@ const loadLocalWorld = async ():Promise<void> => {
     citywideRoadSurfaceIndex=null;
   }
  }else if(citywideRoadSurfaceIndex){
-  console.warn("Terrain-conformed road surfaces require matching citywide terrain and buildings; disabling road surfaces.");
+  console.warn("Terrain-conformed road surfaces require matching citywide terrain; disabling road surfaces.");
   citywideRoadSurfaceIndex=null;
  }
  if(citywideRoadIndex&&!citywideRoadSurfaceIndex){
