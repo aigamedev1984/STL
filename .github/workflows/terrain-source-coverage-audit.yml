@@ -12,6 +12,8 @@ on:
       - "tests/research/test_audit_tnm_dem_source_coverage.py"
       - "scripts/research/inspect_usgs_opr_terrain_tiles.py"
       - "tests/research/test_inspect_usgs_opr_terrain_tiles.py"
+      - "scripts/research/audit_terrain_nodata_water_grade.py"
+      - "tests/research/test_audit_terrain_nodata_water_grade.py"
       - "requirements-research-terrain.txt"
       - "public/data/terrain-preview.ce4b89f810288e4f.json"
       - "public/data/terrain-preview.ba6440a1f7da193e.bin.gz"
@@ -58,6 +60,7 @@ jobs:
           python -m unittest tests.research.test_audit_preview_terrain_nodata -v
           python -m unittest tests.research.test_audit_tnm_dem_source_coverage -v
           python -m unittest tests.research.test_inspect_usgs_opr_terrain_tiles -v
+          python -m unittest tests.research.test_audit_terrain_nodata_water_grade -v
 
       - name: Query USGS TNMAccess for 1m and 1/3 arc-second DEM products
         run: |
@@ -73,6 +76,25 @@ jobs:
             --grid-dir artifacts/nadcon5-grids \
             --report artifacts/terrain-opr-tile-inspection.json
 
+      - name: Download pinned citywide OSM export snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52684835590 --repo "$GITHUB_REPOSITORY" \
+            --name stl-citywide-osm-geometry-snapshot \
+            --dir artifacts/citywide-osm-export
+
+      - name: Audit water and grade masks; build research-only terrain candidate
+        run: |
+          python -m scripts.research.audit_terrain_nodata_water_grade \
+            --osm-export-dir artifacts/citywide-osm-export \
+            --opr-tile-dir artifacts/terrain-opr-tiles \
+            --grid-dir artifacts/nadcon5-grids \
+            --osm-artifact-run-id 52684835590 \
+            --candidate-output artifacts/candidate-terrain-preview.bin.gz \
+            --water-mask-output artifacts/terrain-water-mask.bin.gz \
+            --report artifacts/terrain-water-grade-audit.json
+
       - name: Retain source coverage query report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -80,6 +102,9 @@ jobs:
           path: |
             artifacts/terrain-source-coverage.json
             artifacts/terrain-opr-tile-inspection.json
+            artifacts/terrain-water-grade-audit.json
+            artifacts/candidate-terrain-preview.bin.gz
+            artifacts/terrain-water-mask.bin.gz
             artifacts/terrain-opr-tiles/*.tif
             artifacts/nadcon5-grid-acquisition.json
           if-no-files-found: error
