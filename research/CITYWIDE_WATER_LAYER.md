@@ -8,7 +8,8 @@ Add geographically sourced water to the Saint Louis 3D map so the survival-game 
 
 The compiler reads the complete validated citywide OpenStreetMap source snapshot, which covers the 2026 Census St. Louis city boundary plus the established 1,500 m context margin. It scans every exported feature and selects only explicit water tags:
 
-- Water areas: `natural=water`, `water=*`, `landuse=reservoir`, `landuse=basin`, and mapped wetland areas.
+- Water areas: `natural=water`, `water=*`, legacy `landuse=reservoir` / `landuse=basin`, `waterway=dock`, and `leisure=swimming_pool`.
+- Wetlands (`natural=wetland`) remain in the green-space layer rather than being misrepresented as open water; OSM defines them as saturated land that may be seasonally or permanently wet.
 - Waterways: `waterway=river`, `canal`, `stream`, `tidal_channel`, `drain`, `ditch`, and `fairway`.
 - Stable OSM feature identities and source tags are retained. The source inventory records 419 water-area features in the citywide export snapshot; the new compiler will produce the exact selected category and tile counts from the full snapshot rather than extrapolating from a downtown sample.
 
@@ -20,7 +21,7 @@ The compiler reads the complete validated citywide OpenStreetMap source snapshot
 - Polygon geometry and estimated-width line corridors remain distinguishable through `render_width_m` and `width_source` metadata.
 - Water surfaces are locally level per 500 m fragment rather than draped over terrain slopes. If terrain samples are NoData over water, a source `ele` tag is preferred; otherwise the median valid local terrain/shoreline sample supplies a clearly approximate water level. Fragments with no defensible elevation sample are skipped rather than assigned a guessed citywide elevation.
 - No water is inferred from terrain depressions, building context, or green-space polygons. Unmapped water is not fabricated.
-- Wetlands remain in the water layer as well as their source category; source identity and tags are not rewritten.
+- Source identity and tags are not rewritten. Water and green-space categories remain separate so marsh/vegetated wetlands do not become false blue lakes.
 
 ## Runtime
 
