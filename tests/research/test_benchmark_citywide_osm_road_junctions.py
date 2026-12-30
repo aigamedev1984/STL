@@ -130,7 +130,7 @@ class CitywideOSMRoadJunctionSamplerTests(unittest.TestCase):
             decoy["properties"]["way_node_alignment"] = False
             features.insert(0, decoy)
             payload = b"".join(
-                json.dumps(feature, sort_keys=True, separators=(",", ":")).encode() + b"\\n"
+                json.dumps(feature, sort_keys=True, separators=(",", ":")).encode() + b"\n"
                 for feature in features
             )
             with path.open("wb") as raw:
