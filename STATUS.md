@@ -690,3 +690,12 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Final GitHub Actions run `52681710379` passed all 15 focused terrain-conformance tests. The initial attempts exposed a validator boundary-predicate defect and an incorrect negative test fixture; both were corrected and re-tested before merge.
 - **Stage 4 remains research-only.** Still required: source-polygon coverage and omitted-area accounting, near-degenerate clipping stress, real road/terrain tile samples, adjacent tile seam checks, compiler integration, performance benchmarking, and browser verification. No production road renderer, road assets, or deployment changed.
 - References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #265.
+
+## Road-surface Stage 4 real-data sample (2026-12-30)
+
+- PR #266 merged as `924c93006a66fb0557f5abfb20eecefeb86d9b67`.
+- Added an offline integration sample that reads the checked-in OSM-attributed road preview and verified Float32 terrain preview binary, checks both terrain hashes and NoData count, constructs controlled 3 m-wide test corridors, and validates emitted triangles independently.
+- GitHub Actions run `52681942891` passed all 16 focused tests. Real-data sample: 128 OSM road segments, 256 source triangles, 2,342 conformed triangles, 1,776.9493920269533 m² source area, 1,776.949392026949 m² emitted area, coverage ratio 0.9999999999999976, and 0.0 m maximum/p95/p99 vertical residual in double precision.
+- The 3 m width is only a test-fixture assumption, not authoritative road geometry. This is a bounded preview-area sample, not a citywide compile.
+- Remaining gates: source corridor polygon coverage, NoData omission area accounting, near-degenerate stress, bridge/tunnel grade handling, adjacent 500 m tile seams, largest-component/full-city performance, offline compiler integration, runtime integration, and browser QA. No production road renderer, road assets, or deployment changed.
+- References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #266.
