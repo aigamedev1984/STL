@@ -213,11 +213,9 @@ function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeight
     partCount += 1;
   }
   if (!partCount) {
-    group.traverse(object => {
-      const item = object as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
-      item.geometry?.dispose();
-      if (item.material) (Array.isArray(item.material) ? item.material : [item.material]).forEach(material => material.dispose());
-    });
+    deckMaterial.dispose();
+    beamMaterial.dispose();
+    railMaterial.dispose();
     return null;
   }
   return group;
