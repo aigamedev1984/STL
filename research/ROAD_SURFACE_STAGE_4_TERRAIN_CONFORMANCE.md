@@ -204,3 +204,14 @@ The self-audit also found the focused workflow's push-branch allowlist did not i
 **Important interpretation:** the earlier preview sample reported approximately 100% area coverage because it pre-filtered every road segment touching a NoData cell. The corrected, more representative sample reveals about 19.71% of the selected source footprint is over terrain cells omitted by the runtime's current NoData rule. This is not a clipping failure; it is unavailable terrain support. It must be resolved with terrain gap recovery or an explicit, reviewed road/terrain policy before production integration. Do not silently bridge these gaps or claim full coverage.
 
 **Still open:** source road polygon coverage at compiler scale, citywide terrain coverage, bridge/tunnel elevation treatment, terrain/road tile seam proof, and a validated transform from citywide EPSG:6344 coordinates to the local terrain-preview frame. The current preview integration remains a bounded test, not a citywide compiler integration. No production renderer/assets/deployment changed.
+
+## 14. Road/terrain coordinate-frame contract (PR #268)
+
+- Added `scripts/research/validate_terrain_road_frame.py`, a fail-closed validator requiring EPSG:6344 and east/north axis order on both road and terrain data.
+- For Stage 2 road corridor IR, the validator compares `coordinate_reference.anchor_projected_m` against the citywide terrain header's `preview_frame.anchor_easting` / `anchor_northing`, rejecting a difference greater than 0.01 m. This catches a mismatch caused by different CRS operation selection before any geometry is clipped.
+- For the existing preview road layer, which predates numeric projected-anchor metadata, it requires exact equality of the anchor provenance object. The preview road and terrain builders both construct their CRS84-to-EPSG:6344 operation with PyProj's non-ballpark `Transformer.from_crs(..., always_xy=True, allow_ballpark=False, only_best=True)` policy. This is a provenance/code-contract check, not an independently measured numeric anchor comparison.
+- The real preview integration sample now executes this frame validator before clipping.
+- Added regressions for valid preview provenance, numeric anchor tolerance, CRS mismatch, axis-order mismatch, and mismatched anchor provenance.
+- Final CI run **52682555269** passed **22 tests**. PR #268 merged as `4a65b3e5c9b716f44c4840bcc08dc02887ea5a32`.
+
+**Remaining frame gate:** when the full citywide terrain artifact and Stage 2 corridor IR are built from the same pinned transform environment, run the numeric-anchor comparison on those actual artifacts. The validator is ready for that comparison; this PR does not claim that the full citywide transform pair has already been measured. No runtime renderer/assets/deployment changed.
