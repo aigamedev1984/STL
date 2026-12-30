@@ -75,13 +75,13 @@ class RoadSurfaceComponentTests(unittest.TestCase):
             output = root / "surfaces"
             result = build_road_surface_components(ir, output, maximum_tiles=4)
             validation = validate_road_surface_components(output)
+            with gzip.open(output / "surfaces.jsonl.gz", "rt", encoding="utf-8") as stream:
+                surfaces = [json.loads(line) for line in stream]
 
         summary = result["manifest"]["summary"]
         self.assertEqual(validation["status"], "passed")
         self.assertEqual(summary["same_grade_overlap_conflict_count"], 0)
         self.assertEqual(summary["quarantined_surface_count"], 0)
-        with gzip.open(output / "surfaces.jsonl.gz", "rt", encoding="utf-8") as stream:
-            surfaces = [json.loads(line) for line in stream]
         by_class = {item["grade_classification"]: item for item in surfaces}
         self.assertEqual(set(by_class), {"ground", "bridge", "ambiguous"})
         self.assertEqual(len(by_class["ground"]["source_corridor_ids"]), 3)
