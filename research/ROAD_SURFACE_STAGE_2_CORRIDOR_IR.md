@@ -54,8 +54,8 @@ Declares schema/compiler version, source PBF/extract/feature hashes, ODbL attrib
 The IR preserves the normalized `layer`, `bridge`, and `tunnel` signature independently of its classification.
 
 - `ground`: known layer 0, bridge=no, tunnel=no.
-- `bridge`: bridge=yes, tunnel=no, with a valid layer value.
-- `tunnel`: tunnel=yes, bridge=no, with a valid layer value.
+- `bridge`: recognized positive bridge values (including `boardwalk`, `viaduct`, `aqueduct`, `suspension`, `cantilever`, and `trestle`), tunnel=no, with a valid layer value.
+- `tunnel`: recognized positive tunnel values (including `culvert`, `building_passage`, and `avalanche_protector`), bridge=no, with a valid layer value.
 - `layer`: known non-zero layer with bridge=no and tunnel=no.
 - `ambiguous`: unknown/malformed layer or bridge/tunnel state, or conflicting bridge+tunnel tags.
 
