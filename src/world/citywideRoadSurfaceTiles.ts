@@ -149,6 +149,18 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
       || !Number.isSafeInteger(manifest.summary?.max_tile_triangle_count)
       || manifest.summary.max_tile_triangle_count <= 0
       || manifest.summary.max_tile_triangle_count > MAX_RESIDENT_TRIANGLES
+      || !Number.isSafeInteger(manifest.summary?.source_corridor_count)
+      || !Number.isSafeInteger(manifest.summary?.rendered_source_corridor_count)
+      || manifest.summary.rendered_source_corridor_count <= 0
+      || manifest.summary.source_corridor_count < manifest.summary.rendered_source_corridor_count
+      || !Number.isSafeInteger(manifest.summary?.source_ground_surface_count)
+      || !Number.isSafeInteger(manifest.summary?.omitted_ground_surface_count)
+      || manifest.summary.omitted_ground_surface_count < 0
+      || manifest.summary.source_ground_surface_count !== manifest.summary.surface_count + manifest.summary.omitted_ground_surface_count
+      || !Number.isSafeInteger(manifest.summary?.omitted_ground_source_corridor_count)
+      || manifest.summary.omitted_ground_source_corridor_count < 0
+      || !Number.isFinite(manifest.summary?.omitted_ground_area_m2)
+      || manifest.summary.omitted_ground_area_m2 < 0
       || manifest.summary?.ground_coverage_complete !== true
       || !Number.isSafeInteger(manifest.summary?.vertex_count) || manifest.summary.vertex_count !== manifest.summary.triangle_count * 3
       || !/^[0-9a-f]{64}$/.test(manifest.index_sha256)) {
