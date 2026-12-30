@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
 
 from scripts.research.inspect_usgs_opr_terrain_tiles import (
     _source_bounds_for_projected_region,
+    load_pinned_opr_manifest,
     select_opr_tiles,
 )
 
@@ -65,6 +68,28 @@ class USGSOPRTerrainTileTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "unexpected USGS OPR"):
             select_opr_tiles(report)
+
+    def test_pinned_manifest_requires_project_allowlist_and_sha256(self):
+        manifest = {
+            "schema_version": "1.0.0",
+            "project": "IL_HicksDome_FluorsparDistrict_2019_D19",
+            "license": "USGS 3DEP public domain",
+            "tiles": [{
+                "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7090",
+                "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/tile.tif",
+                "sizeInBytes": 1000,
+                "sha256": "a" * 64,
+                "filename": "tile.tif",
+                "format": "GeoTIFF",
+            }],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            loaded, items = load_pinned_opr_manifest(path)
+
+        self.assertEqual(loaded["project"], manifest["project"])
+        self.assertEqual(len(items), 1)
 
     def test_projected_region_bounds_are_inverted_to_source_bounds(self):
         bounds = _source_bounds_for_projected_region(
