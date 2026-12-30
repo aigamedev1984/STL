@@ -60,6 +60,38 @@ def select_opr_tiles(report: dict[str, Any]) -> list[dict[str, Any]]:
     return selected
 
 
+def load_pinned_opr_manifest(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != "1.0.0":
+        raise ValueError("unsupported pinned OPR manifest schema")
+    if manifest.get("project") != PROJECT_TOKEN:
+        raise ValueError("pinned OPR manifest project mismatch")
+    if manifest.get("license") != "USGS 3DEP public domain":
+        raise ValueError("pinned OPR manifest license mismatch")
+    items = manifest.get("tiles")
+    if not isinstance(items, list) or not items:
+        raise ValueError("pinned OPR manifest has no tiles")
+    for item in items:
+        title = str(item.get("title", ""))
+        url = str(item.get("downloadURL", ""))
+        size = item.get("sizeInBytes")
+        digest = str(item.get("sha256", ""))
+        filename = str(item.get("filename", ""))
+        if PROJECT_TOKEN not in title or PROJECT_TOKEN not in url:
+            raise ValueError("pinned OPR tile does not match approved project")
+        if not url.startswith("https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/"):
+            raise ValueError("pinned OPR tile has an untrusted download URL")
+        if not isinstance(size, int) or size <= 0 or size > MAX_TILE_BYTES:
+            raise ValueError("pinned OPR tile size is outside the allowed limit")
+        if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest.lower()):
+            raise ValueError("pinned OPR tile SHA-256 is invalid")
+        if not filename or Path(filename).name != filename or url.rsplit("/", 1)[-1] != filename:
+            raise ValueError("pinned OPR tile filename does not match its URL")
+        if item.get("format") != "GeoTIFF":
+            raise ValueError("pinned OPR tile format is not GeoTIFF")
+    return manifest, items
+
+
 def _download(item: dict[str, Any], output_dir: Path, retries: int = 3) -> dict[str, Any]:
     url = str(item["downloadURL"])
     filename = url.rsplit("/", 1)[-1]
@@ -91,11 +123,15 @@ def _download(item: dict[str, Any], output_dir: Path, retries: int = 3) -> dict[
                         output.write(chunk)
             if byte_count != expected_size:
                 raise ValueError(f"download size mismatch: {byte_count} != {expected_size}")
+            actual_sha256 = digest.hexdigest()
+            expected_sha256 = item.get("sha256")
+            if expected_sha256 and actual_sha256.lower() != str(expected_sha256).lower():
+                raise ValueError(f"SHA-256 mismatch: {actual_sha256} != {expected_sha256}")
             return {
                 "path": str(target),
                 "filename": filename,
                 "bytes": byte_count,
-                "sha256": digest.hexdigest(),
+                "sha256": actual_sha256,
                 "download_attempts": attempt,
                 "url": url,
             }
@@ -342,11 +378,12 @@ def _compare_tile_to_preview(
 
 def inspect_products(
     source_report_path: Path,
+    tile_manifest_path: Path,
     output_dir: Path,
     grid_dir: Path,
 ) -> dict[str, Any]:
     source_report = json.loads(source_report_path.read_text(encoding="utf-8"))
-    tiles = select_opr_tiles(source_report)
+    pinned_manifest, tiles = load_pinned_opr_manifest(tile_manifest_path)
     terrain = source_report["terrain_source"]
     local_bounds = terrain["largest_component_bounds_local_m"]
     header_path = Path("public/data/terrain-preview.ce4b89f810288e4f.json")
@@ -417,6 +454,8 @@ def inspect_products(
         "schema_version": "1.0.0",
         "status": "completed",
         "source_report_sha256": hashlib.sha256(source_report_path.read_bytes()).hexdigest(),
+        "pinned_tile_manifest_sha256": hashlib.sha256(tile_manifest_path.read_bytes()).hexdigest(),
+        "pinned_tile_manifest_discovery": pinned_manifest.get("discovery"),
         "preview_terrain_sha256": header["data_sha256"],
         "projected_nodata_region_local_m": local_bounds,
         "tile_count": len(results),
@@ -451,11 +490,12 @@ def inspect_products(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-report", type=Path, default=Path("artifacts/terrain-source-coverage.json"))
+    parser.add_argument("--tile-manifest", type=Path, default=Path("research/terrain_opr_tiles_manifest.json"))
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/terrain-opr-tiles"))
     parser.add_argument("--grid-dir", type=Path, required=True)
     parser.add_argument("--report", type=Path, default=Path("artifacts/terrain-opr-tile-inspection.json"))
     args = parser.parse_args()
-    report = inspect_products(args.source_report, args.output_dir, args.grid_dir)
+    report = inspect_products(args.source_report, args.tile_manifest, args.output_dir, args.grid_dir)
     payload = json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(payload, encoding="utf-8")
