@@ -716,7 +716,7 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Added fail-closed EPSG:6344 and east/north axis-order validation plus numeric projected-anchor comparison for Stage 2 IR versus citywide terrain headers (maximum allowed anchor delta 0.01 m).
 - Existing preview road and terrain artifacts are checked by exact anchor provenance identity; both preview builders use the same non-ballpark PyProj CRS84-to-EPSG:6344 construction. This preview check is not a numeric comparison because the older road asset lacks numeric anchor fields.
 - Final GitHub Actions run `52682555269`: **22 tests passed**.
-- Remaining gate: execute numeric-anchor comparison on actual citywide terrain and Stage 2 IR artifacts built in the same pinned transform environment. No runtime renderer, road assets, or deployment changed.
+- Numeric anchor audit now passes: the Stage 2 road IR anchor and the independently reconstructed anchor from the exact pinned transform used by the citywide terrain builder agree within 0.0 m (0.01 m tolerance), with matching operation, grid-manifest hash, PyProj, and PROJ versions. The full USGS DEM header comparison remains pending because the public ImageServer returned repeated HTTP 502 errors during source-inventory retrieval. No runtime renderer, road assets, or deployment changed.
 - Reference: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #268.
 
 
@@ -724,7 +724,7 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 
 - Work is in progress on `engineering/road-terrain-pinned-transform`.
 - Production Stage 2 road IR builds now use the shared checksum-verified NADCON5 transformation policy and emit operation/accuracy/grid provenance plus numeric projected anchor coordinates. The production CLI fails closed without an explicit grid directory; only direct test-helper calls retain the labeled legacy compatibility path.
-- Citywide terrain anchor projection is being switched to the same shared CRS84 operation. The citywide anchor comparison remains a CI evidence gate and has not yet been claimed as passed.
+- Citywide terrain anchor projection now uses the same shared CRS84 operation as road IR. The numeric anchor audit passed at 0.0 m delta with matching pinned operation and software/grid provenance; generating a full terrain header remains pending USGS service availability.
 - No runtime road renderer, production road assets, or deployment changed.
 
 
