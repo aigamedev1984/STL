@@ -46,6 +46,18 @@ class RoadSurfaceGeometryBenchmarkTests(unittest.TestCase):
         )
         self.assertLessEqual(acute["constrained"]["absolute_area_error_m2"], 1e-6)
 
+    def test_real_osm_preview_junction_samples_preserve_source_topology(self):
+        source = self.report["osm_preview_source"]
+        self.assertEqual(source["license"], "ODbL-1.0")
+        self.assertEqual(source["coordinate_reference"], "EPSG:6344")
+        self.assertEqual(source["group_count"], 6)
+        for index in range(1, 7):
+            result = self.report["fixtures"][f"osm_preview_junction_{index}"]
+            with self.subTest(junction=index):
+                self.assertGreaterEqual(len(result["source_way_ids"]), 3)
+                self.assertLessEqual(result["junction_position_spread_m"], 0.05)
+                self.assertLessEqual(result["constrained"]["absolute_area_error_m2"], 1e-6)
+
     def test_iterative_union_matches_unary_union(self):
         for name, result in self.report["fixtures"].items():
             if name == "polygon_with_hole":
