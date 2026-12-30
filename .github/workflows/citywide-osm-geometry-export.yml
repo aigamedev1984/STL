@@ -138,7 +138,7 @@ jobs:
 
       - name: Validate numeric road and terrain anchor agreement and transform identity
         run: |
-          python -c "import json; from pathlib import Path; from scripts.research.validate_terrain_road_frame import validate_local_frame_contract; road=json.loads(Path('artifacts/citywide-osm-export/road-corridor-ir/manifest.json').read_text()); terrain=json.loads(Path('artifacts/citywide-terrain/terrain-citywide.json').read_text()); result=validate_local_frame_contract(road, terrain); rt=road['coordinate_reference']['transform']; tf=terrain['preview_frame']; assert rt['operation']==tf['anchor_transform_operation'], 'road/terrain coordinate operation descriptions differ'; assert rt['grid_manifest_sha256']==tf['anchor_transform_grid_manifest_sha256'], 'road/terrain pinned grid manifest differs'; assert rt['pyproj_version']==tf['anchor_transform_pyproj_version'], 'road/terrain PyProj versions differ'; assert rt['proj_version']==tf['anchor_transform_proj_version'], 'road/terrain PROJ versions differ'; print(json.dumps(result, sort_keys=True, indent=2))"
+          python -c "import json; from pathlib import Path; from scripts.research.validate_terrain_road_frame import validate_local_frame_contract; road=json.loads(Path('artifacts/citywide-osm-export/road-corridor-ir/manifest.json').read_text()); terrain=json.loads(Path('artifacts/citywide-terrain/terrain-citywide.json').read_text()); result=validate_local_frame_contract(road, terrain); rt=road['coordinate_reference']['transform']; tf=terrain['preview_frame']; assert rt['operation']==tf['anchor_transform_operation'], 'road/terrain coordinate operation descriptions differ'; assert rt['grid_manifest_sha256']==tf['anchor_transform_grid_manifest_sha256'], 'road/terrain pinned grid manifest differs'; assert rt['pyproj_version']==tf['anchor_transform_pyproj_version'], 'road/terrain PyProj versions differ'; assert rt['proj_version']==tf['anchor_transform_proj_version'], 'road/terrain PROJ versions differ'; (Path('artifacts/citywide-terrain')/'road-terrain-frame-validation.json').write_text(json.dumps(result, sort_keys=True, indent=2)+'\\n'); print(json.dumps(result, sort_keys=True, indent=2))"
 
       - name: Validate the road corridor intermediate representation
         run: |
@@ -154,6 +154,14 @@ jobs:
       - name: Validate unified road surface sample assets
         run: |
           python -c "from pathlib import Path; from scripts.research.build_road_surface_components import validate_road_surface_components; import json; print(json.dumps(validate_road_surface_components(Path('artifacts/citywide-osm-export/road-surface-components')), sort_keys=True, indent=2))"
+
+      - name: Retain citywide road and terrain frame audit
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stl-citywide-road-terrain-frame-audit
+          path: artifacts/citywide-terrain/
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Retain OSM geometry, topology, benchmark, and source manifest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
