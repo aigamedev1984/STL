@@ -24,7 +24,7 @@ PROVIDER = "OpenStreetMap contributors"
 LICENSE = "ODbL-1.0"
 SCHEMA_VERSION = "1.0.0"
 CATEGORIES = {"river", "stream", "canal", "drainage", "lake", "pond", "reservoir", "basin", "wetland", "other_water"}
-TAG_KEYS = ("waterway", "water", "landuse", "natural", "wetland", "name", "width", "intermittent", "seasonal", "boat", "access", "operator")
+TAG_KEYS = ("waterway", "water", "landuse", "natural", "wetland", "name", "width", "intermittent", "seasonal", "boat", "access", "operator", "ele")
 
 
 class CitywideWaterError(ValueError):
