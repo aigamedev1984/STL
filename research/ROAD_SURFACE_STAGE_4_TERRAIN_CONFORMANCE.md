@@ -166,3 +166,20 @@ The self-audit also found the focused workflow's push-branch allowlist did not i
 - GitHub Actions run **52681710379** passed **15 tests**. PR #265 merged as `27bad41d5ec56510f936bf0afdbff5067d2ac190`.
 
 **Remaining gates:** the validator currently checks emitted triangles individually; source-polygon union coverage and omitted-area accounting still need independent verification. Real city road/terrain samples, NoData boundary area accounting, adjacent tile seams, near-degenerate stress, offline compiler integration, and production runtime integration remain open. No production renderer or road assets were changed.
+
+## 12. Real St. Louis preview road/terrain integration sample (PR #266)
+
+- Added `scripts/research/validate_preview_road_terrain_sample.py` and a CI test using the checked-in OSM-attributed road preview plus the exact checked-in Float32 terrain preview binary.
+- The sample verifies the compressed and uncompressed terrain SHA-256 values and the NaN/NoData count before use.
+- It selects 128 short OSM road segments inside complete valid terrain cells. For a controlled conformance fixture only, each segment is expanded to a 3 m-wide rectangle; this is explicitly not treated as authoritative road-width data.
+- Each of the 256 source triangles is clipped to terrain facets and checked by the independent emitted-mesh validator.
+- Final GitHub Actions run **52681942891** passed all **16 tests** and printed these real-data metrics:
+  - 128 road segments; 256 source triangles.
+  - 2,342 terrain-conformed output triangles.
+  - Source area: 1,776.9493920269533 m².
+  - Emitted area: 1,776.949392026949 m².
+  - Area coverage ratio: 0.9999999999999976.
+  - Maximum, p95, and p99 vertical residual: 0.0 m in double-precision reference output.
+- PR #266 merged as `924c93006a66fb0557f5abfb20eecefeb86d9b67`.
+
+**Interpretation:** this is the first integration proof on actual St. Louis road and terrain source assets, but it is a bounded sample of 128 short segments, not the citywide road network. The 3 m width is a test-fixture assumption. It does not yet validate source corridor union coverage, NoData-edge omission area, bridges/tunnels, adjacent 500 m tile seams, large connected components, or full compiler performance. No production road renderer, assets, or deployment changed.
