@@ -438,17 +438,39 @@ def validate_road_corridor_ir(output_dir: Path) -> dict[str, Any]:
     manifest = json.loads((output_dir / "manifest.json").read_text(encoding="utf-8"))
     if manifest.get("type") != "STLRoadCorridorIR" or manifest.get("schema_version") != SCHEMA_VERSION:
         raise RoadCorridorIRError("unsupported road corridor IR schema")
+    expected_manifest_hash = manifest.pop("manifest_sha256", None)
+    if not isinstance(expected_manifest_hash, str) or _sha256(_canonical(manifest) + b"\\n") != expected_manifest_hash:
+        raise RoadCorridorIRError("road corridor IR manifest checksum mismatch")
+    verified_records = {}
     for name, descriptor in manifest.get("assets", {}).items():
-        path = output_dir / descriptor["path"]
+        path = _safe_asset(output_dir, descriptor["path"])
         compressed = path.read_bytes()
         if len(compressed) != descriptor["bytes"] or _sha256(compressed) != descriptor["sha256"]:
             raise RoadCorridorIRError(f"{name} compressed asset integrity failure")
         raw = gzip.decompress(compressed)
         if len(raw) != descriptor["uncompressed_bytes"] or _sha256(raw) != descriptor["uncompressed_sha256"]:
             raise RoadCorridorIRError(f"{name} uncompressed asset integrity failure")
-        count = sum(1 for line in raw.splitlines() if line)
-        if count != descriptor["record_count"]:
+        records = [json.loads(line) for line in raw.splitlines() if line]
+        if len(records) != descriptor["record_count"]:
             raise RoadCorridorIRError(f"{name} record count mismatch")
+        verified_records[name] = records
+    corridor_ids = {item["corridor_id"] for item in verified_records.get("corridors", [])}
+    if len(corridor_ids) != len(verified_records.get("corridors", [])):
+        raise RoadCorridorIRError("corridor IDs are not unique")
+    for junction in verified_records.get("junctions", []):
+        if not isinstance(junction.get("source_node_id"), int) or not junction.get("grade_groups"):
+            raise RoadCorridorIRError("junction record is missing its source node or grade groups")
+        for group in junction["grade_groups"]:
+            ids = group.get("corridor_ids", [])
+            if any(corridor_id not in corridor_ids for corridor_id in ids):
+                raise RoadCorridorIRError("junction references an unknown corridor")
+            status = group.get("connection_status")
+            if group.get("grade_classification") == "ambiguous" and status != "ambiguous_grade_do_not_union":
+                raise RoadCorridorIRError("ambiguous grade group was incorrectly marked joinable")
+            if junction.get("cross_grade_shared_node") and len(ids) == 1 and status != "grade_conflict_do_not_union":
+                raise RoadCorridorIRError("single-way cross-grade group was not quarantined from union")
+            if status == "same_grade_connection_candidate" and (len(ids) < 2 or group.get("grade_classification") == "ambiguous"):
+                raise RoadCorridorIRError("invalid same-grade connection candidate")
     return {"status": "passed", "schema_version": SCHEMA_VERSION, "summary": manifest["summary"]}
 
 
