@@ -506,6 +506,7 @@ def build_road_surface_components(
         for record in conflicts
     ]
 
+    write_started = time.perf_counter()
     output_dir.mkdir(parents=True, exist_ok=True)
     surfaces.sort(key=lambda item: item["surface_id"])
     conflicts.sort(key=lambda item: (item["tile_id"], item["left_surface_id"], item["right_surface_id"]))
