@@ -141,6 +141,9 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
       || manifest.preview_frame.anchor_projected_m.length !== 2
       || manifest.preview_frame.anchor_projected_m.some(value => !Number.isFinite(value))
       || !Number.isSafeInteger(manifest.summary?.triangle_count) || manifest.summary.triangle_count <= 0
+      || !Number.isSafeInteger(manifest.summary?.max_tile_triangle_count)
+      || manifest.summary.max_tile_triangle_count <= 0
+      || manifest.summary.max_tile_triangle_count > MAX_RESIDENT_TRIANGLES
       || manifest.summary?.ground_coverage_complete !== true
       || !Number.isSafeInteger(manifest.summary?.vertex_count) || manifest.summary.vertex_count !== manifest.summary.triangle_count * 3
       || !/^[0-9a-f]{64}$/.test(manifest.index_sha256)) {
@@ -172,6 +175,8 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
           (tile.tile_x + 1) * index.tile_size_m, (tile.tile_y + 1) * index.tile_size_m,
         ])
         || !Number.isSafeInteger(tile.triangle_count) || tile.triangle_count <= 0
+        || tile.triangle_count > manifest.summary.max_tile_triangle_count
+        || tile.triangle_count > MAX_RESIDENT_TRIANGLES
         || tile.vertex_count !== tile.triangle_count * 3
         || !Number.isSafeInteger(tile.surface_count) || tile.surface_count <= 0) {
       throw new Error("Citywide road surface tile index contains an invalid tile entry.");
@@ -358,6 +363,9 @@ export class CitywideRoadSurfaceTileStreamer {
         || payload.vertex_count !== tile.vertex_count
         || payload.preview_frame?.status !== this.index.preview_frame.status
         || payload.preview_frame.projected_crs !== "EPSG:6344"
+        || !Array.isArray(payload.preview_frame.anchor_projected_m)
+        || payload.preview_frame.anchor_projected_m.length !== 2
+        || payload.preview_frame.anchor_projected_m.some(value => !Number.isFinite(value))
         || Math.abs(payload.preview_frame.anchor_projected_m[0] - this.index.preview_frame.anchor_projected_m[0]) > 0.01
         || Math.abs(payload.preview_frame.anchor_projected_m[1] - this.index.preview_frame.anchor_projected_m[1]) > 0.01
         || !Array.isArray(payload.positions_east_up_minus_north)
@@ -378,8 +386,9 @@ export class CitywideRoadSurfaceTileStreamer {
     let nextVertex = 0;
     for (const surface of payload.surfaces) {
       if (!surface || typeof surface.surface_id !== "string" || !surface.surface_id
-          || typeof surface.grade_group_key !== "string"
+          || typeof surface.grade_group_key !== "string" || !surface.grade_group_key
           || !Array.isArray(surface.source_corridor_ids) || surface.source_corridor_ids.length === 0
+          || surface.source_corridor_ids.some(id => typeof id !== "string" || id.length === 0)
           || !Number.isSafeInteger(surface.start_vertex) || surface.start_vertex !== nextVertex
           || !Number.isSafeInteger(surface.vertex_count) || surface.vertex_count <= 0
           || surface.vertex_count % 3 !== 0 || surface.start_vertex + surface.vertex_count > payload.vertex_count) {
