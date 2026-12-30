@@ -730,6 +730,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
             junction_id = junction.get("id")
             position = junction.get("position_local_m")
             polygon = junction.get("polygon_local_m")
+            radius = junction.get("radius_m")
             valid_polygon = (
                 isinstance(polygon, list) and 3 <= len(polygon) <= 16
                 and all(
@@ -739,13 +740,17 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
                     for point in polygon
                 )
             )
+            valid_legacy_circle = (
+                polygon is None and not isinstance(radius, bool)
+                and isinstance(radius, (int, float)) and math.isfinite(radius) and 1 <= radius <= 40
+            )
             if (
                 not isinstance(junction_id, str) or not junction_id.startswith("osm:junction:")
                 or junction_id in junction_ids
                 or not isinstance(position, list) or len(position) != 2
                 or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in position)
                 or not (west - 1e-6 <= position[0] <= east + 1e-6 and south - 1e-6 <= position[1] <= north + 1e-6)
-                or not valid_polygon
+                or not (valid_polygon or valid_legacy_circle)
                 or not isinstance(junction.get("road_class"), str)
                 or isinstance(junction.get("source_node_id"), bool) or not isinstance(junction.get("source_node_id"), int)
                 or junction_id != f"osm:junction:{junction['source_node_id']}"
