@@ -11,9 +11,13 @@ import gzip
 import hashlib
 import json
 import math
-import resource
 import sys
 import time
+
+try:
+    import resource
+except ImportError:  # pragma: no cover - unavailable on Windows
+    resource = None
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -44,6 +48,8 @@ class RoadSurfaceComponentError(ValueError):
 
 def _peak_rss_mb() -> float | None:
     try:
+        if resource is None:
+            return None
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     except (AttributeError, OSError):
         return None
@@ -262,6 +268,7 @@ def build_road_surface_components(
     ]
     surface_corridor_ids = {item["corridor_id"] for item in surface_corridors}
 
+    topology_build_started = time.perf_counter()
     disjoint = _DisjointSet(sorted(surface_corridor_ids))
     for junction in junctions:
         for group in junction.get("grade_groups", []):
@@ -279,7 +286,6 @@ def build_road_surface_components(
             for corridor_id in corridor_ids[1:]:
                 disjoint.union(corridor_ids[0], corridor_id)
 
-    topology_build_started = time.perf_counter()
     polygons: list[Polygon] = []
     corridor_roots: list[str] = []
     tile_corridors: dict[tuple[int, int], list[int]] = defaultdict(list)
