@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import pyproj
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -444,6 +445,8 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path, *, grid_dir: Path
                 "operation_accuracy_m": None if transform_accuracy is None or transform_accuracy < 0 else float(transform_accuracy),
                 "grid_directory": grid_directory,
                 "grid_manifest_sha256": grid_manifest_sha256,
+                "pyproj_version": pyproj.__version__,
+                "proj_version": pyproj.proj_version_str,
             },
         },
         "source": {
