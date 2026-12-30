@@ -2,14 +2,16 @@ name: Road terrain conformance research tests
 
 on:
   push:
-    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit, engineering/terrain-independent-validator, engineering/terrain-real-preview-sample, engineering/terrain-coverage-accounting]
+    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit, engineering/terrain-independent-validator, engineering/terrain-real-preview-sample, engineering/terrain-coverage-accounting, engineering/terrain-road-frame-contract]
     paths:
       - "scripts/research/terrain_facet_conformance.py"
       - "scripts/research/validate_terrain_conformance.py"
       - "scripts/research/validate_preview_road_terrain_sample.py"
+      - "scripts/research/validate_terrain_road_frame.py"
       - "tests/research/test_terrain_facet_conformance.py"
       - "tests/research/test_validate_terrain_conformance.py"
       - "tests/research/test_preview_road_terrain_sample.py"
+      - "tests/research/test_terrain_road_frame.py"
       - ".github/workflows/road-terrain-conformance.yml"
   pull_request:
     paths:
@@ -38,6 +40,6 @@ jobs:
       - name: Install test runner
         run: python -m pip install pytest
       - name: Run terrain conformance tests
-        run: python -m pytest tests/research/test_terrain_facet_conformance.py tests/research/test_validate_terrain_conformance.py tests/research/test_preview_road_terrain_sample.py -q
+        run: python -m pytest tests/research/test_terrain_facet_conformance.py tests/research/test_validate_terrain_conformance.py tests/research/test_preview_road_terrain_sample.py tests/research/test_terrain_road_frame.py -q
       - name: Report real St. Louis road-terrain sample metrics
         run: python -m scripts.research.validate_preview_road_terrain_sample

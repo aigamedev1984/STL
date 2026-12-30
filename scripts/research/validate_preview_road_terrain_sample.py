@@ -20,6 +20,7 @@ from scripts.research.validate_terrain_conformance import (
     normalize_float32_nodata,
     validate_conformed_triangles,
 )
+from scripts.research.validate_terrain_road_frame import validate_local_frame_contract
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "public" / "data"
@@ -105,7 +106,9 @@ def build_real_preview_sample(max_segments: int = MAX_SEGMENTS) -> dict[str, Any
     if max_segments < 1:
         raise ValueError("max_segments must be positive")
     grid = _load_terrain()
+    terrain_header = json.loads(TERRAIN_HEADER.read_text(encoding="utf-8"))
     roads = json.loads(ROADS_FILE.read_text(encoding="utf-8"))
+    frame_report = validate_local_frame_contract(roads, terrain_header)
     candidates = []
     for feature in sorted(roads["features"], key=lambda item: item["id"]):
         if not any(source.get("provider") == "osm" for source in feature.get("sources", [])):
@@ -179,6 +182,7 @@ def build_real_preview_sample(max_segments: int = MAX_SEGMENTS) -> dict[str, Any
         "status": "passed",
         "source": "checked-in OSM-attributed St. Louis road preview",
         "terrain": "checked-in 2017 MSDIS/USGS Float32 preview grid",
+        "coordinate_frame_validation": frame_report,
         "road_segment_count": source_segment_count,
         "source_triangle_count": source_segment_count * 2,
         "emitted_triangle_count": report.triangle_count,
