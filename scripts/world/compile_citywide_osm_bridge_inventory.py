@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Identify explicit OSM bridges and road spans crossing mapped water.
+
+The output is a separate semantic inventory. Source road ways and water features
+remain unchanged; inferred spans are exact intersections of projected road
+centerlines with the same mapped/buffered water geometry used by the water layer.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import math
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from pyproj import CRS
+from shapely import STRtree, transform as shapely_transform
+from shapely.affinity import translate
+from shapely.geometry import GeometryCollection, LineString, MultiLineString, mapping, shape
+
+from scripts.world.compile_citywide_microsoft_building_tiles import _transformer
+from scripts.world.compile_citywide_osm_road_tiles import _iter_source_features, _read_source_manifest
+from scripts.world.compile_citywide_osm_water_tiles import classify_water
+
+SCHEMA_VERSION = "1.0.0"
+DEFAULT_TILE_SIZE_M = 500.0
+BRIDGE_TRUE_VALUES = {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "boardwalk", "cantilever", "trestle"}
+WATER_LINE_WIDTHS_M = {"river": 12.0, "canal": 8.0, "stream": 2.0, "drainage": 1.5}
+
+
+class CitywideBridgeError(ValueError):
+    """Raised when bridge evidence cannot be compiled without losing provenance."""
+
+
+def _canonical(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _line_parts(geometry: Any) -> list[LineString]:
+    if geometry.is_empty:
+        return []
+    if isinstance(geometry, LineString):
+        return [geometry] if geometry.length > 1e-4 else []
+    if isinstance(geometry, MultiLineString):
+        return [part for part in geometry.geoms if part.length > 1e-4]
+    if isinstance(geometry, GeometryCollection) or hasattr(geometry, "geoms"):
+        return [line for part in geometry.geoms for line in _line_parts(part)]
+    return []
+
+
+def _water_geometry(feature: dict[str, Any], transformer: Any, anchor_e: float, anchor_n: float):
+    props = feature.get("properties") or {}
+    tags = props.get("tags") or {}
+    role = props.get("geometry_role")
+    category = classify_water(tags, role)
+    if category is None:
+        return None, None, None
+    source_id = props.get("source_feature_id") or feature.get("id")
+    if not isinstance(source_id, str) or not source_id.startswith("osm:"):
+        raise CitywideBridgeError("water feature lacks a stable OSM source identity")
+    geometry = shape(feature.get("geometry") or {})
+    if geometry.is_empty or not geometry.is_valid:
+        raise CitywideBridgeError(f"{source_id} has invalid water geometry")
+    projected = shapely_transform(geometry, transformer.transform, interleaved=False)
+    if role == "line":
+        raw = str(tags.get("width") or "").strip().lower().replace("meters", "").replace("meter", "").replace("m", "").strip()
+        try:
+            width = float(raw) if raw else float("nan")
+        except ValueError:
+            width = float("nan")
+        width = width if math.isfinite(width) and 0.5 <= width <= 500 else WATER_LINE_WIDTHS_M[category]
+        projected = projected.buffer(width / 2, cap_style="round", join_style="round")
+    elif projected.geom_type not in {"Polygon", "MultiPolygon"}:
+        raise CitywideBridgeError(f"{source_id} area geometry is not polygonal")
+    local = translate(projected, xoff=-anchor_e, yoff=-anchor_n)
+    if local.is_empty or not local.is_valid:
+        raise CitywideBridgeError(f"{source_id} water geometry became invalid")
+    return source_id, category, local
+
+
+def identify_bridge_records(road_records: list[dict[str, Any]], water_records: list[tuple[str, str, Any]]) -> list[dict[str, Any]]:
+    """Return exact bridge ways/spans, with explicit OSM tags taking precedence."""
+    geometries = [record[2] for record in water_records]
+    tree = STRtree(geometries) if geometries else None
+    output: list[dict[str, Any]] = []
+    for road in road_records:
+        way_id = road["way_id"]
+        tags = road["tags"]
+        bridge_value = str(tags.get("bridge") or "no").strip().casefold()
+        tunnel_value = str(tags.get("tunnel") or "no").strip().casefold()
+        if bridge_value in BRIDGE_TRUE_VALUES:
+            output.append({
+                "id": f"{way_id}:bridge:explicit",
+                "source_way_id": way_id,
+                "source_object_id": road["source_object_id"],
+                "classification": "explicit_osm_bridge",
+                "confidence": "source_tagged",
+                "bridge_tag": tags.get("bridge"),
+                "layer": tags.get("layer"),
+                "name": tags.get("name") or tags.get("name:en"),
+                "highway": tags.get("highway"),
+                "water_source_ids": [],
+                "geometry": mapping(road["geometry"]),
+                "length_m": float(road["geometry"].length),
+                "source": "OpenStreetMap contributors",
+            })
+            continue
+        if tunnel_value not in {"", "no", "false", "0"} or tree is None:
+            continue
+        hits: dict[str, list[Any]] = {}
+        for index in tree.query(road["geometry"]):
+            water_id, category, water_geometry = water_records[int(index)]
+            if not road["geometry"].intersects(water_geometry):
+                continue
+            crossing = road["geometry"].intersection(water_geometry)
+            parts = _line_parts(crossing)
+            length = sum(part.length for part in parts)
+            if length < 1.0:
+                continue
+            hits.setdefault(water_id, []).extend(parts)
+        if not hits:
+            continue
+        all_parts = [part for key in sorted(hits) for part in hits[key]]
+        from shapely.geometry import MultiLineString
+        merged = MultiLineString(all_parts) if len(all_parts) > 1 else all_parts[0]
+        water_ids = sorted(hits)
+        output.append({
+            "id": f"{way_id}:bridge:water-crossing",
+            "source_way_id": way_id,
+            "source_object_id": road["source_object_id"],
+            "classification": "inferred_water_crossing",
+            "confidence": "geometric_candidate",
+            "bridge_tag": tags.get("bridge"),
+            "layer": tags.get("layer"),
+            "name": tags.get("name") or tags.get("name:en"),
+            "highway": tags.get("highway"),
+            "water_source_ids": water_ids,
+            "geometry": mapping(merged),
+            "length_m": float(merged.length),
+            "source": "OSM road centerline intersecting mapped OSM water surface",
+        })
+    return sorted(output, key=lambda item: (item["source_way_id"], item["classification"], item["id"]))
+
+
+def compile_bridge_inventory(source_dir: Path, output_dir: Path, tile_size_m: float = DEFAULT_TILE_SIZE_M) -> dict[str, Any]:
+    if not math.isfinite(tile_size_m) or tile_size_m < 250:
+        raise CitywideBridgeError("tile size must be finite and at least 250 m")
+    manifest = _read_source_manifest(source_dir)
+    transformer, anchor_e, anchor_n = _transformer()
+    if not transformer.description or "ballpark" in transformer.description.casefold():
+        raise CitywideBridgeError("bridge compilation requires a non-ballpark EPSG:6344 transformation")
+    roads: list[dict[str, Any]] = []
+    waters: list[tuple[str, str, Any]] = []
+    seen_roads: set[str] = set()
+    seen_waters: set[str] = set()
+    for feature in _iter_source_features(source_dir, manifest):
+        props = feature.get("properties") or {}
+        tags = props.get("tags") or {}
+        role = props.get("geometry_role")
+        if props.get("source_object_type") == "way" and role == "line" and "transportation" in (props.get("layers") or []) and isinstance(tags.get("highway"), str):
+            object_id = props.get("source_object_id")
+            way_id = f"osm:way:{object_id}"
+            if not isinstance(object_id, str) or not object_id.isdigit() or way_id in seen_roads:
+                raise CitywideBridgeError("road ways must have unique numeric OSM IDs")
+            seen_roads.add(way_id)
+            source_geometry = shape(feature.get("geometry") or {})
+            if source_geometry.is_empty or not source_geometry.is_valid or source_geometry.geom_type not in {"LineString", "MultiLineString"}:
+                raise CitywideBridgeError(f"{way_id} has invalid line geometry")
+            local = translate(shapely_transform(source_geometry, transformer.transform, interleaved=False), xoff=-anchor_e, yoff=-anchor_n)
+            roads.append({"way_id": way_id, "source_object_id": object_id, "tags": tags, "geometry": local})
+        if role in {"area", "line"}:
+            water_id, category, geometry = _water_geometry(feature, transformer, anchor_e, anchor_n)
+            if water_id:
+                if water_id in seen_waters:
+                    raise CitywideBridgeError(f"duplicate water identity {water_id}")
+                seen_waters.add(water_id)
+                waters.append((water_id, category, geometry))
+    records = identify_bridge_records(roads, waters)
+    counts = Counter(record["classification"] for record in records)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    records_path = output_dir / "bridge-inventory.jsonl.gz"
+    raw = b"".join(_canonical(record) + b"\n" for record in records)
+    with records_path.open("wb") as stream:
+        with gzip.GzipFile(fileobj=stream, mode="wb", filename="", mtime=0, compresslevel=9) as compressed:
+            compressed.write(raw)
+    compressed_bytes = records_path.read_bytes()
+    source_sha = str((manifest.get("source") or {}).get("sha256") or "")
+    index = {
+        "type": "STLCitywideBridgeInventory",
+        "schema_version": SCHEMA_VERSION,
+        "tile_size_m": float(tile_size_m),
+        "coordinate_reference": {"projected": "EPSG:6344", "units": "metres", "axis_order": ["east", "north"]},
+        "preview_frame": {"status": "temporary-simulation-frame-not-production-world-origin", "anchor_projected_m": [anchor_e, anchor_n]},
+        "source": {"provider": "OpenStreetMap contributors", "license": "ODbL-1.0", "source_snapshot_sha256": source_sha},
+        "asset": {"file": records_path.name, "sha256": _sha256(compressed_bytes), "bytes": len(compressed_bytes), "uncompressed_sha256": _sha256(raw), "uncompressed_bytes": len(raw), "compression": "gzip"},
+        "summary": {
+            "scanned_road_way_count": len(roads),
+            "scanned_water_feature_count": len(waters),
+            "bridge_record_count": len(records),
+            "explicit_osm_bridge_count": counts["explicit_osm_bridge"],
+            "inferred_water_crossing_count": counts["inferred_water_crossing"],
+            "unique_source_way_count": len({record["source_way_id"] for record in records}),
+            "candidate_policy": "Inferred records are geometric candidates, not claims that a bridge structure is independently source-verified. They represent only the road centerline portion intersecting mapped water geometry; source road ways and tags remain unchanged.",
+        },
+    }
+    index_bytes = (json.dumps(index, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    (output_dir / "manifest.json").write_bytes(index_bytes)
+    return index
+
+
+def validate_bridge_inventory(root: Path) -> dict[str, Any]:
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("type") != "STLCitywideBridgeInventory" or manifest.get("schema_version") != SCHEMA_VERSION:
+        raise CitywideBridgeError("unsupported bridge inventory schema")
+    asset = manifest.get("asset") or {}
+    path = root / asset.get("file", "")
+    compressed = path.read_bytes()
+    if _sha256(compressed) != asset.get("sha256") or len(compressed) != asset.get("bytes"):
+        raise CitywideBridgeError("bridge inventory compressed checksum mismatch")
+    with gzip.open(path, "rb") as stream:
+        raw = stream.read()
+    if _sha256(raw) != asset.get("uncompressed_sha256") or len(raw) != asset.get("uncompressed_bytes"):
+        raise CitywideBridgeError("bridge inventory decompressed checksum mismatch")
+    records = [json.loads(line) for line in raw.splitlines() if line]
+    if len(records) != manifest["summary"]["bridge_record_count"]:
+        raise CitywideBridgeError("bridge inventory record count mismatch")
+    ids: set[str] = set()
+    for record in records:
+        if record.get("id") in ids or not str(record.get("source_way_id", "")).startswith("osm:way:"):
+            raise CitywideBridgeError("duplicate or invalid bridge identity")
+        ids.add(record["id"])
+        if record.get("classification") not in {"explicit_osm_bridge", "inferred_water_crossing"}:
+            raise CitywideBridgeError("unknown bridge classification")
+        if not isinstance(record.get("water_source_ids"), list) or not record.get("geometry"):
+            raise CitywideBridgeError("bridge record lacks geometry or water provenance")
+        geometry = shape(record["geometry"])
+        if geometry.is_empty or not geometry.is_valid or not math.isfinite(record.get("length_m", float("nan"))) or record["length_m"] <= 0:
+            raise CitywideBridgeError("bridge record has invalid geometry or length")
+        if record["classification"] == "inferred_water_crossing" and not record["water_source_ids"]:
+            raise CitywideBridgeError("inferred crossing lacks water source evidence")
+    return {"bridge_record_count": len(records), "summary": manifest["summary"]}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--tile-size-m", type=float, default=DEFAULT_TILE_SIZE_M)
+    parser.add_argument("--validate-only", action="store_true")
+    args = parser.parse_args()
+    result = validate_bridge_inventory(args.output_dir) if args.validate_only else compile_bridge_inventory(args.input_dir, args.output_dir, args.tile_size_m)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
