@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "status": "completed",
+  "query_only": true,
+  "discovery": {
+    "source": "USGS The National Map TNMAccess",
+    "discovery_date": "2026-12-30",
+    "run_id": 52686750041,
+    "original_full_report_sha256": "0d522a34ef938514e1af04fc5549e334cd174c02dc5ff7f1c93082c4b1a54307",
+    "note": "This is a compact pinned snapshot of the preview terrain NoData region metadata derived from the full TNMAccess discovery report. The complete original report was retained in CI artifact 18240018323."
+  },
+  "terrain_source": {
+    "name": "checked-in St. Louis downtown terrain preview",
+    "data_gzip_sha256": "ba6440a1f7da193e96964cf1db7ac9b1baf79d43aaa13b776fb20102949a4c43",
+    "largest_component_bounds_local_m": {
+      "east_min": 718.0823209532603,
+      "east_max": 1026.400324859511,
+      "north_min": -1086.5604019829077,
+      "north_max": 1082.4575980172488
+    },
+    "largest_component_touches_grid_edge": true,
+    "nodata_fraction": 0.1378173828125,
+    "nodata_pixels": 38386
+  }
+}
