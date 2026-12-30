@@ -395,7 +395,7 @@ def audit_and_build_candidate(
     osm_mask_output.parent.mkdir(parents=True, exist_ok=True)
     osm_mask_payload = json.dumps(
         osm_mask_snapshot, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False
-    ) + "\\n"
+    ) + "\n"
     osm_mask_output.write_text(osm_mask_payload, encoding="utf-8")
     osm_mask_sha256 = hashlib.sha256(osm_mask_output.read_bytes()).hexdigest()
     audit_report = audit_preview(DEFAULT_HEADER, DEFAULT_BINARY, DEFAULT_ROADS)
