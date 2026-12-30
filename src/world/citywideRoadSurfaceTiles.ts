@@ -197,8 +197,9 @@ function disposeGroup(group: Group): void {
   });
 }
 
-function createSurfaceMesh(payload: RoadSurfaceTilePayload): Mesh {
+function createSurfaceMesh(payload: RoadSurfaceTilePayload, baseY: number): Mesh {
   const positions = new Float32Array(payload.positions_east_up_minus_north);
+  for (let vertex = 1; vertex < positions.length; vertex += 3) positions[vertex] += baseY;
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   const indices = new Uint32Array(payload.vertex_count);
@@ -328,7 +329,7 @@ export class CitywideRoadSurfaceTileStreamer {
       .then(payload => {
         if (!this.desired.has(tile.tile_id) || controller.signal.aborted || this.disposed) return;
         const group = new Group();
-        group.add(createSurfaceMesh(payload));
+        group.add(createSurfaceMesh(payload, this.baseY));
         group.name = "citywide-road-surface-tile-" + tile.tile_id.replaceAll("/", "-");
         this.scene.add(group);
         this.resident.set(tile.tile_id, { group, triangleCount: payload.triangle_count });
