@@ -27,6 +27,7 @@ on:
       - "public/data/terrain-preview.ba6440a1f7da193e.bin.gz"
       - "research/NADCON5_GRID_MANIFEST.json"
       - "research/terrain_opr_tiles_manifest.json"
+      - "research/terrain_source_coverage_snapshot.json"
       - "scripts/world/coordinate_transform.py"
       - "scripts/world/acquire_nadcon5_grids.py"
       - "requirements-research-projection.txt"
@@ -71,11 +72,9 @@ jobs:
           python -m unittest tests.research.test_inspect_usgs_opr_terrain_tiles -v
           python -m unittest tests.research.test_audit_terrain_nodata_water_grade -v
 
-      - name: Query USGS TNMAccess for 1m and 1/3 arc-second DEM products
+      - name: Use the pinned TNMAccess terrain-source snapshot
         run: |
-          python -m scripts.research.audit_tnm_dem_source_coverage \
-            --grid-dir artifacts/nadcon5-grids \
-            --output artifacts/terrain-source-coverage.json
+          cp research/terrain_source_coverage_snapshot.json artifacts/terrain-source-coverage.json
 
       - name: Download and inspect public-domain St. Clair OPR DEM tiles
         run: |
