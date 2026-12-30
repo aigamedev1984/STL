@@ -181,7 +181,7 @@ def inspect_breaklines(
             "project": "IL_HicksDome_FluorsparDistrict_2019_D19",
             "work_unit": "IL_HicksDome_FluorsparDist_3_2019",
             "work_unit_id": "222509",
-            "block": "Block 3 West; includes St. Clair County, Illinois",
+            "block": "Block_2_West; includes St. Clair County, Illinois",
             "product": "Project-specific hydrographic breakline FileGDB",
             "url": SOURCE_URL,
             "archive_sha256": None,
