@@ -45,6 +45,11 @@ export interface CitywideRoadSurfaceTileIndex {
     triangle_count: number;
     vertex_count: number;
     source_corridor_count: number;
+    rendered_source_corridor_count: number;
+    source_ground_surface_count: number;
+    omitted_ground_surface_count: number;
+    omitted_ground_source_corridor_count: number;
+    omitted_ground_area_m2: number;
     max_tile_triangle_count: number;
     ground_coverage_complete: boolean;
     outside_terrain_grid_omitted_area_m2: number;
