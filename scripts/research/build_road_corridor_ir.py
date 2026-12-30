@@ -460,7 +460,12 @@ def validate_road_corridor_ir(output_dir: Path) -> dict[str, Any]:
             status = group.get("connection_status")
             if group.get("grade_classification") == "ambiguous" and status != "ambiguous_grade_do_not_union":
                 raise RoadCorridorIRError("ambiguous grade group was incorrectly marked joinable")
-            if junction.get("cross_grade_shared_node") and len(ids) == 1 and status != "grade_conflict_do_not_union":
+            if (
+                junction.get("cross_grade_shared_node")
+                and len(ids) == 1
+                and group.get("grade_classification") != "ambiguous"
+                and status != "grade_conflict_do_not_union"
+            ):
                 raise RoadCorridorIRError("single-way cross-grade group was not quarantined from union")
             if status == "same_grade_connection_candidate" and (len(ids) < 2 or group.get("grade_classification") == "ambiguous"):
                 raise RoadCorridorIRError("invalid same-grade connection candidate")
