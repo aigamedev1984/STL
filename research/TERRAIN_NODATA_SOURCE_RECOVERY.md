@@ -74,10 +74,11 @@ No runtime renderer, terrain asset, road asset, or deployment is changed by this
 
 ## Project-specific USGS hydrographic source discovered (2026-12-30)
 
-The OSM water mask is not the best available source for this gap. The OPR tiles belong to USGS work unit `IL_HicksDome_FluorsparDist_3_2019` (work unit 222509), Block 3 West, which includes St. Clair County. The official project report identifies this work unit as QL2, horizontal EPSG:6457, vertical EPSG:6360 / GEOID12B, with a 2.0-unit DEM ground sample distance (the project report specifies US-survey-foot units). It also states that the project hydro treatment is hydro-flattened.
+The OSM water mask is not the best available source for this gap. The OPR tiles belong to USGS work unit `IL_HicksDome_FluorsparDist_3_2019` (work unit 222509), the western work unit (contractor report labelled Block 2 West), which includes St. Clair County. The official project report identifies this work unit as QL2, horizontal EPSG:6457, vertical EPSG:6360 / GEOID12B, with a 2.0-unit DEM ground sample distance (the project report specifies US-survey-foot units). It also states that the project hydro treatment is hydro-flattened.
 
 - Project report: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/USGS_IL_HicksDome_FluorsparDistrict_2019_D19_PRJ_Report.pdf
-- Block 3 West breakline directory: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/breaklines/
+- Work unit breakline directory: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/breaklines/
+- Contractor report: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/reports/G17PC00007_Block-2_West_IL_HicksDome_FluorsparDistrict_2019_D19_Final_Report.pdf
 - Project breakline archive: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/breaklines.zip
 - The breakline archive is approximately 10.8 MB and contains a FileGDB. A CI-only inspector now inventories its feature classes and extracts geometry intersecting the preview NoData region, retaining native attributes and CRS.
 
@@ -85,7 +86,7 @@ The contractor's published Block 3 West report states that hydro-breaklines were
 
 ### Updated source hierarchy for this gap
 
-1. **USGS Block 3 West project breakline FileGDB** — preferred source for project-specific hydroflattening boundaries and bridge breaklines.
+1. **USGS work unit 222509 project breakline FileGDB** — preferred source for project-specific hydroflattening boundaries and bridge breaklines.
 2. **USGS 3DHP Waterbody layer** — independent generalized hydrography comparison, with source lineage recorded per feature where available.
 3. **OSM water polygons** — contextual cross-check only; not authoritative for terrain masking.
 
