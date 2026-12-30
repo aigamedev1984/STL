@@ -19,6 +19,8 @@ on:
       - "tests/research/test_validate_citywide_osm_export.py"
       - "scripts/world/compile_citywide_microsoft_building_tiles.py"
       - "scripts/world/compile_citywide_osm_road_tiles.py"
+      - "scripts/world/compile_citywide_osm_green_space_tiles.py"
+      - "tests/world/test_citywide_osm_green_space_tiles.py"
       - "scripts/world/validate_citywide_osm_road_tiles.py"
       - "tests/world/test_citywide_osm_road_tiles.py"
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
@@ -51,7 +53,9 @@ on:
       - "tests/research/test_export_citywide_osm.py"
       - "tests/research/test_validate_citywide_osm_export.py"
       - "scripts/world/compile_citywide_microsoft_building_tiles.py"
-      - "scripts/world/compile_citywide_osm_road_tiles.py"
+      - "scripts/world/compile_citywide_osm_road_tiles.py",
+      - "scripts/world/compile_citywide_osm_green_space_tiles.py",
+      - "tests/world/test_citywide_osm_green_space_tiles.py"
       - "scripts/world/validate_citywide_osm_road_tiles.py"
       - "tests/world/test_citywide_osm_road_tiles.py"
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
@@ -104,6 +108,7 @@ jobs:
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.world.test_citywide_microsoft_building_tiles -v
           python -m unittest tests.world.test_citywide_osm_road_tiles -v
+          python -m unittest tests.world.test_citywide_osm_green_space_tiles -v
           python -m unittest tests.world.test_citywide_terrain tests.world.test_citywide_terrain_validator tests.world.test_compare_citywide_downtown_terrain -v
 
       - name: Export SHA-256-pinned Microsoft building footprints
@@ -147,6 +152,16 @@ jobs:
           python -m scripts.world.validate_citywide_osm_road_tiles \
             --package-dir artifacts/citywide-road-tiles \
             --source-dir artifacts/source/osm
+
+      - name: Compile and validate citywide parks and green-space tiles
+        run: |
+          python -m scripts.world.compile_citywide_osm_green_space_tiles \
+            --input-dir artifacts/source/osm \
+            --output-dir artifacts/citywide-green-space-tiles \
+            --tile-size-m 500
+          python -m scripts.world.compile_citywide_osm_green_space_tiles \
+            --input-dir artifacts/source/osm \
+            --output-dir artifacts/citywide-green-space-tiles --validate-only
 
       - name: Acquire pinned NOAA NADCON5 grids for EPSG:6344 transforms
         run: |
@@ -217,6 +232,7 @@ jobs:
             artifacts/residential-context/
             artifacts/citywide-building-tiles/
             artifacts/citywide-road-tiles/
+            artifacts/citywide-green-space-tiles/
             artifacts/citywide-terrain/
           if-no-files-found: error
           retention-days: 90

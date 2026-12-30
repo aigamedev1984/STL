@@ -143,6 +143,15 @@ jobs:
             echo "::error::The latest successful citywide source artifact does not contain road tiles; refusing to publish without the validated Saint Louis street network."
             exit 1
           fi
+          if [ -d artifacts/citywide-source/citywide-green-space-tiles ]; then
+            mkdir -p public/data/citywide-green-space-tiles
+            cp -a artifacts/citywide-source/citywide-green-space-tiles/. public/data/citywide-green-space-tiles/
+            python -m scripts.world.compile_citywide_osm_green_space_tiles \
+              --input-dir artifacts/citywide-source/source/osm \
+              --output-dir public/data/citywide-green-space-tiles --validate-only
+          else
+            echo "::warning::The latest citywide source artifact predates green-space tiles; this deployment will retain the current map layers until the next source refresh completes."
+          fi
           python -m scripts.world.validate_citywide_terrain public/data/citywide-terrain
           python -m scripts.world.validate_citywide_microsoft_building_tiles public/data/citywide-building-tiles
           if [ -f research/results/residential-gap-estimated-attributes.geojsonl.gz ] && [ -f research/results/residential-gap-estimated-attributes.manifest.json ]; then
