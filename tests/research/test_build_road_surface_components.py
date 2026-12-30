@@ -77,11 +77,16 @@ class RoadSurfaceComponentTests(unittest.TestCase):
             validation = validate_road_surface_components(output)
             with gzip.open(output / "surfaces.jsonl.gz", "rt", encoding="utf-8") as stream:
                 surfaces = [json.loads(line) for line in stream]
+            with gzip.open(output / "excluded-corridors.jsonl.gz", "rt", encoding="utf-8") as stream:
+                excluded = [json.loads(line) for line in stream]
 
         summary = result["manifest"]["summary"]
         self.assertEqual(validation["status"], "passed")
         self.assertEqual(summary["same_grade_overlap_conflict_count"], 0)
         self.assertEqual(summary["quarantined_surface_count"], 0)
+        self.assertEqual(summary["excluded_non_operational_corridor_count"], 1)
+        self.assertEqual(excluded[0]["source_corridor_id"], "osm:way:1007")
+        self.assertEqual(excluded[0]["reason"], "non_operational_road_status")
         by_class = {item["grade_classification"]: item for item in surfaces}
         self.assertEqual(set(by_class), {"ground", "bridge", "ambiguous"})
         self.assertEqual(len(by_class["ground"]["source_corridor_ids"]), 3)
@@ -134,7 +139,7 @@ class RoadSurfaceComponentTests(unittest.TestCase):
             first, second = root / "first", root / "second"
             build_road_surface_components(ir, first, maximum_tiles=4)
             build_road_surface_components(ir, second, maximum_tiles=4)
-            for name in ("surfaces.jsonl.gz", "overlap-conflicts.jsonl.gz", "quarantine.jsonl.gz"):
+            for name in ("surfaces.jsonl.gz", "overlap-conflicts.jsonl.gz", "quarantine.jsonl.gz", "excluded-corridors.jsonl.gz"):
                 self.assertEqual(
                     hashlib.sha256((first / name).read_bytes()).hexdigest(),
                     hashlib.sha256((second / name).read_bytes()).hexdigest(),
