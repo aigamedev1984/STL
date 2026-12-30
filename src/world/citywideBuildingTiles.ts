@@ -371,10 +371,11 @@ export class CitywideBuildingTileStreamer {
       lastError: this.lastError,
       categoryMarkerCounts: [...this.resident.values()].reduce((total, item) => ({
         residential: total.residential + item.markerCounts.residential,
+        estimated_residential: total.estimated_residential + item.markerCounts.estimated_residential,
         commercial: total.commercial + item.markerCounts.commercial,
         civic: total.civic + item.markerCounts.civic,
         industrial: total.industrial + item.markerCounts.industrial,
-      }), { residential: 0, commercial: 0, civic: 0, industrial: 0 }),
+      }), { residential: 0, estimated_residential: 0, commercial: 0, civic: 0, industrial: 0 }),
     };
   }
 

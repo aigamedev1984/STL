@@ -466,7 +466,7 @@ const renderFrame = (now: number): void => {
   if(citywideResidentialEstimateStreamer){
     citywideResidentialEstimateStreamer.update(camera,now);
     const estimateStats=citywideResidentialEstimateStreamer.getStats();
-    previewStatus.residential=estimateStats.residentFeatures+" approximate homes / "+estimateStats.residentTiles+" streamed tiles · FEMA/NGA/ORNL (ODbL-1.0)";
+    previewStatus.residential=estimateStats.residentFeatures+" approximate homes / "+estimateStats.estimatedResidentialMarkers+" estimated-residential markers / "+estimateStats.residentTiles+" streamed tiles · FEMA/NGA/ORNL (ODbL-1.0)";
     if(estimateStats.failedTiles>0)previewStatus.residential+=" / "+estimateStats.failedTiles+" failed";
     refreshPreviewStatus();
   }
