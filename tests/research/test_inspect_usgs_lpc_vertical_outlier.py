@@ -1,0 +1,49 @@
+import unittest
+
+from scripts.research.inspect_usgs_lpc_vertical_outlier import (
+    _select_tile,
+    _statistics,
+    _tile_id_from_outliers,
+)
+
+
+class USGSLidarPointCloudOutlierTests(unittest.TestCase):
+    def test_derives_tile_id_from_pinned_opr_outlier_records(self):
+        outliers = [
+            {"tile": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7150.tif"},
+            {"tile": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7150.tif"},
+        ]
+        self.assertEqual(_tile_id_from_outliers(outliers), "2293_7150")
+
+    def test_rejects_outliers_spanning_multiple_opr_tiles(self):
+        with self.assertRaisesRegex(ValueError, "one OPR tile"):
+            _tile_id_from_outliers([
+                {"tile": "source_2293_7150.tif"},
+                {"tile": "source_2293_7170.tif"},
+            ])
+
+    def test_selects_exact_matching_laz_tile(self):
+        files = [
+            {"name": "USGS_LPC_project_2293_7130.laz", "url": "https://example.test/a"},
+            {"name": "USGS_LPC_project_2293_7150.laz", "url": "https://example.test/b"},
+            {"name": "USGS_LPC_project_2293_7150.xml", "url": "https://example.test/c"},
+        ]
+        self.assertEqual(_select_tile(files, "2293_7150")["url"], "https://example.test/b")
+
+    def test_rejects_ambiguous_laz_tile_listing(self):
+        with self.assertRaisesRegex(ValueError, "found"):
+            _select_tile([
+                {"name": "project_a_2293_7150.laz", "url": "https://example.test/a"},
+                {"name": "project_b_2293_7150.laz", "url": "https://example.test/b"},
+            ], "2293_7150")
+
+    def test_reports_elevation_distribution(self):
+        stats = _statistics([129.0, 130.0, 131.0])
+        self.assertEqual(stats["count"], 3)
+        self.assertEqual(stats["median_m"], 130.0)
+        self.assertEqual(stats["minimum_m"], 129.0)
+        self.assertEqual(stats["maximum_m"], 131.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
