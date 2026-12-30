@@ -13,6 +13,8 @@ on:
       - "scripts/research/inspect_usgs_opr_terrain_tiles.py"
       - "tests/research/test_inspect_usgs_opr_terrain_tiles.py"
       - "scripts/research/audit_terrain_nodata_water_grade.py"
+      - "scripts/research/audit_3dhp_water_mask.py"
+      - "tests/research/test_audit_3dhp_water_mask.py"
       - "tests/research/test_audit_terrain_nodata_water_grade.py"
       - "requirements-research-terrain.txt"
       - "public/data/terrain-preview.ce4b89f810288e4f.json"
@@ -96,6 +98,14 @@ jobs:
             --water-mask-output artifacts/terrain-water-mask.bin.gz \
             --report artifacts/terrain-water-grade-audit.json
 
+      - name: Cross-check OSM water mask against USGS 3DHP waterbodies
+        run: |
+          python -m unittest tests.research.test_audit_3dhp_water_mask -v
+          python -m scripts.research.audit_3dhp_water_mask \
+            --osm-snapshot artifacts/terrain-nodata-osm-mask.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output artifacts/terrain-3dhp-water-mask-audit.json
+
       - name: Retain source coverage query report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -105,6 +115,7 @@ jobs:
             artifacts/terrain-opr-tile-inspection.json
             artifacts/terrain-water-grade-audit.json
             artifacts/terrain-nodata-osm-mask.json
+            artifacts/terrain-3dhp-water-mask-audit.json
             artifacts/candidate-terrain-preview.bin.gz
             artifacts/terrain-water-mask.bin.gz
             artifacts/terrain-opr-tiles/*.tif
