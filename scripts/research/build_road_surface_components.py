@@ -509,7 +509,6 @@ def build_road_surface_components(
     ]
 
     conflict_cutout_seconds = time.perf_counter() - cutout_started
-    surface_build_seconds += conflict_cutout_seconds
     write_started = time.perf_counter()
     output_dir.mkdir(parents=True, exist_ok=True)
     surfaces.sort(key=lambda item: item["surface_id"])
