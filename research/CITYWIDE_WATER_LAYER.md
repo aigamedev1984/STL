@@ -18,6 +18,7 @@ The compiler reads the complete validated citywide OpenStreetMap source snapshot
 - Linear waterways are converted to renderable corridor polygons. A valid explicit OSM `width` tag is used when it parses to a plausible 0.5–500 m value.
 - Where a linear waterway has no usable width, the renderer uses a visibly documented cartographic estimate: river 12 m, canal 8 m, stream 2 m, drainage 1.5 m. These are visualization widths, not surveyed shorelines.
 - Polygon geometry and estimated-width line corridors remain distinguishable through `render_width_m` and `width_source` metadata.
+- Water surfaces are locally level per 500 m fragment rather than draped over terrain slopes. If terrain samples are NoData over water, a source `ele` tag is preferred; otherwise the median valid local terrain/shoreline sample supplies a clearly approximate water level. Fragments with no defensible elevation sample are skipped rather than assigned a guessed citywide elevation.
 - No water is inferred from terrain depressions, building context, or green-space polygons. Unmapped water is not fabricated.
 - Wetlands remain in the water layer as well as their source category; source identity and tags are not rewritten.
 
