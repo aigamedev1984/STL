@@ -25,6 +25,9 @@ class CitywideWaterTileTests(unittest.TestCase):
         self.assertEqual(classify_water({"waterway":"river"},"line"),"river")
         self.assertEqual(classify_water({"waterway":"stream"},"line"),"stream")
         self.assertIsNone(classify_water({"natural":"wood"},"area"))
+        self.assertIsNone(classify_water({"natural":"wetland","wetland":"marsh"},"area"))
+        self.assertEqual(classify_water({"leisure":"swimming_pool"},"area"),"other_water")
+        self.assertEqual(classify_water({"waterway":"dock"},"area"),"other_water")
         self.assertIsNone(classify_water({"waterway":"weir"},"line"))
 
     def test_full_geometry_pipeline_buffers_lines_and_preserves_polygons(self):
