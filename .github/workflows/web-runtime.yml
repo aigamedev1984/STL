@@ -12,6 +12,7 @@ on:
       - "vitest.config.ts"
       - "scripts/research/benchmark_road_surface_geometry.py"
       - "tests/research/test_road_surface_geometry_benchmark.py"
+      - "tests/fixtures/road_surface_osm_preview_sample.json"
       - ".github/workflows/web-runtime.yml"
   push:
     branches: [main]
@@ -60,6 +61,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Offline geometry research is isolated from the browser build and runtime dependencies.
   road-surface-research:
     runs-on: ubuntu-latest
     timeout-minutes: 10
