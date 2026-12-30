@@ -2,7 +2,7 @@ name: Road terrain conformance research tests
 
 on:
   push:
-    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit, engineering/terrain-independent-validator, engineering/terrain-real-preview-sample, engineering/terrain-coverage-accounting, engineering/terrain-road-frame-contract]
+    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit, engineering/terrain-independent-validator, engineering/terrain-real-preview-sample, engineering/terrain-coverage-accounting, engineering/terrain-road-frame-contract, research/terrain-nodata-spatial-audit]
     paths:
       - "scripts/research/terrain_facet_conformance.py"
       - "scripts/research/validate_terrain_conformance.py"
