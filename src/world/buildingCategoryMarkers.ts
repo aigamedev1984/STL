@@ -4,7 +4,7 @@ import {
 import type { PreviewBuildingFeature } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
-export type BuildingMarkerCategory = "residential" | "commercial" | "civic" | "industrial";
+export type BuildingMarkerCategory = "residential" | "estimated_residential" | "commercial" | "civic" | "industrial";
 
 export interface BuildingMarkerFeature {
   id: string;
@@ -22,6 +22,7 @@ export interface BuildingCategoryMarkerResult {
 
 const MARKER_COLORS: Record<BuildingMarkerCategory, number> = {
   residential: 0x4c9b74,
+  estimated_residential: 0xc49a47,
   commercial: 0xd49a3a,
   civic: 0x6d91c9,
   industrial: 0x9a829e,
@@ -41,6 +42,7 @@ export function classifyBuildingMarkerCategory(
   buildingUse: string | null,
 ): BuildingMarkerCategory | null {
   if (semanticClass === "residential") return "residential";
+  if (semanticClass === "estimated_residential") return "estimated_residential";
   if (semanticClass !== "non_residential") return null;
   const tag = (buildingUse || building || "").trim().toLowerCase();
   if (COMMERCIAL_VALUES.has(tag)) return "commercial";
@@ -109,10 +111,10 @@ export function createBuildingCategoryMarkers(
   const group = new Group();
   group.name = "citywide-building-category-markers";
   const counts: Record<BuildingMarkerCategory, number> = {
-    residential: 0, commercial: 0, civic: 0, industrial: 0,
+    residential: 0, estimated_residential: 0, commercial: 0, civic: 0, industrial: 0,
   };
   const placements: Record<BuildingMarkerCategory, Array<{ id: string; east: number; north: number; y: number }>> = {
-    residential: [], commercial: [], civic: [], industrial: [],
+    residential: [], estimated_residential: [], commercial: [], civic: [], industrial: [],
   };
 
   for (const feature of features) {
