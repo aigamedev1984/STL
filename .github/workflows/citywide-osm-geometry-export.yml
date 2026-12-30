@@ -11,6 +11,7 @@ on:
       - engineering/road-surface-scale-benchmark
       - engineering/road-surface-full-city-benchmark
       - engineering/road-terrain-citywide-conformance
+      - engineering/road-surface-runtime-tiles
       - engineering/road-terrain-pinned-transform
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
