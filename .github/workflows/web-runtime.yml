@@ -12,6 +12,7 @@ on:
       - "vitest.config.ts"
       - "scripts/research/benchmark_road_surface_geometry.py"
       - "tests/research/test_road_surface_geometry_benchmark.py"
+      - "tests/fixtures/road_surface_osm_preview_sample.json"
       - ".github/workflows/web-runtime.yml"
   push:
     branches: [main]
