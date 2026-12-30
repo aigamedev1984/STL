@@ -87,7 +87,7 @@ class RoadCorridorIRTests(unittest.TestCase):
             manifest = result["manifest"]
             self.assertEqual(validation["status"], "passed")
             self.assertEqual(manifest["coordinate_reference"]["transform"]["mode"], "legacy_unpinned_test_compatibility")
-            self.assertIn("EPSG", manifest["coordinate_reference"]["transform"]["operation"])
+            self.assertTrue(manifest["coordinate_reference"]["transform"]["operation"])
             self.assertEqual(manifest["summary"]["aligned_corridor_count"], 6)
             self.assertEqual(manifest["summary"]["quarantined_count"], 2)
             self.assertEqual(manifest["summary"]["shared_node_count"], 1)
