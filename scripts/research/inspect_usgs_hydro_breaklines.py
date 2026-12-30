@@ -66,6 +66,10 @@ def download_source(path: Path) -> dict[str, Any]:
         raise BreaklineInspectionError(
             f"USGS breakline archive size changed: {byte_count} != {EXPECTED_ARCHIVE_BYTES}"
         )
+    actual_sha256 = digest.hexdigest()
+    if actual_sha256 != EXPECTED_ARCHIVE_SHA256:
+        path.unlink(missing_ok=True)
+        raise BreaklineInspectionError(f"USGS breakline archive SHA-256 mismatch: {actual_sha256}")
     with path.open("rb") as source:
         if source.read(4) != b"PK\x03\x04":
             raise BreaklineInspectionError("USGS breakline source is not a ZIP archive")
