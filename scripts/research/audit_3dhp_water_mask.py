@@ -187,7 +187,10 @@ def _audit_grid_overlap(
     }
 
 
-def audit_3dhp_water_mask(\n    osm_snapshot_path: Path, grid_dir: Path, output_path: Path,\n    preview_header_path: Path | None = None, candidate_grid_path: Path | None = None,\n) -> dict[str, Any]:
+def audit_3dhp_water_mask(
+    osm_snapshot_path: Path, grid_dir: Path, output_path: Path,
+    preview_header_path: Path | None = None, candidate_grid_path: Path | None = None,
+) -> dict[str, Any]:
     snapshot_bytes = osm_snapshot_path.read_bytes()
     snapshot = json.loads(snapshot_bytes)
     if snapshot.get("schema_version") != "1.0.0" or snapshot.get("license") != "ODbL-1.0":
