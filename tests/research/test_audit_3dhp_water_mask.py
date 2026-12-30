@@ -13,6 +13,9 @@ from scripts.research.audit_3dhp_water_mask import (
 
 
 class IdentityTransformer:
+    description = "identity test transform"
+    accuracy = 0.0
+
     def transform(self, x, y, **kwargs):
         if isinstance(x, list):
             return x, y
