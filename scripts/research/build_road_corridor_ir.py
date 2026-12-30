@@ -439,7 +439,7 @@ def validate_road_corridor_ir(output_dir: Path) -> dict[str, Any]:
     if manifest.get("type") != "STLRoadCorridorIR" or manifest.get("schema_version") != SCHEMA_VERSION:
         raise RoadCorridorIRError("unsupported road corridor IR schema")
     expected_manifest_hash = manifest.pop("manifest_sha256", None)
-    if not isinstance(expected_manifest_hash, str) or _sha256(_canonical(manifest) + b"\\n") != expected_manifest_hash:
+    if not isinstance(expected_manifest_hash, str) or _sha256(_canonical(manifest) + b"\n") != expected_manifest_hash:
         raise RoadCorridorIRError("road corridor IR manifest checksum mismatch")
     verified_records = {}
     for name, descriptor in manifest.get("assets", {}).items():
