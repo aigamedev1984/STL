@@ -27,6 +27,10 @@ on:
       - "tests/research/test_validate_citywide_osm_export.py"
       - "requirements-research-osm.txt"
       - "requirements-research-citywide.txt"
+      - "requirements-research-projection.txt"
+      - "scripts/world/coordinate_transform.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
 
 permissions:
   actions: read
@@ -54,9 +58,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt
+          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt -r requirements-research-projection.txt
           python -m pip check
           osmium --version
+
+      - name: Acquire checksum-pinned NADCON5 grids for the shared EPSG:6344 frame
+        run: |
+          python scripts/world/acquire_nadcon5_grids.py \
+            --output-dir artifacts/nadcon5-grids \
+            --manifest artifacts/nadcon5-grid-acquisition.json \
+            --pinned-manifest research/NADCON5_GRID_MANIFEST.json
 
       - name: Run OSM geometry and topology unit tests
         run: |
@@ -109,10 +120,13 @@ jobs:
             --output artifacts/citywide-osm-export/road-surface-benchmark.json
 
       - name: Build the versioned grade-aware road corridor intermediate representation
+        env:
+          STL_NADCON5_GRID_DIR: artifacts/nadcon5-grids
         run: |
           python -m scripts.research.build_road_corridor_ir \
             --input-dir artifacts/citywide-osm-export \
-            --output-dir artifacts/citywide-osm-export/road-corridor-ir
+            --output-dir artifacts/citywide-osm-export/road-corridor-ir \\
+            --grid-dir artifacts/nadcon5-grids
 
       - name: Validate the road corridor intermediate representation
         run: |
