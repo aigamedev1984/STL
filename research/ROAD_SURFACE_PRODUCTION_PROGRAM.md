@@ -1,6 +1,6 @@
 # Production Road Surface Engineering Programme
 
-**Status:** Stages 1 and 2 complete and merged; Stage 3 unified surface construction is next  
+**Status:** Stages 1 and 2 complete and merged; Stage 3 unified surface construction is in progress  
 **Current road programme stage:** Stage 3 — Unified road-surface construction\n**Target repository:** `aigamedev1984/STL`  
 **Production baseline:** Existing citywide OSM road network, 500 m road tiles, topology sidecars, citywide terrain package, and independent road-tile streaming  
 **Primary objective:** Replace overlapping road ribbons and unreliable junction overlays with a geographically faithful, terrain-conforming road-surface system suitable for citywide production use.
@@ -108,6 +108,8 @@ Work:
 - Corridor boundaries remain within the documented geometric tolerance of their centerlines and width rules.
 
 ### Stage 3 — Unified road-surface construction
+
+**Status:** Initial topology-constrained, bounded tile-sample compiler implemented on branch `engineering/road-surface-components`; citywide CI and review pending. See `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md`.
 
 **Purpose:** Remove the ribbon-under-junction architecture.
 
