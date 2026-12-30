@@ -9,6 +9,7 @@ on:
       - engineering/road-corridor-ir
       - engineering/road-surface-components
       - engineering/road-surface-scale-benchmark
+      - engineering/road-surface-256-tile-benchmark
       - engineering/road-terrain-pinned-transform
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
@@ -150,7 +151,7 @@ jobs:
           python -m scripts.research.build_road_surface_components \
             --input-dir artifacts/citywide-osm-export/road-corridor-ir \
             --output-dir artifacts/citywide-osm-export/road-surface-components \
-            --maximum-tiles 64
+            --maximum-tiles 256
 
       - name: Validate unified road surface sample assets
         run: |
