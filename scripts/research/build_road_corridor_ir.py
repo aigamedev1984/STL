@@ -23,6 +23,7 @@ from shapely.ops import transform as geometry_transform
 
 from scripts.world.compile_citywide_microsoft_building_tiles import _transformer
 from scripts.world.coordinate_transform import PROJECT_CRS, build_transform
+from scripts.world.build_preview_terrain import ANCHOR
 from scripts.world.compile_citywide_osm_road_tiles import _road_width_m
 
 SCHEMA_VERSION = "1.0.0"
@@ -204,7 +205,7 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path, *, grid_dir: Path
     if configured_grid_dir is not None:
         try:
             transformer, _ = build_transform("OGC:CRS84", grid_dir=str(configured_grid_dir))
-            anchor_e, anchor_n = transformer.transform(-90.184914, 38.624523, errcheck=True)
+            anchor_e, anchor_n = transformer.transform(ANCHOR["longitude"], ANCHOR["latitude"], errcheck=True)
         except Exception as error:
             raise RoadCorridorIRError(f"pinned NADCON5 CRS84 to EPSG:6344 operation unavailable: {error}") from error
         transform_mode = "pinned_nadcon5_shared_coordinate_operation"
