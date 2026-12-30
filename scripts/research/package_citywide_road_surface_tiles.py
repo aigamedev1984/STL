@@ -163,11 +163,46 @@ def build_citywide_road_surface_tile_package(
     tiles: dict[tuple[int, int], dict[str, Any]] = {}
     source_surface_count = 0
     source_corridor_ids: set[str] = set()
+    omitted_records: list[dict[str, Any]] = []
+    omitted_corridor_ids: set[str] = set()
+    omitted_ground_area_m2 = 0.0
     total_triangle_count = 0
     for record in _verified_jsonl(conformance_dir / ground_descriptor["path"], ground_descriptor):
         source_surface_count += 1
-        if record.get("grade_classification") != "ground" or record.get("status") != "valid":
-            raise RoadSurfaceTilePackageError("ground asset contains invalid or non-ground surface")
+        if record.get("grade_classification") != "ground":
+            raise RoadSurfaceTilePackageError("ground asset contains a non-ground surface")
+        corridor_refs = record.get("source_corridor_ids")
+        if not isinstance(corridor_refs, list) or not corridor_refs or any(
+            not isinstance(value, str) or not value for value in corridor_refs
+        ):
+            raise RoadSurfaceTilePackageError("ground surface source corridor mapping is missing or invalid")
+        status = record.get("status")
+        if status == "omitted_by_terrain_coverage":
+            triangles = record.get("triangles")
+            if triangles not in ([], None) or record.get("emitted_triangle_count") != 0:
+                raise RoadSurfaceTilePackageError("terrain-omitted surface unexpectedly contains emitted geometry")
+            source_area = record.get("source_area_m2")
+            if isinstance(source_area, bool) or not isinstance(source_area, (int, float)) or not math.isfinite(source_area) or source_area < 0:
+                raise RoadSurfaceTilePackageError("terrain-omitted surface has invalid source area")
+            omitted_records.append({
+                "surface_id": record.get("surface_id"),
+                "tile_id": record.get("tile_id"),
+                "grade_group_key": record.get("grade_group_key"),
+                "grade_classification": "ground",
+                "source_corridor_ids": corridor_refs,
+                "status": status,
+                "source_triangle_count": record.get("source_triangle_count"),
+                "emitted_triangle_count": 0,
+                "source_area_m2": float(source_area),
+                "no_data_omitted_area_m2": float(record.get("no_data_omitted_area_m2", 0.0)),
+                "outside_grid_omitted_area_m2": float(record.get("outside_grid_omitted_area_m2", 0.0)),
+                "area_balance_error_m2": float(record.get("area_balance_error_m2", 0.0)),
+            })
+            omitted_corridor_ids.update(corridor_refs)
+            omitted_ground_area_m2 += float(source_area)
+            continue
+        if status != "valid":
+            raise RoadSurfaceTilePackageError("ground asset contains an unsupported surface status")
         x, y = _tile_coordinates(record.get("tile_id"))
         key = (x, y)
         bounds = [x * TILE_SIZE_M, y * TILE_SIZE_M, (x + 1) * TILE_SIZE_M, (y + 1) * TILE_SIZE_M]
@@ -181,18 +216,20 @@ def build_citywide_road_surface_tile_package(
             "triangle_count": 0,
         })
         positions, triangle_count = _surface_positions(record, bounds)
+        if record.get("emitted_triangle_count") != triangle_count:
+            raise RoadSurfaceTilePackageError("ground surface emitted triangle count differs from geometry")
         start_vertex = len(tile["positions"]) // 3
         tile["positions"].extend(positions)
         tile["surfaces"].append({
             "surface_id": record["surface_id"],
             "grade_group_key": record["grade_group_key"],
-            "source_corridor_ids": record["source_corridor_ids"],
+            "source_corridor_ids": corridor_refs,
             "start_vertex": start_vertex,
             "vertex_count": triangle_count * 3,
         })
         tile["triangle_count"] += triangle_count
         total_triangle_count += triangle_count
-        source_corridor_ids.update(record["source_corridor_ids"])
+        source_corridor_ids.update(corridor_refs)
 
     if source_surface_count != source["summary"]["ground_surface_count"]:
         raise RoadSurfaceTilePackageError("ground surface count differs from conformance summary")
@@ -202,6 +239,10 @@ def build_citywide_road_surface_tile_package(
         raise RoadSurfaceTilePackageError("no terrain-conformed ground road tiles were produced")
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    omitted_path = output_dir / "omitted-ground-surfaces.jsonl.gz"
+    omitted_payload = b"".join(_canonical(record) + b"\\n" for record in omitted_records)
+    omitted_asset = _write_gzip(omitted_path, omitted_payload)
+    omitted_asset["record_count"] = len(omitted_records)
     separate_path = output_dir / "separate-grade-surfaces.jsonl.gz"
     separate_bytes = (conformance_dir / separate_descriptor["path"]).read_bytes()
     separate_path.write_bytes(separate_bytes)
