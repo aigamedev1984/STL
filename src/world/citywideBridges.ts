@@ -1,0 +1,285 @@
+import {
+  BoxGeometry, BufferAttribute, BufferGeometry, Camera, Group, Material,
+  Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
+} from "three";
+import type { TerrainHeightSampler } from "./terrainPreview";
+
+interface BridgeAsset {
+  file: string;
+  sha256: string;
+  bytes: number;
+  uncompressed_sha256: string;
+  uncompressed_bytes: number;
+  compression: "gzip";
+}
+interface BridgeRecord {
+  id: string;
+  source_way_id: string;
+  classification: "explicit_osm_bridge" | "inferred_water_crossing";
+  confidence: "source_tagged" | "geometric_candidate";
+  highway: string | null;
+  geometry: {
+    type: "LineString" | "MultiLineString";
+    coordinates: number[][] | number[][][];
+  };
+  length_m: number;
+}
+interface BridgeManifest {
+  type: "STLCitywideBridgeInventory";
+  schema_version: "1.0.0";
+  coordinate_reference: { projected: "EPSG:6344"; units: "metres"; axis_order: ["east", "north"] };
+  preview_frame: { status: string; anchor_projected_m: [number, number] };
+  source: { provider: "OpenStreetMap contributors"; license: "ODbL-1.0" };
+  asset: BridgeAsset;
+  summary: { bridge_record_count: number; explicit_osm_bridge_count: number; inferred_water_crossing_count: number };
+}
+const BASE_URL = "./data/citywide-bridge-inventory/";
+const UPDATE_INTERVAL_MS = 250;
+const MAX_RESIDENT_BRIDGES = 96;
+const MAX_STREAM_DISTANCE_M = 1900;
+const MAX_RECORDS = 5000;
+
+async function digest(bytes: Uint8Array): Promise<string> {
+  const view = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const result = await crypto.subtle.digest("SHA-256", view);
+  return Array.from(new Uint8Array(result), value => value.toString(16).padStart(2, "0")).join("");
+}
+function validateAsset(asset: BridgeAsset): string {
+  if (!asset || typeof asset.file !== "string" || asset.file !== "bridge-inventory.jsonl.gz"
+      || !Number.isSafeInteger(asset.bytes) || asset.bytes <= 0
+      || !Number.isSafeInteger(asset.uncompressed_bytes) || asset.uncompressed_bytes <= 0
+      || !/^[0-9a-f]{64}$/.test(asset.sha256)
+      || !/^[0-9a-f]{64}$/.test(asset.uncompressed_sha256)
+      || asset.compression !== "gzip") {
+    throw new Error("Citywide bridge inventory has invalid asset integrity metadata.");
+  }
+  return BASE_URL + asset.file + "?sha256=" + asset.sha256;
+}
+export async function loadCitywideBridgeInventory(): Promise<{ manifest: BridgeManifest; records: BridgeRecord[] }> {
+  const response = await fetch(BASE_URL + "manifest.json", { cache: "no-cache" });
+  if (!response.ok) throw new Error("Citywide bridge manifest request failed: HTTP " + response.status);
+  const manifest = await response.json() as BridgeManifest;
+  if (manifest.type !== "STLCitywideBridgeInventory" || manifest.schema_version !== "1.0.0"
+      || manifest.coordinate_reference?.projected !== "EPSG:6344"
+      || manifest.coordinate_reference?.axis_order?.[0] !== "east"
+      || manifest.coordinate_reference?.axis_order?.[1] !== "north"
+      || manifest.preview_frame?.status !== "temporary-simulation-frame-not-production-world-origin"
+      || !Array.isArray(manifest.preview_frame.anchor_projected_m)
+      || manifest.preview_frame.anchor_projected_m.length !== 2
+      || manifest.preview_frame.anchor_projected_m.some(value => !Number.isFinite(value))
+      || manifest.source?.provider !== "OpenStreetMap contributors"
+      || manifest.source?.license !== "ODbL-1.0"
+      || !Number.isSafeInteger(manifest.summary?.bridge_record_count)
+      || manifest.summary.bridge_record_count <= 0
+      || manifest.summary.bridge_record_count > MAX_RECORDS
+      || !Number.isSafeInteger(manifest.summary.explicit_osm_bridge_count)
+      || !Number.isSafeInteger(manifest.summary.inferred_water_crossing_count)
+      || manifest.summary.explicit_osm_bridge_count + manifest.summary.inferred_water_crossing_count !== manifest.summary.bridge_record_count) {
+    throw new Error("Unsupported or inconsistent citywide bridge inventory manifest.");
+  }
+  const assetUrl = validateAsset(manifest.asset);
+  const assetResponse = await fetch(assetUrl, { cache: "force-cache" });
+  if (!assetResponse.ok) throw new Error("Citywide bridge inventory request failed: HTTP " + assetResponse.status);
+  const compressed = new Uint8Array(await assetResponse.arrayBuffer());
+  if (compressed.byteLength !== manifest.asset.bytes || await digest(compressed) !== manifest.asset.sha256) {
+    throw new Error("Citywide bridge inventory compressed checksum mismatch.");
+  }
+  const view = compressed.buffer.slice(compressed.byteOffset, compressed.byteOffset + compressed.byteLength) as ArrayBuffer;
+  const raw = new Uint8Array(await new Response(new Blob([view]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  if (raw.byteLength !== manifest.asset.uncompressed_bytes || await digest(raw) !== manifest.asset.uncompressed_sha256) {
+    throw new Error("Citywide bridge inventory decompressed checksum mismatch.");
+  }
+  const records = new TextDecoder().decode(raw).split("\n").filter(Boolean).map(line => JSON.parse(line) as BridgeRecord);
+  if (records.length !== manifest.summary.bridge_record_count) throw new Error("Citywide bridge inventory count mismatch.");
+  const ids = new Set<string>();
+  for (const record of records) {
+    if (!record || typeof record.id !== "string" || ids.has(record.id)
+        || typeof record.source_way_id !== "string" || !record.source_way_id.startsWith("osm:way:")
+        || !["explicit_osm_bridge", "inferred_water_crossing"].includes(record.classification)
+        || !["source_tagged", "geometric_candidate"].includes(record.confidence)
+        || !record.geometry || !["LineString", "MultiLineString"].includes(record.geometry.type)
+        || !Number.isFinite(record.length_m) || record.length_m <= 0) {
+      throw new Error("Citywide bridge inventory contains an invalid record.");
+    }
+    ids.add(record.id);
+    const lines = record.geometry.type === "LineString" ? [record.geometry.coordinates as number[][]] : record.geometry.coordinates as number[][][];
+    if (!lines.length || lines.some(line => line.length < 2 || line.some(point => point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])))) {
+      throw new Error("Citywide bridge inventory contains invalid line coordinates.");
+    }
+  }
+  return { manifest, records };
+}
+
+function roadWidth(highway: string | null): number {
+  switch (highway) {
+    case "motorway": case "motorway_link": return 11.5;
+    case "trunk": case "trunk_link": return 10;
+    case "primary": case "primary_link": return 9;
+    case "secondary": case "secondary_link": return 8;
+    case "tertiary": case "tertiary_link": return 7;
+    case "residential": case "unclassified": case "road": return 6;
+    case "service": case "living_street": return 4.5;
+    case "track": return 3.5;
+    default: return 5.5;
+  }
+}
+function lineParts(record: BridgeRecord): number[][][] {
+  return record.geometry.type === "LineString"
+    ? [record.geometry.coordinates as number[][]]
+    : record.geometry.coordinates as number[][][];
+}
+function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeightSampler): Group | null {
+  const group = new Group();
+  group.name = "beam-bridge-" + record.id;
+  group.userData.bridgeId = record.id;
+  group.userData.sourceWayId = record.source_way_id;
+  group.userData.confidence = record.confidence;
+  group.userData.classification = record.classification;
+  const width = roadWidth(record.highway);
+  const deckMaterial = new MeshStandardMaterial({ color: 0x454849, roughness: 0.9, metalness: 0.05 });
+  const beamMaterial = new MeshStandardMaterial({ color: 0x62696b, roughness: 0.72, metalness: 0.28 });
+  const railMaterial = new MeshStandardMaterial({ color: 0x9ba5a5, roughness: 0.55, metalness: 0.5 });
+  let partCount = 0;
+  for (const coordinates of lineParts(record)) {
+    const points = coordinates.map(point => new Vector3(point[0], 0, -point[1]));
+    if (points.length < 2) continue;
+    const lengths: number[] = [0];
+    for (let i = 1; i < points.length; i += 1) lengths.push(lengths[i - 1] + points[i].distanceTo(points[i - 1]));
+    const total = lengths[lengths.length - 1];
+    if (total < 2) continue;
+    const startTerrain = terrain(points[0].x, -points[0].z);
+    const endTerrain = terrain(points[points.length - 1].x, -points[points.length - 1].z);
+    if (startTerrain === null || endTerrain === null || !Number.isFinite(startTerrain) || !Number.isFinite(endTerrain)) continue;
+    const startY = baseY + startTerrain + 0.34;
+    const endY = baseY + endTerrain + 0.34;
+    const rise = Math.min(3.2, Math.max(1.35, total * 0.018));
+    const sampleY = (distance: number): number => {
+      const t = distance / total;
+      return startY + (endY - startY) * t + rise * 4 * t * (1 - t);
+    };
+    const left: Vector3[] = [];
+    const right: Vector3[] = [];
+    for (let i = 0; i < points.length; i += 1) {
+      const before = points[Math.max(0, i - 1)];
+      const after = points[Math.min(points.length - 1, i + 1)];
+      const tangent = after.clone().sub(before).setY(0).normalize();
+      if (tangent.lengthSq() < 1e-8) continue;
+      const normal = new Vector3(-tangent.z, 0, tangent.x);
+      const center = points[i].clone();
+      center.y = sampleY(lengths[i]);
+      left.push(center.clone().addScaledVector(normal, width / 2));
+      right.push(center.clone().addScaledVector(normal, -width / 2));
+    }
+    if (left.length < 2 || right.length !== left.length) continue;
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    for (let i = 0; i < left.length; i += 1) vertices.push(left[i].x, left[i].y, left[i].z, right[i].x, right[i].y, right[i].z);
+    for (let i = 0; i < left.length - 1; i += 1) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const deckGeometry = new BufferGeometry();
+    deckGeometry.setAttribute("position", new BufferAttribute(new Float32Array(vertices), 3));
+    deckGeometry.setIndex(indices);
+    deckGeometry.computeVertexNormals();
+    deckGeometry.computeBoundingSphere();
+    const deck = new Mesh(deckGeometry, deckMaterial);
+    deck.name = "bridge-road-deck";
+    deck.frustumCulled = true;
+    group.add(deck);
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const segment = points[i + 1].clone().sub(points[i]);
+      const segmentLength = segment.length();
+      if (segmentLength < 0.1) continue;
+      const midpoint = points[i].clone().add(points[i + 1]).multiplyScalar(0.5);
+      midpoint.y = (sampleY(lengths[i]) + sampleY(lengths[i + 1])) * 0.5 - 0.52;
+      const direction = segment.clone().normalize();
+      const orientation = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), direction);
+      for (const side of [-1, 1]) {
+        const normal = new Vector3(-direction.z, 0, direction.x);
+        const beam = new Mesh(new BoxGeometry(segmentLength + 0.12, 0.72, 0.34), beamMaterial);
+        beam.position.copy(midpoint).addScaledVector(normal, side * (width * 0.38));
+        beam.quaternion.copy(orientation);
+        beam.name = "bridge-longitudinal-beam";
+        group.add(beam);
+        const rail = new Mesh(new BoxGeometry(segmentLength + 0.12, 0.14, 0.14), railMaterial);
+        rail.position.copy(midpoint).addScaledVector(normal, side * (width * 0.48));
+        rail.position.y = (sampleY(lengths[i]) + sampleY(lengths[i + 1])) * 0.5 + 0.88;
+        rail.quaternion.copy(orientation);
+        rail.name = "bridge-safety-rail";
+        group.add(rail);
+      }
+    }
+    partCount += 1;
+  }
+  if (!partCount) {
+    group.traverse(object => {
+      const item = object as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
+      item.geometry?.dispose();
+      if (item.material) (Array.isArray(item.material) ? item.material : [item.material]).forEach(material => material.dispose());
+    });
+    return null;
+  }
+  return group;
+}
+function disposeGroup(group: Group): void {
+  group.traverse(object => {
+    const item = object as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
+    item.geometry?.dispose();
+    if (item.material) (Array.isArray(item.material) ? item.material : [item.material]).forEach(material => material.dispose());
+  });
+}
+export interface CitywideBridgeStats {
+  residentBridges: number;
+  sourceTagged: number;
+  inferredCandidates: number;
+  skippedTerrain: number;
+}
+export class CitywideBridgeStreamer {
+  private readonly resident = new Map<string, Group>();
+  private lastUpdate = -Infinity;
+  constructor(
+    private readonly scene: Group,
+    private readonly records: BridgeRecord[],
+    private readonly terrain: TerrainHeightSampler,
+    private readonly baseY = -8.5,
+  ) {}
+  update(camera: Camera, now = performance.now()): void {
+    if (now - this.lastUpdate < UPDATE_INTERVAL_MS) return;
+    this.lastUpdate = now;
+    camera.updateMatrixWorld();
+    const maxDistanceSq = MAX_STREAM_DISTANCE_M * MAX_STREAM_DISTANCE_M;
+    const selected = this.records.map(record => {
+      const lines = lineParts(record);
+      const center = new Vector3();
+      let count = 0;
+      for (const line of lines) for (const point of line) { center.x += point[0]; center.z -= point[1]; count += 1; }
+      if (count) center.multiplyScalar(1 / count);
+      return { record, center, distanceSq: center.distanceToSquared(camera.position) };
+    }).filter(item => item.distanceSq < maxDistanceSq)
+      .sort((a, b) => a.distanceSq - b.distanceSq || a.record.id.localeCompare(b.record.id))
+      .slice(0, MAX_RESIDENT_BRIDGES);
+    const desired = new Set(selected.map(item => item.record.id));
+    for (const [id, group] of this.resident) {
+      if (!desired.has(id)) { this.scene.remove(group); disposeGroup(group); this.resident.delete(id); }
+    }
+    for (const item of selected) {
+      if (this.resident.has(item.record.id)) continue;
+      const group = buildBridge(item.record, this.baseY, this.terrain);
+      if (group) { this.scene.add(group); this.resident.set(item.record.id, group); }
+    }
+  }
+  getStats(): CitywideBridgeStats {
+    let sourceTagged = 0;
+    let inferredCandidates = 0;
+    for (const group of this.resident.values()) {
+      if (group.userData.confidence === "source_tagged") sourceTagged += 1;
+      else inferredCandidates += 1;
+    }
+    return { residentBridges: this.resident.size, sourceTagged, inferredCandidates, skippedTerrain: 0 };
+  }
+  dispose(): void {
+    for (const group of this.resident.values()) { this.scene.remove(group); disposeGroup(group); }
+    this.resident.clear();
+  }
+}
