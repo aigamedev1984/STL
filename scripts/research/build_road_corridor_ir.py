@@ -102,18 +102,24 @@ def _grade_value(tags: dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError):
         layer_number = None
 
-    def flag(value: Any) -> str:
+    def flag(value: Any, positive_values: set[str]) -> str:
         if value is None:
             return "unknown"
         normalized = str(value).strip().lower()
         if normalized in {"", "no", "false", "0"}:
             return "no"
-        if normalized in {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "building_passage"}:
+        if normalized in positive_values:
             return "yes"
         return "unknown"
 
-    bridge = flag(tags.get("bridge", "no"))
-    tunnel = flag(tags.get("tunnel", "no"))
+    bridge = flag(
+        tags.get("bridge", "no"),
+        {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "building_passage", "boardwalk", "suspension", "cantilever", "trestle", "low_water_crossing"},
+    )
+    tunnel = flag(
+        tags.get("tunnel", "no"),
+        {"yes", "true", "1", "covered", "building_passage", "culvert", "avalanche_protector", "flooded"},
+    )
     if bridge == "unknown" or tunnel == "unknown" or layer_number is None or (bridge == "yes" and tunnel == "yes"):
         classification = "ambiguous"
     elif bridge == "yes":
@@ -127,6 +133,13 @@ def _grade_value(tags: dict[str, Any]) -> dict[str, Any]:
     signature = {"layer": layer_number, "bridge": bridge, "tunnel": tunnel}
     key = f"layer={layer_number if layer_number is not None else '?'}|bridge={bridge}|tunnel={tunnel}"
     return {"signature": signature, "key": key, "classification": classification}
+
+
+def _operational_status(tags: dict[str, Any]) -> str:
+    highway = str(tags.get("highway", "")).strip().lower()
+    if highway in {"proposed", "construction", "planned"} or tags.get("construction"):
+        return "non_operational"
+    return "operational_or_unspecified"
 
 
 def _width_evidence(tags: dict[str, Any]) -> dict[str, Any]:
@@ -269,6 +282,7 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
             },
             "node_ids": node_ids,
             "road_class": tags["highway"],
+            "operational_status": _operational_status(tags),
             "width": width,
             "grade": grade,
             "semantics": dict(sorted(tags.items())),

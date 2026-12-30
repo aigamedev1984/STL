@@ -26,6 +26,7 @@ One record per eligible OSM highway way:
 - Original ordered OSM node IDs.
 - Full projected source centerline coordinates; no snapping, simplification, or centerline movement.
 - Road class and every tag retained by the validated OSM export allowlist (the export already excludes addresses and personal/contact fields).
+- Operational status distinguishing current/unspecified roads from proposed, planned, and under-construction corridors. Non-operational source ways remain in the IR and are not discarded.
 - Width in metres with explicit evidence:
   - `explicit_width_tag`: parsed source width tag;
   - `lane_count_estimate`: lane count multiplied by the documented 3.2 m estimate;
@@ -54,8 +55,8 @@ Declares schema/compiler version, source PBF/extract/feature hashes, ODbL attrib
 The IR preserves the normalized `layer`, `bridge`, and `tunnel` signature independently of its classification.
 
 - `ground`: known layer 0, bridge=no, tunnel=no.
-- `bridge`: bridge=yes, tunnel=no, with a valid layer value.
-- `tunnel`: tunnel=yes, bridge=no, with a valid layer value.
+- `bridge`: recognized positive bridge values (including `boardwalk`, `viaduct`, `aqueduct`, `suspension`, `cantilever`, and `trestle`), tunnel=no, with a valid layer value.
+- `tunnel`: recognized positive tunnel values (including `culvert`, `building_passage`, and `avalanche_protector`), bridge=no, with a valid layer value.
 - `layer`: known non-zero layer with bridge=no and tunnel=no.
 - `ambiguous`: unknown/malformed layer or bridge/tunnel state, or conflicting bridge+tunnel tags.
 
