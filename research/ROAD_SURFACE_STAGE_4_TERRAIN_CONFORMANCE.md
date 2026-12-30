@@ -154,3 +154,15 @@ Additional regressions cover multi-cell clipping/area conservation and a road ed
 The self-audit also found the focused workflow's push-branch allowlist did not include the new audit branch. The branch was added to the workflow trigger. This was a CI coverage issue, not a geometry failure.
 
 **Audit conclusion:** the reference clipper now matches the inspected runtime cell diagonal and cell-level NoData omission rule, and its synthetic suite passes. Remaining risks are not closed: independent residual/coverage validation, adversarial near-degenerate predicates, actual terrain binary/NaN adaptation, real road/terrain samples, tile seams, performance, and production compiler integration are still required.
+
+## 11. Independent emitted-mesh validator (PR #265)
+
+- Added `scripts/research/validate_terrain_conformance.py`. It independently reconstructs terrain cell/facet ownership from each emitted triangle and does not reuse the clipper's polygon clipping or plane-height helpers.
+- Checks finite/non-degenerate geometry, terrain-grid containment, same-cell and same-facet containment via independent barycentric tests, NoData exclusion, and vertical residuals against the corresponding terrain facet plane plus clearance.
+- Reports triangle count, emitted horizontal area, and maximum/p95/p99 vertical residual.
+- Added an explicit adapter for the runtime's Float32 NaN NoData sentinel, converting NaN to the offline IR's `None` representation while rejecting infinities.
+- Inspected the checked-in terrain preview metadata: runtime positions use a local frame (origin east about -995.45 m, origin north about 1080.46 m), not absolute UTM coordinates. A Float32 regression checks representative local positions and base-adjusted elevations; maximum quantization remains below 0.001 m.
+- Self-audit caught and corrected two issues before merge: an initial barycentric containment implementation was too strict for valid boundary vertices, and the first negative diagonal test fixture did not actually cross the diagonal. The corrected validator and corrected fixture passed the final CI run.
+- GitHub Actions run **52681710379** passed **15 tests**. PR #265 merged as `27bad41d5ec56510f936bf0afdbff5067d2ac190`.
+
+**Remaining gates:** the validator currently checks emitted triangles individually; source-polygon union coverage and omitted-area accounting still need independent verification. Real city road/terrain samples, NoData boundary area accounting, adjacent tile seams, near-degenerate stress, offline compiler integration, and production runtime integration remain open. No production renderer or road assets were changed.
