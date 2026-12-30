@@ -300,7 +300,8 @@ def audit_3dhp_water_mask(
             "intersection_over_union": overlap / union_area if union_area else 1.0,
             "interpretation": "Area agreement is a geometric comparison, not proof that either dataset fully captures all water or breaklines.",
         },
-        "grid_node_overlap_audit": grid_overlap,\n        "safety": [
+        "grid_node_overlap_audit": grid_overlap,
+        "safety": [
             "3DHP is the independent hydrography cross-check; it may combine EDH and legacy NHD sources depending on coverage.",
             "No candidate water mask is automatically replaced by this result.",
             "No runtime, production terrain, road assets, or deployment are changed.",
