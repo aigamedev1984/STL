@@ -83,6 +83,16 @@ describe("citywide terrain-conformed road surface tile index", () => {
     expect(result.summary.triangle_count).toBe(2);
   });
 
+  it("rejects road packages with incomplete terrain coverage", async () => {
+    const index = makeIndex();
+    index.summary.ground_coverage_complete = false;
+    const manifest = { ...index, index_sha256: "a".repeat(64) };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(manifest), { status: 200 }));
+    globalThis.fetch = fetchMock as typeof fetch;
+    await expect(loadCitywideRoadSurfaceTileIndex()).rejects.toThrow(/Unsupported or inconsistent/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects an index whose bytes do not match the manifest checksum", async () => {
     const index = makeIndex();
     const bytes = new TextEncoder().encode(JSON.stringify(index) + "\n");
