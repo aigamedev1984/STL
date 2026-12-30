@@ -222,12 +222,16 @@ def _inspect_laz(
         else:
             raise ValueError("LAZ header must declare horizontal and vertical CRS components")
         index_horizontal_crs = CRS.from_user_input(horizontal_crs)
-        if not horizontal_source.equals(index_horizontal_crs):
+        header_epsg = horizontal_source.to_epsg(min_confidence=0)
+        index_epsg = index_horizontal_crs.to_epsg(min_confidence=0)
+        if (
+            header_epsg != index_epsg
+            or horizontal_source.datum.name != index_horizontal_crs.datum.name
+        ):
             raise ValueError(
                 "LAZ horizontal CRS does not match the USGS index record: "
-                f"header={horizontal_source.to_string()} (EPSG:{horizontal_source.to_epsg()}), "
-                f"index={index_horizontal_crs.to_string()} (EPSG:{index_horizontal_crs.to_epsg()}); "
-                f"header WKT={horizontal_source.to_wkt()}"
+                f"header EPSG:{header_epsg} datum={horizontal_source.datum.name}, "
+                f"index EPSG:{index_epsg} datum={index_horizontal_crs.datum.name}"
             )
         if "GEOID12B" not in source_crs.to_wkt().upper():
             raise ValueError("LAZ vertical CRS does not explicitly declare GEOID12B")
@@ -330,8 +334,8 @@ def _inspect_laz(
             "point_format": int(header.point_format.id),
             "point_count": int(header.point_count),
             "points_read": points_read,
-            "horizontal_crs_epsg": horizontal_source.to_epsg(),
-            "vertical_crs_epsg": vertical_source.to_epsg(),
+            "horizontal_crs_epsg": header_epsg,
+            "vertical_crs_epsg": vertical_source.to_epsg(min_confidence=0),
             "horizontal_unit_to_metres": unit_factor,
             "vertical_unit_to_metres": vertical_factor,
             "clusters": cluster_reports,
