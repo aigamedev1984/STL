@@ -1,0 +1,40 @@
+# Citywide bridge identification
+
+## Scope and evidence tiers
+
+The bridge inventory is compiled from the complete validated Saint Louis OpenStreetMap snapshot (the same city boundary and 1,500 m context margin used by the road and water packages). It contains two deliberately separate evidence classes:
+
+1. **Explicit OSM bridges** — highway ways with a positive `bridge=*` value. These retain the complete source way geometry because the source tag applies to that way. Their confidence is `source_tagged`.
+2. **Inferred road-water crossings** — road centerline portions that geometrically intersect mapped water surfaces. These are exact clipped line geometries, not whole-road labels. They retain the intersecting water source IDs and any existing `bridge` tag (including `bridge=no`) so conflicting source evidence remains visible. Their confidence is `geometric_candidate`, not independently verified bridge construction.
+
+Tunnel-tagged ways are excluded from inferred bridge candidates. A minimum 1 m crossing length suppresses point touches and numerical slivers. Explicit bridge tags remain in the inventory even if a water surface is not mapped beneath the structure.
+
+## Water geometry used for crossing detection
+
+The crossing scan uses the same water classification policy as the citywide water compiler:
+
+- Mapped water-area polygons are preserved.
+- Linear waterways are buffered using a valid OSM `width` tag when available, otherwise the documented category cartographic width.
+- Wetlands are not treated as open-water surfaces.
+- Water feature IDs are retained as evidence on every inferred crossing.
+
+This means a geometric candidate is evidence that a mapped road centerline traverses mapped open-water geometry. It is not a claim that every crossing has a bridge deck: culverts, fords, missing water boundaries, tagging errors, and map alignment can create false positives. Candidate status is therefore kept distinct from source-tagged bridges.
+
+## Output and provenance
+
+The offline compiler writes `citywide-bridge-inventory/manifest.json` and a deterministic gzip JSONL inventory. Each record includes:
+
+- stable OSM road way ID and original OSM object ID;
+- classification and confidence tier;
+- exact projected local geometry and span length;
+- road name/class, bridge tag and layer when present;
+- intersected water source IDs for inferred candidates;
+- ODbL-1.0 source attribution and snapshot checksum.
+
+The inventory is a separate semantic layer: source road geometry, OSM tags, and road topology are never rewritten. Inferred records identify only the crossing portion of the road. The inventory is staged alongside the citywide road and water assets for later runtime bridge rendering and gameplay use.
+
+## Validation
+
+- Unit tests cover explicit bridge retention, exact clipped crossing geometry, tunnel exclusion, non-crossings, conflicting `bridge=no` evidence, and deterministic ordering.
+- The full source workflow scans the complete city export, compiles the inventory, and verifies its compressed and decompressed checksums and record schema.
+- The deployment workflow refuses a current main-branch citywide package without the validated bridge inventory.
