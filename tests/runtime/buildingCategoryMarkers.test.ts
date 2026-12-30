@@ -36,7 +36,6 @@ describe("building category markers", () => {
     expect(classifyBuildingMarkerCategory("non_residential", "industrial", null)).toBe("industrial");
     expect(classifyBuildingMarkerCategory("non_residential", "garage", null)).toBeNull();
     expect(classifyBuildingMarkerCategory("unknown", null, null)).toBeNull();
-    expect(classifyBuildingMarkerCategory("unknown", null, null)).toBeNull();
   });
 
   it("creates compact instanced markers with stable source-ID mappings", () => {
