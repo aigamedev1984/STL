@@ -1,6 +1,6 @@
 # Road Surface Stage 1 — Geometry Benchmark Harness
 
-**Status:** Harness implemented; CI execution pending. No production renderer, road assets, or runtime dependencies are changed.
+**Status:** Synthetic correctness baseline passes in GitHub Actions; real OSM sampling and city-scale performance measurements remain open. No production renderer, road assets, or runtime dependencies are changed.
 
 ## Purpose
 
@@ -30,6 +30,20 @@ The repository already pins `shapely==2.2.0` in `requirements-research-osm.txt`.
 For each fixture the report records raw corridor pairwise overlap area, union validity and component count, union area, constrained triangle count/area, absolute area error, triangle area outside the surface, invalid triangles, an unconstrained triangulation control, and a normalized geometry hash.
 
 The unconstrained control retains only triangles fully covered by the surface. This is intentionally conservative: missing area is recorded rather than silently clipping triangles and disguising boundary violations.
+
+## Initial CI findings (2026-12-30)
+
+The first corrected CI run passed all synthetic geometry assertions using Shapely 2.2.0 and GEOS 3.14.1:
+
+- All seven corridor/polygon fixtures produced valid geometry and deterministic normalized-WKB hashes.
+- Constrained Delaunay triangulation had zero invalid triangles, zero measured exterior area, and zero area error across all fixtures.
+- The acute-junction fixture demonstrates why unconstrained triangulation is not an acceptable production shortcut: keeping only fully contained unconstrained triangles left a **31.85849011 m²** coverage deficit (398.28301979 m² surface; 366.42452968 m² retained triangles). Constrained triangulation covered the complete surface with six triangles.
+- The four-way cross had 64 m² of pairwise overlap among its raw buffered corridors, then produced one valid unified surface of 896 m².
+- The close-parallel fixture remained two components, so the union did not bridge the non-road gap.
+- The polygon-with-hole fixture retained its 224 m² hole and triangulated its 976 m² surface exactly.
+- Iterative pairwise union and GEOS unary union are both measured and checked for geometric equivalence; per-stage timing and process peak RSS are emitted by the next CI report.
+
+These results support **Shapely/GEOS union + constrained Delaunay** as the leading Stage 1 candidate. They do not yet establish a final production selection: source-derived OSM junctions, grade-separated cases, citywide runtime, and memory scaling still need measurement.
 
 ## Interpretation and limitations
 
