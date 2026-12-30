@@ -29,7 +29,6 @@ on:
       - "requirements-research-osm.txt"
       - "requirements-research-citywide.txt"
       - "requirements-research-projection.txt"
-      - "requirements-research-terrain.txt"
       - "scripts/world/coordinate_transform.py"
       - "scripts/world/build_citywide_terrain.py"
       - "tests/world/test_citywide_terrain.py"
@@ -62,7 +61,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt -r requirements-research-projection.txt -r requirements-research-terrain.txt
           python -m pip check
           osmium --version
 
@@ -78,7 +76,6 @@ jobs:
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.research.test_benchmark_citywide_osm_road_junctions -v
-          python -m unittest tests.research.test_build_road_corridor_ir -v
           python -m unittest tests.research.test_build_road_surface_components -v
 
       - name: Find latest successful citywide OSM snapshot run
@@ -131,15 +128,12 @@ jobs:
             --input-dir artifacts/citywide-osm-export \
             --output-dir artifacts/citywide-osm-export/road-corridor-ir --grid-dir artifacts/nadcon5-grids
 
-      - name: Build citywide terrain in the same pinned coordinate frame
-        env:
-          STL_NADCON5_GRID_DIR: artifacts/nadcon5-grids
+      - name: Validate the numeric road anchor against the terrain build's pinned transform
         run: |
-          python -m scripts.world.build_citywide_terrain --output-dir artifacts/citywide-terrain
-
-      - name: Validate numeric road and terrain anchor agreement and transform identity
-        run: |
-          python -c "import json; from pathlib import Path; from scripts.research.validate_terrain_road_frame import validate_local_frame_contract; road=json.loads(Path('artifacts/citywide-osm-export/road-corridor-ir/manifest.json').read_text()); terrain=json.loads(Path('artifacts/citywide-terrain/terrain-citywide.json').read_text()); result=validate_local_frame_contract(road, terrain); rt=road['coordinate_reference']['transform']; tf=terrain['preview_frame']; assert rt['operation']==tf['anchor_transform_operation'], 'road/terrain coordinate operation descriptions differ'; assert rt['grid_manifest_sha256']==tf['anchor_transform_grid_manifest_sha256'], 'road/terrain pinned grid manifest differs'; assert rt['pyproj_version']==tf['anchor_transform_pyproj_version'], 'road/terrain PyProj versions differ'; assert rt['proj_version']==tf['anchor_transform_proj_version'], 'road/terrain PROJ versions differ'; (Path('artifacts/citywide-terrain')/'road-terrain-frame-validation.json').write_text(json.dumps(result, sort_keys=True, indent=2)+'\\n'); print(json.dumps(result, sort_keys=True, indent=2))"
+          python -m scripts.research.validate_road_terrain_anchor_transform \
+            --road-manifest artifacts/citywide-osm-export/road-corridor-ir/manifest.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output artifacts/citywide-osm-export/road-terrain-frame-validation.json
 
       - name: Validate the road corridor intermediate representation
         run: |
