@@ -257,6 +257,7 @@ def audit_and_build_candidate(
     tile_reports = []
     residual_land: list[np.ndarray] = []
     residual_water: list[np.ndarray] = []
+    land_residual_outliers: list[dict[str, Any]] = []
     expected_vertical = pyproj.CRS.from_user_input(header["coordinate_reference"]["vertical"])
 
     for tile_path in tile_paths:
@@ -304,7 +305,30 @@ def audit_and_build_candidate(
                 )
                 water_flags = water_mask.ravel()[preview_indices]
                 if np.any(~water_flags):
-                    residual_land.append(residual[~water_flags])
+                    land_residuals_here = residual[~water_flags]
+                    land_indices_here = preview_indices[~water_flags]
+                    residual_land.append(land_residuals_here)
+                    if land_residuals_here.size:
+                        top_indices = np.argsort(np.abs(land_residuals_here))[-20:]
+                        for local_index in top_indices:
+                            flat_index = int(land_indices_here[local_index])
+                            grid_row, grid_col = np.unravel_index(flat_index, (height, width))
+                            preview_absolute = float(
+                                preview.ravel()[flat_index] + float(header["anchor_elevation_metres"])
+                            )
+                            source_absolute = float(
+                                sampled[valid_overlap][~water_flags][local_index] * unit_factor
+                            )
+                            land_residual_outliers.append({
+                                "tile": tile_path.name,
+                                "grid_row": int(grid_row),
+                                "grid_col": int(grid_col),
+                                "local_east_m": float(origin_e + grid_col * dx),
+                                "local_north_m": float(origin_n - grid_row * dy),
+                                "preview_elevation_m": preview_absolute,
+                                "opr_elevation_m": source_absolute,
+                                "residual_source_minus_preview_m": float(land_residuals_here[local_index]),
+                            })
                 if np.any(water_flags):
                     residual_water.append(residual[water_flags])
             nodata_here = no_data.ravel()[indices]
@@ -381,6 +405,11 @@ def audit_and_build_candidate(
         "vertical_overlap_comparison_source_minus_preview": {
             "land_or_unmapped_water": _residual_summary(land_residuals),
             "osm_mapped_water": _residual_summary(water_residuals),
+            "largest_land_residual_outliers": sorted(
+                land_residual_outliers,
+                key=lambda item: abs(item["residual_source_minus_preview_m"]),
+                reverse=True,
+            )[:20],
         },
         "osm_road_grade_intersections": corridor_report,
         "preview_road_centerline_audit": {
