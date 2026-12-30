@@ -26,7 +26,7 @@ from shapely.geometry import Point, box
 from shapely.ops import unary_union
 
 from scripts.research.query_usgs_lidar import fetch_features, load_aoi
-from scripts.research.inspect_usgs_lidar_resources import DirectoryLinkParser, request_bytes
+from scripts.research.inspect_usgs_lidar_resources import DirectoryLinkParser
 from scripts.world.coordinate_transform import build_transform
 
 USER_AGENT = "STL-3D-Explorer-Research/1.0"
@@ -82,6 +82,29 @@ def _select_tile(files: list[dict], tile_id: str) -> dict:
     return matches[0]
 
 
+def _request_directory_bytes(url: str, limit: int = 5_000_000) -> bytes:
+    request = Request(
+        url,
+        headers={"Accept": "application/xml,text/html,*/*", "User-Agent": USER_AGENT},
+    )
+    for attempt in range(5):
+        try:
+            with urlopen(request, timeout=60) as response:
+                payload = response.read(limit + 1)
+            if len(payload) > limit:
+                raise ValueError("USGS point-cloud directory listing exceeded the size limit")
+            return payload
+        except HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 4:
+                raise
+            time.sleep(_retry_delay(error, attempt))
+        except (URLError, TimeoutError):
+            if attempt == 4:
+                raise
+            time.sleep(min(2 ** (attempt + 1), 30))
+    raise RuntimeError("USGS point-cloud directory request retry budget exhausted")
+
+
 def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict, list[str]]:
     base = urlparse(directory_url)
     queue = [(directory_url.rstrip("/") + "/", 0)]
@@ -95,7 +118,7 @@ def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict
             continue
         seen_urls.add(current)
         visited.append(current)
-        html = request_bytes(current, limit=5_000_000).decode("utf-8", errors="replace")
+        html = _request_directory_bytes(current, limit=5_000_000).decode("utf-8", errors="replace")
         parser = DirectoryLinkParser()
         parser.feed(html)
         child_names = []
