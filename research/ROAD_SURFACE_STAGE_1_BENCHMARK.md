@@ -11,7 +11,7 @@ Establish a repeatable correctness baseline for the selected candidate pipeline 
 3. Triangulate the resulting polygon while respecting exterior and interior rings.
 4. Measure geometry validity, area coverage, exterior leakage, deterministic output, and a control triangulator.
 
-The benchmark is deliberately offline and synthetic at this first increment. It is not a claim that the candidate is ready for citywide use or that synthetic fixtures reproduce every OSM topology case.
+The benchmark is offline. It combines synthetic fixtures with a bounded source-derived OSM preview sample. It is not a claim that the candidate is ready for citywide use or that the preview sample represents all St. Louis topology cases.
 
 ## Existing dependency decision
 
@@ -24,6 +24,7 @@ The repository already pins `shapely==2.2.0` in `requirements-research-osm.txt`.
 - Closely spaced parallel roads, to ensure the union does not fill the non-road gap.
 - Polygon with an interior hole, to verify constrained triangulation preserves holes.
 - Deterministic normalized-WKB hashing across repeated builds.
+- Six source-derived OSM preview junction groups, each with four or five incident features and retained OSM source record IDs. Shared connector positions are reconstructed from each feature's fractional connector location and checked against a 5 cm tolerance.
 
 ## Measurements
 
@@ -47,10 +48,27 @@ The second CI run also measured per-stage buffering, union, and triangulation ti
 
 These results support **Shapely/GEOS union + constrained Delaunay** as the leading Stage 1 candidate. They do not yet establish a final production selection: source-derived OSM junctions, grade-separated cases, citywide runtime, and memory scaling still need measurement.
 
+## Source-derived OSM preview sample
+
+The benchmark now includes six at-grade geometry stress groups extracted from the existing `public/data/roads-preview.454906977271a998.json` preview asset. The source subset is OpenStreetMap, ODbL-1.0, snapshot `2026-12-05`, in EPSG:6344. It contains 28 unique OSM road features across six connector groups, covering primary, tertiary, residential, and service streets. Each feature retains its OSM record ID, preview feature ID, road class, connector fraction, and projected centerline coordinates.
+
+The sample is deliberately restricted to the Arch-centered preview extent. It is not a citywide sample and is not the current citywide PBF export. The preview's connector IDs are useful for selecting shared endpoints, but this geometry-only test does not prove grade classification or replace the authoritative OSM node graph. Road widths in this sample use the compiler's documented class defaults because the preview asset does not carry the full source tag set.
+
+### OSM preview benchmark findings (2026-12-30)
+
+The source-derived sample also passed in GitHub Actions with Shapely 2.2.0 / GEOS 3.14.1:
+
+- All six connector groups (28 source OSM features) passed the 5 cm shared-node-position check; observed maximum spread was 0.0 m at the report precision.
+- Constrained triangulation produced zero invalid triangles, zero exterior area, and zero area error in all six groups.
+- The unconstrained control failed to cover three of the six groups: measured deficits were 248.85374234 m², 100.29677616 m², and 345.22017204 m². This is a direct source-derived demonstration that filtering ordinary Delaunay triangles by containment can leave large road-surface holes.
+- The sample's largest observed constrained triangulation in this run used 115 triangles. The entire benchmark process peaked at 45,196 KiB RSS. These are preview-scale measurements only.
+
+This strengthens the choice of constrained triangulation for the next engineering stage. It does not close Stage 1: the source snapshot is an Arch-centered preview, and no citywide OSM PBF sample or grade-separated fixture has yet been benchmarked.
+
 ## Interpretation and limitations
 
 - This stage tests the polygon union and triangulation primitives, not the complete grade classifier, source-way provenance map, tile clipping, or terrain conformity.
-- The fixture suite does not yet sample the live citywide OSM export. A representative OSM-node benchmark is a required follow-on before Stage 1 can close.
+- The fixture suite now samples the existing Arch-centered OSM preview asset, but it does not yet sample the live citywide OSM export. A representative citywide OSM-node benchmark is a required follow-on before Stage 1 can close.
 - Buffer join/cap parameters are explicit experiment settings, not approved production width policy.
 - Flat caps avoid introducing round endpoint disks; topology-driven continuity is evaluated separately.
 - A green CI run validates only the encoded assertions. It does not replace visual inspection or citywide validation.
@@ -61,4 +79,4 @@ All fixtures must yield valid finite unions; repeated geometry hashes must match
 
 ## Next experiment
 
-After CI reports the synthetic baseline, extend the harness to consume a bounded, provenance-preserving sample of the pinned OSM export, stratified by junction degree, arm angle, road class, and grade tags. Benchmark candidate union/triangulation on those real source geometries and record time/memory before selecting the production implementation.
+Next, extend the harness from the Arch-centered preview to a bounded, provenance-preserving sample of the pinned citywide OSM export, stratified by junction degree, arm angle, road class, and grade tags. Benchmark candidate union/triangulation on those real source geometries and record time/memory before selecting the production implementation.
