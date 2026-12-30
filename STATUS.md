@@ -747,3 +747,12 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Road-centerline sampling found 8,238 NoData hits across 123 features, including OSM-attributed Front Street, North Front Street, West Trendley Avenue, and Doctor Martin Luther King Bridge. Sampling interval is at most 1.98 m; this is not road-footprint area.
 - The pattern indicates an edge coverage region, but land/water/source coverage and bridge semantics still require authoritative correlation. Do not interpolate the whole strip or treat bridge roads as ground.
 - No elevation data, runtime renderer, production road assets, or deployment changed.
+
+
+## Terrain NoData source recovery — research PR pending (2026-12-30)
+- TNMAccess identified ten USGS 3DEP OPR tiles from the 2019 Illinois project. Their exact URLs, source IDs, sizes, and SHA-256 hashes are pinned in `research/terrain_opr_tiles_manifest.json`.
+- All ten tiles passed checksum/metadata inspection. They are 2 US-survey-foot resolution, EPSG:6457 horizontal, EPSG:6360 NAVD88 GEOID12B vertical in US-survey feet.
+- Valid OPR elevations cover all 38,386 preview NoData grid nodes. The first-pass OSM Mississippi River mask excludes 2,645 water nodes; the research-only candidate fills 35,741 other nodes.
+- Land overlap median residual +0.037 m, p95 absolute 0.351 m, RMSE 0.350 m. Water overlap median residual −0.992 m, consistent with changing river stage. One isolated 10.18 m outlier is near North Overlook and a railway tunnel/retaining wall, outside the NoData fill region; local review remains.
+- Four intersecting road corridors are bridge-classified (984.41 m total) and remain separate from ground terrain.
+- Candidate and water-mask outputs are CI artifacts only. No production terrain/road assets, runtime renderer, or deployment changed. Remaining gates: authoritative hydrography/breakline cross-check, local outlier review, and full citywide terrain validation.
