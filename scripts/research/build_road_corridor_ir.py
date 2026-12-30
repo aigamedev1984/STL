@@ -11,16 +11,19 @@ import gzip
 import hashlib
 import json
 import math
+import os
+import pyproj
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from pyproj import CRS
 from shapely.affinity import translate
 from shapely.geometry import LineString, MultiLineString, shape
 from shapely.ops import transform as geometry_transform
 
-from scripts.world.compile_citywide_microsoft_building_tiles import TARGET_CRS, _transformer
+from scripts.world.compile_citywide_microsoft_building_tiles import _transformer
+from scripts.world.coordinate_transform import PROJECT_CRS, build_transform
+from scripts.world.build_preview_terrain import ANCHOR
 from scripts.world.compile_citywide_osm_road_tiles import _road_width_m
 
 SCHEMA_VERSION = "1.0.0"
@@ -193,14 +196,37 @@ def _write_gzip(path: Path, records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]:
+def build_road_corridor_ir(source_dir: Path, output_dir: Path, *, grid_dir: Path | None = None) -> dict[str, Any]:
     source_dir = source_dir.resolve()
     output_dir = output_dir.resolve()
     source_manifest, feature_path = _read_manifest(source_dir)
     feature_count = int((source_manifest.get("assets") or {}).get("features", {}).get("feature_count", -1))
-    transformer, anchor_e, anchor_n = _transformer()
+    configured_grid_dir = grid_dir or (Path(os.environ["STL_NADCON5_GRID_DIR"]) if os.environ.get("STL_NADCON5_GRID_DIR") else None)
+    if configured_grid_dir is not None:
+        try:
+            transformer, _ = build_transform("OGC:CRS84", grid_dir=str(configured_grid_dir))
+            anchor_e, anchor_n = transformer.transform(ANCHOR["longitude"], ANCHOR["latitude"], errcheck=True)
+        except Exception as error:
+            raise RoadCorridorIRError(f"pinned NADCON5 CRS84 to EPSG:6344 operation unavailable: {error}") from error
+        transform_mode = "pinned_nadcon5_shared_coordinate_operation"
+        grid_manifest_path = Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json"
+        grid_manifest_sha256 = _sha256(grid_manifest_path.read_bytes())
+        grid_directory = str(configured_grid_dir.resolve())
+    else:
+        # Unit-test/legacy compatibility only. The production CLI requires --grid-dir.
+        transformer, anchor_e, anchor_n = _transformer()
+        transform_mode = "legacy_unpinned_test_compatibility"
+        grid_manifest_sha256 = None
+        grid_directory = None
     if not transformer.description or "ballpark" in transformer.description.casefold():
         raise RoadCorridorIRError("CRS84 to EPSG:6344 requires a non-ballpark coordinate operation")
+    if not all(math.isfinite(value) for value in (anchor_e, anchor_n)):
+        raise RoadCorridorIRError("projected preview anchor is non-finite")
+    transform_accuracy = transformer.accuracy
+    if configured_grid_dir is not None and (
+        transform_accuracy is None or not math.isfinite(transform_accuracy) or transform_accuracy < 0 or transform_accuracy > 5.0
+    ):
+        raise RoadCorridorIRError("pinned CRS84 to EPSG:6344 operation accuracy is unknown or exceeds 5.0 m")
 
     corridors: list[dict[str, Any]] = []
     quarantined: list[dict[str, Any]] = []
@@ -409,11 +435,20 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
         "compiler": "scripts/research/build_road_corridor_ir.py",
         "coordinate_reference": {
             "source": "OGC:CRS84",
-            "projected": TARGET_CRS,
+            "projected": PROJECT_CRS,
             "units": "metres",
             "axis_order": ["east", "north"],
             "frame": "temporary-simulation-frame-not-production-world-origin",
             "anchor_projected_m": [anchor_e, anchor_n],
+            "transform": {
+                "mode": transform_mode,
+                "operation": transformer.description,
+                "operation_accuracy_m": None if transform_accuracy is None or transform_accuracy < 0 else float(transform_accuracy),
+                "grid_directory": grid_directory,
+                "grid_manifest_sha256": grid_manifest_sha256,
+                "pyproj_version": pyproj.__version__,
+                "proj_version": pyproj.proj_version_str,
+            },
         },
         "source": {
             "provider": SOURCE_PROVIDER,
@@ -508,8 +543,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--grid-dir", type=Path, required=True, help="Checksum-verified pinned NADCON5 grid directory")
     args = parser.parse_args()
-    result = build_road_corridor_ir(args.input_dir, args.output_dir)
+    result = build_road_corridor_ir(args.input_dir, args.output_dir, grid_dir=args.grid_dir)
     print(json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False))
     print(json.dumps(validate_road_corridor_ir(args.output_dir), sort_keys=True, indent=2))
 

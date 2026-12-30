@@ -13,6 +13,9 @@ import hashlib
 import json
 import math
 import os
+import pyproj
+import time
+import urllib.error
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -35,6 +38,27 @@ USER_AGENT = "STL-World-Preview/1.0 (USGS 3DEP terrain research)"
 
 class CitywideTerrainError(ValueError):
     """Raised when citywide terrain source data cannot be validated."""
+
+
+def _urlopen_with_retries(request: Request, *, timeout: int, attempts: int = 4):
+    """Retry transient public-service failures without masking permanent errors."""
+    if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
+        raise CitywideTerrainError("request attempts must be a positive integer")
+    retryable_http_statuses = {408, 429, 500, 502, 503, 504}
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return urlopen(request, timeout=timeout)
+        except urllib.error.HTTPError as error:
+            if error.code not in retryable_http_statuses or attempt == attempts:
+                raise
+            last_error = error
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
+            if attempt == attempts:
+                raise
+            last_error = error
+        time.sleep(min(2 ** (attempt - 1), 8))
+    raise CitywideTerrainError(f"public terrain service request failed after retries: {last_error}") from last_error
 
 
 def _finite(value: object, label: str) -> float:
@@ -120,7 +144,7 @@ def catalog_query_url(bounds: dict[str, float]) -> str:
 
 def fetch_source_inventory(bounds: dict[str, float], timeout: int = 90) -> list[dict]:
     request = Request(catalog_query_url(bounds), headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urlopen(request, timeout=timeout) as response:
+    with _urlopen_with_retries(request, timeout=timeout) as response:
         payload = json.loads(response.read().decode("utf-8"))
     if "error" in payload:
         raise CitywideTerrainError("USGS 3DEP source inventory query failed: " + json.dumps(payload["error"], sort_keys=True))
@@ -166,7 +190,7 @@ def export_dem(bounds: dict[str, float], width: int, height: int, timeout: int =
     }
     url = SERVICE_URL + "/exportImage?" + urlencode(params)
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "image/tiff,application/octet-stream"})
-    with urlopen(request, timeout=timeout) as response:
+    with _urlopen_with_retries(request, timeout=timeout) as response:
         data = response.read()
         content_type = response.headers.get("Content-Type", "").lower()
     if not data or b"<html" in data[:256].lower() or b'"error"' in data[:512].lower():
@@ -191,10 +215,7 @@ def build_citywide_terrain(
     bounds, aoi = projected_city_bounds(year, margin_m)
     inventory = fetch_source_inventory(bounds)
     tiff, request_info = export_dem(bounds, width, height)
-    anchor_transformer = Transformer.from_crs(
-        CRS.from_user_input("OGC:CRS84"), CRS.from_epsg(TARGET_EPSG),
-        always_xy=True, allow_ballpark=False, only_best=True,
-    )
+    anchor_transformer, _ = build_transform("OGC:CRS84", grid_dir=grid_directory)
     _check_transform_accuracy(anchor_transformer, "Anchor to EPSG:6344")
     anchor_e, anchor_n = anchor_transformer.transform(ANCHOR["longitude"], ANCHOR["latitude"], errcheck=True)
     header, compressed = build_products(tiff, bounds, float(anchor_e), float(anchor_n), width, height)
@@ -225,6 +246,16 @@ def build_citywide_terrain(
     header["source"]["export_sha256"] = hashlib.sha256(tiff).hexdigest()
     header["source"]["export_bytes"] = len(tiff)
     header["preview_frame"]["anchor_elevation_is_vertical_normalization_only"] = True
+    header["preview_frame"]["anchor_transform_operation"] = anchor_transformer.description
+    header["preview_frame"]["anchor_transform_accuracy_m"] = (
+        None if anchor_transformer.accuracy is None or anchor_transformer.accuracy < 0
+        else float(anchor_transformer.accuracy)
+    )
+    header["preview_frame"]["anchor_transform_grid_manifest_sha256"] = hashlib.sha256(
+        (Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json").read_bytes()
+    ).hexdigest()
+    header["preview_frame"]["anchor_transform_pyproj_version"] = pyproj.__version__
+    header["preview_frame"]["anchor_transform_proj_version"] = pyproj.proj_version_str
 
     output_dir.mkdir(parents=True, exist_ok=True)
     header_path = output_dir / "terrain-citywide.json"

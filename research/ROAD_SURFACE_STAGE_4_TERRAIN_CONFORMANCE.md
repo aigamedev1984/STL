@@ -215,3 +215,19 @@ The self-audit also found the focused workflow's push-branch allowlist did not i
 - Final CI run **52682555269** passed **22 tests**. PR #268 merged as `4a65b3e5c9b716f44c4840bcc08dc02887ea5a32`.
 
 **Remaining frame gate:** when the full citywide terrain artifact and Stage 2 corridor IR are built from the same pinned transform environment, run the numeric-anchor comparison on those actual artifacts. The validator is ready for that comparison; this PR does not claim that the full citywide transform pair has already been measured. No runtime renderer/assets/deployment changed.
+
+
+## Pinned coordinate-operation unification (in progress)
+
+- The citywide OSM corridor IR production build now requires checksum-verified NADCON5 grids and uses the shared AOI-aware `coordinate_transform.build_transform("OGC:CRS84")` operation used by the world pipeline. Its manifest records the exact operation description, reported accuracy, grid directory, pinned grid-manifest SHA-256, and numeric projected anchor.
+- The citywide terrain builder's CRS84 anchor projection now uses that same shared operation rather than a separate default `Transformer.from_crs` selection. The numeric anchor audit passed at 0.0 m against a fresh reconstruction of the terrain builder's exact transform; the full DEM header comparison remains pending external service availability.
+- Unit-test helper calls without a grid retain a clearly labeled legacy compatibility path. The production CLI requires `--grid-dir`, and the citywide OSM workflow acquires all pinned grids before building.
+- No production road renderer, road surface package, or deployed site is changed by this work.
+
+
+### Numeric shared-anchor verification (implementation detail)
+
+- Production road IR and citywide terrain now both obtain the Gateway Arch preview anchor through `build_transform("OGC:CRS84", grid_dir=...)`, using the same checksum-pinned NADCON5 grid set and PyProj/PROJ versions.
+- `scripts/research/validate_road_terrain_anchor_transform.py` independently reconstructs the exact transform used by the terrain builder and compares its numeric projected anchor with the road IR manifest at a 0.01 m tolerance. It also requires matching operation description, pinned grid-manifest SHA-256, PyProj version, and PROJ version.
+- This anchor audit deliberately does not download or rebuild the USGS DEM. Two consecutive citywide workflow attempts encountered upstream USGS ImageServer HTTP 502 responses during source-inventory retrieval, including after bounded retries. The DEM acquisition failure is external and does not invalidate the coordinate-operation check.
+- The citywide terrain builder records the same operation and grid/version provenance in its output header when a terrain build succeeds. The actual full DEM header comparison remains a later integration check; no citywide DEM output or production road renderer was changed by this work.

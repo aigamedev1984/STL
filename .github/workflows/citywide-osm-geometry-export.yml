@@ -9,6 +9,7 @@ on:
       - engineering/road-corridor-ir
       - engineering/road-surface-components
       - engineering/road-surface-scale-benchmark
+      - engineering/road-terrain-pinned-transform
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
       - "scripts/research/export_citywide_osm.py"
@@ -18,6 +19,8 @@ on:
       - "scripts/research/benchmark_citywide_osm_road_junctions.py"
       - "scripts/research/benchmark_road_surface_geometry.py"
       - "scripts/research/build_road_corridor_ir.py"
+      - "scripts/research/validate_road_terrain_anchor_transform.py"
+      - "tests/research/test_validate_road_terrain_anchor_transform.py"
       - "scripts/research/build_road_surface_components.py"
       - "tests/research/test_benchmark_citywide_osm_road_junctions.py"
       - "tests/research/test_build_road_corridor_ir.py"
@@ -27,6 +30,12 @@ on:
       - "tests/research/test_validate_citywide_osm_export.py"
       - "requirements-research-osm.txt"
       - "requirements-research-citywide.txt"
+      - "requirements-research-projection.txt"
+      - "scripts/world/coordinate_transform.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
 
 permissions:
   actions: read
@@ -54,9 +63,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt
+          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt -r requirements-research-projection.txt
           python -m pip check
           osmium --version
+
+      - name: Acquire checksum-pinned NADCON5 grids for the shared EPSG:6344 frame
+        run: |
+          python scripts/world/acquire_nadcon5_grids.py \
+            --output-dir artifacts/nadcon5-grids \
+            --manifest artifacts/nadcon5-grid-acquisition.json \
+            --pinned-manifest research/NADCON5_GRID_MANIFEST.json
 
       - name: Run OSM geometry and topology unit tests
         run: |
@@ -64,6 +80,8 @@ jobs:
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.research.test_benchmark_citywide_osm_road_junctions -v
           python -m unittest tests.research.test_build_road_corridor_ir -v
+          python -m unittest tests.research.test_validate_road_terrain_anchor_transform -v
+          python -m unittest tests.world.test_citywide_terrain -v
           python -m unittest tests.research.test_build_road_surface_components -v
 
       - name: Find latest successful citywide OSM snapshot run
@@ -109,10 +127,19 @@ jobs:
             --output artifacts/citywide-osm-export/road-surface-benchmark.json
 
       - name: Build the versioned grade-aware road corridor intermediate representation
+        env:
+          STL_NADCON5_GRID_DIR: artifacts/nadcon5-grids
         run: |
           python -m scripts.research.build_road_corridor_ir \
             --input-dir artifacts/citywide-osm-export \
-            --output-dir artifacts/citywide-osm-export/road-corridor-ir
+            --output-dir artifacts/citywide-osm-export/road-corridor-ir --grid-dir artifacts/nadcon5-grids
+
+      - name: Validate the numeric road anchor against the terrain build's pinned transform
+        run: |
+          python -m scripts.research.validate_road_terrain_anchor_transform \
+            --road-manifest artifacts/citywide-osm-export/road-corridor-ir/manifest.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output artifacts/citywide-osm-export/road-terrain-frame-validation.json
 
       - name: Validate the road corridor intermediate representation
         run: |
@@ -128,6 +155,14 @@ jobs:
       - name: Validate unified road surface sample assets
         run: |
           python -c "from pathlib import Path; from scripts.research.build_road_surface_components import validate_road_surface_components; import json; print(json.dumps(validate_road_surface_components(Path('artifacts/citywide-osm-export/road-surface-components')), sort_keys=True, indent=2))"
+
+      - name: Retain citywide road and terrain frame audit
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stl-citywide-road-terrain-frame-audit
+          path: artifacts/citywide-osm-export/road-terrain-frame-validation.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Retain OSM geometry, topology, benchmark, and source manifest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
