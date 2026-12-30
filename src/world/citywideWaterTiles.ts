@@ -63,7 +63,7 @@ const MAX_RESIDENT_FEATURES = 5000;
 const MAX_IN_FLIGHT = 2;
 const UPDATE_INTERVAL_MS = 250;
 const MAX_STREAM_DISTANCE_M = 1800;
-const GREEN_COLORS: Record<WaterCategory, number> = {
+const WATER_COLORS: Record<WaterCategory, number> = {
   river: 0x287fbd,
   stream: 0x4b9ed0,
   canal: 0x347fb4,
