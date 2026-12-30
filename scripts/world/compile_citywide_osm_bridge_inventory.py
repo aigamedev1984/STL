@@ -28,7 +28,7 @@ from scripts.world.compile_citywide_osm_water_tiles import classify_water
 
 SCHEMA_VERSION = "1.0.0"
 DEFAULT_TILE_SIZE_M = 500.0
-BRIDGE_TRUE_VALUES = {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "boardwalk"}
+BRIDGE_TRUE_VALUES = {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "boardwalk", "cantilever", "trestle"}
 WATER_LINE_WIDTHS_M = {"river": 12.0, "canal": 8.0, "stream": 2.0, "drainage": 1.5}
 
 
