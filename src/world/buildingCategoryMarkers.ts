@@ -141,13 +141,13 @@ export function createBuildingCategoryMarkers(
     });
   }
 
-  const geometry = new OctahedronGeometry(0.85, 0);
   const matrix = new Matrix4();
   const position = new Vector3();
   for (const category of Object.keys(placements) as BuildingMarkerCategory[]) {
     const items = placements[category];
     counts[category] = items.length;
     if (items.length === 0) continue;
+    const geometry = new OctahedronGeometry(0.85, 0);
     const material = new MeshStandardMaterial({
       color: MARKER_COLORS[category],
       roughness: 0.48,
@@ -168,6 +168,5 @@ export function createBuildingCategoryMarkers(
     markers.computeBoundingSphere();
     group.add(markers);
   }
-  if (group.children.length === 0) geometry.dispose();
   return { group, counts };
 }
