@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import io
+import hashlib
+import tempfile
+from pathlib import Path
+import pyproj
 import json
 import unittest
 from unittest.mock import patch
@@ -92,6 +96,42 @@ class CitywideTerrainTests(unittest.TestCase):
         with patch.object(terrain, "urlopen", return_value=FakeResponse(b'{"features": []}')):
             with self.assertRaises(terrain.CitywideTerrainError):
                 terrain.fetch_source_inventory({"xmin": 1, "ymin": 2, "xmax": 3, "ymax": 4})
+
+    def test_citywide_header_records_shared_anchor_transform_provenance(self):
+        class FakeTransformer:
+            description = "shared pinned CRS84 to EPSG:6344 operation"
+            accuracy = 2.0
+
+            @staticmethod
+            def transform(longitude, latitude, errcheck=True):
+                return 123.0, 456.0
+
+        header = {
+            "coordinate_reference": {
+                "horizontal": "EPSG:6344",
+                "horizontal_axis_order": ["east", "north"],
+            },
+            "preview_frame": {"anchor_easting": 123.0, "anchor_northing": 456.0},
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            grid_dir = Path(temporary) / "grids"
+            grid_dir.mkdir()
+            with patch.dict("os.environ", {"STL_NADCON5_GRID_DIR": str(grid_dir)}):
+                with patch.object(terrain, "configure_grid_directory"):
+                    with patch.object(terrain, "projected_city_bounds", return_value=({"xmin": 1, "ymin": 2, "xmax": 3, "ymax": 4}, {"world_crs": "EPSG:6344"})):
+                        with patch.object(terrain, "fetch_source_inventory", return_value=[{"vertical_datum": "NAVD88"}]):
+                            with patch.object(terrain, "export_dem", return_value=(b"tiff", {"request_url": "https://example.test", "content_type": "image/tiff", "response_bytes": 4})):
+                                with patch.object(terrain, "build_transform", return_value=(FakeTransformer(), None)):
+                                    with patch.object(terrain, "build_products", return_value=(header, b"compressed")):
+                                        report = terrain.build_citywide_terrain(Path(temporary) / "output", width=16, height=16)
+            written = json.loads(Path(report["header_file"]).read_text())
+        pinned_manifest = Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json"
+        expected_sha = hashlib.sha256(pinned_manifest.read_bytes()).hexdigest()
+        self.assertEqual(written["preview_frame"]["anchor_transform_operation"], FakeTransformer.description)
+        self.assertEqual(written["preview_frame"]["anchor_transform_grid_manifest_sha256"], expected_sha)
+        self.assertEqual(written["preview_frame"]["anchor_transform_pyproj_version"], pyproj.__version__)
+        self.assertEqual(written["preview_frame"]["anchor_transform_proj_version"], pyproj.proj_version_str)
+        self.assertEqual(report["width"], 16)
 
     def test_export_request_uses_float32_geotiff_in_world_crs(self):
         tiff = b"II*\x00" + b"test"
