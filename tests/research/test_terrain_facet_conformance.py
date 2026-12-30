@@ -41,7 +41,9 @@ def test_non_planar_saddle_uses_rendered_piecewise_triangles_not_bilinear():
 
 def test_no_data_facet_is_not_interpolated():
     grid = TerrainGrid(2, 2, 0, 1, 1, 1, [0, 0, 0, None])
-    source = ((0.1, 0.9), (0.9, 0.9), (0.1, 0.1))
+    # This triangle lies wholly in the second facet, which includes the
+    # bottom-right NoData sample. The first facet remains independently valid.
+    source = ((0.7, 0.3), (0.9, 0.3), (0.7, 0.1))
     result = conform_triangle(source, grid)
     assert result == ()
 
