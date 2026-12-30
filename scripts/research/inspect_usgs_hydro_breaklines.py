@@ -163,7 +163,12 @@ def inspect_breaklines(
                 (anchor_e + bounds["east_max"], anchor_n + bounds["north_max"]),
             ]
             review_bounds = inspection_region.bounds
-            world_corners = [\n                (anchor_e + review_bounds[0], anchor_n + review_bounds[1]),\n                (anchor_e + review_bounds[0], anchor_n + review_bounds[3]),\n                (anchor_e + review_bounds[2], anchor_n + review_bounds[1]),\n                (anchor_e + review_bounds[2], anchor_n + review_bounds[3]),\n            ]
+            world_corners = [
+                (anchor_e + review_bounds[0], anchor_n + review_bounds[1]),
+                (anchor_e + review_bounds[0], anchor_n + review_bounds[3]),
+                (anchor_e + review_bounds[2], anchor_n + review_bounds[1]),
+                (anchor_e + review_bounds[2], anchor_n + review_bounds[3]),
+            ]
             source_x, source_y = inverse(
                 [point[0] for point in world_corners],
                 [point[1] for point in world_corners],
