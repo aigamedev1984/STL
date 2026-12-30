@@ -241,3 +241,39 @@ The self-audit also found the focused workflow's push-branch allowlist did not i
 - Identified examples include Front Street, North Front Street, West Trendley Avenue, and Doctor Martin Luther King Bridge. The audit retains OSM way/relation source identifiers and local hit extents for affected features. Centerline sampling is diagnostic only; it is not a buffered road-footprint area measurement.
 - Interpretation: the single edge-connected mask region is consistent with a source-coverage boundary, not scattered interior raster defects. However, the exact land/water/source-coverage split has not yet been proven. Road features crossing the mask include both ordinary street classes and bridge-related features, so the missing terrain must not be filled indiscriminately.
 - Next: correlate affected OSM source IDs with preserved bridge/tunnel/layer/access semantics and authoritative DEM source coverage; recover only source-backed land terrain with compatible horizontal/vertical datums. Keep water and grade-separated bridge/tunnel surfaces out of ground-terrain interpolation. No elevation data, runtime renderer, production road assets, or deployment changed by this audit.
+
+
+## Full-city road/terrain conformance run (2026-12-30)
+
+**CI:** [run 52804337787](https://github.com/aigamedev1984/STL/actions/runs/52804337787) — successful.  
+**Artifact:** `stl-citywide-osm-geometry-snapshot`, ID `18263892881` (245,115,125 bytes).  
+**Terrain source:** successful citywide terrain run `52685491503`.
+
+The new offline compiler, `scripts/research/build_citywide_terrain_conformed_road_surfaces.py`, consumed the complete Stage 3 road-surface package and the validated citywide terrain raster. It clips every ground-road source triangle against the exact piecewise-planar terrain facets used by the terrain mesh, then assigns height from that same facet plus 0.30 m clearance. Every emitted triangle is checked against the terrain surface. It also verifies the road/terrain numeric anchor and requires the same pinned NADCON5 grid-manifest hash.
+
+| Metric | Full-city result |
+|---|---:|
+| Source surface parts | 6,551 |
+| Ground surface parts | 5,283 |
+| Separate-grade surface parts | 1,268 |
+| Ground source triangles | 815,403 |
+| Terrain-conformed ground triangles | 4,242,181 |
+| Ground source area | 23,452,206.59 m² |
+| Emitted ground area | 23,400,375.24 m² |
+| Omitted due to NoData | 0.00 m² |
+| Omitted outside terrain grid | 51,831.36 m² |
+| Area-balance error | 0.00000071 m² |
+| Maximum vertical residual | 0.000 m |
+| Road/terrain projected anchor delta | 0.000 m |
+
+**Interpretation:** all ground triangles that intersect valid terrain coverage were conformed with zero measured vertical residual. There are no NoData omissions in this citywide pass. About 0.221% of source ground-road area falls outside the available terrain grid; this is a boundary-coverage issue, not a triangulation or terrain-facet mismatch. The remaining 99.779% was emitted. This small uncovered margin should be addressed as part of terrain-boundary reconciliation, not by extrapolating terrain or silently clamping coordinates.
+
+Bridge/tunnel/other separate-grade surfaces are intentionally retained in an XY-only sidecar (1,268 parts). They are not draped to ground; independent deck/grade elevation treatment is still required.
+
+The workflow's independent output validator re-opened both compressed assets, verified their hashes and record counts, rechecked every emitted ground triangle against the terrain grid, recomputed per-surface area and triangle accounting, and passed. The run remains research-only: no production renderer, deployed road assets, or live site changed.
+
+## Stage 4 exit and remaining integration work
+
+- **Passed:** full-city ground-road facet conformance, zero vertical residual, exact source/terrain frame match, area accounting, NoData accounting, asset checksums, and per-surface validation.
+- **Still required:** recover or reconcile the 0.221% outside-grid boundary area; establish deck elevations for separate-grade surfaces; validate adjacent 500 m tile seams; package the resulting assets in runtime-loadable tile files; compare with the current renderer and browser-test before replacing legacy road ribbons/junctions.
+- **Not required to block the broader city map:** the small boundary remainder can be handled alongside citywide terrain extent reconciliation while work proceeds on tile packaging and the rest of the city.
