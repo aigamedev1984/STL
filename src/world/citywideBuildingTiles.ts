@@ -3,6 +3,7 @@ import {
 } from "three";
 import { createBuildingPreview, type PreviewBuildingFeature, type PreviewBuildingLayer } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
+import { createBuildingCategoryMarkers, type BuildingMarkerCategory } from "./buildingCategoryMarkers";
 
 interface TileAsset {
   file: string;
@@ -58,6 +59,11 @@ interface SemanticTile {
     microsoft_feature_id: string;
     semantic_class: string;
     residential_landuse_context: boolean;
+    osm_building_semantic_match: {
+      building?: string | null;
+      building_use?: string | null;
+      semantic_class?: string;
+    } | null;
   }>;
 }
 
@@ -177,10 +183,15 @@ export interface CitywideTileStreamerStats {
   inFlight: number;
   failedTiles: number;
   lastError: string | null;
+  categoryMarkerCounts: Record<BuildingMarkerCategory, number>;
 }
 
 export class CitywideBuildingTileStreamer {
-  private readonly resident = new Map<string, { group: Group; featureCount: number }>();
+  private readonly resident = new Map<string, {
+    group: Group;
+    featureCount: number;
+    markerCounts: Record<BuildingMarkerCategory, number>;
+  }>();
   private readonly inFlight = new Map<string, AbortController>();
   private readonly failed = new Set<string>();
   private readonly frustum = new Frustum();
@@ -281,7 +292,17 @@ export class CitywideBuildingTileStreamer {
       for (const row of semantic.features) {
         if (!featureIds.has(row.microsoft_feature_id) || semanticIds.has(row.microsoft_feature_id)
             || "geometry" in row || typeof row.residential_landuse_context !== "boolean"
-            || !["residential", "non_residential", "ancillary", "unclassified", "unknown"].includes(row.semantic_class)) {
+            || !["residential", "non_residential", "ancillary", "unclassified", "unknown"].includes(row.semantic_class)
+            || (row.osm_building_semantic_match !== null
+              && (!row.osm_building_semantic_match
+                || typeof row.osm_building_semantic_match !== "object"
+                || (row.osm_building_semantic_match.building !== undefined
+                  && row.osm_building_semantic_match.building !== null
+                  && typeof row.osm_building_semantic_match.building !== "string")
+                || (row.osm_building_semantic_match.building_use !== undefined
+                  && row.osm_building_semantic_match.building_use !== null
+                  && typeof row.osm_building_semantic_match.building_use !== "string")
+                || row.osm_building_semantic_match.semantic_class !== row.semantic_class))) {
           throw new Error(tile.tile_id + " semantic sidecar is invalid or misaligned.");
         }
         semanticIds.add(row.microsoft_feature_id);
@@ -305,13 +326,32 @@ export class CitywideBuildingTileStreamer {
         preview_frame: { status: "temporary-simulation-frame-not-production-world-origin" },
       };
       const preview = createBuildingPreview(layer, this.baseY, this.terrainHeightAt);
+      const semanticById = new Map(semantic.features.map(row => [row.microsoft_feature_id, row]));
+      const markerFeatures = geometry.features.map(feature => {
+        const row = semanticById.get(feature.id);
+        const match = row?.osm_building_semantic_match;
+        return {
+          id: feature.id,
+          geometry: feature.geometry,
+          height_m: feature.height?.method === "imagery_ml_estimate" ? feature.height.metres : null,
+          semantic_class: row?.semantic_class ?? "unknown",
+          building: match?.building ?? null,
+          building_use: match?.building_use ?? null,
+        };
+      });
+      const markers = createBuildingCategoryMarkers(markerFeatures, this.terrainHeightAt, this.baseY);
+      preview.group.add(markers.group);
       if (controller.signal.aborted || !this.desired.has(tile.tile_id)) {
         disposeGroup(preview.group);
         return;
       }
       preview.group.name = "citywide-building-tile-" + tile.tile_id;
       this.scene.add(preview.group);
-      this.resident.set(tile.tile_id, { group: preview.group, featureCount: features.length });
+      this.resident.set(tile.tile_id, {
+        group: preview.group,
+        featureCount: features.length,
+        markerCounts: markers.counts,
+      });
       this.failed.delete(tile.tile_id);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -329,6 +369,12 @@ export class CitywideBuildingTileStreamer {
       inFlight: this.inFlight.size,
       failedTiles: this.failed.size,
       lastError: this.lastError,
+      categoryMarkerCounts: [...this.resident.values()].reduce((total, item) => ({
+        residential: total.residential + item.markerCounts.residential,
+        commercial: total.commercial + item.markerCounts.commercial,
+        civic: total.civic + item.markerCounts.civic,
+        industrial: total.industrial + item.markerCounts.industrial,
+      }), { residential: 0, commercial: 0, civic: 0, industrial: 0 }),
     };
   }
 
