@@ -726,3 +726,11 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Production Stage 2 road IR builds now use the shared checksum-verified NADCON5 transformation policy and emit operation/accuracy/grid provenance plus numeric projected anchor coordinates. The production CLI fails closed without an explicit grid directory; only direct test-helper calls retain the labeled legacy compatibility path.
 - Citywide terrain anchor projection is being switched to the same shared CRS84 operation. The citywide anchor comparison remains a CI evidence gate and has not yet been claimed as passed.
 - No runtime road renderer, production road assets, or deployment changed.
+
+
+### Numeric shared-anchor verification (implementation detail)
+
+- Production road IR and citywide terrain now both obtain the Gateway Arch preview anchor through `build_transform("OGC:CRS84", grid_dir=...)`, using the same checksum-pinned NADCON5 grid set and PyProj/PROJ versions.
+- `scripts/research/validate_road_terrain_anchor_transform.py` independently reconstructs the exact transform used by the terrain builder and compares its numeric projected anchor with the road IR manifest at a 0.01 m tolerance. It also requires matching operation description, pinned grid-manifest SHA-256, PyProj version, and PROJ version.
+- This anchor audit deliberately does not download or rebuild the USGS DEM. Two consecutive citywide workflow attempts encountered upstream USGS ImageServer HTTP 502 responses during source-inventory retrieval, including after bounded retries. The DEM acquisition failure is external and does not invalidate the coordinate-operation check.
+- The citywide terrain builder records the same operation and grid/version provenance in its output header when a terrain build succeeds. The actual full DEM header comparison remains a later integration check; no citywide DEM output or production road renderer was changed by this work.
