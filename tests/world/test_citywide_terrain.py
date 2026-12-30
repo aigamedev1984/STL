@@ -112,6 +112,12 @@ class CitywideTerrainTests(unittest.TestCase):
                 "horizontal_axis_order": ["east", "north"],
             },
             "preview_frame": {"anchor_easting": 123.0, "anchor_northing": 456.0},
+            "spacing_east": 1.0,
+            "spacing_north": 1.0,
+            "valid_pixel_count": 1,
+            "no_data_count": 0,
+            "data_bytes": 4,
+            "data_gzip_sha256": "fixture-hash",
         }
         with tempfile.TemporaryDirectory() as temporary:
             grid_dir = Path(temporary) / "grids"
