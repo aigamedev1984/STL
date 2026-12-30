@@ -78,8 +78,8 @@ jobs:
 
       - name: Build the versioned grade-aware road corridor intermediate representation
         run: |
-          python -m scripts.research.build_road_corridor_ir \\
-            --input-dir artifacts/citywide-osm-export \\
+          python -m scripts.research.build_road_corridor_ir \
+            --input-dir artifacts/citywide-osm-export \
             --output-dir artifacts/citywide-osm-export/road-corridor-ir
 
       - name: Validate the road corridor intermediate representation
