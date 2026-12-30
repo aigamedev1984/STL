@@ -474,6 +474,8 @@ def build_road_surface_components(
             conflict_geometries_by_surface[left_index].append(overlap_geometry)
             conflict_geometries_by_surface[right_index].append(overlap_geometry)
 
+    overlap_detection_seconds = time.perf_counter() - overlap_started
+    cutout_started = time.perf_counter()
     quarantined = []
     for index, conflict_geometries in sorted(conflict_geometries_by_surface.items()):
         removed_geometry = unary_union(conflict_geometries)
@@ -506,6 +508,8 @@ def build_road_surface_components(
         for record in conflicts
     ]
 
+    conflict_cutout_seconds = time.perf_counter() - cutout_started
+    surface_build_seconds += conflict_cutout_seconds
     write_started = time.perf_counter()
     output_dir.mkdir(parents=True, exist_ok=True)
     surfaces.sort(key=lambda item: item["surface_id"])
@@ -570,6 +574,7 @@ def build_road_surface_components(
         "topology_and_buffer_seconds": topology_build_seconds,
         "surface_union_and_triangulation_seconds": surface_build_seconds,
         "overlap_detection_seconds": overlap_detection_seconds,
+        "conflict_cutout_retriangulation_seconds": conflict_cutout_seconds,
         "asset_write_seconds": write_seconds,
         "total_seconds": time.perf_counter() - build_started,
         "peak_rss_mb": _peak_rss_mb(),
