@@ -30,7 +30,7 @@ def test_validator_rejects_vertical_error_not_reported_by_compiler():
 
 def test_validator_rejects_triangle_crossing_terrain_diagonal():
     grid = TerrainGrid(2, 2, 0, 1, 1, 1, [0.0, 0.0, 0.0, 10.0])
-    crossing = (((0.1, 0.9, 0.3), (0.9, 0.9, 0.3), (0.1, 0.1, 0.3)),)
+    crossing = (((0.1, 0.9, 0.3), (0.9, 0.1, 0.3), (0.1, 0.1, 0.3)),)
     with pytest.raises(ValueError, match="diagonal"):
         validate_conformed_triangles(crossing, grid)
 
