@@ -18,6 +18,7 @@ on:
       - "public/data/terrain-preview.ce4b89f810288e4f.json"
       - "public/data/terrain-preview.ba6440a1f7da193e.bin.gz"
       - "research/NADCON5_GRID_MANIFEST.json"
+      - "research/terrain_opr_tiles_manifest.json"
       - "scripts/world/coordinate_transform.py"
       - "scripts/world/acquire_nadcon5_grids.py"
       - "requirements-research-projection.txt"
