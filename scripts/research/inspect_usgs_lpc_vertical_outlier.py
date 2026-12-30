@@ -12,9 +12,11 @@ import hashlib
 import json
 import re
 import tempfile
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import numpy as np
@@ -167,11 +169,30 @@ def _select_preview_source_tile(
     return matches[0]
 
 
+def _retry_delay(error: HTTPError, attempt: int) -> int:
+    try:
+        return min(max(int(error.headers.get("Retry-After", "")), 1), 60)
+    except (TypeError, ValueError):
+        return min(2 ** (attempt + 1), 30)
+
+
 def _download(url: str, destination: Path, expected_bytes: int | None = None) -> dict:
     pinned_expected_bytes = expected_bytes
-    request = Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
-    with urlopen(request, timeout=60) as response:
-        content_length = int(response.headers.get("Content-Length", "0"))
+    head_request = Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
+    content_length = 0
+    for attempt in range(5):
+        try:
+            with urlopen(head_request, timeout=60) as response:
+                content_length = int(response.headers.get("Content-Length", "0"))
+            break
+        except HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 4:
+                raise
+            time.sleep(_retry_delay(error, attempt))
+        except (URLError, TimeoutError):
+            if attempt == 4:
+                raise
+            time.sleep(min(2 ** (attempt + 1), 30))
     if content_length <= 0 or content_length > MAX_DOWNLOAD_BYTES:
         raise ValueError(f"LAZ tile has invalid or excessive Content-Length: {content_length}")
     if pinned_expected_bytes is not None and content_length != pinned_expected_bytes:
@@ -179,28 +200,46 @@ def _download(url: str, destination: Path, expected_bytes: int | None = None) ->
             f"LAZ Content-Length differs from the pinned inventory: "
             f"{content_length} != {pinned_expected_bytes}"
         )
-    expected_bytes = content_length
-    request = Request(
-        url,
-        headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
-    )
-    digest = hashlib.sha256()
-    received = 0
-    with urlopen(request, timeout=180) as response, destination.open("wb") as output:
-        while True:
-            block = response.read(DOWNLOAD_CHUNK_BYTES)
-            if not block:
-                break
-            received += len(block)
-            if received > MAX_DOWNLOAD_BYTES:
-                raise ValueError("LAZ download exceeded the configured size limit")
-            output.write(block)
-            digest.update(block)
-    if received != expected_bytes:
-        destination.unlink(missing_ok=True)
-        raise ValueError(f"LAZ download size mismatch: expected {expected_bytes}, got {received}")
-    return {"bytes": received, "sha256": digest.hexdigest(), "http_content_length": expected_bytes}
 
+    for attempt in range(5):
+        request = Request(
+            url,
+            headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
+        )
+        digest = hashlib.sha256()
+        received = 0
+        try:
+            with urlopen(request, timeout=180) as response, destination.open("wb") as output:
+                while True:
+                    block = response.read(DOWNLOAD_CHUNK_BYTES)
+                    if not block:
+                        break
+                    received += len(block)
+                    if received > MAX_DOWNLOAD_BYTES:
+                        raise ValueError("LAZ download exceeded the configured size limit")
+                    output.write(block)
+                    digest.update(block)
+            if received != content_length:
+                raise ValueError(
+                    f"LAZ download size mismatch: expected {content_length}, got {received}"
+                )
+            return {
+                "bytes": received,
+                "sha256": digest.hexdigest(),
+                "http_content_length": content_length,
+                "download_attempt": attempt + 1,
+            }
+        except HTTPError as error:
+            destination.unlink(missing_ok=True)
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 4:
+                raise
+            time.sleep(_retry_delay(error, attempt))
+        except (URLError, TimeoutError):
+            destination.unlink(missing_ok=True)
+            if attempt == 4:
+                raise
+            time.sleep(min(2 ** (attempt + 1), 30))
+    raise RuntimeError("LAZ download retry budget exhausted")
 
 def _cluster_windows(outliers: list[dict]) -> list[dict]:
     boxes = [
