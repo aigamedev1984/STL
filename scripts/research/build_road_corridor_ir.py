@@ -108,7 +108,7 @@ def _grade_value(tags: dict[str, Any]) -> dict[str, Any]:
         normalized = str(value).strip().lower()
         if normalized in {"", "no", "false", "0"}:
             return "no"
-        if normalized in {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "building_passage"}:
+        if normalized in {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "building_passage", "boardwalk", "suspension", "cantilever", "trestle", "low_water_crossing", "culvert", "avalanche_protector", "flooded"}:
             return "yes"
         return "unknown"
 
