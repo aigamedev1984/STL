@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0.0",
-  "source": "USGS 3DEP Original Product Resolution DEM",
+  "source": "USGS 3DEP Original Project Resolution DEM",
   "project": "IL_HicksDome_FluorsparDistrict_2019_D19",
   "license": "USGS 3DEP public domain",
   "discovery": {
     "tnmaccess_run_id": 52686750041,
     "discovery_date": "2026-12-30",
-    "dataset": "Original Product Resolution (OPR) Digital Elevation Model (DEM)"
+    "dataset": "Original Project Resolution (OPR) Digital Elevation Model (DEM)"
   },
   "horizontal_crs": "EPSG:6457",
   "vertical_crs": "EPSG:6360",
@@ -37,7 +37,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7110.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7130",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7130",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7130.tif",
       "sizeInBytes": 840476,
       "sha256": "9d0800383b94e7e9c7b883e21d0be21d8df80eac2b9152c5c73a6a43e80ff6bf",
@@ -48,7 +48,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7130.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7150",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7150",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7150.tif",
       "sizeInBytes": 735330,
       "sha256": "c0a504b0c967872d2340e6c516fa7d7add6591e343c5e627bff6bddb45e3f0a7",
@@ -59,7 +59,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7150.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7170",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2293_7170",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7170.tif",
       "sizeInBytes": 949874,
       "sha256": "e245b8533ba05da29564716904ec8062d36cda809749f6f392bb1f575d827bdc",
@@ -70,7 +70,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7170.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7090",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7090",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7090.tif",
       "sizeInBytes": 3110346,
       "sha256": "fc36e61eb306bdef3cc365dfa51646ac378bd295f2ea01a8d985419a3a88ec83",
@@ -81,7 +81,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7090.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7110",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7110",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7110.tif",
       "sizeInBytes": 3099342,
       "sha256": "ca9629ab5a40b46ca36e9efbf8ca3b8bee1ad25152ef86a47a364db6ae99dbf4",
@@ -92,7 +92,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7110.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7130",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7130",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7130.tif",
       "sizeInBytes": 2622962,
       "sha256": "aa04b415ec0b9acb37d2c6fed5cd5fb1656f8f0f1635f475d94e40a19ec8100e",
@@ -103,7 +103,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7130.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7150",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7150",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7150.tif",
       "sizeInBytes": 2986150,
       "sha256": "3219c1cc4ef74c201624132f5c8bdc9c282fa2ef4b46c4f69d2ffc6bc5ba7b25",
@@ -114,7 +114,7 @@
       "filename": "USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7150.tif"
     },
     {
-      "title": "USGS Original Product Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7170",
+      "title": "USGS Original Project Resolution IL_HicksDome_FluorsparDistrict_2019_D19 2295_7170",
       "downloadURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/TIFF/USGS_OPR_IL_HicksDome_FluorsparDistrict_2019_D19_2295_7170.tif",
       "sizeInBytes": 2872050,
       "sha256": "8310db315d685acf1cb2b078bf407478f807128472171093fe2d716705f64e3f",
