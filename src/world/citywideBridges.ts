@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Camera, Frustum, Group, Material,
-  Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, Camera, Group, Material,
+  Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
 } from "three";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
@@ -110,7 +110,7 @@ export async function loadCitywideBridgeInventory(): Promise<{ manifest: BridgeM
   return { manifest, records };
 }
 
-function roadWidth(highway: string | null): number {
+export function bridgeRoadWidth(highway: string | null): number {
   switch (highway) {
     case "motorway": case "motorway_link": return 11.5;
     case "trunk": case "trunk_link": return 10;
@@ -135,7 +135,7 @@ function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeight
   group.userData.sourceWayId = record.source_way_id;
   group.userData.confidence = record.confidence;
   group.userData.classification = record.classification;
-  const width = roadWidth(record.highway);
+  const width = bridgeRoadWidth(record.highway);
   const deckMaterial = new MeshStandardMaterial({ color: 0x454849, roughness: 0.9, metalness: 0.05 });
   const beamMaterial = new MeshStandardMaterial({ color: 0x62696b, roughness: 0.72, metalness: 0.28 });
   const railMaterial = new MeshStandardMaterial({ color: 0x9ba5a5, roughness: 0.55, metalness: 0.5 });
@@ -237,10 +237,7 @@ export interface CitywideBridgeStats {
 }
 export class CitywideBridgeStreamer {
   private readonly resident = new Map<string, Group>();
-  private readonly frustum = new Frustum();
-  private readonly viewProjection = new Matrix4();
   private lastUpdate = -Infinity;
-  private disposed = false;
   constructor(
     private readonly scene: Group,
     private readonly records: BridgeRecord[],
@@ -251,8 +248,6 @@ export class CitywideBridgeStreamer {
     if (now - this.lastUpdate < UPDATE_INTERVAL_MS) return;
     this.lastUpdate = now;
     camera.updateMatrixWorld();
-    this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    this.frustum.setFromProjectionMatrix(this.viewProjection);
     const maxDistanceSq = MAX_STREAM_DISTANCE_M * MAX_STREAM_DISTANCE_M;
     const selected = this.records.map(record => {
       const lines = lineParts(record);
@@ -284,7 +279,6 @@ export class CitywideBridgeStreamer {
     return { residentBridges: this.resident.size, sourceTagged, inferredCandidates, skippedTerrain: 0 };
   }
   dispose(): void {
-    this.disposed = true;
     for (const group of this.resident.values()) { this.scene.remove(group); disposeGroup(group); }
     this.resident.clear();
   }
