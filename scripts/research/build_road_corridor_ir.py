@@ -135,6 +135,13 @@ def _grade_value(tags: dict[str, Any]) -> dict[str, Any]:
     return {"signature": signature, "key": key, "classification": classification}
 
 
+def _operational_status(tags: dict[str, Any]) -> str:
+    highway = str(tags.get("highway", "")).strip().lower()
+    if highway in {"proposed", "construction", "planned"} or tags.get("construction"):
+        return "non_operational"
+    return "operational_or_unspecified"
+
+
 def _width_evidence(tags: dict[str, Any]) -> dict[str, Any]:
     raw = tags.get("width")
     if isinstance(raw, str):
@@ -275,6 +282,7 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
             },
             "node_ids": node_ids,
             "road_class": tags["highway"],
+            "operational_status": _operational_status(tags),
             "width": width,
             "grade": grade,
             "semantics": dict(sorted(tags.items())),
