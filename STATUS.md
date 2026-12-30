@@ -734,3 +734,16 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - `scripts/research/validate_road_terrain_anchor_transform.py` independently reconstructs the exact transform used by the terrain builder and compares its numeric projected anchor with the road IR manifest at a 0.01 m tolerance. It also requires matching operation description, pinned grid-manifest SHA-256, PyProj version, and PROJ version.
 - This anchor audit deliberately does not download or rebuild the USGS DEM. Two consecutive citywide workflow attempts encountered upstream USGS ImageServer HTTP 502 responses during source-inventory retrieval, including after bounded retries. The DEM acquisition failure is external and does not invalidate the coordinate-operation check.
 - The citywide terrain builder records the same operation and grid/version provenance in its output header when a terrain build succeeds. The actual full DEM header comparison remains a later integration check; no citywide DEM output or production road renderer was changed by this work.
+
+
+## Road/terrain coordinate transform — merged PR #269 (2026-12-30)
+- PR #269 merged to main as `15e1c5a848de099c808e96b56e0075464a3910ec`.
+- Production Stage 2 road IR compilation now requires checksum-pinned NADCON5 grids and uses the shared AOI-aware transform used by the citywide terrain builder. The manifest records operation, accuracy, grid hash, software versions, and numeric anchor.
+- Citywide OSM export passed; world data pipeline tests passed. Numeric road-anchor reconstruction matched the terrain-builder operation at 0.000 m (0.010 m tolerance), with matching grid manifest and PyProj/PROJ versions.
+- The full USGS terrain raster/header comparison remains pending because USGS 3DEP source-inventory requests repeatedly returned HTTP 502. No runtime road renderer, production road assets, or deployment changed.
+
+## Terrain NoData spatial audit — PR #270 in progress
+- A checksum-verified audit found one 8-connected NoData component, touching only the eastern grid edge: 38,386 pixels (13.7817%); no interior components.
+- Road-centerline sampling found 8,238 NoData hits across 123 features, including OSM-attributed Front Street, North Front Street, West Trendley Avenue, and Doctor Martin Luther King Bridge. Sampling interval is at most 1.98 m; this is not road-footprint area.
+- The pattern indicates an edge coverage region, but land/water/source coverage and bridge semantics still require authoritative correlation. Do not interpolate the whole strip or treat bridge roads as ground.
+- No elevation data, runtime renderer, production road assets, or deployment changed.
