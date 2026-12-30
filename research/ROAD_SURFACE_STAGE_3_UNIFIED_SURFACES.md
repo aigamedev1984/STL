@@ -53,7 +53,7 @@ The tile samples are a bounded algorithm/robustness experiment, not the complete
 - Manifest and asset checksum enforcement.
 - Surface/quarantine/conflict references remain internally consistent.
 
-## Next gates
+See `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md` for the first citywide sample, conflict results, and measured performance.\n\n## Next gates
 
 - Review citywide sampled tiles and conflict counts, including the highest-density urban tile and bridge/tunnel cases.
 - Expand stress fixtures for acute junctions, short segments, roundabouts, parallel divided carriageways, and nested holes.
