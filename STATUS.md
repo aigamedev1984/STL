@@ -769,3 +769,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - 1,268 bridge/tunnel/other separate-grade surface parts remain XY-only and are not incorrectly draped to ground.
 - Output validator passed checksums, per-surface area/triangle accounting, and every emitted triangle's terrain conformance.
 - Research artifact only. No production renderer, production road tile assets, or deployment changed. Next: runtime 500 m tile packaging and seam validation, separate-grade elevation policy, then controlled runtime integration and browser QA.
+
+
+## Playable Saint Louis survival-map priority reset — 2026-12-30
+
+The project priority is the playable city map, not road geometry in isolation. The next map-completion work is: (1) continuous citywide terrain, streets, and building coverage; (2) visible and queryable residential/commercial/civic/industrial building categories; (3) parks, recreation areas, woods, grass, wetlands, and other meaningful green spaces; (4) stable gameplay-facing identities and spatial queries; and (5) representative citywide visual QA. Geometry accuracy remains important, but small, explicitly isolated coverage gaps must not stop unrelated map layers from advancing.
+
+- PR #274 merged to main as `8a3e5718f7fc9e833ec8b1093d7ff13cb89e3045`. It adds a dormant, fail-closed runtime path for validated terrain-conformed 500 m road-surface tiles and auditable omission metadata. The existing citywide OSM road streamer remains the active fallback until the conformed road package is published and reviewed.
+- The main-branch GitHub Pages deployment after the merge completed successfully in run [52816959970](https://github.com/aigamedev1984/STL/actions/runs/52816959970). The deployment build stages citywide terrain, Microsoft building tiles, OSM road tiles, and the separate residential estimate layer from validated workflow artifacts; these generated citywide assets are not committed under `public/data/`.
+- Citywide building tiles already carry explicit OSM building semantic matches and a separate residential-landuse-context flag. The context flag is not occupancy evidence. A new runtime overlay is being added to render compact markers only for explicitly matched residential and recognized commercial/civic/industrial building tags, with stable source-feature IDs retained on the instanced marker groups.
+- Next map layer after category markers: tiled OSM green-space and recreation polygons, preserving park/wood/grass/wetland classes and separate water semantics. Avoid blanket tree placement over all green land; use area class and canopy evidence where available.
+- User browser verification of the current citywide deployment and new map overlays remains pending; automated CI success is not a substitute for visual confirmation.
