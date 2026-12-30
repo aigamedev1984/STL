@@ -756,3 +756,9 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Land overlap median residual +0.037 m, p95 absolute 0.351 m, RMSE 0.350 m. Water overlap median residual −0.992 m, consistent with changing river stage. One isolated 10.18 m outlier is near North Overlook and a railway tunnel/retaining wall, outside the NoData fill region; local review remains.
 - Four intersecting road corridors are bridge-classified (984.41 m total) and remain separate from ground terrain.
 - Candidate and water-mask outputs are CI artifacts only. No production terrain/road assets, runtime renderer, or deployment changed. Remaining gates: authoritative hydrography/breakline cross-check, local outlier review, and full citywide terrain validation.
+
+
+## Citywide road/terrain frame — pinned transform verified (2026-12-30)
+- Citywide OSM workflow run 52684835590 completed successfully on the pinned NADCON5 transform branch.
+- The retained road IR manifest declares `pinned_nadcon5_shared_coordinate_operation`; the frame audit reports a 0.000 m numeric difference between the road anchor and the reconstructed terrain-build anchor (0.010 m tolerance), with identical transform operation and grid-manifest SHA-256.
+- This confirms road compilation and terrain anchor reconstruction use the same pinned coordinate operation. The actual citywide terrain raster header was not separately loaded in that run; no stronger claim is made.
