@@ -660,6 +660,10 @@ def validate_road_surface_components(output_dir: Path) -> dict[str, Any]:
         quarantine = quarantine_by_id[conflict["conflict_region_id"]]
         if quarantine["source_surface_ids"] != conflict["source_surface_ids"]:
             raise RoadSurfaceComponentError("quarantine source surface mapping differs from conflict record")
+        if sorted(quarantine["source_corridor_ids"]) != sorted(conflict["source_corridor_ids"]):
+            raise RoadSurfaceComponentError("quarantine source corridor mapping differs from conflict record")
+        if quarantine["tile_id"] != conflict["tile_id"] or quarantine["reason"] != conflict["reason"]:
+            raise RoadSurfaceComponentError("quarantine metadata differs from conflict record")
         if abs(quarantine["area_m2"] - conflict["overlap_area_m2"]) > max(tolerance, conflict["overlap_area_m2"] * 1e-9):
             raise RoadSurfaceComponentError("quarantine region area differs from conflict record")
         if shape(quarantine["geometry"]).symmetric_difference(shape(conflict["geometry"])).area > tolerance:
