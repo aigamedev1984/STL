@@ -175,7 +175,7 @@ def compile_water_tiles(
     fragment_counts: Counter[str] = Counter()
     for feature in features:
         properties = feature.get("properties") or {}
-        if properties.get("geometry_role") != "area":
+        if properties.get("geometry_role") not in {"area", "line"}:
             continue
         tags = properties.get("tags") or {}
         if not isinstance(tags, dict):
@@ -186,7 +186,7 @@ def compile_water_tiles(
             continue
         source_id = properties.get("source_feature_id") or feature.get("id")
         if not isinstance(source_id, str) or not source_id.startswith("osm:"):
-            raise CitywideWaterError("water polygon is missing a stable OSM source feature ID")
+            raise CitywideWaterError("water feature is missing a stable OSM source feature ID")
         if source_id in source_ids:
             raise CitywideWaterError(f"duplicate water source feature: {source_id}")
         source_ids.add(source_id)
