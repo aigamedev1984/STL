@@ -119,6 +119,9 @@ def query_products(url: str, retries: int = 3, timeout_seconds: int = 90) -> dic
                 payload = json.loads(response.read().decode("utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("TNMAccess response root must be a JSON object")
+            api_error = payload.get("error") or payload.get("toastMessage")
+            if api_error or payload.get("showToast"):
+                raise RuntimeError("TNMAccess API warning/error: " + str(api_error or payload.get("toastType")))
             items = payload.get("items", [])
             if items is None:
                 items = []
