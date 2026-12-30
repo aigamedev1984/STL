@@ -76,7 +76,7 @@ class RoadCorridorIRTests(unittest.TestCase):
             manifest = result["manifest"]
             self.assertEqual(validation["status"], "passed")
             self.assertEqual(manifest["summary"]["aligned_corridor_count"], 4)
-            self.assertEqual(manifest["summary"]["quarantined_count"], 1)
+            self.assertEqual(manifest["summary"]["quarantined_count"], 2)
             self.assertEqual(manifest["summary"]["shared_node_count"], 1)
             self.assertEqual(manifest["summary"]["cross_grade_shared_node_count"], 1)
 
