@@ -27,6 +27,7 @@ on:
       - "requirements-research-lidar.txt"
       - "research/results/usgs-2017-arch-aoi-vpc-inventory.json"
       - "research/results/usgs-2020-lpc-outlier-tile.json"
+      - "research/results/usgs-2020-lpc-outlier-audit.json"
       - "tests/research/test_audit_3dhp_water_mask.py"
       - "tests/research/test_audit_terrain_nodata_water_grade.py"
       - "requirements-research-terrain.txt"
@@ -157,6 +158,7 @@ jobs:
             --preview-header public/data/terrain-preview.ce4b89f810288e4f.json \
             --preview-lidar-inventory research/results/usgs-2017-arch-aoi-vpc-inventory.json \
             --lpc-tile-manifest research/results/usgs-2020-lpc-outlier-tile.json \
+            --lpc-audit research/results/usgs-2020-lpc-outlier-audit.json \
             --grid-dir artifacts/nadcon5-grids \
             --output artifacts/terrain-lpc-outlier-audit.json
 
