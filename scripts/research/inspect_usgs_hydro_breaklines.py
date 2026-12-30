@@ -32,6 +32,7 @@ SOURCE_URL = (
     "breaklines.zip"
 )
 EXPECTED_ARCHIVE_BYTES = 10_836_856
+EXPECTED_ARCHIVE_SHA256 = "f27cbe21ed39d301575fc4085464037167ff6ac9ff9359a05db1119456b14902"
 MAX_ARCHIVE_BYTES = 30_000_000
 
 
@@ -71,7 +72,7 @@ def download_source(path: Path) -> dict[str, Any]:
     return {
         "url": SOURCE_URL,
         "bytes": byte_count,
-        "sha256": digest.hexdigest(),
+        "sha256": actual_sha256,
         "content_type": content_type,
     }
 
