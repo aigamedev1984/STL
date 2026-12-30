@@ -59,9 +59,14 @@ def _load_terrain() -> TerrainGrid:
 def _cell_range(points: list[tuple[float, float]], grid: TerrainGrid):
     cols = [(east - grid.origin_east) / grid.spacing_east for east, _ in points]
     rows = [(grid.origin_north - north) / grid.spacing_north for _, north in points]
-    c0, c1 = math.floor(min(cols)), math.floor(max(cols))
-    r0, r1 = math.floor(min(rows)), math.floor(max(rows))
-    if c0 < 0 or r0 < 0 or c1 >= grid.width - 1 or r1 >= grid.height - 1:
+    # Clamp the candidate-cell window to terrain bounds rather than rejecting
+    # partially covered roads. The coverage API separately accounts for the
+    # source footprint outside the terrain grid.
+    c0 = max(0, math.floor(min(cols)))
+    c1 = min(grid.width - 2, math.floor(max(cols)))
+    r0 = max(0, math.floor(min(rows)))
+    r1 = min(grid.height - 2, math.floor(max(rows)))
+    if c0 > c1 or r0 > r1:
         return None
     return c0, c1, r0, r1
 
