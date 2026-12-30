@@ -30,6 +30,7 @@ function feature(
 describe("building category markers", () => {
   it("classifies only explicit residential and known non-residential OSM building uses", () => {
     expect(classifyBuildingMarkerCategory("residential", null, null)).toBe("residential");
+    expect(classifyBuildingMarkerCategory("estimated_residential", null, null)).toBe("estimated_residential");
     expect(classifyBuildingMarkerCategory("non_residential", "retail", null)).toBe("commercial");
     expect(classifyBuildingMarkerCategory("non_residential", null, "office")).toBe("commercial");
     expect(classifyBuildingMarkerCategory("non_residential", "school", null)).toBe("civic");
@@ -41,6 +42,7 @@ describe("building category markers", () => {
   it("creates compact instanced markers with stable source-ID mappings", () => {
     const result = createBuildingCategoryMarkers([
       feature("microsoft:global:res-1", "residential", null, null, 8),
+      feature("fema-usa-structures:estimate-1", "estimated_residential", null, null, 6),
       feature("microsoft:global:shop-1", "non_residential", "retail", null, 12),
       feature("microsoft:global:civic-1", "non_residential", "hospital"),
       feature("microsoft:global:industrial-1", "non_residential", "industrial"),
@@ -50,6 +52,7 @@ describe("building category markers", () => {
 
     expect(result.counts).toEqual({
       residential: 1,
+      estimated_residential: 1,
       commercial: 1,
       civic: 1,
       industrial: 1,
@@ -60,6 +63,7 @@ describe("building category markers", () => {
       marker.userData.sourceFeatureIds as string[],
     ]));
     expect(categories.get("residential")).toEqual(["microsoft:global:res-1"]);
+    expect(categories.get("estimated_residential")).toEqual(["fema-usa-structures:estimate-1"]);
     expect(categories.get("commercial")).toEqual(["microsoft:global:shop-1"]);
     expect(categories.get("civic")).toEqual(["microsoft:global:civic-1"]);
     expect(categories.get("industrial")).toEqual(["microsoft:global:industrial-1"]);
