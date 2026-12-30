@@ -1,6 +1,6 @@
 # Road Surface Stage 4 — Exact Terrain-Triangle Conformance
 
-**Status:** Design contract and implementation plan; no production renderer or asset changes.
+**Status:** Design contract merged in PR #260; dependency-free facet-clipping reference algorithm and synthetic CI tests merged in PR #261. No production renderer or asset changes.
 **Depends on:** Stage 3 unified road-surface compiler (merged in PR #259).
 **Purpose:** Ensure every ground-road triangle describes the same piecewise-planar surface as the rendered terrain, plus one documented clearance offset.
 
@@ -130,3 +130,13 @@ Initial acceptance target: maximum vertical residual <= 0.05 m, with an internal
 ## 8. Exit gate
 
 Stage 4 is complete only when the conformance compiler, independent validator, synthetic fixtures, real-geometry tile tests, deterministic builds, NoData handling, and terrain/road seam checks all pass. Production integration remains a later gate and requires browser verification at the previously reported road-defect location and representative citywide areas.
+
+
+## 9. Reference algorithm spike (PR #261)
+
+- Added `scripts/research/terrain_facet_conformance.py`, a dependency-free reference implementation using convex polygon clipping against the exact two terrain facets per grid cell.
+- The candidate-cell search is bounded by the road triangle's grid-space bounding box; each clipped polygon is triangulated as a fan and its vertex elevations are evaluated from that specific terrain facet plane plus one uniform clearance.
+- Facets with any NoData corner are omitted rather than interpolated. This is a reference behavior; a production compiler must report the omitted area and preserve explicit quarantine diagnostics.
+- Added `tests/research/test_terrain_facet_conformance.py` and a focused GitHub Actions workflow. The corrected CI run **52676361952** passed all five tests, covering flat terrain/clearance, diagonal splitting, non-planar saddle-cell plane evaluation, NoData exclusion, and invalid inputs.
+- The first CI attempt exposed a test-fixture mistake: the supposedly invalid road triangle was actually wholly inside the valid facet. The fixture was corrected to target the NoData facet, and the rerun passed. The implementation was not weakened to satisfy the test.
+- This is a synthetic algorithm proof only. It does not yet establish real citywide coverage, independent residual validation, multi-cell seam correctness, compiler performance, or runtime integration. Stage 4 remains in progress.
