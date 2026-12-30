@@ -9,6 +9,7 @@ on:
       - engineering/road-corridor-ir
       - engineering/road-surface-components
       - engineering/road-surface-scale-benchmark
+      - engineering/road-terrain-pinned-transform
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
       - "scripts/research/export_citywide_osm.py"
