@@ -147,8 +147,10 @@ class CitywideOSMRoadTileTests(unittest.TestCase):
             self.assertAlmostEqual(junction["position_local_m"][1], 100.0, places=4)
             self.assertEqual(junction["connecting_way_count"], 3)
             self.assertEqual(junction["road_class"], "residential")
-            self.assertGreater(junction["radius_m"], 2.0)
-            self.assertLess(junction["radius_m"], 2.5)
+            self.assertGreaterEqual(len(junction["polygon_local_m"]), 3)
+            self.assertLessEqual(len(junction["polygon_local_m"]), 16)
+            self.assertTrue(all(len(point) == 2 for point in junction["polygon_local_m"]))
+            self.assertGreater(max(point[0] for point in junction["polygon_local_m"]) - min(point[0] for point in junction["polygon_local_m"]), 0)
 
     def test_rejects_shared_osm_node_with_inconsistent_projected_position(self):
         with tempfile.TemporaryDirectory() as temporary:
