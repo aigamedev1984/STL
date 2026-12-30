@@ -36,7 +36,7 @@ def _feature(object_id, node_ids, coordinates, tags, *, aligned=True, layers=Non
 def _write_export(root: Path, *, corrupt_checksum=False):
     center = [-90.2, 38.6]
     features = [
-        _feature(1001, [101, 500, 102], [[-90.201, 38.6], center, [-90.199, 38.6]], {"highway": "residential"}),
+        _feature(1001, [101, 500, 102], [[-90.201, 38.6], center, [-90.199, 38.6]], {"highway": "residential", "motor_vehicle:conditional": "no @ (Mo-Fr 07:00-09:00)"}),
         _feature(1002, [201, 500, 202], [[-90.2, 38.599], center, [-90.2, 38.601]], {"highway": "primary", "lanes": "2"}),
         _feature(1003, [301, 500, 302], [[-90.201, 38.599], center, [-90.199, 38.601]], {"highway": "service", "width": "5.5m"}),
         _feature(1004, [401, 500, 402], [[-90.201, 38.601], center, [-90.199, 38.599]], {"highway": "primary", "bridge": "yes", "layer": "1"}),
@@ -93,6 +93,7 @@ class RoadCorridorIRTests(unittest.TestCase):
                 corridors = [json.loads(line) for line in stream]
             by_id = {item["corridor_id"]: item for item in corridors}
             self.assertEqual(by_id["osm:way:1001"]["width"]["method"], "highway_class_default")
+            self.assertEqual(by_id["osm:way:1001"]["semantics"]["motor_vehicle:conditional"], "no @ (Mo-Fr 07:00-09:00)")
             self.assertEqual(by_id["osm:way:1002"]["width"]["method"], "lane_count_estimate")
             self.assertEqual(by_id["osm:way:1003"]["width"]["method"], "explicit_width_tag")
             self.assertEqual(by_id["osm:way:1004"]["grade"]["classification"], "bridge")
