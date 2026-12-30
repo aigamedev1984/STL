@@ -651,13 +651,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - References: `research/ROAD_SURFACE_PRODUCTION_PROGRAM.md`, `research/ROAD_SURFACE_STAGE_1_BENCHMARK.md`, and `research/ROAD_SURFACE_STAGE_2_CORRIDOR_IR.md`.
 
 
-## Production road-surface engineering programme — Stage 3 initial implementation merged
+## Production road-surface engineering programme — Stage 3 expanded stress progress
 
-- PR #258 merged to `main` (merge commit `80076d14f958d8714537d60d6f800fc2153cc41c`). This is an offline geometry/compiler increment only; deployed runtime roads and production assets are unchanged.
-- The compiler builds width-aware corridor polygons and unions only topology-connected corridors with compatible grade signatures. Ambiguous/cross-grade features remain separate. Proposed/planned/under-construction source corridors remain in the IR but are excluded from current physical surfaces.
-- Citywide CI run `52656315160` passed all tests, source validation, IR build, surface build, geometry validation, and artifact upload.
-- Sample result: 69,305 source corridors; 69,242 current-surface eligible; 63 non-operational exclusions; 1,109 occupied tiles indexed; 8 deterministic tiles sampled; 143 valid surfaces; 34,764 triangles; 1,826 preserved holes; zero same-grade overlap conflicts and zero quarantined surfaces in the selected sample.
-- Performance: 23.257 seconds measured total build; 1,150.94 MiB peak RSS. This includes reading and buffering the whole citywide corridor graph, but union/triangulation is limited to the selected eight tile cores.
-- Artifact: `stl-citywide-osm-geometry-snapshot`, ID `18202550217`, 49,421,718 bytes, 14-day retention.
-- **Stage 3 remains in progress.** The next engineering batch expands the sample to more tiles, adds explicit adjacent-tile seam tests, and measures scaling. Terrain conformance to exact terrain triangles and full citywide 500 m package compilation remain later stages.
+- PR #258 merged the initial offline unified-surface compiler to `main` (merge commit `80076d14f958d8714537d60d6f800fc2153cc41c`). Runtime roads, production road assets, and deployment remain unchanged.
+- The expanded 64-tile Stage 3 compiler/test/documentation update is on branch `engineering/road-surface-scale-benchmark`; CI run `52660228648` passed all steps, including source verification, full OSM geometry/topology validation, Stage 1 benchmark, Stage 2 IR build/validation, Stage 3 compilation/validation, and artifact upload.
+- The citywide source contains 69,305 corridors, of which 69,242 are eligible for current physical surfaces; 63 proposed/planned/under-construction corridors remain represented in the IR but are excluded from current surfaces. The index covers 1,109 occupied 500 m tiles.
+- Expanded sample: 64 deterministic tiles, 941 valid surface parts, 199,598 constrained-Delaunay triangles, and 10,096 preserved holes.
+- The expanded sample exposed 10 same-grade disconnected-component overlap conflicts across 19 surfaces. The compiler now quarantines only the exact ambiguous overlap regions, subtracts those regions, re-triangulates safe remainders, and recomputes source-corridor mappings. All 10 regions were quarantined locally; zero complete surfaces were quarantined.
+- Performance: 47.860 s total measured build; 1,257.21 MiB peak RSS. This is a 64-tile surface sample after indexing the full corridor graph, not a full-city all-tile surface compilation.
+- Artifact: `stl-citywide-osm-geometry-snapshot`, ID `18202148802`, 59,329,590 bytes; retained until 2027-03-30.
+- **Stage 3 remains in progress.** Remaining gates are largest connected-component stress, dense urban and grade-separated cases, broader real-geometry tile seam validation, and full source-way accounting. Stage 4 exact terrain-triangle conformance and Stage 5 full citywide 500 m compilation remain separate gates.
 - References: `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md` and `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md`.
