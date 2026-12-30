@@ -29,6 +29,7 @@ on:
       - "requirements-research-osm.txt"
       - "requirements-research-citywide.txt"
       - "requirements-research-projection.txt"
+      - "requirements-research-terrain.txt"
       - "scripts/world/coordinate_transform.py"
       - "scripts/world/acquire_nadcon5_grids.py"
       - "research/NADCON5_GRID_MANIFEST.json"
@@ -59,7 +60,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt -r requirements-research-projection.txt
+          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt -r requirements-research-projection.txt -r requirements-research-terrain.txt
           python -m pip check
           osmium --version
 
@@ -128,6 +129,16 @@ jobs:
             --input-dir artifacts/citywide-osm-export \
             --output-dir artifacts/citywide-osm-export/road-corridor-ir \\
             --grid-dir artifacts/nadcon5-grids
+
+      - name: Build citywide terrain in the same pinned coordinate frame
+        env:
+          STL_NADCON5_GRID_DIR: artifacts/nadcon5-grids
+        run: |
+          python -m scripts.world.build_citywide_terrain --output-dir artifacts/citywide-terrain
+
+      - name: Validate numeric road and terrain anchor agreement and transform identity
+        run: |
+          python -c "import json; from pathlib import Path; from scripts.research.validate_terrain_road_frame import validate_local_frame_contract; road=json.loads(Path('artifacts/citywide-osm-export/road-corridor-ir/manifest.json').read_text()); terrain=json.loads(Path('artifacts/citywide-terrain/terrain-citywide.json').read_text()); result=validate_local_frame_contract(road, terrain); rt=road['coordinate_reference']['transform']; tf=terrain['preview_frame']; assert rt['operation']==tf['anchor_transform_operation'], 'road/terrain coordinate operation descriptions differ'; assert rt['grid_manifest_sha256']==tf['anchor_transform_grid_manifest_sha256'], 'road/terrain pinned grid manifest differs'; assert rt['pyproj_version']==tf['anchor_transform_pyproj_version'], 'road/terrain PyProj versions differ'; assert rt['proj_version']==tf['anchor_transform_proj_version'], 'road/terrain PROJ versions differ'; print(json.dumps(result, sort_keys=True, indent=2))"
 
       - name: Validate the road corridor intermediate representation
         run: |
