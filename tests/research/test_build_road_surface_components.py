@@ -154,6 +154,12 @@ class RoadSurfaceComponentTests(unittest.TestCase):
         )
         self.assertLessEqual(measured_phases, performance["total_seconds"] + 0.1)
         self.assertEqual(summary["excluded_non_operational_corridor_count"], 1)
+        self.assertEqual(summary["selected_tile_count"], summary["indexed_tile_count"])
+        self.assertTrue(summary["full_city_tile_coverage"])
+        self.assertEqual(summary["accounted_surface_eligible_corridor_count"], summary["surface_eligible_corridor_count"])
+        self.assertEqual(summary["unaccounted_surface_eligible_corridor_count"], 0)
+        self.assertTrue(summary["surface_corridor_accounting_complete"])
+        self.assertEqual(summary["empty_selected_tile_count"], 0)
         self.assertEqual(excluded[0]["source_corridor_id"], "osm:way:1007")
         self.assertEqual(excluded[0]["reason"], "non_operational_road_status")
         by_class = {item["grade_classification"]: item for item in surfaces}

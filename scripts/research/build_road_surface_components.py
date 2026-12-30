@@ -517,6 +517,19 @@ def build_road_surface_components(
     ]
 
     conflict_cutout_seconds = time.perf_counter() - cutout_started
+    mapped_corridor_ids = {
+        corridor_id
+        for surface in surfaces
+        for corridor_id in surface["source_corridor_ids"]
+    }
+    quarantined_corridor_ids = {
+        corridor_id
+        for conflict in conflicts
+        for corridor_id in conflict["source_corridor_ids"]
+    }
+    accounted_corridor_ids = mapped_corridor_ids | quarantined_corridor_ids
+    unaccounted_corridor_count = max(0, len(surface_corridor_ids) - len(accounted_corridor_ids))
+    full_city_tile_coverage = len(selected_tiles) == len(tile_corridors)
     write_started = time.perf_counter()
     output_dir.mkdir(parents=True, exist_ok=True)
     surfaces.sort(key=lambda item: item["surface_id"])
@@ -557,6 +570,13 @@ def build_road_surface_components(
             "source_grade_class_counts": dict(sorted(source_grade_class_counts.items())),
             "surface_eligible_grade_class_counts": dict(sorted(grade_class_counts.items())),
             "indexed_tile_count": len(tile_corridors),
+            "selected_tile_count": len(selected_tiles),
+            "full_city_tile_coverage": full_city_tile_coverage,
+            "tile_count_with_surfaces": len({item["tile_id"] for item in surfaces}),
+            "empty_selected_tile_count": len(selected_tiles) - len({item["tile_id"] for item in surfaces}),
+            "accounted_surface_eligible_corridor_count": len(accounted_corridor_ids),
+            "unaccounted_surface_eligible_corridor_count": unaccounted_corridor_count,
+            "surface_corridor_accounting_complete": full_city_tile_coverage and unaccounted_corridor_count == 0,
             "selected_tiles": tile_summaries,
             "surface_count": len(surfaces),
             "valid_surface_count": sum(item["status"] == "valid" for item in surfaces),
@@ -702,6 +722,38 @@ def validate_road_surface_components(output_dir: Path) -> dict[str, Any]:
         raise RoadSurfaceComponentError("manifest quarantined region count mismatch")
     if summary["quarantined_surface_count"] != fully_quarantined_count:
         raise RoadSurfaceComponentError("manifest fully quarantined surface count mismatch")
+    mapped_corridor_ids = {
+        corridor_id
+        for surface in surfaces
+        for corridor_id in surface["source_corridor_ids"]
+    }
+    quarantined_corridor_ids = {
+        corridor_id
+        for conflict in conflicts
+        for corridor_id in conflict["source_corridor_ids"]
+    }
+    accounted_corridor_count = len(mapped_corridor_ids | quarantined_corridor_ids)
+    eligible_corridor_count = summary["surface_eligible_corridor_count"]
+    if accounted_corridor_count > eligible_corridor_count:
+        raise RoadSurfaceComponentError("surface source-corridor accounting exceeds eligible source count")
+    expected_unaccounted = eligible_corridor_count - accounted_corridor_count
+    if summary.get("accounted_surface_eligible_corridor_count") != accounted_corridor_count:
+        raise RoadSurfaceComponentError("manifest accounted source-corridor count mismatch")
+    if summary.get("unaccounted_surface_eligible_corridor_count") != expected_unaccounted:
+        raise RoadSurfaceComponentError("manifest unaccounted source-corridor count mismatch")
+    selected_tile_count = summary.get("selected_tile_count")
+    if selected_tile_count != len(summary.get("selected_tiles", [])):
+        raise RoadSurfaceComponentError("manifest selected tile count mismatch")
+    tile_count_with_surfaces = len({item["tile_id"] for item in surfaces})
+    if summary.get("tile_count_with_surfaces") != tile_count_with_surfaces:
+        raise RoadSurfaceComponentError("manifest tile-with-surfaces count mismatch")
+    if summary.get("empty_selected_tile_count") != selected_tile_count - tile_count_with_surfaces:
+        raise RoadSurfaceComponentError("manifest empty selected tile count mismatch")
+    full_city_tile_coverage = summary.get("full_city_tile_coverage") is True
+    if full_city_tile_coverage and expected_unaccounted != 0:
+        raise RoadSurfaceComponentError("full-city build has unaccounted eligible source corridors")
+    if summary.get("surface_corridor_accounting_complete") != (full_city_tile_coverage and expected_unaccounted == 0):
+        raise RoadSurfaceComponentError("manifest source-corridor completeness flag mismatch")
     return {"status": "passed", "schema_version": SCHEMA_VERSION, "summary": manifest["summary"]}
 
 

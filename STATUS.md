@@ -747,3 +747,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Road-centerline sampling found 8,238 NoData hits across 123 features, including OSM-attributed Front Street, North Front Street, West Trendley Avenue, and Doctor Martin Luther King Bridge. Sampling interval is at most 1.98 m; this is not road-footprint area.
 - The pattern indicates an edge coverage region, but land/water/source coverage and bridge semantics still require authoritative correlation. Do not interpolate the whole strip or treat bridge roads as ground.
 - No elevation data, runtime renderer, production road assets, or deployment changed.
+
+
+## Full-city unified road surface compilation — 2026-12-30
+
+- The full 1,109-tile Stage 3 compiler run passed in CI run [52802524754](https://github.com/aigamedev1984/STL/actions/runs/52802524754).
+- All 1,109 indexed 500 m tiles were processed. The source contains 69,305 corridors: 69,242 eligible for current surfaces and 63 non-operational corridors explicitly excluded.
+- Output: 6,551 valid surface parts, 824,373 constrained-Delaunay triangles, 38,766 preserved holes.
+- 43 same-grade disconnected-component overlap regions across 83 surfaces were locally quarantined; zero entire surfaces were quarantined.
+- Full source accounting passed: 69,242/69,242 eligible corridor IDs accounted for, zero unaccounted.
+- Compiler time 143.29 s; peak RSS 2,055.77 MiB. The compressed surface asset is 41.47 MB.
+- The output remains a research artifact. No runtime road renderer, terrain-conformed road asset, or deployment changed. Stage 4 terrain conformance and Stage 5 runtime tile packaging remain.

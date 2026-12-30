@@ -63,3 +63,31 @@ Stage 3 remains open. Remaining work includes:
 - measuring worst-case memory and deciding deterministic component/tile batching limits.
 
 Stage 4 remains a separate gate: split road triangles against the exact terrain mesh triangle boundaries and measure vertical residuals. Stage 5 remains the full deterministic 500 m citywide surface package. No production road assets, runtime renderer, or deployed site were changed by this research increment.
+
+
+## Full-city 1,109-tile compilation (2026-12-30)
+
+**CI run:** 52802524754 — successful  
+**Branch:** `engineering/road-surface-full-city-benchmark`  
+**Artifact:** `stl-citywide-osm-geometry-snapshot`, ID `18263430064`, 88,727,562 bytes.
+
+The compiler selected and processed **all 1,109 of 1,109 occupied 500 m tiles**. This is the first full-city Stage 3 surface compilation, not another bounded tile sample.
+
+- 69,305 source corridors; 69,242 eligible for current physical surfaces; 63 proposed/planned/under-construction corridors excluded.
+- 6,551 valid surface parts across 1,023 tiles with positive-area emitted surfaces. The other 86 indexed tiles contained no positive-area road surface after tile-core clipping.
+- 824,373 constrained-Delaunay triangles and 38,766 preserved polygon holes.
+- 43 same-grade overlap conflicts across 83 participating surfaces. All 43 exact ambiguous regions were quarantined locally; zero complete surfaces were quarantined.
+- Source-corridor accounting is complete: all 69,242 eligible corridor IDs are represented in retained surfaces or explicit conflict records; zero eligible corridors are unaccounted.
+- Independent artifact recount found 69,242 unique corridor IDs in the emitted surface mappings.
+- The validator passed full-tile coverage, corridor-accounting, conflict/quarantine, triangulation, and asset-integrity checks.
+
+Performance on the GitHub-hosted runner:
+
+| Metric | Result |
+|---|---:|
+| Full compiler time | 143.29 s |
+| Surface union and constrained triangulation | 110.21 s |
+| Peak process RSS | 2,055.77 MiB |
+| Compressed surface asset | 41.47 MB |
+
+This demonstrates that the current offline compiler can process the complete indexed city road network within the hosted runner's available memory. It does not yet establish terrain conformance, runtime tile packaging, or visual correctness. No production road renderer, production road assets, or deployed site changed.

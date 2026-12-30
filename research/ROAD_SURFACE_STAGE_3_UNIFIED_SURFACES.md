@@ -1,6 +1,6 @@
 # Road Surface Stage 3 — Topology-Constrained Unified Surface Samples
 
-**Status:** Initial 8-tile sample merged in PR #258; expanded 64-tile sample and local overlap quarantine implemented and CI-verified in run 52660228648. Stage 3 remains open for largest-component scaling, comprehensive seam validation, and terrain integration.  
+**Status:** Full 1,109-tile citywide surface compilation passed in CI run 52802524754. All 69,242 eligible source corridors are accounted for; 6,551 valid surfaces and 824,373 triangles were emitted, with 43 local overlap regions quarantined and no full surfaces lost. Remaining Stage 3 work is targeted seam/grade-edge QA; terrain conformance and runtime packaging remain separate gates.  
 **Scope:** Offline research compiler only. No production road assets, runtime renderer, terrain draping, or deployment changes.
 
 ## Objective
@@ -26,11 +26,11 @@ Turn the Stage 2 source corridor graph into coherent road surface polygons witho
 - End caps: flat; OSM topology determines road connectivity, not round caps.
 - Join: mitre with a 2.0 mitre limit.
 - Tile core: 500 m, aligned to the existing local tile grid (zero origin).
-- Initial sample count: 8 tiles; expanded engineering sample: 64 tiles, selected deterministically by grade-class representation and corridor density.
+- Deterministic tile selection supports bounded samples and complete citywide compilation; the full St. Louis build selected all 1,109 indexed 500 m tiles.
 - Polygon overlap tolerance: (10^{-8},m^2).
 - Triangulation coverage tolerance: max((10^{-8},m^2), surface area × (10^{-9})).
 
-The tile samples are a bounded algorithm/robustness experiment, not the complete citywide road package. The compiler does not currently emit terrain heights, bridge deck elevations, normals, UVs, or runtime tile assets.
+The full-city offline compiler now emits validated surface geometry for all 1,109 indexed 500 m tiles. It does not yet emit terrain-conformed heights, bridge deck elevations, normals, UVs, or runtime-ready tile assets.
 
 ## Safety rules
 
@@ -53,7 +53,7 @@ The tile samples are a bounded algorithm/robustness experiment, not the complete
 - Manifest and asset checksum enforcement.
 - Surface/quarantine/conflict references remain internally consistent.
 
-See `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md` for the expanded 64-tile citywide sample, conflict results, and measured performance.\n\n## Expanded sample evidence
+See `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md` for the 64-tile scaling sample and the full 1,109-tile citywide compilation results.\n\n## Expanded sample and full-city evidence
 
 - CI run 52660228648 passed all source, IR, geometry, and asset validation steps.
 - 64 selected tiles produced 941 valid surface parts, 199,598 triangles, and 10,096 preserved holes.
@@ -67,3 +67,21 @@ See `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md` for the expanded 64-tile 
 - Expand adjacent-tile seam validation to real OSM geometry and all relevant grade classes.
 - Prove complete source-way accounting across a broader/full-city compilation and determine deterministic component/tile batching limits.
 - Stage 4 will split road triangles against the exact terrain mesh triangle boundaries and measure vertical residuals. Stage 5 will compile the full city into deterministic 500 m tiles and validate seams.
+
+
+## Full-city source accounting and scale validation
+
+- CI run 52802524754 compiled all 1,109 indexed occupied tiles.
+- 69,242 of 69,242 surface-eligible source corridors were accounted for by retained surface mappings or explicit conflict records; zero unaccounted.
+- 6,551 valid surfaces, 824,373 triangles, and 38,766 preserved holes.
+- 43 local same-grade overlap regions were quarantined across 83 surfaces; no entire surface was quarantined.
+- Full compiler time: 143.29 s; peak RSS: 2,055.77 MiB.
+- All full-city assets passed the compiler validator, including complete tile selection and source-corridor accounting.
+
+## Remaining gates
+
+- Review the 43 quarantined same-grade overlap locations and grade-class edge cases as a targeted QA batch; no address-specific patches.
+- Validate real adjacent-tile surface boundaries across all relevant grade classes.
+- Stage 4: conform ground-road surfaces to the exact citywide terrain facets and retain bridges/tunnels as separate grades.
+- Stage 5: compile terrain-conformed surfaces into runtime 500 m tile assets with hashes, neighbor context, and deterministic seams.
+- Stage 6: integrate the replacement package with existing independent tile streaming, then remove legacy ribbons/junction fans only after parity checks and browser QA.
