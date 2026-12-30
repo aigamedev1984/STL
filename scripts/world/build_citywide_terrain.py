@@ -227,6 +227,11 @@ def build_citywide_terrain(
         None if anchor_transformer.accuracy is None or anchor_transformer.accuracy < 0
         else float(anchor_transformer.accuracy)
     )
+    header["preview_frame"]["anchor_transform_grid_manifest_sha256"] = hashlib.sha256(
+        (Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json").read_bytes()
+    ).hexdigest()
+    header["preview_frame"]["anchor_transform_pyproj_version"] = pyproj.__version__
+    header["preview_frame"]["anchor_transform_proj_version"] = pyproj.proj_version_str
 
     output_dir.mkdir(parents=True, exist_ok=True)
     header_path = output_dir / "terrain-citywide.json"
