@@ -69,7 +69,7 @@ def _write_tile_boundary_export(root: Path):
         for x in (400.0, 500.0, 600.0)
     ]
     feature = _feature(4001, [11, 12, 13], coordinates)
-    payload = json.dumps(feature, sort_keys=True, separators=(",", ":")).encode() + b"\\n"
+    payload = json.dumps(feature, sort_keys=True, separators=(",", ":")).encode() + b"\n"
     asset = root / "features.jsonl.gz"
     with asset.open("wb") as raw:
         with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as stream:
