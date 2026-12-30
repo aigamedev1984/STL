@@ -183,6 +183,52 @@ def benchmark() -> dict[str, Any]:
         name: benchmark_fixture(name, ways)
         for name, ways in _fixture_set().items()
     }
+
+    sample_path = Path(__file__).resolve().parents[2] / "tests/fixtures/road_surface_osm_preview_sample.json"
+    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    source = sample.get("source") or {}
+    if (
+        source.get("source_dataset") != "OpenStreetMap"
+        or source.get("source_license") != "ODbL-1.0"
+        or source.get("coordinate_reference") != "EPSG:6344"
+    ):
+        raise ValueError("OSM preview sample provenance or coordinate reference is invalid")
+
+    for group in sample.get("groups", []):
+        ways = []
+        junction_positions = []
+        source_way_ids = []
+        for way in group.get("ways", []):
+            centerline = LineString(way.get("coordinates") or [])
+            width = way.get("width_m")
+            connector_at = way.get("connector_at")
+            if (
+                centerline.is_empty
+                or not centerline.is_valid
+                or not isinstance(connector_at, (int, float))
+                or not 0.0 <= connector_at <= 1.0
+            ):
+                raise ValueError(f"{group.get('id')}: invalid OSM preview centerline or connector fraction")
+            junction_positions.append(centerline.interpolate(centerline.length * connector_at))
+            ways.append((centerline, float(width)))
+            source_way_ids.append(way.get("source_record_id"))
+
+        if len(ways) < 3 or any(not source_id for source_id in source_way_ids):
+            raise ValueError(f"{group.get('id')}: OSM sample must retain at least three source way IDs")
+        maximum_spread = max(
+            (left.distance(right) for index, left in enumerate(junction_positions) for right in junction_positions[index + 1:]),
+            default=0.0,
+        )
+        if maximum_spread > 0.05:
+            raise ValueError(f"{group.get('id')}: shared connector positions diverge by {maximum_spread:.6f} m")
+
+        result = benchmark_fixture(group["id"], ways)
+        result["source_connector_id"] = group["connector_id"]
+        result["source_way_ids"] = sorted(source_way_ids)
+        result["junction_position_spread_m"] = round(maximum_spread, 10)
+        result["source_snapshot"] = source.get("snapshot")
+        fixtures[group["id"]] = result
+
     hole = _hole_fixture()
     hole_triangles = _triangle_parts(constrained_delaunay_triangles(hole))
     fixtures["polygon_with_hole"] = {
@@ -205,6 +251,13 @@ def benchmark() -> dict[str, Any]:
         "shapely_version": shapely.__version__,
         "geos_version": shapely.geos_version_string,
         "process_peak_rss_kib": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
+        "osm_preview_source": {
+            "asset": source["asset"],
+            "snapshot": source["snapshot"],
+            "license": source["source_license"],
+            "coordinate_reference": source["coordinate_reference"],
+            "group_count": len(sample["groups"]),
+        },
         "parameters": {
             "buffer_quad_segs": BUFFER_QUAD_SEGS,
             "buffer_cap_style": "flat",
