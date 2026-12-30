@@ -2,15 +2,19 @@ name: Road terrain conformance research tests
 
 on:
   push:
-    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit]
+    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit, engineering/terrain-independent-validator]
     paths:
       - "scripts/research/terrain_facet_conformance.py"
+      - "scripts/research/validate_terrain_conformance.py"
       - "tests/research/test_terrain_facet_conformance.py"
+      - "tests/research/test_validate_terrain_conformance.py"
       - ".github/workflows/road-terrain-conformance.yml"
   pull_request:
     paths:
       - "scripts/research/terrain_facet_conformance.py"
+      - "scripts/research/validate_terrain_conformance.py"
       - "tests/research/test_terrain_facet_conformance.py"
+      - "tests/research/test_validate_terrain_conformance.py"
       - ".github/workflows/road-terrain-conformance.yml"
 
 permissions:
@@ -30,4 +34,4 @@ jobs:
       - name: Install test runner
         run: python -m pip install pytest
       - name: Run terrain facet conformance tests
-        run: python -m pytest tests/research/test_terrain_facet_conformance.py -q
+        run: python -m pytest tests/research/test_terrain_facet_conformance.py tests/research/test_validate_terrain_conformance.py -q
