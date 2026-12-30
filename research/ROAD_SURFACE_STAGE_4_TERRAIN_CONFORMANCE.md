@@ -215,3 +215,11 @@ The self-audit also found the focused workflow's push-branch allowlist did not i
 - Final CI run **52682555269** passed **22 tests**. PR #268 merged as `4a65b3e5c9b716f44c4840bcc08dc02887ea5a32`.
 
 **Remaining frame gate:** when the full citywide terrain artifact and Stage 2 corridor IR are built from the same pinned transform environment, run the numeric-anchor comparison on those actual artifacts. The validator is ready for that comparison; this PR does not claim that the full citywide transform pair has already been measured. No runtime renderer/assets/deployment changed.
+
+
+## Pinned coordinate-operation unification (in progress)
+
+- The citywide OSM corridor IR production build now requires checksum-verified NADCON5 grids and uses the shared AOI-aware `coordinate_transform.build_transform("OGC:CRS84")` operation used by the world pipeline. Its manifest records the exact operation description, reported accuracy, grid directory, pinned grid-manifest SHA-256, and numeric projected anchor.
+- The citywide terrain builder's CRS84 anchor projection now uses that same shared operation rather than a separate default `Transformer.from_crs` selection. This closes the implementation-level operation-selection mismatch; the actual citywide artifact anchor comparison still must pass at the 0.01 m gate.
+- Unit-test helper calls without a grid retain a clearly labeled legacy compatibility path. The production CLI requires `--grid-dir`, and the citywide OSM workflow acquires all pinned grids before building.
+- No production road renderer, road surface package, or deployed site is changed by this work.
