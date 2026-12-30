@@ -649,3 +649,15 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Citywide corridor/junction sidecars are 10,709,382 and 16,381,702 compressed bytes respectively. The complete source + IR artifact is `stl-citywide-osm-geometry-snapshot`, ID `18198929592`, 47,171,440 bytes, 14-day retention.
 - **No production road assets, renderer, or deployed site have changed.** Stage 3 begins the unified corridor polygon, same-grade union, hole preservation, and constrained triangulation compiler; terrain conformance and tile integration remain later stages.
 - References: `research/ROAD_SURFACE_PRODUCTION_PROGRAM.md`, `research/ROAD_SURFACE_STAGE_1_BENCHMARK.md`, and `research/ROAD_SURFACE_STAGE_2_CORRIDOR_IR.md`.
+
+
+## Production road-surface engineering programme — Stage 3 initial implementation merged
+
+- PR #258 merged to `main` (merge commit `80076d14f958d8714537d60d6f800fc2153cc41c`). This is an offline geometry/compiler increment only; deployed runtime roads and production assets are unchanged.
+- The compiler builds width-aware corridor polygons and unions only topology-connected corridors with compatible grade signatures. Ambiguous/cross-grade features remain separate. Proposed/planned/under-construction source corridors remain in the IR but are excluded from current physical surfaces.
+- Citywide CI run `52656315160` passed all tests, source validation, IR build, surface build, geometry validation, and artifact upload.
+- Sample result: 69,305 source corridors; 69,242 current-surface eligible; 63 non-operational exclusions; 1,109 occupied tiles indexed; 8 deterministic tiles sampled; 143 valid surfaces; 34,764 triangles; 1,826 preserved holes; zero same-grade overlap conflicts and zero quarantined surfaces in the selected sample.
+- Performance: 23.257 seconds measured total build; 1,150.94 MiB peak RSS. This includes reading and buffering the whole citywide corridor graph, but union/triangulation is limited to the selected eight tile cores.
+- Artifact: `stl-citywide-osm-geometry-snapshot`, ID `18202550217`, 49,421,718 bytes, 14-day retention.
+- **Stage 3 remains in progress.** The next engineering batch expands the sample to more tiles, adds explicit adjacent-tile seam tests, and measures scaling. Terrain conformance to exact terrain triangles and full citywide 500 m package compilation remain later stages.
+- References: `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md` and `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md`.
