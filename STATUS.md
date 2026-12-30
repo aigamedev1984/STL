@@ -622,3 +622,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Redfin's public-record summary for the address reports a 681 sq ft, one-story, 1910 single-family home on a 30 ft × 120 ft lot. This is used only as a QA hint; no Redfin/MLS geometry, photos, or attributes are copied into production data. The 59.4m² Microsoft footprint is close in area to the reported living area, but this is not sufficient to assign it to the address.
 - Current working diagnosis: first verify whether the nearby Microsoft building meshes are visible and correctly associated with the address; do not create another estimate until the two neighboring footprints are disambiguated. The 974 ORNL gap candidates and new 2012 NGA fallback layer target broader citywide gaps, not this address specifically.
 
+
+
+## Road surface geometry Stage 1 — benchmark progress (2026-12-30)
+
+- PR #253 merged the offline Shapely/GEOS benchmark harness and CI job. PR #255 added the provenance-preserving source-derived OSM preview junction sample. Merge commits: `b536757bb4679c3ba9ac26dca51b5cbb6122be21` and `d20a251841088bcf20ba11fb4c0321f96ae39096`.
+- CI passed the focused geometry tests plus the existing browser runtime build and unit tests. The benchmark uses the already-pinned offline dependency Shapely 2.2.0 / GEOS 3.14.1; no runtime dependency or production road asset changed.
+- Seven synthetic fixtures and six OSM preview junction groups (28 OSM road features) now exercise corridor buffering, same-grade union, constrained triangulation, hole preservation, closely spaced parallel roads, deterministic output, source connector consistency, and an unconstrained triangulation control.
+- Constrained Delaunay triangulation had zero invalid triangles, zero exterior coverage, and zero area error across all benchmark fixtures. The unconstrained control left significant coverage deficits in the acute synthetic junction and three OSM preview junction groups (approximately 100–345 m²).
+- All six OSM preview connector groups passed the 5 cm shared-position check. Their source snapshot is 2026-12-05 and their extent is the Gateway Arch-centered preview, not the citywide PBF snapshot. This is geometry stress evidence only; it does not validate grade classification or citywide coverage.
+- The benchmark report is retained as a GitHub Actions artifact for the passing CI run. Synthetic/preview timing and process memory are recorded but must not be extrapolated to city-scale performance.
+- **Stage 1 remains open.** Required follow-up: benchmark a bounded, provenance-preserving sample from the current citywide OSM PBF export, including bridge/tunnel/layer cases, then measure scaling and memory on representative dense citywide junction clusters. No production runtime changes are authorized by this research increment.
