@@ -22,6 +22,12 @@ on:
       - "tests/research/test_inspect_usgs_hydro_breaklines.py"
       - "scripts/research/audit_terrain_vertical_outliers.py"
       - "tests/research/test_audit_terrain_vertical_outliers.py"
+      - "scripts/research/inspect_usgs_lpc_vertical_outlier.py"
+      - "tests/research/test_inspect_usgs_lpc_vertical_outlier.py"
+      - "scripts/research/query_usgs_lidar.py"
+      - "scripts/research/inspect_usgs_lidar_resources.py"
+      - "requirements-research-lidar.txt"
+      - "research/aois/arch-downtown-preflight.geojson"
       - "tests/research/test_audit_3dhp_water_mask.py"
       - "tests/research/test_audit_terrain_nodata_water_grade.py"
       - "requirements-research-terrain.txt"
@@ -58,7 +64,7 @@ jobs:
       - name: Install pinned coordinate transformation dependency
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-research-projection.txt -r requirements-research-terrain.txt
+          python -m pip install -r requirements-research-projection.txt -r requirements-research-terrain.txt -r requirements-research-lidar.txt
           python -m pip check
 
       - name: Acquire checksum-pinned NADCON5 grids
@@ -74,6 +80,7 @@ jobs:
           python -m unittest tests.research.test_inspect_usgs_opr_terrain_tiles -v
           python -m unittest tests.research.test_audit_terrain_nodata_water_grade -v
           python -m unittest tests.research.test_audit_terrain_vertical_outliers -v
+          python -m unittest tests.research.test_inspect_usgs_lpc_vertical_outlier -v
 
       - name: Use the pinned TNMAccess terrain-source snapshot
         run: |
@@ -144,6 +151,15 @@ jobs:
             --vertical-report artifacts/terrain-water-grade-audit.json \
             --report artifacts/terrain-vertical-outlier-context.json
 
+      - name: Inspect classified USGS 3DEP point returns at the terrain outlier clusters
+        run: |
+          python -m scripts.research.inspect_usgs_lpc_vertical_outlier \
+            --aoi research/aois/arch-downtown-preflight.geojson \
+            --vertical-report artifacts/terrain-water-grade-audit.json \
+            --preview-header public/data/terrain-preview.ce4b89f810288e4f.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output artifacts/terrain-lpc-outlier-audit.json
+
       - name: Retain source coverage query report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -156,6 +172,7 @@ jobs:
             artifacts/terrain-3dhp-water-mask-audit.json
             artifacts/terrain-usgs-hydro-breakline-audit.json
             artifacts/terrain-vertical-outlier-context.json
+            artifacts/terrain-lpc-outlier-audit.json
             artifacts/citywide-road-terrain-frame-validation.json
             artifacts/candidate-terrain-preview.bin.gz
             artifacts/terrain-water-mask.bin.gz
