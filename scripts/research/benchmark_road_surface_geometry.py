@@ -11,6 +11,8 @@ import argparse
 import hashlib
 import json
 import math
+import resource
+import time
 from pathlib import Path
 from typing import Any
 
@@ -117,10 +119,19 @@ def _triangulation_metrics(surface: Any, triangles: list[Polygon]) -> dict[str, 
 
 
 def benchmark_fixture(name: str, ways: list[tuple[LineString, float]]) -> dict[str, Any]:
+    started = time.perf_counter()
     corridors = _build_corridors(ways)
+    buffered_at = time.perf_counter()
     surface = unary_union(corridors)
+    union_at = time.perf_counter()
     if surface.is_empty or not surface.is_valid or not _finite_geometry(surface):
         raise ValueError(f"{name}: union produced invalid or non-finite geometry")
+
+    iterative_started = time.perf_counter()
+    iterative_surface = corridors[0]
+    for corridor in corridors[1:]:
+        iterative_surface = iterative_surface.union(corridor)
+    iterative_finished = time.perf_counter()
 
     raw_overlap_area = 0.0
     for index, left in enumerate(corridors):
@@ -128,8 +139,10 @@ def benchmark_fixture(name: str, ways: list[tuple[LineString, float]]) -> dict[s
             raw_overlap_area += float(left.intersection(right).area)
 
     constrained = _triangle_parts(constrained_delaunay_triangles(surface))
+    constrained_finished = time.perf_counter()
     unconstrained_candidates = triangulate(surface)
     unconstrained_inside = [triangle for triangle in unconstrained_candidates if surface.covers(triangle)]
+    unconstrained_finished = time.perf_counter()
 
     repeated = unary_union(_build_corridors(ways))
     deterministic = _canonical_hash(surface) == _canonical_hash(repeated)
@@ -145,6 +158,17 @@ def benchmark_fixture(name: str, ways: list[tuple[LineString, float]]) -> dict[s
         "unconstrained_fully_contained": _triangulation_metrics(surface, unconstrained_inside),
         "deterministic_normalized_wkb": deterministic,
         "normalized_geometry_sha256": _canonical_hash(surface),
+        "stage_timings_ms": {
+            "corridor_buffering": round((buffered_at - started) * 1000.0, 4),
+            "unary_union": round((union_at - buffered_at) * 1000.0, 4),
+            "iterative_union_control": round((iterative_finished - iterative_started) * 1000.0, 4),
+            "constrained_triangulation": round((constrained_finished - union_at) * 1000.0, 4),
+            "unconstrained_triangulation_control": round((unconstrained_finished - constrained_finished) * 1000.0, 4),
+        },
+        "iterative_union_control": {
+            "symmetric_difference_area_m2": round(float(iterative_surface.symmetric_difference(surface).area), 10),
+            "valid": bool(iterative_surface.is_valid),
+        },
     }
 
 
@@ -180,6 +204,7 @@ def benchmark() -> dict[str, Any]:
         "benchmark": "stl-road-surface-stage-1",
         "shapely_version": shapely.__version__,
         "geos_version": shapely.geos_version_string,
+        "process_peak_rss_kib": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
         "parameters": {
             "buffer_quad_segs": BUFFER_QUAD_SEGS,
             "buffer_cap_style": "flat",
