@@ -23,8 +23,8 @@ from scripts.world.compile_citywide_microsoft_building_tiles import (
 PROVIDER = "OpenStreetMap contributors"
 LICENSE = "ODbL-1.0"
 SCHEMA_VERSION = "1.0.0"
-CATEGORIES = {"river", "stream", "canal", "drainage", "lake", "pond", "reservoir", "basin", "wetland", "other_water"}
-TAG_KEYS = ("waterway", "water", "landuse", "natural", "wetland", "name", "width", "intermittent", "seasonal", "boat", "access", "operator", "ele")
+CATEGORIES = {"river", "stream", "canal", "drainage", "lake", "pond", "reservoir", "basin", "other_water"}
+TAG_KEYS = ("waterway", "water", "landuse", "leisure", "natural", "name", "width", "intermittent", "seasonal", "boat", "access", "operator", "ele")
 
 
 class CitywideWaterError(ValueError):
@@ -98,7 +98,9 @@ def classify_water(tags: dict[str, Any], geometry_role: str) -> str | None:
     if geometry_role != "area":
         return None
     if natural == "wetland" or tags.get("wetland"):
-        return "wetland"
+        return None
+    if str(tags.get("leisure") or "").strip().casefold() == "swimming_pool" or waterway == "dock":
+        return "other_water"
     if landuse == "reservoir" or water == "reservoir":
         return "reservoir"
     if landuse == "basin" or water == "basin":
