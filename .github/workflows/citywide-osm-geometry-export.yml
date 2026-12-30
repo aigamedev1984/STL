@@ -19,6 +19,8 @@ on:
       - "scripts/research/benchmark_citywide_osm_road_junctions.py"
       - "scripts/research/benchmark_road_surface_geometry.py"
       - "scripts/research/build_road_corridor_ir.py"
+      - "scripts/research/validate_road_terrain_anchor_transform.py"
+      - "tests/research/test_validate_road_terrain_anchor_transform.py"
       - "scripts/research/build_road_surface_components.py"
       - "tests/research/test_benchmark_citywide_osm_road_junctions.py"
       - "tests/research/test_build_road_corridor_ir.py"
@@ -61,6 +63,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes osmium-tool
           python -m pip install --upgrade pip
+          python -m pip install -r requirements-research-osm.txt -r requirements-research-citywide.txt -r requirements-research-projection.txt
           python -m pip check
           osmium --version
 
@@ -76,6 +79,8 @@ jobs:
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.research.test_benchmark_citywide_osm_road_junctions -v
+          python -m unittest tests.research.test_build_road_corridor_ir -v
+          python -m unittest tests.research.test_validate_road_terrain_anchor_transform -v
           python -m unittest tests.research.test_build_road_surface_components -v
 
       - name: Find latest successful citywide OSM snapshot run
