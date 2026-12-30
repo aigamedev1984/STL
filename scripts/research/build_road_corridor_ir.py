@@ -225,7 +225,6 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
         if way_id in seen_way_ids:
             duplicate_way_ids.add(way_id)
             continue
-        seen_way_ids.add(way_id)
         node_ids = properties.get("way_node_ids")
         if properties.get("way_node_alignment") is not True or not isinstance(node_ids, list) or len(node_ids) < 2 or any(isinstance(value, bool) or not isinstance(value, int) for value in node_ids):
             quarantined.append({"source_way_id": way_id, "reason": "missing_or_unaligned_node_sequence"})
@@ -252,6 +251,7 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
             quarantine_reasons[reason] += 1
             continue
 
+        seen_way_ids.add(way_id)
         width = _width_evidence(tags)
         grade = _grade_value(tags)
         record = {
