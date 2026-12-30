@@ -61,6 +61,34 @@ def _write_crossing_without_shared_node_export(root: Path):
     (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
 
+def _write_fully_overlapped_export(root: Path):
+    _, anchor_e, anchor_n = _transformer()
+    inverse = Transformer.from_crs("EPSG:6344", "OGC:CRS84", always_xy=True, allow_ballpark=False, only_best=True)
+    def geo(x, y):
+        return inverse.transform(anchor_e + x, anchor_n + y)
+    features = [
+        _feature(5001, [51, 52, 53], [geo(400.0, 250.0), geo(450.0, 250.0), geo(600.0, 250.0)]),
+        _feature(5002, [61, 62], [geo(450.0, 249.5), geo(450.0, 250.5)]),
+    ]
+    features[0]["properties"]["tags"] = {"highway": "primary"}
+    features[1]["properties"]["tags"] = {"highway": "residential"}
+    payload = b"".join(json.dumps(item, sort_keys=True, separators=(",", ":")).encode() + b"\\n" for item in features)
+    asset = root / "features.jsonl.gz"
+    with asset.open("wb") as raw:
+        with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as stream:
+            stream.write(payload)
+    digest = hashlib.sha256(asset.read_bytes()).hexdigest()
+    manifest = {
+        "provider": "OpenStreetMap contributors",
+        "license": "ODbL-1.0",
+        "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
+        "source": {"url": "https://example.invalid/contained-overlap.osm.pbf", "downloaded_at_utc": "2026-12-30T00:00:00Z", "sha256": "contained-overlap-pbf-sha"},
+        "extract": {"sha256": "contained-overlap-extract-sha"},
+        "assets": {"features": {"path": asset.name, "feature_count": len(features), "compressed_sha256": digest}},
+    }
+    (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
 def _write_tile_boundary_export(root: Path):
     forward, anchor_e, anchor_n = _transformer()
     inverse = Transformer.from_crs("EPSG:6344", "OGC:CRS84", always_xy=True, allow_ballpark=False, only_best=True)
@@ -169,6 +197,35 @@ class RoadSurfaceComponentTests(unittest.TestCase):
         safe_geometries = [shape(item["polygon"]) for item in surfaces]
         self.assertTrue(all(geometry.intersection(conflict_geometry).area <= 1e-8 for geometry in safe_geometries))
         self.assertLessEqual(safe_geometries[0].intersection(safe_geometries[1]).area, 1e-8)
+
+    def test_fully_overlapped_surface_is_removed_without_losing_other_surface(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            _write_fully_overlapped_export(source)
+            ir = root / "ir"
+            build_road_corridor_ir(source, ir)
+            output = root / "surfaces"
+            result = build_road_surface_components(ir, output, maximum_tiles=1)
+            validate_road_surface_components(output)
+            with gzip.open(output / "surfaces.jsonl.gz", "rt", encoding="utf-8") as stream:
+                surfaces = [json.loads(line) for line in stream]
+            with gzip.open(output / "quarantine.jsonl.gz", "rt", encoding="utf-8") as stream:
+                quarantined = [json.loads(line) for line in stream]
+
+        fully_removed = [item for item in surfaces if item["status"] == "fully_quarantined"]
+        valid = [item for item in surfaces if item["status"] == "valid"]
+        self.assertEqual(result["manifest"]["summary"]["quarantined_surface_count"], 1)
+        self.assertEqual(result["manifest"]["summary"]["quarantined_region_count"], 1)
+        self.assertEqual(len(fully_removed), 1)
+        self.assertEqual(len(valid), 1)
+        self.assertEqual(fully_removed[0]["source_corridor_ids"], [])
+        self.assertEqual(fully_removed[0]["triangles"], [])
+        self.assertEqual(valid[0]["source_corridor_ids"], ["osm:way:5001"])
+        self.assertEqual(valid[0]["triangulation"]["hole_count"], 1)
+        self.assertEqual(len(quarantined), 1)
+        self.assertEqual(set(quarantined[0]["source_corridor_ids"]), {"osm:way:5001", "osm:way:5002"})
 
     def test_adjacent_tile_surface_clips_share_exact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
