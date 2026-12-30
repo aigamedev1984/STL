@@ -316,7 +316,11 @@ def build_citywide_road_surface_tile_package(
         },
         "summary": {
             "tile_count": len(entries),
-            "surface_count": source_surface_count,
+            "surface_count": sum(len(tile["surfaces"]) for tile in tiles.values()),
+            "source_ground_surface_count": source_surface_count,
+            "omitted_ground_surface_count": len(omitted_records),
+            "omitted_ground_source_corridor_count": len(omitted_corridor_ids),
+            "omitted_ground_area_m2": omitted_ground_area_m2,
             "triangle_count": total_triangle_count,
             "vertex_count": total_vertices,
             "source_corridor_count": len(source_corridor_ids),
@@ -333,6 +337,7 @@ def build_citywide_road_surface_tile_package(
     manifest["index_sha256"] = _sha256(index_bytes)
     manifest["source_conformance_manifest_sha256"] = expected_hash
     manifest["separate_grade_asset"] = separate_asset
+    manifest["omitted_ground_asset"] = omitted_asset
     _write_json(output_dir / "manifest.json", manifest)
     return {"status": "passed", "summary": index["summary"], "index_sha256": manifest["index_sha256"]}
 
