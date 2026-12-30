@@ -125,3 +125,18 @@ Decision: retain the current conservative NoData policy for this preview. The ca
 ### Pinned breakline archive integrity and outlier review
 
 The official breakline ZIP is now pinned by both its published size (10,836,856 bytes) and SHA-256 `f27cbe21ed39d301575fc4085464037167ff6ac9ff9359a05db1119456b14902`. The inspector also builds spatial review windows from the highest land-only vertical residuals in the OPR-vs-2017 audit, so the project FileGDB is checked at the NoData gap and at the outlier clusters rather than only at the gap. The expanded CI report will show which project feature classes, if any, intersect those outlier windows.
+
+
+### Boundary-inclusive grid-node correction
+
+The first exact-node comparison used strict polygon interior semantics. It identified 2,613 original NoData nodes inside the 3DHP river polygon and 32 OSM-only nodes, but did not classify grid-node centres lying exactly on the 3DHP polygon boundary. A follow-up covers audit found 428 such boundary nodes among the candidate-filled cells.
+
+The candidate build is now corrected conservatively:
+
+- Keep the existing OSM water mask.
+- Add 3DHP river-polygon coverage for original NoData nodes, including polygon-boundary points.
+- Union both masks and remove any candidate fill at a water/uncertain node.
+- Verify preview, candidate, and mask checksums before mutation, then write deterministic compressed grids and updated hashes.
+
+The successful CI run [52753603848](https://github.com/aigamedev1984/STL/actions/runs/52753603848) reports 428 newly excluded candidate nodes, 35,313 candidate-filled nodes remaining, and 3,073 original NoData nodes retained. Accounting closes exactly: 35,313 + 3,073 = 38,386. This is a research candidate only; the 3DHP river polygon has NHD lineage and is not treated as a survey-grade shoreline. No runtime or production terrain assets are changed.
+
