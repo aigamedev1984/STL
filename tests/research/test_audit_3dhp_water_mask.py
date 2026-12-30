@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from scripts.research.audit_3dhp_water_mask import (
     HydrographyAuditError,
+    _apply_conservative_hydro_exclusion,
     _audit_grid_overlap,
     _query_waterbodies,
     audit_3dhp_water_mask,
@@ -134,6 +135,57 @@ class ThreeDHPWaterMaskTests(unittest.TestCase):
             self.assertEqual(result["usgs_3dhp_water_polygon"]["candidate_filled_nodes_inside"], 0)
             self.assertEqual(result["candidate_filled_nodes_inside_any_usgs_3dhp_water"], 0)
             self.assertEqual(result["policy_result"], "passed_no_candidate_fill_overlaps_3dhp_water")
+
+    def test_applies_3dhp_boundary_exclusion_to_candidate_grid(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            preview = np.array([[np.nan, np.nan], [3.0, 4.0]], dtype="<f4")
+            candidate = np.array([[np.nan, 5.0], [3.0, 4.0]], dtype="<f4")
+            original_raw = preview.tobytes()
+            original_gzip = gzip.compress(original_raw, mtime=0)
+            candidate_gzip = gzip.compress(candidate.tobytes(), mtime=0)
+            water = np.array([[1, 0], [0, 0]], dtype=np.uint8)
+            water_gzip = gzip.compress(water.tobytes(), mtime=0)
+            (root / "preview.bin.gz").write_bytes(original_gzip)
+            candidate_path = root / "candidate.bin.gz"
+            candidate_path.write_bytes(candidate_gzip)
+            water_path = root / "water.bin.gz"
+            water_path.write_bytes(water_gzip)
+            header = {
+                "width": 2,
+                "height": 2,
+                "origin_east": 0.0,
+                "origin_north": 2.0,
+                "spacing_east": 1.0,
+                "spacing_north": 1.0,
+                "data_file": "preview.bin.gz",
+                "data_gzip_sha256": hashlib.sha256(original_gzip).hexdigest(),
+                "data_sha256": hashlib.sha256(original_raw).hexdigest(),
+                "no_data_count": 2,
+            }
+            header_path = root / "header.json"
+            header_path.write_text(json.dumps(header), encoding="utf-8")
+            report = {
+                "candidate_grid": {"sha256": hashlib.sha256(candidate_gzip).hexdigest()},
+                "water_mask_grid": {"sha256": hashlib.sha256(water_gzip).hexdigest()},
+            }
+            report_path = root / "water-grade.json"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            osm_water = box(-0.2, 1.8, 0.2, 2.2)
+            hydro_water = box(0.8, 1.8, 1.2, 2.2)
+
+            result = _apply_conservative_hydro_exclusion(
+                header_path, candidate_path, water_path, report_path, osm_water, hydro_water
+            )
+
+            corrected = np.frombuffer(gzip.decompress(candidate_path.read_bytes()), dtype="<f4").reshape((2, 2))
+            combined_mask = np.frombuffer(gzip.decompress(water_path.read_bytes()), dtype=np.uint8).reshape((2, 2))
+            updated_report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(result["newly_excluded_by_3dhp"], 1)
+            self.assertTrue(np.isnan(corrected[0, 1]))
+            self.assertEqual(updated_report["candidate_grid"]["filled_land_grid_nodes"], 0)
+            self.assertEqual(updated_report["candidate_grid"]["remaining_nodata_grid_nodes"], 2)
+            self.assertEqual(int(np.count_nonzero(combined_mask)), 2)
 
     def test_rejects_invalid_snapshot_license(self):
         with tempfile.TemporaryDirectory() as directory:
