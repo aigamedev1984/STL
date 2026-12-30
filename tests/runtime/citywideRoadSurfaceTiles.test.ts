@@ -110,6 +110,7 @@ describe("citywide terrain-conformed road surface tile index", () => {
   it("rejects tile entries whose triangle and vertex counts disagree", async () => {
     const index = makeIndex();
     index.tiles[0].vertex_count = 5;
+    index.summary.vertex_count = 5;
     const bytes = new TextEncoder().encode(JSON.stringify(index) + "\n");
     const manifest = { ...index, index_sha256: await sha256(bytes) };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -123,6 +124,7 @@ describe("citywide terrain-conformed road surface tile index", () => {
   it("rejects aggregate index counts that do not match tile entries", async () => {
     const index = makeIndex();
     index.summary.triangle_count = 3;
+    index.summary.vertex_count = 9;
     const bytes = new TextEncoder().encode(JSON.stringify(index) + "\n");
     const manifest = { ...index, index_sha256: await sha256(bytes) };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
