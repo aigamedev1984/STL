@@ -125,7 +125,7 @@ class CitywideOSMRoadJunctionSamplerTests(unittest.TestCase):
             with self.assertRaises(CitywideRoadBenchmarkError):
                 benchmark_citywide_osm_junctions(root)
 
-    def test_misaligned_way_node_identity_is_not_silently_used(self):
+    def test_misaligned_way_node_identity_is_excluded_from_samples(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self._make_export(root)
@@ -143,8 +143,12 @@ class CitywideOSMRoadJunctionSamplerTests(unittest.TestCase):
             manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
             manifest["assets"]["features"]["compressed_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
             (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-            with self.assertRaises(CitywideRoadBenchmarkError):
-                benchmark_citywide_osm_junctions(root)
+            report = benchmark_citywide_osm_junctions(root)
+            used_ids = {
+                way_id for fixture in report["fixtures"].values()
+                for way_id in fixture["source_way_ids"]
+            }
+            self.assertNotIn("osm:way:1001", used_ids)
 
 
 if __name__ == "__main__":
