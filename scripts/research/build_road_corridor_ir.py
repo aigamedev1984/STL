@@ -102,18 +102,24 @@ def _grade_value(tags: dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError):
         layer_number = None
 
-    def flag(value: Any) -> str:
+    def flag(value: Any, positive_values: set[str]) -> str:
         if value is None:
             return "unknown"
         normalized = str(value).strip().lower()
         if normalized in {"", "no", "false", "0"}:
             return "no"
-        if normalized in {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "building_passage", "boardwalk", "suspension", "cantilever", "trestle", "low_water_crossing", "culvert", "avalanche_protector", "flooded"}:
+        if normalized in positive_values:
             return "yes"
         return "unknown"
 
-    bridge = flag(tags.get("bridge", "no"))
-    tunnel = flag(tags.get("tunnel", "no"))
+    bridge = flag(
+        tags.get("bridge", "no"),
+        {"yes", "true", "1", "viaduct", "aqueduct", "movable", "covered", "building_passage", "boardwalk", "suspension", "cantilever", "trestle", "low_water_crossing"},
+    )
+    tunnel = flag(
+        tags.get("tunnel", "no"),
+        {"yes", "true", "1", "covered", "building_passage", "culvert", "avalanche_protector", "flooded"},
+    )
     if bridge == "unknown" or tunnel == "unknown" or layer_number is None or (bridge == "yes" and tunnel == "yes"):
         classification = "ambiguous"
     elif bridge == "yes":
