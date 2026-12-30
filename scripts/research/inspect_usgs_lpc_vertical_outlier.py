@@ -261,6 +261,7 @@ def _inspect_laz(
         cluster_z = [defaultdict(list) for _ in clusters]
         cluster_counts = [Counter() for _ in clusters]
         point_counts = [Counter() for _ in sum((cluster["outliers"] for cluster in clusters), [])]
+        point_z_values = [defaultdict(list) for _ in sum((cluster["outliers"] for cluster in clusters), [])]
         point_offsets = []
         offset = 0
         for cluster in clusters:
@@ -290,9 +291,11 @@ def _inspect_laz(
                 for local_index, (centre_x, centre_y) in enumerate(centres):
                     near = (x_m - centre_x) ** 2 + (y_m - centre_y) ** 2 <= POINT_RADIUS_M ** 2
                     if np.any(near):
-                        point_counts[point_offsets[cluster_index] + local_index].update(
-                            int(value) for value in classes[near]
-                        )
+                        sample_index = point_offsets[cluster_index] + local_index
+                        point_counts[sample_index].update(int(value) for value in classes[near])
+                        for classification in np.unique(classes[near]):
+                            selected_z = z_m[near & (classes == classification)]
+                            point_z_values[sample_index][int(classification)].extend(selected_z.tolist())
 
         cluster_reports = []
         for index, cluster in enumerate(clusters):
@@ -313,6 +316,10 @@ def _inspect_laz(
                     "point_cloud_class_counts_within_5m": {
                         str(key): int(value)
                         for key, value in sorted(point_counts[point_offsets[index] + local_index].items())
+                    },
+                    "point_cloud_elevation_statistics_within_5m_by_class": {
+                        str(key): _statistics(values)
+                        for key, values in sorted(point_z_values[point_offsets[index] + local_index].items())
                     },
                 })
             cluster_reports.append({
