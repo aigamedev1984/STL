@@ -49,7 +49,7 @@ class USGSLidarPointCloudOutlierTests(unittest.TestCase):
             "https://example.test/root/LAZ/": b'<html><a href="USGS_LPC_project_2293_7150.laz">tile</a></html>',
         }
         with patch(
-            "scripts.research.inspect_usgs_lpc_vertical_outlier.request_bytes",
+            "scripts.research.inspect_usgs_lpc_vertical_outlier._request_directory_bytes",
             side_effect=lambda url, limit: pages[url],
         ):
             tile, visited = _find_tile_in_directory_tree(
