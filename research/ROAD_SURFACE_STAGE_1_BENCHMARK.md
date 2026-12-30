@@ -54,6 +54,17 @@ The benchmark now includes six at-grade geometry stress groups extracted from th
 
 The sample is deliberately restricted to the Arch-centered preview extent. It is not a citywide sample and is not the current citywide PBF export. The preview's connector IDs are useful for selecting shared endpoints, but this geometry-only test does not prove grade classification or replace the authoritative OSM node graph. Road widths in this sample use the compiler's documented class defaults because the preview asset does not carry the full source tag set.
 
+### OSM preview benchmark findings (2026-12-30)
+
+The source-derived sample also passed in GitHub Actions with Shapely 2.2.0 / GEOS 3.14.1:
+
+- All six connector groups (28 source OSM features) passed the 5 cm shared-node-position check; observed maximum spread was 0.0 m at the report precision.
+- Constrained triangulation produced zero invalid triangles, zero exterior area, and zero area error in all six groups.
+- The unconstrained control failed to cover three of the six groups: measured deficits were 248.85374234 m², 100.29677616 m², and 345.22017204 m². This is a direct source-derived demonstration that filtering ordinary Delaunay triangles by containment can leave large road-surface holes.
+- The sample's largest observed constrained triangulation in this run used 115 triangles. The entire benchmark process peaked at 45,196 KiB RSS. These are preview-scale measurements only.
+
+This strengthens the choice of constrained triangulation for the next engineering stage. It does not close Stage 1: the source snapshot is an Arch-centered preview, and no citywide OSM PBF sample or grade-separated fixture has yet been benchmarked.
+
 ## Interpretation and limitations
 
 - This stage tests the polygon union and triangulation primitives, not the complete grade classifier, source-way provenance map, tile clipping, or terrain conformity.
