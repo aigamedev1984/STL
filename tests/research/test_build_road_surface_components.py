@@ -111,8 +111,20 @@ class RoadSurfaceComponentTests(unittest.TestCase):
         self.assertEqual(validation["status"], "passed")
         self.assertEqual(summary["same_grade_overlap_conflict_count"], 0)
         self.assertEqual(summary["quarantined_surface_count"], 0)
-        self.assertGreaterEqual(result["manifest"]["performance"]["total_seconds"], 0)
-        self.assertGreater(result["manifest"]["performance"]["peak_rss_mb"], 0)
+        performance = result["manifest"]["performance"]
+        self.assertGreaterEqual(performance["total_seconds"], 0)
+        self.assertGreater(performance["peak_rss_mb"], 0)
+        measured_phases = sum(
+            performance[key] for key in (
+                "source_read_seconds",
+                "topology_and_buffer_seconds",
+                "surface_union_and_triangulation_seconds",
+                "overlap_detection_seconds",
+                "conflict_cutout_retriangulation_seconds",
+                "asset_write_seconds",
+            )
+        )
+        self.assertLessEqual(measured_phases, performance["total_seconds"] + 0.1)
         self.assertEqual(summary["excluded_non_operational_corridor_count"], 1)
         self.assertEqual(excluded[0]["source_corridor_id"], "osm:way:1007")
         self.assertEqual(excluded[0]["reason"], "non_operational_road_status")
