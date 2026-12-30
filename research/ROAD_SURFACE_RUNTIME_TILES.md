@@ -14,6 +14,7 @@ The offline package contains:
 - `road-surface-tile-index.json`: deterministic tile catalogue and aggregate accounting.
 - `tile-x-y.json.gz`: one compressed ground-road mesh per occupied 500 m tile.
 - `separate-grade-surfaces.jsonl.gz`: bridge, tunnel, and other non-ground surfaces retained separately with source identity and an explicit pending elevation policy.
+- `omitted-ground-surfaces.jsonl.gz`: fully terrain-omitted ground fragments retained with source corridor IDs and area-loss accounting; these are diagnostics, not renderable geometry.
 
 Every tile records its local bounds, surface/triangle/vertex counts, preview-frame anchor, source corridor IDs, and compressed/uncompressed byte counts and SHA-256 hashes. The index checksum binds the manifest to the exact tile catalogue; each tile descriptor independently binds its compressed and decompressed content.
 
