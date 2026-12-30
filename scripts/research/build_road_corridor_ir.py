@@ -233,7 +233,7 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
             continue
         try:
             geometry = shape(feature.get("geometry") or {})
-            if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in {"LineString", "MultiLineString"}:
+            if geometry.is_empty or not geometry.is_valid or geometry.geom_type != "LineString":
                 raise ValueError("unsupported_or_invalid_line_geometry")
             coordinates = _line_coordinates(geometry)
             if len(coordinates) != len(node_ids):
