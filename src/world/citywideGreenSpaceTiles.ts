@@ -1,6 +1,6 @@
 import {
-  Box3, BufferGeometry, Camera, DoubleSide, Frustum, Group, LineBasicMaterial, Material,
-  Matrix4, Mesh, MeshStandardMaterial, Object3D, Shape, ShapeGeometry, Vector3,
+  Box3, BufferGeometry, Camera, DoubleSide, Frustum, Group, Material, Matrix4,
+  Mesh, MeshStandardMaterial, Object3D, Path, Shape, ShapeGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { TerrainHeightSampler } from "./terrainPreview";
@@ -178,9 +178,9 @@ function shapeFromRings(rings: number[][][]): Shape {
   const shape = new Shape();
   makePath(rings[0], shape);
   for (const ring of rings.slice(1)) {
-    const hole = new Shape();
+    const hole = new Path();
     makePath(ring, hole);
-    shape.holes.push(hole as unknown as import("three").Path);
+    shape.holes.push(hole);
   }
   return shape;
 }
@@ -220,7 +220,7 @@ export function createGreenSpaceTilePreview(
   for (const feature of features) {
     if (!feature || typeof feature.fragment_id !== "string" || !feature.fragment_id
         || typeof feature.source_feature_id !== "string" || !feature.source_feature_id.startsWith("osm:")
-        || !(feature.category in GREEN_COLORS)) {
+        || !Object.prototype.hasOwnProperty.call(GREEN_COLORS, feature.category)) {
       throw new Error("Green-space tile contains an invalid feature record.");
     }
     const category = feature.category;
@@ -390,7 +390,7 @@ export class CitywideGreenSpaceTileStreamer {
       for (const feature of payload.features) {
         if (!feature || typeof feature.fragment_id !== "string" || seen.has(feature.fragment_id)
             || typeof feature.source_feature_id !== "string" || !feature.source_feature_id.startsWith("osm:")
-            || !(feature.category in GREEN_COLORS) || !feature.geometry
+            || !Object.prototype.hasOwnProperty.call(GREEN_COLORS, feature.category) || !feature.geometry
             || !["Polygon", "MultiPolygon"].includes(feature.geometry.type)
             || !feature.tags || typeof feature.tags !== "object") {
           throw new Error(tile.tile_id + " contains an invalid green-space feature.");
