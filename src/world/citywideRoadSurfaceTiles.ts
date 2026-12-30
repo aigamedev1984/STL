@@ -205,10 +205,10 @@ function createSurfaceMesh(payload: RoadSurfaceTilePayload, baseY: number): Mesh
   const indices = new Uint32Array(payload.vertex_count);
   for (let triangle = 0; triangle < payload.triangle_count; triangle += 1) {
     const vertex = triangle * 3;
-    // East/north polygon winding flips when north is mapped to negative Three.js Z.
+    // Mapping north to negative Three.js Z preserves upward-facing winding for east/north CCW triangles.
     indices[vertex] = vertex;
-    indices[vertex + 1] = vertex + 2;
-    indices[vertex + 2] = vertex + 1;
+    indices[vertex + 1] = vertex + 1;
+    indices[vertex + 2] = vertex + 2;
   }
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
