@@ -1,7 +1,6 @@
 import {
   Group, InstancedMesh, Matrix4, MeshStandardMaterial, OctahedronGeometry, Vector3,
 } from "three";
-import type { PreviewBuildingFeature } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
 export type BuildingMarkerCategory = "residential" | "commercial" | "civic" | "industrial";
@@ -49,10 +48,10 @@ export function classifyBuildingMarkerCategory(
   return null;
 }
 
-function polygonsOf(feature: PreviewBuildingFeature): number[][][][] {
-  return feature.geometry.type === "Polygon"
-    ? [feature.geometry.coordinates as number[][][]]
-    : feature.geometry.coordinates as number[][][][];
+function polygonsOf(geometry: BuildingMarkerFeature["geometry"]): number[][][][] {
+  return geometry.type === "Polygon"
+    ? [geometry.coordinates as number[][][]]
+    : geometry.coordinates as number[][][][];
 }
 
 function polygonArea(ring: number[][]): number {
@@ -84,7 +83,7 @@ function polygonCentroid(ring: number[][]): [number, number] {
 }
 
 function markerPoint(feature: BuildingMarkerFeature): [number, number] | null {
-  const polygons = polygonsOf(feature as PreviewBuildingFeature);
+  const polygons = polygonsOf(feature.geometry);
   let selected: number[][] | null = null;
   let largestArea = -1;
   for (const polygon of polygons) {
