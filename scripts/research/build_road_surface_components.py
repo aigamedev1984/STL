@@ -11,6 +11,9 @@ import gzip
 import hashlib
 import json
 import math
+import resource
+import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -37,6 +40,15 @@ AREA_EPSILON_M2 = 1e-8
 
 class RoadSurfaceComponentError(ValueError):
     """Raised when source topology cannot produce a safe surface sample."""
+
+
+def _peak_rss_mb() -> float | None:
+    try:
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    except (AttributeError, OSError):
+        return None
+    # Linux reports KiB; macOS reports bytes.
+    return float(peak / (1024 * 1024 if sys.platform == "darwin" else 1024))
 
 
 def _canonical(value: Any) -> bytes:
@@ -218,8 +230,10 @@ def build_road_surface_components(
 ) -> dict[str, Any]:
     if tile_size_m <= 0 or maximum_tiles < 1 or overlap_tolerance_m2 < 0:
         raise RoadSurfaceComponentError("tile size, tile count, or overlap tolerance is invalid")
+    build_started = time.perf_counter()
     ir_dir = ir_dir.resolve()
     output_dir = output_dir.resolve()
+    read_started = time.perf_counter()
     ir_validation = validate_road_corridor_ir(ir_dir)
     ir_manifest = json.loads((ir_dir / "manifest.json").read_text(encoding="utf-8"))
     corridor_asset = ir_manifest["assets"]["corridors"]
@@ -229,6 +243,7 @@ def build_road_surface_components(
 
     corridors = list(_iter_jsonl_gzip(corridor_path))
     junctions = list(_iter_jsonl_gzip(junction_path))
+    source_read_seconds = time.perf_counter() - read_started
     corridor_by_id = {item["corridor_id"]: item for item in corridors}
     if len(corridor_by_id) != len(corridors):
         raise RoadSurfaceComponentError("corridor IDs are not unique")
@@ -264,6 +279,7 @@ def build_road_surface_components(
             for corridor_id in corridor_ids[1:]:
                 disjoint.union(corridor_ids[0], corridor_id)
 
+    topology_build_started = time.perf_counter()
     polygons: list[Polygon] = []
     corridor_roots: list[str] = []
     tile_corridors: dict[tuple[int, int], list[int]] = defaultdict(list)
@@ -295,7 +311,9 @@ def build_road_surface_components(
             for tile_y in tile_ys:
                 tile_corridors[(tile_x, tile_y)].append(index)
 
+    topology_build_seconds = time.perf_counter() - topology_build_started
     selected_tiles = _choose_tiles(tile_corridors, surface_corridors, maximum_tiles)
+    surface_build_started = time.perf_counter()
     surfaces: list[dict[str, Any]] = []
     surface_geometries: list[Polygon] = []
     tile_summaries = []
@@ -313,6 +331,7 @@ def build_road_surface_components(
             component_id = corridor["corridor_id"] if corridor["grade"]["classification"] == "ambiguous" else corridor_roots[index]
             by_component[(corridor["grade"]["key"], component_id)].append(index)
 
+        tile_started = time.perf_counter()
         tile_surface_count = 0
         for (grade_key, component_id), component_indexes in sorted(by_component.items()):
             unioned = unary_union([polygons[index] for index in component_indexes])
@@ -358,8 +377,11 @@ def build_road_surface_components(
             "tile_y": tile_y,
             "candidate_corridor_count": len(indexes),
             "surface_count": tile_surface_count,
+            "build_seconds": time.perf_counter() - tile_started,
         })
 
+    surface_build_seconds = time.perf_counter() - surface_build_started
+    overlap_started = time.perf_counter()
     # Do not hide same-grade XY overlaps between graph-disconnected components.
     # These indicate missing/ambiguous source topology, not permission to union.
     conflicts = []
@@ -404,6 +426,8 @@ def build_road_surface_components(
             "reason": "same_grade_surface_overlap_without_shared_source_topology",
         })
 
+    overlap_detection_seconds = time.perf_counter() - overlap_started
+    write_started = time.perf_counter()
     output_dir.mkdir(parents=True, exist_ok=True)
     surfaces.sort(key=lambda item: item["surface_id"])
     conflicts.sort(key=lambda item: (item["tile_id"], item["left_surface_id"], item["right_surface_id"]))
