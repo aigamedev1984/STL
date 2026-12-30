@@ -18,9 +18,9 @@
   },
   "coordinate_reference_system": "EPSG:4326",
   "inputs": {
-    "candidate_package_sha256": "b524a572c373c93477d73380c24e00ab67d1387b28b5b981432e2e7eb21722d2",
+    "candidate_package_sha256": "62e15b922ac45dd02c2e2c6a47cef2578ccc250f3eda9340ef8ee2a4086b8e4e",
     "microsoft_geojsonl_sha256": "b0cc8d4dd77800bd57f90fbde2f82f20c576d7d19f657c4b80931669eb456c85",
-    "osm_geojsonl_sha256": "1631d77c56bdf6f9e6feb54b68da9bcbccfbd45fa9ca48e03f897e0fec24d0bc"
+    "osm_geojsonl_sha256": "f30e391b8e979f8fbefad39497ff1acdab41e3314527284676b45f8233e5ef33"
   },
   "limitations": [
     "Distance is not proof of a missing building; adjacent homes, rowhouses, additions, and detached structures require review.",
@@ -64,7 +64,7 @@
     },
     "comparison_source_counts": {
       "microsoft": 152283,
-      "osm": 57717
+      "osm": 57699
     },
     "invalid_city_candidate_ids": [],
     "retained_area_square_meters": {

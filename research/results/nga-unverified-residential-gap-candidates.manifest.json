@@ -1,0 +1,87 @@
+{
+  "candidate_asset": {
+    "feature_count": 2534,
+    "license": "ODbL-1.0 (conservative share-alike; source attribution retained)",
+    "path": "nga-unverified-residential-gap-candidates.geojsonl.gz",
+    "sha256": "1a60d432ff0bd2544dc0b0f4d55a61f7596aec027a46d5f270a047605515789f"
+  },
+  "comparison_crs": "EPSG:26915",
+  "comparison_sources": {
+    "microsoft": {
+      "license": "CDLA-Permissive-2.0",
+      "release": "2026-11-12"
+    },
+    "ornl": {
+      "filter": "Residential + Manual",
+      "license": "U.S. Government Works (Data.gov catalog)"
+    },
+    "osm": {
+      "filter": "explicit building tag on polygonal features",
+      "license": "ODbL-1.0"
+    }
+  },
+  "inputs": {
+    "fema_sha256": "e1bb8e4ac4a51077106fe24daa8641897e6b49297f9b945301cc349279b49b29",
+    "microsoft_sha256": "b0cc8d4dd77800bd57f90fbde2f82f20c576d7d19f657c4b80931669eb456c85",
+    "ornl_candidates_sha256": "7f79c7ca81045eab6371e858d4c6c27e4d5e6d5814e0591cf17c2f27e04b6270",
+    "osm_sha256": "f30e391b8e979f8fbefad39497ff1acdab41e3314527284676b45f8233e5ef33"
+  },
+  "limitations": [
+    "Source imagery is from 2012 and validation method is Unverified.",
+    "Footprints are candidate evidence only; demolition, rebuilding, additions, and roof changes since 2012 are possible.",
+    "Distance is not proof of a missing building; adjacent homes and detached structures require visual review.",
+    "All candidates remain low-confidence research geometry, not authoritative footprint data."
+  ],
+  "package_type": "STLLegacyNGAResidentialGapCandidateLayer",
+  "schema_version": "1.0.0",
+  "selection": {
+    "automatic_acceptance": false,
+    "duplicate_rule": "IoU >= 0.5 or candidate polygon coverage >= 0.8",
+    "possible_overlap_rule": "IoU >= 0.2 or candidate polygon coverage >= 0.5",
+    "retained_rule": "no nearby modern/ORNL centroid within 10m; exact polygon overlap below review thresholds; nearest existing polygon > 5m",
+    "source_filter": "CENSUSCODE prefix 29510 + NGA + Unverified + Residential"
+  },
+  "source": {
+    "attribution": "National Geospatial-Intelligence Agency; FEMA Geospatial Response Office",
+    "license": "ODbL-1.0 (conservative share-alike for the conflated candidate database)",
+    "occupancy_class": "Residential",
+    "provider": "National Geospatial-Intelligence Agency via FEMA USA Structures",
+    "release": "2025-09-13",
+    "source_imagery_vintage": "2012-11-09",
+    "validation_method": "Unverified"
+  },
+  "status": "research_only_low_confidence_not_runtime_approved",
+  "summary": {
+    "centroid_prefilter_candidate_count": 4134,
+    "classification_counts": {
+      "gap_candidate_5_to_10m": 1003,
+      "gap_candidate_over_10m": 1531,
+      "near_adjacent_1_to_5m": 1072,
+      "near_adjacent_under_1m": 229,
+      "possible_overlap_review": 123,
+      "strong_duplicate": 176
+    },
+    "comparison_feature_counts": {
+      "microsoft": 152283,
+      "ornl_manual_gap_candidates": 974,
+      "osm_explicit_building_polygons": 57699
+    },
+    "comparison_invalid_geometry_counts": {
+      "microsoft": 0,
+      "ornl": 0,
+      "osm": 2390
+    },
+    "eligible_city_nga_unverified_residential_count": 96513,
+    "image_date_counts": {
+      "2012-11-09 00:00:00": 2534
+    },
+    "invalid_candidate_count": 0,
+    "missing_centroid_count": 0,
+    "nearest_distance_m": {
+      "maximum": 78.31,
+      "median": 11.83,
+      "minimum": 5.0
+    },
+    "retained_candidate_count": 2534
+  }
+}
