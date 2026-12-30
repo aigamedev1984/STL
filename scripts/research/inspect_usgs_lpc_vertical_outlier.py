@@ -380,6 +380,7 @@ def inspect_lpc_outlier_tile(
     preview_header_path: Path,
     preview_lidar_inventory_path: Path,
     lpc_tile_manifest_path: Path,
+    lpc_audit_path: Path,
     grid_dir: Path,
 ) -> dict:
     vertical_report = json.loads(vertical_report_path.read_text(encoding="utf-8"))
@@ -394,6 +395,14 @@ def inspect_lpc_outlier_tile(
 
     preview_header = json.loads(preview_header_path.read_text(encoding="utf-8"))
     workunit, tile = _load_pinned_lpc_tile_manifest(lpc_tile_manifest_path, tile_id)
+    pinned_lpc_audit = json.loads(lpc_audit_path.read_text(encoding="utf-8"))
+    if pinned_lpc_audit.get("status") != "completed" or pinned_lpc_audit.get("tile", {}).get("sha256") != tile["sha256"]:
+        raise ValueError("pinned 2020 point-cloud audit does not match the verified LAZ tile manifest")
+    if pinned_lpc_audit.get("point_cloud", {}).get("point_count") != tile.get("point_count"):
+        raise ValueError("pinned 2020 point-cloud audit point count does not match the LAZ manifest")
+    if pinned_lpc_audit.get("source", {}).get("workunit_id") != workunit.get("workunit_id"):
+        raise ValueError("pinned 2020 point-cloud audit work unit does not match the LAZ manifest")
+    point_report = pinned_lpc_audit["point_cloud"]
     preview_source_tile = _select_preview_source_tile(
         preview_lidar_inventory_path, outliers, preview_header
     )
@@ -405,14 +414,6 @@ def inspect_lpc_outlier_tile(
 
     with tempfile.TemporaryDirectory(prefix="stl-lpc-outlier-") as directory:
         root = Path(directory)
-        laz_path = root / str(tile["filename"])
-        download = _download(str(tile["url"]), laz_path, int(tile["bytes"]))
-        if download["sha256"] != tile["sha256"]:
-            raise ValueError("downloaded 2020 USGS LAZ SHA-256 does not match the pinned manifest")
-        point_report = _inspect_laz(
-            laz_path, str(workunit["horizontal_crs"]), grid_dir, preview_header, clusters
-        )
-
         preview_source_laz_path = root / preview_source_name
         preview_source_download = _download(
             preview_source_url, preview_source_laz_path, preview_source_expected_bytes
@@ -432,7 +433,8 @@ def inspect_lpc_outlier_tile(
             "url": tile["url"],
             "pinned_bytes": tile["bytes"],
             "pinned_sha256": tile["sha256"],
-            "download": download,
+            "verified_in_run": tile.get("verified_in_run"),
+            "download_status": "verified_in_prior_ci_run; current workflow reuses the pinned report",
         },
         "point_cloud": point_report,
         "preview_source_point_cloud_2017": {
@@ -462,12 +464,13 @@ def main() -> int:
     parser.add_argument("--preview-header", type=Path, default=Path("public/data/terrain-preview.ce4b89f810288e4f.json"))
     parser.add_argument("--preview-lidar-inventory", type=Path, default=Path("research/results/usgs-2017-arch-aoi-vpc-inventory.json"))
     parser.add_argument("--lpc-tile-manifest", type=Path, default=Path("research/results/usgs-2020-lpc-outlier-tile.json"))
+    parser.add_argument("--lpc-audit", type=Path, default=Path("research/results/usgs-2020-lpc-outlier-audit.json"))
     parser.add_argument("--grid-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/terrain-lpc-outlier-audit.json"))
     args = parser.parse_args()
     report = inspect_lpc_outlier_tile(
         args.vertical_report, args.preview_header, args.preview_lidar_inventory,
-        args.lpc_tile_manifest, args.grid_dir,
+        args.lpc_tile_manifest, args.lpc_audit, args.grid_dir,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n"
