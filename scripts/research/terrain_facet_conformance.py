@@ -92,47 +92,100 @@ def _plane_height(point: Point2, facet: Sequence[tuple[Point2, float]]) -> float
     return wa * za + wb * zb + (1.0 - wa - wb) * zc
 
 
-def conform_triangle(triangle: Triangle2, terrain: TerrainGrid, clearance: float = 0.30) -> tuple[Triangle3, ...]:
-    """Split a road triangle at terrain grid edges and cell diagonals.
+@dataclass(frozen=True)
+class ConformanceCoverage:
+    source_area_m2: float
+    emitted_area_m2: float
+    no_data_area_m2: float
+    outside_grid_area_m2: float
+    area_balance_error_m2: float
+    emitted_triangle_count: int
 
-    Returned triangles each lie within one terrain facet. NoData facets are
-    omitted, so callers must report the corresponding uncovered road area.
+
+def conform_triangle_with_coverage(
+    triangle: Triangle2,
+    terrain: TerrainGrid,
+    clearance: float = 0.30,
+) -> tuple[tuple[Triangle3, ...], ConformanceCoverage]:
+    """Conform one source triangle and account for every square metre.
+
+    The source footprint is partitioned into emitted terrain-covered area,
+    terrain cells omitted by the runtime NoData rule, and area outside the
+    available terrain grid. Any unexplained area-balance error is reported.
     """
     if not isfinite(clearance) or clearance < 0:
         raise ValueError("clearance must be finite and non-negative")
     if len(triangle) != 3 or any(not isfinite(v) for p in triangle for v in p):
         raise ValueError("road triangle must contain three finite 2D points")
-    if abs(_signed_area(triangle)) <= _EPS:
-        return ()
+    source_area = abs(_signed_area(triangle))
+    if source_area <= _EPS:
+        return (), ConformanceCoverage(source_area, 0.0, 0.0, 0.0, 0.0, 0)
+
     cols = [(p[0] - terrain.origin_east) / terrain.spacing_east for p in triangle]
     rows = [(terrain.origin_north - p[1]) / terrain.spacing_north for p in triangle]
     c0, c1 = max(0, floor(min(cols))), min(terrain.width - 2, floor(max(cols)))
     r0, r1 = max(0, floor(min(rows))), min(terrain.height - 2, floor(max(rows)))
-    if c0 > c1 or r0 > r1:
-        return ()
     result: list[Triangle3] = []
-    for row in range(r0, r1 + 1):
-        for col in range(c0, c1 + 1):
-            tl, ztl = terrain.vertex(col, row)
-            tr, ztr = terrain.vertex(col + 1, row)
-            bl, zbl = terrain.vertex(col, row + 1)
-            br, zbr = terrain.vertex(col + 1, row + 1)
-            # terrainPreview.ts emits both triangles only when all four
-            # cell corners are finite. Match that cell-level NoData rule;
-            # emitting one facet from a partially valid cell would create
-            # road geometry over a cell where the terrain mesh has no faces.
-            if any(z is None for z in (ztl, ztr, zbl, zbr)):
-                continue
-            # Exact renderer topology: TL-BL-TR and TR-BL-BR.
-            for facet in (((tl, ztl), (bl, zbl), (tr, ztr)), ((tr, ztr), (bl, zbl), (br, zbr))):
-                polygon = _clip_convex(triangle, tuple(p for p, _ in facet))
-                if len(polygon) < 3 or abs(_signed_area(polygon)) <= _EPS:
-                    continue
-                typed_facet = tuple((p, float(z)) for p, z in facet)
-                anchor = polygon[0]
-                for i in range(1, len(polygon) - 1):
-                    points = (anchor, polygon[i], polygon[i + 1])
-                    if abs(_signed_area(points)) <= _EPS:
+    inside_grid_area = 0.0
+    no_data_area = 0.0
+    emitted_area = 0.0
+
+    if c0 <= c1 and r0 <= r1:
+        for row in range(r0, r1 + 1):
+            for col in range(c0, c1 + 1):
+                tl, ztl = terrain.vertex(col, row)
+                tr, ztr = terrain.vertex(col + 1, row)
+                bl, zbl = terrain.vertex(col, row + 1)
+                br, zbr = terrain.vertex(col + 1, row + 1)
+                facets = (
+                    ((tl, ztl), (bl, zbl), (tr, ztr)),
+                    ((tr, ztr), (bl, zbl), (br, zbr)),
+                )
+                cell_has_nodata = any(z is None for z in (ztl, ztr, zbl, zbr))
+                for facet in facets:
+                    polygon = _clip_convex(triangle, tuple(p for p, _ in facet))
+                    facet_area = abs(_signed_area(polygon)) if len(polygon) >= 3 else 0.0
+                    if facet_area <= _EPS:
                         continue
-                    result.append(tuple((x, y, _plane_height((x, y), typed_facet) + clearance) for x, y in points))
-    return tuple(result)
+                    inside_grid_area += facet_area
+                    if cell_has_nodata:
+                        no_data_area += facet_area
+                        continue
+                    typed_facet = tuple((p, float(z)) for p, z in facet)
+                    anchor = polygon[0]
+                    for i in range(1, len(polygon) - 1):
+                        points = (anchor, polygon[i], polygon[i + 1])
+                        piece_area = abs(_signed_area(points))
+                        if piece_area <= _EPS:
+                            continue
+                        result.append(tuple(
+                            (x, y, _plane_height((x, y), typed_facet) + clearance)
+                            for x, y in points
+                        ))
+                        emitted_area += piece_area
+
+    outside_area = max(0.0, source_area - inside_grid_area)
+    balance_error = abs(source_area - emitted_area - no_data_area - outside_area)
+    report = ConformanceCoverage(
+        source_area_m2=source_area,
+        emitted_area_m2=emitted_area,
+        no_data_area_m2=no_data_area,
+        outside_grid_area_m2=outside_area,
+        area_balance_error_m2=balance_error,
+        emitted_triangle_count=len(result),
+    )
+    return tuple(result), report
+
+
+def conform_triangle(
+    triangle: Triangle2,
+    terrain: TerrainGrid,
+    clearance: float = 0.30,
+) -> tuple[Triangle3, ...]:
+    """Compatibility wrapper returning only emitted triangles.
+
+    New production callers should use conform_triangle_with_coverage so
+    NoData and outside-grid omissions cannot be silently discarded.
+    """
+    triangles, _ = conform_triangle_with_coverage(triangle, terrain, clearance)
+    return triangles
