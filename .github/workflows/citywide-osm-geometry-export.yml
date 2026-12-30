@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - research/citywide-osm-geometry-export
       - research/citywide-osm-road-benchmark
       - engineering/road-corridor-ir
