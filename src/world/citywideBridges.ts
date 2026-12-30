@@ -141,7 +141,11 @@ function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeight
   const railMaterial = new MeshStandardMaterial({ color: 0x9ba5a5, roughness: 0.55, metalness: 0.5 });
   let partCount = 0;
   for (const coordinates of lineParts(record)) {
-    const points = coordinates.map(point => new Vector3(point[0], 0, -point[1]));
+    const points: Vector3[] = [];
+    for (const point of coordinates) {
+      const candidate = new Vector3(point[0], 0, -point[1]);
+      if (!points.length || candidate.distanceTo(points[points.length - 1]) > 0.01) points.push(candidate);
+    }
     if (points.length < 2) continue;
     const lengths: number[] = [0];
     for (let i = 1; i < points.length; i += 1) lengths.push(lengths[i - 1] + points[i].distanceTo(points[i - 1]));
