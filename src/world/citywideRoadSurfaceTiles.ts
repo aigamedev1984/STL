@@ -141,6 +141,7 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
       || manifest.preview_frame.anchor_projected_m.length !== 2
       || manifest.preview_frame.anchor_projected_m.some(value => !Number.isFinite(value))
       || !Number.isSafeInteger(manifest.summary?.triangle_count) || manifest.summary.triangle_count <= 0
+      || manifest.summary?.ground_coverage_complete !== true
       || !Number.isSafeInteger(manifest.summary?.vertex_count) || manifest.summary.vertex_count !== manifest.summary.triangle_count * 3
       || !/^[0-9a-f]{64}$/.test(manifest.index_sha256)) {
     throw new Error("Unsupported or inconsistent citywide road surface tile manifest.");
