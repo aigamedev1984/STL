@@ -116,7 +116,7 @@ def inspect_breaklines(
             source_crs = collection.crs_wkt or collection.crs
             if not source_crs:
                 raise BreaklineInspectionError(f"breakline layer {layer_name} has no CRS")
-            transformer, transform_report = build_transform(str(source_crs), grid_dir=str(grid_dir))
+            transformer, _source_crs = build_transform(str(source_crs), grid_dir=str(grid_dir))
             inverse = transformer.transform
             world_corners = [
                 (anchor_e + bounds["east_min"], anchor_n + bounds["north_min"]),
@@ -168,8 +168,8 @@ def inspect_breaklines(
                 "source_feature_count_in_bbox": feature_count,
                 "intersecting_feature_count": intersect_count,
                 "sample_property_names": sample_properties,
-                "transform_operation": transform_report.operation,
-                "transform_accuracy_m": transform_report.operation_accuracy_m,
+                "transform_operation": transformer.description,
+                "transform_accuracy_m": transformer.accuracy if transformer.accuracy is not None and transformer.accuracy >= 0 else None,
             })
     intersecting_features.sort(key=lambda item: (item["layer"], str(item["source_fid"])))
     return {
