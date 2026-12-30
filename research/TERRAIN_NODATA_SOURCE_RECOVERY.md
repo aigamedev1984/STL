@@ -120,3 +120,8 @@ A grid-node comparison against the exact 512 × 544 preview grid is more importa
 The project FileGDB contains four spatial layers: `Inland_Streams_Rivers`, `Bridges`, `Islands`, and `Inland_Ponds_Lakes`. Within the preview NoData region it contains 24 bridge line features, but no intersecting features in the streams/rivers, islands, or ponds/lakes layers. Therefore, this project package supplies useful bridge breaklines here, but **does not supply an explicit river bank polygon/line intersecting this particular gap**. Do not mistake the absence of a project breakline feature for proof of dry land.
 
 Decision: retain the current conservative NoData policy for this preview. The candidate fills 35,741 nodes without crossing the queried 3DHP river polygon; the remaining 2,645 nodes stay NoData. The 3DHP polygon is tagged as NHD lineage and remains a corroborating mask, not a replacement for project-specific surveyed water boundaries. The project bridge lines should be carried into the bridge/grade QA separately from ground terrain.
+
+
+### Pinned breakline archive integrity and outlier review
+
+The official breakline ZIP is now pinned by both its published size (10,836,856 bytes) and SHA-256 `f27cbe21ed39d301575fc4085464037167ff6ac9ff9359a05db1119456b14902`. The inspector also builds spatial review windows from the highest land-only vertical residuals in the OPR-vs-2017 audit, so the project FileGDB is checked at the NoData gap and at the outlier clusters rather than only at the gap. The expanded CI report will show which project feature classes, if any, intersect those outlier windows.
