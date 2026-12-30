@@ -468,6 +468,17 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
             raise RoadSurfaceTilePackageError("omitted-ground sidecar contains invalid source accounting")
         omitted_corridor_ids.update(ids)
         omitted_area += float(no_data_area + outside_area)
+    source_ground_area = summary.get("source_ground_area_m2")
+    emitted_ground_area = summary.get("emitted_ground_area_m2")
+    if (
+        isinstance(source_ground_area, bool) or not isinstance(source_ground_area, (int, float))
+        or not math.isfinite(source_ground_area) or source_ground_area <= 0
+        or isinstance(emitted_ground_area, bool) or not isinstance(emitted_ground_area, (int, float))
+        or not math.isfinite(emitted_ground_area) or emitted_ground_area < 0
+        or abs(float(emitted_ground_area) + omitted_area - float(source_ground_area))
+            > max(1e-6, float(source_ground_area) * 1e-8)
+    ):
+        raise RoadSurfaceTilePackageError("ground source/emitted/omitted area accounting mismatch")
     if (
         len(omitted_records) != summary.get("omitted_ground_surface_count")
         or len(omitted_corridor_ids) != summary.get("omitted_ground_source_corridor_count")
