@@ -2,12 +2,14 @@ name: Road terrain conformance research tests
 
 on:
   push:
-    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit, engineering/terrain-independent-validator, engineering/terrain-real-preview-sample, engineering/terrain-coverage-accounting, engineering/terrain-road-frame-contract]
+    branches: [main, engineering/terrain-facet-conformance-spike, engineering/terrain-conformance-numeric-audit, engineering/terrain-independent-validator, engineering/terrain-real-preview-sample, engineering/terrain-coverage-accounting, engineering/terrain-road-frame-contract, research/terrain-nodata-spatial-audit]
     paths:
       - "scripts/research/terrain_facet_conformance.py"
       - "scripts/research/validate_terrain_conformance.py"
       - "scripts/research/validate_preview_road_terrain_sample.py"
       - "scripts/research/validate_terrain_road_frame.py"
+      - "scripts/research/audit_preview_terrain_nodata.py"
+      - "tests/research/test_audit_preview_terrain_nodata.py"
       - "tests/research/test_terrain_facet_conformance.py"
       - "tests/research/test_validate_terrain_conformance.py"
       - "tests/research/test_preview_road_terrain_sample.py"
@@ -18,6 +20,8 @@ on:
       - "scripts/research/terrain_facet_conformance.py"
       - "scripts/research/validate_terrain_conformance.py"
       - "scripts/research/validate_preview_road_terrain_sample.py"
+      - "scripts/research/audit_preview_terrain_nodata.py"
+      - "tests/research/test_audit_preview_terrain_nodata.py"
       - "tests/research/test_terrain_facet_conformance.py"
       - "tests/research/test_validate_terrain_conformance.py"
       - "tests/research/test_preview_road_terrain_sample.py"
@@ -40,6 +44,15 @@ jobs:
       - name: Install test runner
         run: python -m pip install pytest
       - name: Run terrain conformance tests
-        run: python -m pytest tests/research/test_terrain_facet_conformance.py tests/research/test_validate_terrain_conformance.py tests/research/test_preview_road_terrain_sample.py tests/research/test_terrain_road_frame.py -q
+        run: python -m pytest tests/research/test_terrain_facet_conformance.py tests/research/test_validate_terrain_conformance.py tests/research/test_preview_road_terrain_sample.py tests/research/test_terrain_road_frame.py tests/research/test_audit_preview_terrain_nodata.py -q
       - name: Report real St. Louis road-terrain sample metrics
         run: python -m scripts.research.validate_preview_road_terrain_sample
+      - name: Audit checked-in terrain NoData regions and road intersections
+        run: python -m scripts.research.audit_preview_terrain_nodata --output artifacts/terrain-preview-nodata-audit.json
+      - name: Retain terrain NoData audit report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stl-terrain-preview-nodata-audit
+          path: artifacts/terrain-preview-nodata-audit.json
+          if-no-files-found: error
+          retention-days: 90
