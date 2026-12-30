@@ -126,7 +126,7 @@ class RoadSurfaceComponentTests(unittest.TestCase):
         self.assertEqual(by_class["ambiguous"]["status"], "valid")
         self.assertEqual(len(by_class["ground"]["triangles"]) > 0, True)
 
-    def test_same_grade_overlap_without_shared_source_topology_is_quarantined(self):
+    def test_same_grade_overlap_without_shared_source_topology_quarantines_only_local_region(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "source"
@@ -142,13 +142,21 @@ class RoadSurfaceComponentTests(unittest.TestCase):
                 surfaces = [json.loads(line) for line in stream]
             with gzip.open(output / "overlap-conflicts.jsonl.gz", "rt", encoding="utf-8") as stream:
                 conflicts = [json.loads(line) for line in stream]
+            with gzip.open(output / "quarantine.jsonl.gz", "rt", encoding="utf-8") as stream:
+                quarantined_regions = [json.loads(line) for line in stream]
 
         self.assertEqual(result["manifest"]["summary"]["same_grade_overlap_conflict_count"], 1)
-        self.assertEqual(result["manifest"]["summary"]["quarantined_surface_count"], 2)
+        self.assertEqual(result["manifest"]["summary"]["quarantined_surface_count"], 0)
+        self.assertEqual(result["manifest"]["summary"]["quarantined_region_count"], 1)
         self.assertEqual(len(conflicts), 1)
+        self.assertEqual(len(quarantined_regions), 1)
         self.assertGreater(conflicts[0]["overlap_area_m2"], 0)
-        self.assertTrue(all(item["status"] == "quarantined_same_grade_topology_overlap" for item in surfaces))
-        self.assertTrue(all(not item["triangles"] for item in surfaces))
+        self.assertTrue(all(item["status"] == "valid" for item in surfaces))
+        self.assertTrue(all(item["triangles"] for item in surfaces))
+        conflict_geometry = shape(conflicts[0]["geometry"])
+        safe_geometries = [shape(item["polygon"]) for item in surfaces]
+        self.assertTrue(all(geometry.intersection(conflict_geometry).area <= 1e-8 for geometry in safe_geometries))
+        self.assertLessEqual(safe_geometries[0].intersection(safe_geometries[1]).area, 1e-8)
 
     def test_adjacent_tile_surface_clips_share_exact_boundary(self):
         with tempfile.TemporaryDirectory() as temporary:
