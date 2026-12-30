@@ -7,6 +7,7 @@ import {
   type PreviewBuildingLayer,
 } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
+import { createBuildingCategoryMarkers } from "./buildingCategoryMarkers";
 
 interface TileAsset {
   file: string;
@@ -203,11 +204,14 @@ export interface CitywideResidentialEstimateStats {
   residentFeatures: number;
   inFlight: number;
   failedTiles: number;
+  estimatedResidentialMarkers: number;
   lastError: string | null;
 }
 
 export class CitywideResidentialEstimateTileStreamer {
-  private readonly resident = new Map<string, { group: Group; featureCount: number }>();
+  private readonly resident = new Map<string, {
+    group: Group; featureCount: number; markerCount: number;
+  }>();
   private readonly inFlight = new Map<string, AbortController>();
   private readonly failed = new Set<string>();
   private readonly frustum = new Frustum();
@@ -352,13 +356,29 @@ export class CitywideResidentialEstimateTileStreamer {
         parent.add(preview.group);
         renderedFeatureCount += features.length;
       }
+      const markers = createBuildingCategoryMarkers(
+        geometry.features.map(feature => ({
+          id: feature.id,
+          geometry: feature.geometry,
+          height_m: feature.height.metres,
+          semantic_class: "estimated_residential",
+          building: null,
+          building_use: null,
+        })),
+        this.terrainHeightAt,
+        this.baseY,
+      );
+      parent.add(markers.group);
+      const markerCount = markers.counts.estimated_residential;
       if (controller.signal.aborted || !this.desired.has(tile.tile_id)) {
         disposeGroup(parent);
         return;
       }
       parent.name = "citywide-residential-estimate-tile-" + tile.tile_id;
       this.scene.add(parent);
-      this.resident.set(tile.tile_id, { group: parent, featureCount: renderedFeatureCount });
+      this.resident.set(tile.tile_id, {
+        group: parent, featureCount: renderedFeatureCount, markerCount,
+      });
       this.failed.delete(tile.tile_id);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -375,6 +395,7 @@ export class CitywideResidentialEstimateTileStreamer {
       residentFeatures: [...this.resident.values()].reduce((sum, item) => sum + item.featureCount, 0),
       inFlight: this.inFlight.size,
       failedTiles: this.failed.size,
+      estimatedResidentialMarkers: [...this.resident.values()].reduce((sum, item) => sum + item.markerCount, 0),
       lastError: this.lastError,
     };
   }
