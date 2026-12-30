@@ -183,3 +183,24 @@ The self-audit also found the focused workflow's push-branch allowlist did not i
 - PR #266 merged as `924c93006a66fb0557f5abfb20eecefeb86d9b67`.
 
 **Interpretation:** this is the first integration proof on actual St. Louis road and terrain source assets, but it is a bounded sample of 128 short segments, not the citywide road network. The 3 m width is a test-fixture assumption. It does not yet validate source corridor union coverage, NoData-edge omission area, bridges/tunnels, adjacent 500 m tile seams, large connected components, or full compiler performance. No production road renderer, assets, or deployment changed.
+
+## 13. Explicit source-area accounting and NoData audit (PR #267)
+
+- Added `conform_triangle_with_coverage`, returning emitted triangles plus source area, emitted area, NoData-omitted area, outside-grid area, area-balance error, and emitted triangle count. The original `conform_triangle` remains as a compatibility wrapper; new compiler callers should use the coverage-reporting API.
+- Coverage is partitioned using the same runtime cell-level NoData rule: if any of a cell's four terrain samples is non-finite, neither terrain facet exists and the intersecting road area is classified as NoData-omitted.
+- The real St. Louis sample no longer filters out road segments intersecting NoData. Candidate cell windows are clamped to terrain bounds, so partial out-of-grid geometry is accounted for rather than rejected before measurement.
+- Added synthetic tests for fully NoData, partially out-of-bounds, and mixed valid/NoData/outside cases.
+- Self-audit caught a fixture-design error in the mixed case: a single NoData vertex invalidated both neighboring cells, leaving no valid emitted region. The fixture was corrected to retain one valid neighboring cell while still crossing NoData and the terrain boundary.
+- Final CI run **52682411250** passed **19 tests** and the real-data sample:
+  - 128 road segments; 256 source triangles; 2,018 emitted triangles.
+  - Source area: 1,910.6171098863895 m².
+  - Emitted area: 1,534.038406928901 m² (80.2902%).
+  - NoData-omitted area: 376.5787029574874 m² (19.7098%).
+  - Outside-grid omitted area: approximately 7.95 × 10⁻¹² m².
+  - Area-balance error: approximately 6.69 × 10⁻¹² m².
+  - Maximum/p95/p99 vertical residual: 0.0 m in double-precision reference output.
+- PR #267 merged as `dbac59d29e930345ad4e55798e3a28c453ee71ee`.
+
+**Important interpretation:** the earlier preview sample reported approximately 100% area coverage because it pre-filtered every road segment touching a NoData cell. The corrected, more representative sample reveals about 19.71% of the selected source footprint is over terrain cells omitted by the runtime's current NoData rule. This is not a clipping failure; it is unavailable terrain support. It must be resolved with terrain gap recovery or an explicit, reviewed road/terrain policy before production integration. Do not silently bridge these gaps or claim full coverage.
+
+**Still open:** source road polygon coverage at compiler scale, citywide terrain coverage, bridge/tunnel elevation treatment, terrain/road tile seam proof, and a validated transform from citywide EPSG:6344 coordinates to the local terrain-preview frame. The current preview integration remains a bounded test, not a citywide compiler integration. No production renderer/assets/deployment changed.
