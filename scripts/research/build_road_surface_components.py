@@ -353,6 +353,10 @@ def build_road_surface_components(
             for tile_y in tile_ys:
                 tile_corridors[(tile_x, tile_y)].append(index)
 
+    corridor_polygon_by_id = {
+        corridor["corridor_id"]: polygons[index]
+        for index, corridor in enumerate(surface_corridors)
+    }
     topology_build_seconds = time.perf_counter() - topology_build_started
     selected_tiles = _choose_tiles(tile_corridors, surface_corridors, maximum_tiles)
     surface_build_started = time.perf_counter()
@@ -484,6 +488,10 @@ def build_road_surface_components(
         triangles, metrics = _triangulate_parts(safe_parts)
         surface = surfaces[index]
         surface["polygon"] = _polygon_payload(safe_parts)
+        surface["source_corridor_ids"] = sorted(
+            corridor_id for corridor_id in surface["source_corridor_ids"]
+            if corridor_polygon_by_id[corridor_id].intersection(safe_geometry).area > overlap_tolerance_m2
+        )
         surface["triangles"] = triangles
         surface["triangulation"] = metrics
         surface["status"] = "valid" if safe_parts else "fully_quarantined"
@@ -667,12 +675,12 @@ def validate_road_surface_components(output_dir: Path) -> dict[str, Any]:
             raise RoadSurfaceComponentError("surface conflict-region mapping is inconsistent")
         geometry = shape(surface["polygon"])
         if status == "valid":
-            if geometry.is_empty or not surface["triangles"]:
-                raise RoadSurfaceComponentError("valid surface has no polygon or triangles")
+            if geometry.is_empty or not surface["triangles"] or not surface["source_corridor_ids"]:
+                raise RoadSurfaceComponentError("valid surface has no polygon, triangles, or source corridor mapping")
         else:
             fully_quarantined_count += 1
-            if not geometry.is_empty or surface["triangles"]:
-                raise RoadSurfaceComponentError("fully quarantined surface still contains render geometry")
+            if not geometry.is_empty or surface["triangles"] or surface["source_corridor_ids"]:
+                raise RoadSurfaceComponentError("fully quarantined surface still contains render geometry or source mappings")
         metrics = surface["triangulation"]
         if status == "valid" and (
             not geometry.is_valid
