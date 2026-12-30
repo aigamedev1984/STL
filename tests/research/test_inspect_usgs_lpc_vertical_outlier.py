@@ -1,6 +1,8 @@
 import unittest
+from unittest.mock import patch
 
 from scripts.research.inspect_usgs_lpc_vertical_outlier import (
+    _find_tile_in_directory_tree,
     _select_tile,
     _statistics,
     _tile_id_from_outliers,
@@ -36,6 +38,21 @@ class USGSLidarPointCloudOutlierTests(unittest.TestCase):
                 {"name": "project_a_2293_7150.laz", "url": "https://example.test/a"},
                 {"name": "project_b_2293_7150.laz", "url": "https://example.test/b"},
             ], "2293_7150")
+
+    def test_searches_nested_lpc_directories_for_the_tile(self):
+        pages = {
+            "https://example.test/root/": b'<html><a href="LAZ/">LAZ</a></html>',
+            "https://example.test/root/LAZ/": b'<html><a href="USGS_LPC_project_2293_7150.laz">tile</a></html>',
+        }
+        with patch(
+            "scripts.research.inspect_usgs_lpc_vertical_outlier.request_bytes",
+            side_effect=lambda url, limit: pages[url],
+        ):
+            tile, visited = _find_tile_in_directory_tree(
+                "https://example.test/root/", "2293_7150"
+            )
+        self.assertEqual(tile["name"], "USGS_LPC_project_2293_7150.laz")
+        self.assertEqual(len(visited), 2)
 
     def test_reports_elevation_distribution(self):
         stats = _statistics([129.0, 130.0, 131.0])
