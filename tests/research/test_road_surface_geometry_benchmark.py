@@ -39,12 +39,24 @@ class RoadSurfaceGeometryBenchmarkTests(unittest.TestCase):
         result = self.report["fixtures"]["closely_spaced_parallel"]
         self.assertEqual(result["union_component_count"], 2)
 
-    def test_unconstrained_triangulation_is_measured_as_a_control(self):
-        for result in self.report["fixtures"].values():
-            self.assertIn("unconstrained_fully_contained", result)
-            self.assertGreaterEqual(
-                result["unconstrained_fully_contained"]["triangle_count"], 0
-            )
+    def test_unconstrained_triangulation_control_exposes_acute_boundary_failure(self):
+        acute = self.report["fixtures"]["acute_junction"]
+        self.assertGreater(
+            acute["unconstrained_fully_contained"]["absolute_area_error_m2"], 1.0
+        )
+        self.assertLessEqual(acute["constrained"]["absolute_area_error_m2"], 1e-6)
+
+    def test_iterative_union_matches_unary_union(self):
+        for name, result in self.report["fixtures"].items():
+            if name == "polygon_with_hole":
+                continue
+            with self.subTest(fixture=name):
+                self.assertTrue(result["iterative_union_control"]["valid"])
+                self.assertLessEqual(
+                    result["iterative_union_control"]["symmetric_difference_area_m2"],
+                    1e-7,
+                )
+                self.assertIn("constrained_triangulation", result["stage_timings_ms"])
 
 
 if __name__ == "__main__":
