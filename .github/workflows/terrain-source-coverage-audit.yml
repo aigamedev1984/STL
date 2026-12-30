@@ -1,0 +1,184 @@
+name: Terrain source coverage discovery (research)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/tnm-dem-source-coverage
+    paths:
+      - ".github/workflows/terrain-source-coverage-audit.yml"
+      - "scripts/research/audit_tnm_dem_source_coverage.py"
+      - "scripts/research/audit_preview_terrain_nodata.py"
+      - "tests/research/test_audit_tnm_dem_source_coverage.py"
+      - "scripts/research/inspect_usgs_opr_terrain_tiles.py"
+      - "tests/research/test_inspect_usgs_opr_terrain_tiles.py"
+      - "scripts/research/audit_terrain_nodata_water_grade.py"
+      - "scripts/research/audit_3dhp_water_mask.py"
+      - "scripts/research/build_road_corridor_ir.py"
+      - "scripts/research/validate_road_terrain_anchor_transform.py"
+      - "tests/research/test_build_road_corridor_ir.py"
+      - "tests/research/test_validate_road_terrain_anchor_transform.py"
+      - "scripts/research/inspect_usgs_hydro_breaklines.py"
+      - "tests/research/test_inspect_usgs_hydro_breaklines.py"
+      - "scripts/research/audit_terrain_vertical_outliers.py"
+      - "tests/research/test_audit_terrain_vertical_outliers.py"
+      - "scripts/research/inspect_usgs_lpc_vertical_outlier.py"
+      - "tests/research/test_inspect_usgs_lpc_vertical_outlier.py"
+      - "requirements-research-lidar.txt"
+      - "research/results/usgs-2017-arch-aoi-vpc-inventory.json"
+      - "research/results/usgs-2020-lpc-outlier-tile.json"
+      - "research/results/usgs-2020-lpc-outlier-audit.json"
+      - "tests/research/test_audit_3dhp_water_mask.py"
+      - "tests/research/test_audit_terrain_nodata_water_grade.py"
+      - "requirements-research-terrain.txt"
+      - "public/data/terrain-preview.ce4b89f810288e4f.json"
+      - "public/data/terrain-preview.ba6440a1f7da193e.bin.gz"
+      - "research/NADCON5_GRID_MANIFEST.json"
+      - "research/terrain_opr_tiles_manifest.json"
+      - "research/terrain_source_coverage_snapshot.json"
+      - "scripts/world/coordinate_transform.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "requirements-research-projection.txt"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: stl-terrain-source-coverage
+  cancel-in-progress: true
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned coordinate transformation dependency
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-research-projection.txt -r requirements-research-terrain.txt -r requirements-research-lidar.txt
+          python -m pip check
+
+      - name: Acquire checksum-pinned NADCON5 grids
+        run: |
+          python scripts/world/acquire_nadcon5_grids.py \
+            --output-dir artifacts/nadcon5-grids \
+            --manifest artifacts/nadcon5-grid-acquisition.json
+
+      - name: Run source coverage audit unit tests
+        run: |
+          python -m unittest tests.research.test_audit_preview_terrain_nodata -v
+          python -m unittest tests.research.test_audit_tnm_dem_source_coverage -v
+          python -m unittest tests.research.test_inspect_usgs_opr_terrain_tiles -v
+          python -m unittest tests.research.test_audit_terrain_nodata_water_grade -v
+          python -m unittest tests.research.test_audit_terrain_vertical_outliers -v
+          python -m unittest tests.research.test_inspect_usgs_lpc_vertical_outlier -v
+
+      - name: Use the pinned TNMAccess terrain-source snapshot
+        run: |
+          cp research/terrain_source_coverage_snapshot.json artifacts/terrain-source-coverage.json
+
+      - name: Download and inspect public-domain St. Clair OPR DEM tiles
+        run: |
+          python -m scripts.research.inspect_usgs_opr_terrain_tiles \
+            --source-report artifacts/terrain-source-coverage.json \
+            --output-dir artifacts/terrain-opr-tiles \
+            --grid-dir artifacts/nadcon5-grids \
+            --report artifacts/terrain-opr-tile-inspection.json
+
+      - name: Download pinned citywide OSM export snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52684835590 --repo "$GITHUB_REPOSITORY" \
+            --name stl-citywide-osm-geometry-snapshot \
+            --dir artifacts/citywide-osm-export
+
+      - name: Rebuild citywide road IR with the shared pinned NADCON5 operation
+        run: |
+          python -m unittest tests.research.test_build_road_corridor_ir -v
+          python -m unittest tests.research.test_validate_road_terrain_anchor_transform -v
+          python -m scripts.research.build_road_corridor_ir \
+            --input-dir artifacts/citywide-osm-export \
+            --output-dir artifacts/citywide-osm-export/road-corridor-ir-pinned \
+            --grid-dir artifacts/nadcon5-grids
+          python -m scripts.research.validate_road_terrain_anchor_transform \
+            --road-manifest artifacts/citywide-osm-export/road-corridor-ir-pinned/manifest.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output artifacts/citywide-road-terrain-frame-validation.json
+
+      - name: Audit water and grade masks; build research-only terrain candidate
+        run: |
+          python -m scripts.research.audit_terrain_nodata_water_grade \
+            --osm-export-dir artifacts/citywide-osm-export \
+            --opr-tile-dir artifacts/terrain-opr-tiles \
+            --grid-dir artifacts/nadcon5-grids \
+            --osm-artifact-run-id 52684835590 \
+            --candidate-output artifacts/candidate-terrain-preview.bin.gz \
+            --water-mask-output artifacts/terrain-water-mask.bin.gz \
+            --report artifacts/terrain-water-grade-audit.json
+
+      - name: Cross-check OSM water mask against USGS 3DHP waterbodies
+        run: |
+          python -m unittest tests.research.test_audit_3dhp_water_mask -v
+          python -m scripts.research.audit_3dhp_water_mask \
+            --osm-snapshot artifacts/terrain-nodata-osm-mask.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output artifacts/terrain-3dhp-water-mask-audit.json
+
+      - name: Inspect official St. Clair project hydrographic breaklines
+        run: |
+          python -m unittest tests.research.test_inspect_usgs_hydro_breaklines -v
+          python -m scripts.research.inspect_usgs_hydro_breaklines \
+            --osm-snapshot artifacts/terrain-nodata-osm-mask.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output-dir artifacts/usgs-hydro-breaklines \
+            --report artifacts/terrain-usgs-hydro-breakline-audit.json
+
+      - name: Audit OSM context around vertical residual clusters
+        run: |
+          python -m scripts.research.audit_terrain_vertical_outliers \
+            --osm-export-dir artifacts/citywide-osm-export \
+            --grid-dir artifacts/nadcon5-grids \
+            --vertical-report artifacts/terrain-water-grade-audit.json \
+            --report artifacts/terrain-vertical-outlier-context.json
+
+      - name: Inspect classified USGS 3DEP point returns at the terrain outlier clusters
+        run: |
+          python -m scripts.research.inspect_usgs_lpc_vertical_outlier \
+            --vertical-report artifacts/terrain-water-grade-audit.json \
+            --preview-header public/data/terrain-preview.ce4b89f810288e4f.json \
+            --preview-lidar-inventory research/results/usgs-2017-arch-aoi-vpc-inventory.json \
+            --lpc-tile-manifest research/results/usgs-2020-lpc-outlier-tile.json \
+            --lpc-audit research/results/usgs-2020-lpc-outlier-audit.json \
+            --grid-dir artifacts/nadcon5-grids \
+            --output artifacts/terrain-lpc-outlier-audit.json
+
+      - name: Retain source coverage query report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stl-terrain-source-coverage-audit
+          path: |
+            artifacts/terrain-source-coverage.json
+            artifacts/terrain-opr-tile-inspection.json
+            artifacts/terrain-water-grade-audit.json
+            artifacts/terrain-nodata-osm-mask.json
+            artifacts/terrain-3dhp-water-mask-audit.json
+            artifacts/terrain-usgs-hydro-breakline-audit.json
+            artifacts/terrain-vertical-outlier-context.json
+            artifacts/terrain-lpc-outlier-audit.json
+            artifacts/citywide-road-terrain-frame-validation.json
+            artifacts/candidate-terrain-preview.bin.gz
+            artifacts/terrain-water-mask.bin.gz
+            artifacts/terrain-opr-tiles/*.tif
+            artifacts/nadcon5-grid-acquisition.json
+          if-no-files-found: error
+          retention-days: 90

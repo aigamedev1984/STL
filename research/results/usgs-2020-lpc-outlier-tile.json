@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "status": "verified_download",
+  "source": {
+    "provider": "U.S. Geological Survey 3DEP Lidar Point Cloud",
+    "project": "IL_HicksDome_FluorsparDistrict_2019_D19",
+    "workunit": "IL_HicksDome_FluorsparDist_3_2019",
+    "workunit_id": 222509,
+    "horizontal_crs": "EPSG:6457",
+    "vertical_crs": "EPSG:6360",
+    "geoid": "GEOID12B",
+    "directory_url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/LAZ/"
+  },
+  "tile": {
+    "tile_id": "2293_7150",
+    "filename": "USGS_LPC_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7150.laz",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/IL_HicksDome_FluorsparDistrict_2019_D19/IL_HicksDome_FluorsparDist_3_2019/LAZ/USGS_LPC_IL_HicksDome_FluorsparDistrict_2019_D19_2293_7150.laz",
+    "bytes": 4611137,
+    "sha256": "1f9207bfc3564ea6637aa07a277845a5407d73f36a02ff7e891a57ac15843932",
+    "point_count": 1184438,
+    "verified_in_run": 52792978207
+  },
+  "provenance_note": "The workunit ID and directory link were returned by the USGS 3DEP index query. The exact LAZ URL, byte count, SHA-256, and point count were observed from a successful download and LAS-header inspection in the referenced CI run. This is a pinned build-time research input, not a runtime dependency."
+}

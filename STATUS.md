@@ -747,3 +747,33 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Road-centerline sampling found 8,238 NoData hits across 123 features, including OSM-attributed Front Street, North Front Street, West Trendley Avenue, and Doctor Martin Luther King Bridge. Sampling interval is at most 1.98 m; this is not road-footprint area.
 - The pattern indicates an edge coverage region, but land/water/source coverage and bridge semantics still require authoritative correlation. Do not interpolate the whole strip or treat bridge roads as ground.
 - No elevation data, runtime renderer, production road assets, or deployment changed.
+
+
+## Terrain NoData source recovery — research PR pending (2026-12-30)
+- TNMAccess identified ten USGS 3DEP OPR tiles from the 2019 Illinois project. Their exact URLs, source IDs, sizes, and SHA-256 hashes are pinned in `research/terrain_opr_tiles_manifest.json`.
+- All ten tiles passed checksum/metadata inspection. They are 2 US-survey-foot resolution, EPSG:6457 horizontal, EPSG:6360 NAVD88 GEOID12B vertical in US-survey feet.
+- Valid OPR elevations cover all 38,386 preview NoData grid nodes. The first-pass OSM Mississippi River mask excludes 2,645 water nodes; the research-only candidate fills 35,741 other nodes.
+- Land overlap median residual +0.037 m, p95 absolute 0.351 m, RMSE 0.350 m. Water overlap median residual −0.992 m, consistent with changing river stage. One isolated 10.18 m outlier is near North Overlook and a railway tunnel/retaining wall, outside the NoData fill region; local review remains.
+- Four intersecting road corridors are bridge-classified (984.41 m total) and remain separate from ground terrain.
+- Candidate and water-mask outputs are CI artifacts only. No production terrain/road assets, runtime renderer, or deployment changed. Remaining gates: authoritative hydrography/breakline cross-check, local outlier review, and full citywide terrain validation.
+
+
+## Citywide road/terrain frame — pinned transform verified (2026-12-30)
+- Citywide OSM workflow run 52684835590 completed successfully on the pinned NADCON5 transform branch.
+- The retained road IR manifest declares `pinned_nadcon5_shared_coordinate_operation`; the frame audit reports a 0.000 m numeric difference between the road anchor and the reconstructed terrain-build anchor (0.010 m tolerance), with identical transform operation and grid-manifest SHA-256.
+- This confirms road compilation and terrain anchor reconstruction use the same pinned coordinate operation. The actual citywide terrain raster header was not separately loaded in that run; no stronger claim is made.
+
+
+## Preview NoData recovery cross-check (2026-12-30)
+- USGS 3DHP returned one NHD-lineage river polygon intersecting the gap (55,340.56 m²); OSM water polygon is 51,317.41 m²; IoU 0.8366.
+- On the exact preview grid, the initial strict-interior test found 2,613 of 38,386 original NoData nodes inside the 3DHP polygon and 32 OSM-only nodes. A boundary-inclusive covers test then identified **428 additional nodes on the 3DHP polygon boundary** that the first-pass mask had missed. The corrected combined OSM + 3DHP mask excludes 3,073 nodes; the OPR candidate fills 35,313 nodes. No node classified as water/uncertain is filled.
+- The USGS project breakline FileGDB has 24 bridge line features intersecting the gap but no intersecting river/stream, island, or pond/lake features. It is useful for bridge QA, not a definitive water mask in this location.
+- Findings are research-only; no production terrain/road assets or deployment changed.
+
+
+## Conservative hydrography boundary correction (2026-12-30)
+- CI run [52753603848](https://github.com/aigamedev1984/STL/actions/runs/52753603848) completed successfully after adding exact grid-node boundary coverage and regression tests.
+- The 3DHP polygon boundary exposed 428 additional NoData grid nodes that were not captured by the prior OSM mask. The corrected mask uses polygon covers semantics (boundary nodes count as water/uncertain), unions OSM and 3DHP coverage, and removes those 428 nodes from the candidate.
+- Final research-only accounting: 38,386 original NoData nodes = 35,313 candidate-filled land nodes + 3,073 remaining NoData/water/uncertain nodes. Candidate and mask checksums are recorded in the CI artifact.
+- The earlier draft claim that 35,741 candidate fills had zero 3DHP overlap is superseded and must not be used. The corrected conservative mask is now the active audit result.
+- No production terrain assets, runtime code, road geometry, or deployment changed.
