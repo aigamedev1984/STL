@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Inspect project-specific USGS hydrographic breaklines for the terrain gap.
 
-The Block 3 West St. Clair project geodatabase is a direct, project-specific
+The Block_2_West St. Clair project geodatabase is a direct, project-specific
 source for hydroflattening breaklines. This build-time inspector downloads the
-public USGS package, inventories its feature classes, and extracts only
-features intersecting the preview NoData region. It does not alter game data.
+public USGS package, inventories its feature classes, and extracts features
+intersecting the preview NoData region and measured terrain-outlier review windows.
+It does not alter game data.
 """
 from __future__ import annotations
 
@@ -156,12 +157,6 @@ def inspect_breaklines(
                 raise BreaklineInspectionError(f"breakline layer {layer_name} has no CRS")
             transformer, _source_crs = build_transform(str(source_crs), grid_dir=str(grid_dir))
             inverse = transformer.transform
-            world_corners = [
-                (anchor_e + bounds["east_min"], anchor_n + bounds["north_min"]),
-                (anchor_e + bounds["east_min"], anchor_n + bounds["north_max"]),
-                (anchor_e + bounds["east_max"], anchor_n + bounds["north_min"]),
-                (anchor_e + bounds["east_max"], anchor_n + bounds["north_max"]),
-            ]
             review_bounds = inspection_region.bounds
             world_corners = [
                 (anchor_e + review_bounds[0], anchor_n + review_bounds[1]),
