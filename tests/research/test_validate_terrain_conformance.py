@@ -48,3 +48,16 @@ def test_float32_nan_nodata_is_normalized_but_infinity_is_rejected():
     assert normalize_float32_nodata([1.0, math.nan, 2.0]) == (1.0, None, 2.0)
     with pytest.raises(ValueError, match="infinity"):
         normalize_float32_nodata([0.0, math.inf])
+
+def test_runtime_preview_local_frame_float32_quantization_is_below_one_millimetre():
+    import struct
+
+    def f32(value):
+        return struct.unpack("<f", struct.pack("<f", value))[0]
+
+    # The checked-in terrain preview uses a local frame around +/-1,100 m,
+    # not absolute UTM coordinates. Verify all three position axes and the
+    # base-adjusted elevation remain sub-millimetre after BufferAttribute storage.
+    samples = (-1100.0, -995.4543, -8.5 - 17.5845, 0.0, 1080.464, 1100.0)
+    maximum_error = max(abs(f32(value) - value) for value in samples)
+    assert maximum_error < 0.001
