@@ -39,3 +39,5 @@ jobs:
         run: python -m pip install pytest
       - name: Run terrain conformance tests
         run: python -m pytest tests/research/test_terrain_facet_conformance.py tests/research/test_validate_terrain_conformance.py tests/research/test_preview_road_terrain_sample.py -q
+      - name: Report real St. Louis road-terrain sample metrics
+        run: python -m scripts.research.validate_preview_road_terrain_sample
