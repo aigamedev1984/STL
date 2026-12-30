@@ -607,32 +607,84 @@ def validate_road_surface_components(output_dir: Path) -> dict[str, Any]:
             raise RoadSurfaceComponentError(f"{name} record count mismatch")
         records[name] = items
 
-    surface_ids = {item["surface_id"] for item in records.get("surfaces", [])}
-    if len(surface_ids) != len(records.get("surfaces", [])):
+    surfaces = records.get("surfaces", [])
+    surfaces_by_id = {item["surface_id"]: item for item in surfaces}
+    surface_ids = set(surfaces_by_id)
+    if len(surface_ids) != len(surfaces):
         raise RoadSurfaceComponentError("surface IDs are not unique")
-    conflict_ids = set()
-    for conflict in records.get("overlap_conflicts", []):
+    tolerance = manifest["parameters"]["overlap_tolerance_m2"]
+    conflicts = records.get("overlap_conflicts", [])
+    quarantined_regions = records.get("quarantine", [])
+    conflict_region_ids = {item["conflict_region_id"] for item in conflicts}
+    quarantine_region_ids = {item["conflict_region_id"] for item in quarantined_regions}
+    if len(conflict_region_ids) != len(conflicts) or len(quarantine_region_ids) != len(quarantined_regions):
+        raise RoadSurfaceComponentError("conflict region IDs are not unique")
+    if quarantine_region_ids != conflict_region_ids:
+        raise RoadSurfaceComponentError("quarantine sidecar does not match overlap conflict regions")
+
+    expected_conflicts_by_surface: dict[str, set[str]] = defaultdict(set)
+    for conflict in conflicts:
         left, right = conflict["left_surface_id"], conflict["right_surface_id"]
-        if left not in surface_ids or right not in surface_ids:
-            raise RoadSurfaceComponentError("overlap conflict references an unknown surface")
-        if conflict["overlap_area_m2"] <= manifest["parameters"]["overlap_tolerance_m2"]:
+        if left not in surface_ids or right not in surface_ids or left == right:
+            raise RoadSurfaceComponentError("overlap conflict references an unknown or identical surface")
+        if conflict["overlap_area_m2"] <= tolerance:
             raise RoadSurfaceComponentError("overlap conflict is below the declared tolerance")
-        conflict_ids.update((left, right))
-    quarantine_ids = {item["surface_id"] for item in records.get("quarantine", [])}
-    if quarantine_ids != conflict_ids:
-        raise RoadSurfaceComponentError("quarantine sidecar does not match the overlap conflict participants")
-    for surface in records.get("surfaces", []):
-        if surface["status"] == "valid" and not surface["triangles"]:
-            raise RoadSurfaceComponentError("valid surface has no triangles")
-        if surface["status"] != "valid" and surface["triangles"]:
-            raise RoadSurfaceComponentError("quarantined surface still contains render triangles")
+        region = shape(conflict["geometry"])
+        if region.is_empty or not region.is_valid or abs(region.area - conflict["overlap_area_m2"]) > max(tolerance, region.area * 1e-9):
+            raise RoadSurfaceComponentError("overlap conflict geometry does not match its area")
+        for surface_id in (left, right):
+            expected_conflicts_by_surface[surface_id].add(conflict["conflict_region_id"])
+            safe_geometry = shape(surfaces_by_id[surface_id]["polygon"])
+            if not safe_geometry.is_empty and safe_geometry.intersection(region).area > tolerance:
+                raise RoadSurfaceComponentError("safe surface still intersects a quarantined conflict region")
+        left_safe = shape(surfaces_by_id[left]["polygon"])
+        right_safe = shape(surfaces_by_id[right]["polygon"])
+        if not left_safe.is_empty and not right_safe.is_empty and left_safe.intersection(right_safe).area > tolerance:
+            raise RoadSurfaceComponentError("same-grade safe surfaces still overlap after local quarantine")
+
+    quarantine_by_id = {item["conflict_region_id"]: item for item in quarantined_regions}
+    for conflict in conflicts:
+        quarantine = quarantine_by_id[conflict["conflict_region_id"]]
+        if quarantine["source_surface_ids"] != conflict["source_surface_ids"]:
+            raise RoadSurfaceComponentError("quarantine source surface mapping differs from conflict record")
+        if abs(quarantine["area_m2"] - conflict["overlap_area_m2"]) > max(tolerance, conflict["overlap_area_m2"] * 1e-9):
+            raise RoadSurfaceComponentError("quarantine region area differs from conflict record")
+        if shape(quarantine["geometry"]).symmetric_difference(shape(conflict["geometry"])).area > tolerance:
+            raise RoadSurfaceComponentError("quarantine geometry differs from conflict geometry")
+
+    fully_quarantined_count = 0
+    for surface in surfaces:
+        status = surface["status"]
+        if status not in {"valid", "fully_quarantined"}:
+            raise RoadSurfaceComponentError("surface has an unsupported status")
+        expected_region_ids = sorted(expected_conflicts_by_surface.get(surface["surface_id"], set()))
+        if surface.get("conflict_region_ids", []) != expected_region_ids:
+            raise RoadSurfaceComponentError("surface conflict-region mapping is inconsistent")
+        geometry = shape(surface["polygon"])
+        if status == "valid":
+            if geometry.is_empty or not surface["triangles"]:
+                raise RoadSurfaceComponentError("valid surface has no polygon or triangles")
+        else:
+            fully_quarantined_count += 1
+            if not geometry.is_empty or surface["triangles"]:
+                raise RoadSurfaceComponentError("fully quarantined surface still contains render geometry")
         metrics = surface["triangulation"]
-        if surface["status"] == "valid" and (
-            metrics["invalid_triangle_count"] != 0
-            or metrics["outside_area_m2"] > manifest["parameters"]["overlap_tolerance_m2"]
+        if status == "valid" and (
+            not geometry.is_valid
+            or abs(geometry.area - metrics["surface_area_m2"]) > max(tolerance, metrics["surface_area_m2"] * 1e-9)
+            or metrics["invalid_triangle_count"] != 0
+            or metrics["outside_area_m2"] > tolerance
             or metrics["absolute_area_error_m2"] > max(AREA_EPSILON_M2, metrics["surface_area_m2"] * 1e-9)
         ):
             raise RoadSurfaceComponentError("surface triangulation coverage validation failed")
+
+    summary = manifest["summary"]
+    if summary["same_grade_overlap_conflict_count"] != len(conflicts):
+        raise RoadSurfaceComponentError("manifest overlap conflict count mismatch")
+    if summary["quarantined_region_count"] != len(quarantined_regions):
+        raise RoadSurfaceComponentError("manifest quarantined region count mismatch")
+    if summary["quarantined_surface_count"] != fully_quarantined_count:
+        raise RoadSurfaceComponentError("manifest fully quarantined surface count mismatch")
     return {"status": "passed", "schema_version": SCHEMA_VERSION, "summary": manifest["summary"]}
 
 
