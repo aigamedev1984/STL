@@ -633,3 +633,16 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - All six OSM preview connector groups passed the 5 cm shared-position check. Their source snapshot is 2026-12-05 and their extent is the Gateway Arch-centered preview, not the citywide PBF snapshot. This is geometry stress evidence only; it does not validate grade classification or citywide coverage.
 - The benchmark report is retained as a GitHub Actions artifact for the passing CI run. Synthetic/preview timing and process memory are recorded but must not be extrapolated to city-scale performance.
 - **Stage 1 remains open.** Required follow-up: benchmark a bounded, provenance-preserving sample from the current citywide OSM PBF export, including bridge/tunnel/layer cases, then measure scaling and memory on representative dense citywide junction clusters. No production runtime changes are authorized by this research increment.
+
+
+## Production road-surface engineering programme — Stage 1 complete / Stage 2 underway
+
+- PR #256 merged to `main` after the corrected citywide workflow passed all tests, full OSM city/context export, topology/relation/checksum validation, grade-aware sampling, and artifact upload. Merge commit: `3aeec1955dc29067d26f6126d4c70a8f818b684f`.
+- Pinned source snapshot: Geofabrik Missouri `missouri-261229.osm.pbf`, ODbL-1.0; PBF SHA-256 `d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339`.
+- Citywide export: 289,976 semantic feature records; 69,305 aligned highway line features used by the sampler; 265,596 shared node references; 2,152 nodes spanning multiple grade signatures.
+- Benchmark: 64 sampled junction groups from 306 candidates. All 64 corridor unions were valid and deterministic, each with one connected polygon component. Constrained Delaunay had zero invalid triangles, zero exterior area, and exactly zero measured area error in every sample. The unconstrained control under-covered 34/64 groups, with a maximum deficit of 1,312.17065279 m².
+- Stage 1 decision: select Shapely 2.2.0 / GEOS 3.14.1 unary union plus constrained Delaunay as the offline candidate. This closes algorithm selection for sampled cases only; whole-component citywide memory/performance, grade-tag correctness, width calibration, terrain conformance, and tile seams remain open.
+- Benchmark/source artifact: GitHub Actions artifact `stl-citywide-osm-geometry-snapshot`, ID `18199126312`, 20,073,447 bytes, 14-day retention. No raw citywide data was committed or promoted to runtime.
+- Stage 2 branch `engineering/road-corridor-ir` adds `scripts/research/build_road_corridor_ir.py`, a versioned schema 1.0.0 corridor/junction/quarantine sidecar compiler, regression tests, and documentation. It preserves source way/node identity, centerlines, width evidence, grade signatures, junction arms, and provenance. Unaligned or ambiguous records are quarantined; cross-grade shared nodes are not union candidates.
+- The Stage 2 workflow now runs the IR tests and compiles/validates the IR against the same pinned citywide export. **Citywide Stage 2 CI is pending.** No production road assets, renderer, or deployed site have changed.
+- References: `research/ROAD_SURFACE_PRODUCTION_PROGRAM.md`, `research/ROAD_SURFACE_STAGE_1_BENCHMARK.md`, and `research/ROAD_SURFACE_STAGE_2_CORRIDOR_IR.md`.
