@@ -112,6 +112,99 @@ def _query_waterbodies(bounds_lonlat: tuple[float, float, float, float]) -> list
     return features
 
 
+def _apply_conservative_hydro_exclusion(
+    preview_header_path: Path,
+    candidate_grid_path: Path,
+    water_mask_grid_path: Path,
+    water_grade_report_path: Path,
+    osm_union,
+    hydro_union,
+) -> dict[str, Any]:
+    header = json.loads(preview_header_path.read_text(encoding="utf-8"))
+    width, height = int(header["width"]), int(header["height"])
+    original_raw = gzip.decompress((preview_header_path.parent / header["data_file"]).read_bytes())
+    original = np.frombuffer(original_raw, dtype="<f4").reshape((height, width))
+    original_nodata = ~np.isfinite(original)
+
+    candidate_bytes = candidate_grid_path.read_bytes()
+    candidate_report = json.loads(water_grade_report_path.read_text(encoding="utf-8"))
+    expected_candidate_sha = candidate_report["candidate_grid"]["sha256"]
+    if hashlib.sha256(candidate_bytes).hexdigest() != expected_candidate_sha:
+        raise HydrographyAuditError("candidate grid checksum does not match its audit report")
+    candidate = np.frombuffer(gzip.decompress(candidate_bytes), dtype="<f4").copy().reshape((height, width))
+    candidate_filled = original_nodata & np.isfinite(candidate)
+
+    water_bytes = water_mask_grid_path.read_bytes()
+    expected_water_sha = candidate_report["water_mask_grid"]["sha256"]
+    if hashlib.sha256(water_bytes).hexdigest() != expected_water_sha:
+        raise HydrographyAuditError("water-mask grid checksum does not match its audit report")
+    existing_water = np.frombuffer(gzip.decompress(water_bytes), dtype=np.uint8).reshape((height, width)).astype(bool)
+
+    rows, cols = np.indices((height, width))
+    east = float(header["origin_east"]) + cols * float(header["spacing_east"])
+    north = float(header["origin_north"]) - rows * float(header["spacing_north"])
+    points = shapely.points(east, north)
+    osm_covers = shapely.covers(osm_union, points) if osm_union is not None else np.zeros((height, width), dtype=bool)
+    hydro_covers = shapely.covers(hydro_union, points) if hydro_union is not None else np.zeros((height, width), dtype=bool)
+
+    # Preserve the existing OSM mask, include OSM boundary nodes, and add
+    # 3DHP water only where the preview terrain is actually NoData.
+    combined_water = existing_water | (original_nodata & osm_covers) | (original_nodata & hydro_covers)
+    newly_excluded_by_3dhp = candidate_filled & hydro_covers
+    newly_excluded_total = candidate_filled & combined_water
+    candidate[newly_excluded_total] = np.nan
+
+    candidate_compressed = gzip.compress(candidate.astype("<f4", copy=False).tobytes(order="C"), mtime=0)
+    water_compressed = gzip.compress(combined_water.astype(np.uint8).tobytes(order="C"), mtime=0)
+    candidate_grid_path.write_bytes(candidate_compressed)
+    water_mask_grid_path.write_bytes(water_compressed)
+
+    candidate_filled_count = int(np.count_nonzero(original_nodata & np.isfinite(candidate)))
+    remaining_nodata_count = int(np.count_nonzero(original_nodata & ~np.isfinite(candidate)))
+    combined_water_nodata_count = int(np.count_nonzero(original_nodata & combined_water))
+    candidate_sha = hashlib.sha256(candidate_compressed).hexdigest()
+    water_sha = hashlib.sha256(water_compressed).hexdigest()
+
+    candidate_report["candidate_grid"].update({
+        "compressed_bytes": len(candidate_compressed),
+        "sha256": candidate_sha,
+        "filled_land_grid_nodes": candidate_filled_count,
+        "remaining_nodata_grid_nodes": remaining_nodata_count,
+        "additional_water_exclusion": {
+            "source": "USGS 3DHP Waterbody (NHD lineage)",
+            "newly_excluded_candidate_nodes": int(np.count_nonzero(newly_excluded_by_3dhp)),
+            "total_candidate_nodes_removed_by_combined_mask": int(np.count_nonzero(newly_excluded_total)),
+        },
+    })
+    candidate_report["water_mask_grid"].update({
+        "compressed_bytes": len(water_compressed),
+        "sha256": water_sha,
+        "grid_nodes_marked_water": int(np.count_nonzero(combined_water)),
+        "source_union": ["OpenStreetMap", "USGS 3DHP Waterbody (NHD lineage) on original NoData cells"],
+    })
+    candidate_report["combined_hydrography_mask"] = {
+        "sources": ["OpenStreetMap", "USGS 3DHP Waterbody (NHD lineage)"],
+        "original_nodata_nodes_classified_as_water_or_uncertain": combined_water_nodata_count,
+        "candidate_filled_nodes_after_exclusion": candidate_filled_count,
+        "remaining_nodata_nodes_after_exclusion": remaining_nodata_count,
+        "newly_excluded_by_3dhp": int(np.count_nonzero(newly_excluded_by_3dhp)),
+        "boundary_policy": "polygon covers grid-node centres; boundary points count as water",
+    }
+    water_grade_report_path.write_text(
+        json.dumps(candidate_report, sort_keys=True, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "applied": True,
+        "newly_excluded_candidate_nodes": int(np.count_nonzero(newly_excluded_total)),
+        "newly_excluded_by_3dhp": int(np.count_nonzero(newly_excluded_by_3dhp)),
+        "candidate_filled_nodes_after_exclusion": candidate_filled_count,
+        "remaining_nodata_nodes_after_exclusion": remaining_nodata_count,
+        "candidate_grid_sha256": candidate_sha,
+        "water_mask_grid_sha256": water_sha,
+    }
+
+
 def _audit_grid_overlap(
     preview_header_path: Path,
     candidate_grid_path: Path,
@@ -190,6 +283,7 @@ def _audit_grid_overlap(
 def audit_3dhp_water_mask(
     osm_snapshot_path: Path, grid_dir: Path, output_path: Path,
     preview_header_path: Path | None = None, candidate_grid_path: Path | None = None,
+    water_mask_grid_path: Path | None = None, water_grade_report_path: Path | None = None,
 ) -> dict[str, Any]:
     snapshot_bytes = osm_snapshot_path.read_bytes()
     snapshot = json.loads(snapshot_bytes)
@@ -261,9 +355,18 @@ def audit_3dhp_water_mask(
     osm_only = float(osm_union.difference(hydro_union).area) if osm_union is not None else 0.0
     union_area = float(hydro_union.union(osm_union).area) if hydro_union is not None and osm_union is not None else hydro_area + osm_area
     grid_overlap = None
-    if preview_header_path is not None or candidate_grid_path is not None:
-        if preview_header_path is None or candidate_grid_path is None:
-            raise HydrographyAuditError("preview header and candidate grid must be supplied together")
+    candidate_correction = None
+    if any(value is not None for value in (
+        preview_header_path, candidate_grid_path, water_mask_grid_path, water_grade_report_path
+    )):
+        if any(value is None for value in (
+            preview_header_path, candidate_grid_path, water_mask_grid_path, water_grade_report_path
+        )):
+            raise HydrographyAuditError("preview header, candidate grid, water-mask grid, and water-grade report must be supplied together")
+        candidate_correction = _apply_conservative_hydro_exclusion(
+            preview_header_path, candidate_grid_path, water_mask_grid_path,
+            water_grade_report_path, osm_union, hydro_union,
+        )
         grid_overlap = _audit_grid_overlap(preview_header_path, candidate_grid_path, osm_union, hydro_union)
     result = {
         "schema_version": "1.0.0",
@@ -300,6 +403,7 @@ def audit_3dhp_water_mask(
             "intersection_over_union": overlap / union_area if union_area else 1.0,
             "interpretation": "Area agreement is a geometric comparison, not proof that either dataset fully captures all water or breaklines.",
         },
+        "candidate_correction": candidate_correction,
         "grid_node_overlap_audit": grid_overlap,
         "safety": [
             "3DHP is the independent hydrography cross-check; it may combine EDH and legacy NHD sources depending on coverage.",
@@ -319,8 +423,10 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("artifacts/terrain-3dhp-water-mask-audit.json"))
     parser.add_argument("--preview-header", type=Path, default=Path("public/data/terrain-preview.ce4b89f810288e4f.json"))
     parser.add_argument("--candidate-grid", type=Path, default=Path("artifacts/candidate-terrain-preview.bin.gz"))
+    parser.add_argument("--water-mask-grid", type=Path, default=Path("artifacts/terrain-water-mask.bin.gz"))
+    parser.add_argument("--water-grade-report", type=Path, default=Path("artifacts/terrain-water-grade-audit.json"))
     args = parser.parse_args()
-    result = audit_3dhp_water_mask(args.osm_snapshot, args.grid_dir, args.output, args.preview_header, args.candidate_grid)
+    result = audit_3dhp_water_mask(args.osm_snapshot, args.grid_dir, args.output, args.preview_header, args.candidate_grid, args.water_mask_grid, args.water_grade_report)
     print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
     return 0
 
