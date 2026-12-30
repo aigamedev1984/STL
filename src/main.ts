@@ -483,6 +483,7 @@ const renderFrame = (now: number): void => {
     citywideWaterStreamer.update(camera,now);
     const waterStats=citywideWaterStreamer.getStats();
     previewStatus.water=waterStats.residentFeatures+" water fragments / "+waterStats.residentTiles+" streamed tiles";
+    if(waterStats.skippedTerrainPolygons>0)previewStatus.water+=" / "+waterStats.skippedTerrainPolygons+" terrain-unsupported";
     if(waterStats.failedTiles>0)previewStatus.water+=" / "+waterStats.failedTiles+" failed";
     refreshPreviewStatus();
   }
