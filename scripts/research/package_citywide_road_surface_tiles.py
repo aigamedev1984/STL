@@ -329,6 +329,8 @@ def build_citywide_road_surface_tile_package(
             "omitted_ground_surface_count": len(omitted_records),
             "omitted_ground_source_corridor_count": len(omitted_corridor_ids),
             "omitted_ground_area_m2": omitted_ground_area_m2,
+            "source_ground_area_m2": float(source["summary"]["source_ground_area_m2"]),
+            "emitted_ground_area_m2": float(source["summary"]["emitted_ground_area_m2"]),
             "triangle_count": total_triangle_count,
             "vertex_count": total_vertices,
             "source_corridor_count": len(source_corridor_ids | omitted_corridor_ids),
