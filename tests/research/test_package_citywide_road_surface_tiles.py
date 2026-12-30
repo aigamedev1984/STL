@@ -142,7 +142,7 @@ class CitywideRoadSurfaceTilePackageTests(unittest.TestCase):
             manifest["summary"]["ground_coverage_complete"] = False
             manifest["summary"]["outside_grid_omitted_area_m2"] = 25.0
             manifest["manifest_sha256"] = hashlib.sha256(
-                _canonical({key: value for key, value in manifest.items() if key != "manifest_sha256"}) + b"\\n"
+                _canonical({key: value for key, value in manifest.items() if key != "manifest_sha256"}) + b"\n"
             ).hexdigest()
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
