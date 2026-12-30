@@ -1,7 +1,7 @@
 # Production Road Surface Engineering Programme
 
-**Status:** Approved engineering plan; implementation not yet started  
-**Target repository:** `aigamedev1984/STL`  
+**Status:** Stage 1 complete and merged; Stage 2 corridor IR implementation in progress  
+**Current road programme stage:** Stage 2 — Canonical corridor and grade-aware topology model\n**Target repository:** `aigamedev1984/STL`  
 **Production baseline:** Existing citywide OSM road network, 500 m road tiles, topology sidecars, citywide terrain package, and independent road-tile streaming  
 **Primary objective:** Replace overlapping road ribbons and unreliable junction overlays with a geographically faithful, terrain-conforming road-surface system suitable for citywide production use.
 

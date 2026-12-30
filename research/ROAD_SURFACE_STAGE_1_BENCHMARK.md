@@ -65,6 +65,28 @@ The source-derived sample also passed in GitHub Actions with Shapely 2.2.0 / GEO
 
 This strengthens the choice of constrained triangulation for the next engineering stage. It does not close Stage 1: the source snapshot is an Arch-centered preview, and no citywide OSM PBF sample or grade-separated fixture has yet been benchmarked.
 
+## Citywide OSM benchmark findings (2026-12-30)
+
+The citywide research workflow completed successfully against the pinned Geofabrik Missouri snapshot `missouri-261229.osm.pbf` (ODbL-1.0). The exported city/context feature asset contains 289,976 records and passed geometry, topology, relation, and checksum validation with zero parser quarantine. The road-junction sampler scanned all 289,976 records and found 69,305 aligned highway line features.
+
+Sampling selected 64 groups from 306 same-grade candidate groups, with a maximum context of 100 m around each shared source node. The sample included:
+- 43 ground groups;
+- 7 bridge layer-1, 5 bridge layer-2, and 3 bridge layer-3 groups;
+- 2 layer-2 groups;
+- 2 tunnel layer--1 and 2 tunnel layer-0 groups.
+
+Across the source index, 265,596 shared node references were observed and 2,152 nodes had references spanning multiple grade signatures. Every sampled group passed the 5 cm shared-node position check (observed spread 0.0 m at report precision). All 64 corridor unions were valid and deterministic, each producing one connected polygon component. Unary and iterative union controls had zero symmetric-difference area.
+
+**Constrained Delaunay passed all 64 samples:** zero invalid triangles, zero exterior area, and exactly zero measured area error for every sample. The unconstrained control failed to cover 34 of 64 samples; the largest measured area deficit was 1,312.17065279 m². The sample's aggregate raw pairwise corridor overlap was 2,535.34505727 m², confirming that independent buffered ribbons materially overlap before union. The maximum measured constrained triangulation time was 0.8456 ms for these bounded samples.
+
+The report and complete source snapshot were retained in GitHub Actions artifact `stl-citywide-osm-geometry-snapshot` (artifact ID 18199126312, 20,073,447 bytes, 14-day retention). Source PBF SHA-256: `d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339`.
+
+### Stage 1 decision
+
+The citywide sample closes the Stage 1 algorithm-selection gate for **Shapely 2.2.0 / GEOS 3.14.1 unary union plus constrained Delaunay triangulation** as the offline production candidate. The existing pinned dependencies are sufficient; no runtime dependency is added.
+
+This is not a citywide production-scale benchmark. It does not measure union/triangulation memory on entire connected road components, prove all OSM grade tags are semantically correct, validate corridor width accuracy, or address terrain conformance and tile seams. Those remain later stage gates. The sample's bounded timing must not be extrapolated to full city compilation.
+
 ## Interpretation and limitations
 
 - This stage tests the polygon union and triangulation primitives, not the complete grade classifier, source-way provenance map, tile clipping, or terrain conformity.
@@ -79,4 +101,4 @@ All fixtures must yield valid finite unions; repeated geometry hashes must match
 
 ## Next experiment
 
-Next, extend the harness from the Arch-centered preview to a bounded, provenance-preserving sample of the pinned citywide OSM export, stratified by junction degree, arm angle, road class, and grade tags. Benchmark candidate union/triangulation on those real source geometries and record time/memory before selecting the production implementation.
+Stage 1 is closed. Stage 2 now defines the versioned corridor/junction intermediate representation and grade-aware connectivity classification. Stage 3 will consume that IR to build unified surfaces and run whole-component robustness and memory benchmarks.

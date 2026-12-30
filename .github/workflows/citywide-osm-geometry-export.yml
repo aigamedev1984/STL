@@ -6,6 +6,7 @@ on:
     branches:
       - research/citywide-osm-geometry-export
       - research/citywide-osm-road-benchmark
+      - engineering/road-corridor-ir
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
       - "scripts/research/export_citywide_osm.py"
@@ -14,7 +15,9 @@ on:
       - "scripts/research/validate_citywide_osm_export.py"
       - "scripts/research/benchmark_citywide_osm_road_junctions.py"
       - "scripts/research/benchmark_road_surface_geometry.py"
+      - "scripts/research/build_road_corridor_ir.py"
       - "tests/research/test_benchmark_citywide_osm_road_junctions.py"
+      - "tests/research/test_build_road_corridor_ir.py"
       - "tests/research/test_citywide_osm_pbf.py"
       - "tests/research/test_export_citywide_osm.py"
       - "tests/research/test_validate_citywide_osm_export.py"
@@ -22,6 +25,7 @@ on:
       - "requirements-research-citywide.txt"
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -55,13 +59,20 @@ jobs:
           python -m unittest tests.research.test_export_citywide_osm -v
           python -m unittest tests.research.test_validate_citywide_osm_export -v
           python -m unittest tests.research.test_benchmark_citywide_osm_road_junctions -v
+          python -m unittest tests.research.test_build_road_corridor_ir -v
 
-      - name: Export OSM city/context geometry and network relations
+      - name: Download the pinned, previously validated citywide OSM export
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m scripts.research.export_citywide_osm \
-            --boundary-year 2026 \
-            --context-margin-m 1500 \
-            --output-dir artifacts/citywide-osm-export
+          gh run download 52649057633 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name stl-citywide-osm-geometry-snapshot \
+            --dir artifacts/citywide-osm-export
+
+      - name: Verify the pinned OSM source snapshot identity
+        run: |
+          python -c "import json; from pathlib import Path; m=json.loads(Path('artifacts/citywide-osm-export/manifest.json').read_text()); assert m['license']=='ODbL-1.0'; assert m['source']['sha256']=='d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339'; print('Pinned OSM PBF SHA-256 verified:', m['source']['sha256'])"
 
       - name: Validate all OSM geometry, tags, topology, relations, and checksums
         run: python -m scripts.research.validate_citywide_osm_export --input-dir artifacts/citywide-osm-export
@@ -71,6 +82,16 @@ jobs:
           python -m scripts.research.benchmark_citywide_osm_road_junctions \
             --input-dir artifacts/citywide-osm-export \
             --output artifacts/citywide-osm-export/road-surface-benchmark.json
+
+      - name: Build the versioned grade-aware road corridor intermediate representation
+        run: |
+          python -m scripts.research.build_road_corridor_ir \
+            --input-dir artifacts/citywide-osm-export \
+            --output-dir artifacts/citywide-osm-export/road-corridor-ir
+
+      - name: Validate the road corridor intermediate representation
+        run: |
+          python -c "from pathlib import Path; from scripts.research.build_road_corridor_ir import validate_road_corridor_ir; import json; print(json.dumps(validate_road_corridor_ir(Path('artifacts/citywide-osm-export/road-corridor-ir')), sort_keys=True, indent=2))"
 
       - name: Retain OSM geometry, topology, benchmark, and source manifest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
