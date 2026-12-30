@@ -156,6 +156,10 @@ def build_citywide_road_surface_tile_package(
     if not isinstance(ground_descriptor, dict) or not isinstance(separate_descriptor, dict):
         raise RoadSurfaceTilePackageError("source conformance asset descriptors are missing")
 
+    separate_records = list(_verified_jsonl(conformance_dir / separate_descriptor["path"], separate_descriptor))
+    if len(separate_records) != source["summary"]["separate_grade_surface_count"]:
+        raise RoadSurfaceTilePackageError("separate-grade surface count differs from conformance summary")
+
     tiles: dict[tuple[int, int], dict[str, Any]] = {}
     source_surface_count = 0
     source_corridor_ids: set[str] = set()
@@ -198,6 +202,19 @@ def build_citywide_road_surface_tile_package(
         raise RoadSurfaceTilePackageError("no terrain-conformed ground road tiles were produced")
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    separate_path = output_dir / "separate-grade-surfaces.jsonl.gz"
+    separate_bytes = (conformance_dir / separate_descriptor["path"]).read_bytes()
+    separate_path.write_bytes(separate_bytes)
+    separate_asset = {
+        "file": separate_path.name,
+        "compression": "gzip",
+        "media_type": "application/gzip",
+        "bytes": len(separate_bytes),
+        "sha256": _sha256(separate_bytes),
+        "uncompressed_bytes": separate_descriptor["uncompressed_bytes"],
+        "uncompressed_sha256": separate_descriptor["uncompressed_sha256"],
+        "record_count": len(separate_records),
+    }
     entries = []
     total_vertices = 0
     max_tile_triangles = 0
@@ -274,7 +291,7 @@ def build_citywide_road_surface_tile_package(
     manifest = dict(index)
     manifest["index_sha256"] = _sha256(index_bytes)
     manifest["source_conformance_manifest_sha256"] = expected_hash
-    manifest["separate_grade_asset"] = separate_descriptor
+    manifest["separate_grade_asset"] = separate_asset
     _write_json(output_dir / "manifest.json", manifest)
     return {"status": "passed", "summary": index["summary"], "index_sha256": manifest["index_sha256"]}
 
