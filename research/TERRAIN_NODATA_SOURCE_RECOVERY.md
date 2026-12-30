@@ -50,3 +50,23 @@ The mask pattern is an edge coverage region, not a set of scattered interpolatio
 - ISGS terms of use: https://isgs.illinois.edu/terms-of-use/
 
 No runtime renderer, terrain asset, road asset, or deployment is changed by this research.
+
+
+## USGS OPR tile validation (research candidate, 2026-12-30)
+
+- TNMAccess returned 11 OPR products intersecting the mask bbox. Ten small tiles from the `IL_HicksDome_FluorsparDistrict_2019_D19` project were pinned in `research/terrain_opr_tiles_manifest.json` with exact source IDs, URLs, sizes, and SHA-256 checksums. One unrelated 12 GB product was deliberately excluded. The pinned manifest avoids depending on a live catalog query for reproducible builds; the TNMAccess query is still run and recorded.
+- All ten source tiles downloaded and passed their pinned size and SHA-256 checks. Combined size: 21,? bytes (see CI artifact for exact sum).
+- Raster metadata confirms 2 US-survey-foot grid spacing (0.609601 m), horizontal EPSG:6457 (NAD83(2011) / Illinois West, US survey feet), and vertical EPSG:6360 (NAVD88 height, US survey feet). The compound CRS names GEOID12B. This matches the preview's NAVD88 GEOID12B vertical datum; conversion is only the exact US-survey-foot-to-metre factor 0.30480060960121924.
+- Sampling the actual 38,386 missing preview grid centres confirms valid OPR elevation at **all 38,386 (100%)**; zero source NoData and zero uncovered nodes.
+- The current OSM snapshot contributes one water polygon, Mississippi River relation 2647103, intersecting 51,317.41 m² (7.6737%) of the NoData-region rectangle. Its rasterized mask classifies 2,645 preview nodes as mapped water. The research candidate fills the other 35,741 nodes from OPR and leaves those 2,645 water nodes NoData for a separate water surface. OSM water mapping is a first-pass mask and requires authoritative hydrography cross-check before production.
+- Land-side overlap against the 2017 preview has 20,525 samples: median +0.0373 m, mean +0.0126 m, p95 absolute 0.3512 m, p99 absolute 1.2895 m, RMSE 0.3497 m. Mapped-water overlap has 55,900 samples and median −0.9921 m (p95 absolute 1.0407 m), consistent with different river water levels between acquisition dates; it is not a general land vertical offset.
+- One isolated land-side outlier cluster reaches 10.18 m near local east +190 m / north +494 m (approximately −90.18256, 38.62892). OSM context places it at North Overlook in Gateway Arch National Park, within about 2.3 m of a railway tunnel and 7.6 m of a retaining wall. It is outside the NoData fill area and appears to be a local structure/grade-separation surface difference; do not apply a global vertical correction. It remains a local review item.
+- The current Missouri OSM corridor IR identifies four bridge corridors intersecting the NoData region (984.41 m total): two Doctor Martin Luther King Bridge carriageway ways, Eads Bridge, and a footway bridge. All are explicitly classified `bridge` with layer 2 or 3; none is ground terrain. Bridge decks remain separate from ground terrain.
+- A research-only candidate grid and OSM water mask were generated as CI artifacts. Candidate fill count 35,741; remaining NoData count 2,645. Neither was committed to runtime assets or deployed.
+
+### Remaining gates
+
+1. Cross-check the OSM Mississippi River mask against authoritative public hydrography and the USGS project water/breakline metadata. Do not treat unmapped water as ground.
+2. Review the isolated North Overlook residual against the source tile and 2017 preview at finer resolution; quarantine only if a distinct surface is confirmed.
+3. Carry the same source/vertical-datum and water/bridge policy into citywide terrain compilation. The small downtown preview result does not replace the pending full citywide terrain-header comparison or citywide coverage proof.
+4. Only after those gates pass may the candidate be compiled into preview assets for visual QA. No runtime renderer, production terrain asset, road asset, or deployment has changed.
