@@ -99,6 +99,68 @@ class CitywideRoadSurfaceTilePackageTests(unittest.TestCase):
             self.assertTrue((output / "separate-grade-surfaces.jsonl.gz").is_file())
             self.assertEqual(manifest["separate_grade_asset"]["record_count"], 1)
 
+    def test_preserves_fully_terrain_omitted_surfaces_in_auditable_sidecar(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = self._source(root / "source")
+            omitted = {
+                "surface_id": "tile:0:0/component:osm:way:3/part:0",
+                "tile_id": "0:0",
+                "grade_group_key": "ground:0",
+                "grade_classification": "ground",
+                "source_corridor_ids": ["osm:way:3"],
+                "status": "omitted_by_terrain_coverage",
+                "source_triangle_count": 1,
+                "emitted_triangle_count": 0,
+                "source_area_m2": 25.0,
+                "emitted_area_m2": 0.0,
+                "no_data_omitted_area_m2": 0.0,
+                "outside_grid_omitted_area_m2": 25.0,
+                "area_balance_error_m2": 0.0,
+                "triangles": [],
+            }
+            ground_path = source / "ground-surfaces.jsonl.gz"
+            ground = [
+                {
+                    "surface_id": "tile:0:0/component:osm:way:1/part:0",
+                    "tile_id": "0:0",
+                    "grade_group_key": "ground:0",
+                    "grade_classification": "ground",
+                    "source_corridor_ids": ["osm:way:1"],
+                    "status": "valid",
+                    "source_triangle_count": 1,
+                    "emitted_triangle_count": 1,
+                    "triangles": [[[10.0, 10.0, 4.3], [20.0, 10.0, 4.3], [10.0, 20.0, 4.3]]],
+                },
+                omitted,
+            ]
+            descriptor = _asset(ground_path, ground)
+            manifest_path = source / "manifest.json"
+            manifest = json.loads(manifest_path.read_text())
+            manifest["assets"]["ground_surfaces"] = descriptor
+            manifest["summary"]["ground_surface_count"] = 2
+            manifest["summary"]["ground_coverage_complete"] = False
+            manifest["summary"]["outside_grid_omitted_area_m2"] = 25.0
+            manifest["manifest_sha256"] = hashlib.sha256(
+                _canonical({key: value for key, value in manifest.items() if key != "manifest_sha256"}) + b"\\n"
+            ).hexdigest()
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            output = root / "package"
+            build_citywide_road_surface_tile_package(source, output)
+            validation = validate_citywide_road_surface_tile_package(output)
+            packaged = json.loads((output / "manifest.json").read_text())
+
+            self.assertEqual(validation["status"], "passed")
+            self.assertEqual(packaged["summary"]["surface_count"], 1)
+            self.assertEqual(packaged["summary"]["source_ground_surface_count"], 2)
+            self.assertEqual(packaged["summary"]["omitted_ground_surface_count"], 1)
+            self.assertEqual(packaged["summary"]["omitted_ground_source_corridor_count"], 1)
+            self.assertAlmostEqual(packaged["summary"]["omitted_ground_area_m2"], 25.0)
+            self.assertFalse(packaged["summary"]["ground_coverage_complete"])
+            self.assertEqual(packaged["omitted_ground_asset"]["record_count"], 1)
+            self.assertTrue((output / "omitted-ground-surfaces.jsonl.gz").is_file())
+
     def test_rejects_surface_vertices_outside_owning_tile(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
