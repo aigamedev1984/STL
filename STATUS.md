@@ -681,3 +681,12 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - The focused CI workflow's push-branch allowlist also omitted the audit branch; this was corrected. The focused test run passed.
 - **Stage 4 remains research-only and incomplete.** Outstanding gates: independent residual/coverage validation, near-degenerate clipping predicates, Float32 NaN-to-NoData adaptation, real road/terrain sample compilation, tile seams, performance, and integration into the offline Stage 3 compiler. Production road assets, runtime renderer, and deployment remain unchanged.
 - References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #263.
+
+## Road-surface Stage 4 independent validator (2026-12-30)
+
+- PR #265 merged as `27bad41d5ec56510f936bf0afdbff5067d2ac190`.
+- Added an independent emitted-triangle validator that reconstructs terrain cell/facet ownership, checks barycentric containment, rejects NoData/cross-cell/cross-diagonal/degenerate/non-finite geometry, and independently measures vertical residuals.
+- Added Float32 NaN NoData normalization and verified the actual preview's local-frame Float32 quantization remains below 0.001 m.
+- Final GitHub Actions run `52681710379` passed all 15 focused terrain-conformance tests. The initial attempts exposed a validator boundary-predicate defect and an incorrect negative test fixture; both were corrected and re-tested before merge.
+- **Stage 4 remains research-only.** Still required: source-polygon coverage and omitted-area accounting, near-degenerate clipping stress, real road/terrain tile samples, adjacent tile seam checks, compiler integration, performance benchmarking, and browser verification. No production road renderer, road assets, or deployment changed.
+- References: `research/ROAD_SURFACE_STAGE_4_TERRAIN_CONFORMANCE.md`, PR #265.
