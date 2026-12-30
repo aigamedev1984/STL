@@ -57,6 +57,19 @@ def _height(point: tuple[float, float],
     return wa * za + wb * zb + wc * zc
 
 
+
+def _inside_triangle(point: tuple[float, float],
+                     triangle: Sequence[tuple[tuple[float, float], float]],
+                     tolerance: float) -> bool:
+    a, b, c = (vertex[0] for vertex in triangle)
+    denominator = _cross(a, b, c)
+    if abs(denominator) < 1e-14:
+        return False
+    wa = _cross(b, c, point) / denominator
+    wb = _cross(c, a, point) / denominator
+    wc = 1.0 - wa - wb
+    return min(wa, wb, wc) >= -tolerance
+
 def _area(triangle: Triangle3) -> float:
     a, b, c = triangle
     return abs((b[0] - a[0]) * (c[1] - a[1])
@@ -122,10 +135,13 @@ def validate_conformed_triangles(
                     or point_row < row - horizontal_tolerance_m / terrain.spacing_north
                     or point_row > row + 1 + horizontal_tolerance_m / terrain.spacing_north):
                 raise ValueError(f"triangle {index} crosses a terrain cell boundary")
-            side = point_col + point_row - col - row
-            if (not facet_b and side > horizontal_tolerance_m
-                    or facet_b and side < -horizontal_tolerance_m):
-                raise ValueError(f"triangle {index} crosses a terrain cell diagonal")
+            barycentric_tolerance = horizontal_tolerance_m / min(
+                terrain.spacing_east, terrain.spacing_north
+            )
+            if not _inside_triangle(
+                (point[0], point[1]), facet, barycentric_tolerance
+            ):
+                raise ValueError(f"triangle {index} crosses a terrain cell diagonal or facet boundary")
             expected = _height((point[0], point[1]), facet) + clearance
             residual = abs(point[2] - expected)
             residuals.append(residual)
