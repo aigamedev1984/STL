@@ -248,7 +248,7 @@ def build_citywide_road_surface_tile_package(
 
     output_dir.mkdir(parents=True, exist_ok=True)
     omitted_path = output_dir / "omitted-ground-surfaces.jsonl.gz"
-    omitted_payload = b"".join(_canonical(record) + b"\\n" for record in omitted_records)
+    omitted_payload = b"".join(_canonical(record) + b"\n" for record in omitted_records)
     omitted_asset = _write_gzip(omitted_path, omitted_payload)
     omitted_asset["record_count"] = len(omitted_records)
     separate_path = output_dir / "separate-grade-surfaces.jsonl.gz"
