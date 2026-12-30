@@ -331,7 +331,8 @@ def build_citywide_road_surface_tile_package(
             "omitted_ground_area_m2": omitted_ground_area_m2,
             "triangle_count": total_triangle_count,
             "vertex_count": total_vertices,
-            "source_corridor_count": len(source_corridor_ids),
+            "source_corridor_count": len(source_corridor_ids | omitted_corridor_ids),
+            "rendered_source_corridor_count": len(source_corridor_ids),
             "max_tile_triangle_count": max_tile_triangles,
             "ground_coverage_complete": bool(source["summary"]["ground_coverage_complete"]),
             "outside_terrain_grid_omitted_area_m2": float(source["summary"]["outside_grid_omitted_area_m2"]),
@@ -430,8 +431,8 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
     summary = index["summary"]
     if total_triangles != summary["triangle_count"] or total_vertices != summary["vertex_count"] or total_surfaces != summary["surface_count"]:
         raise RoadSurfaceTilePackageError("road surface tile package aggregate accounting mismatch")
-    if len(corridor_ids) != summary["source_corridor_count"]:
-        raise RoadSurfaceTilePackageError("road surface source corridor accounting mismatch")
+    if len(corridor_ids) != summary["rendered_source_corridor_count"]:
+        raise RoadSurfaceTilePackageError("rendered road surface source corridor accounting mismatch")
     omitted = manifest.get("omitted_ground_asset")
     if not isinstance(omitted, dict) or not isinstance(omitted.get("file"), str):
         raise RoadSurfaceTilePackageError("omitted-ground sidecar descriptor is missing")
@@ -468,6 +469,7 @@ def validate_citywide_road_surface_tile_package(output_dir: Path) -> dict[str, A
     if (
         len(omitted_records) != summary.get("omitted_ground_surface_count")
         or len(omitted_corridor_ids) != summary.get("omitted_ground_source_corridor_count")
+        or len(corridor_ids | omitted_corridor_ids) != summary.get("source_corridor_count")
         or abs(omitted_area - summary.get("omitted_ground_area_m2", math.inf)) > max(1e-6, omitted_area * 1e-9)
         or total_surfaces + len(omitted_records) != summary.get("source_ground_surface_count")
     ):
