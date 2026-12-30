@@ -72,7 +72,7 @@ def _write_fully_overlapped_export(root: Path):
     ]
     features[0]["properties"]["tags"] = {"highway": "primary"}
     features[1]["properties"]["tags"] = {"highway": "residential"}
-    payload = b"".join(json.dumps(item, sort_keys=True, separators=(",", ":")).encode() + b"\\n" for item in features)
+    payload = b"".join(json.dumps(item, sort_keys=True, separators=(",", ":")).encode() + b"\n" for item in features)
     asset = root / "features.jsonl.gz"
     with asset.open("wb") as raw:
         with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as stream:
