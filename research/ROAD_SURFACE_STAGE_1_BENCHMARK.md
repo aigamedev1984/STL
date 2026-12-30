@@ -41,7 +41,9 @@ The first corrected CI run passed all synthetic geometry assertions using Shapel
 - The four-way cross had 64 m² of pairwise overlap among its raw buffered corridors, then produced one valid unified surface of 896 m².
 - The close-parallel fixture remained two components, so the union did not bridge the non-road gap.
 - The polygon-with-hole fixture retained its 224 m² hole and triangulated its 976 m² surface exactly.
-- Iterative pairwise union and GEOS unary union are both measured and checked for geometric equivalence; per-stage timing and process peak RSS are emitted by the next CI report.
+- Iterative pairwise union and GEOS unary union produced zero symmetric-difference area on all corridor fixtures. The run recorded a process peak RSS of 45,764 KiB. Per-fixture operations were sub-millisecond on these tiny synthetic inputs; the measurements are too small to establish city-scale performance or choose a union strategy.
+
+The second CI run also measured per-stage buffering, union, and triangulation time. For example, the four-way fixture took 0.2563 ms to buffer, 0.1048 ms for unary union, and 0.1882 ms for constrained triangulation. These timings are fixture-scale only and must not be extrapolated to citywide workloads.
 
 These results support **Shapely/GEOS union + constrained Delaunay** as the leading Stage 1 candidate. They do not yet establish a final production selection: source-derived OSM junctions, grade-separated cases, citywide runtime, and memory scaling still need measurement.
 
