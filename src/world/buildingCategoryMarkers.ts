@@ -7,7 +7,7 @@ export type BuildingMarkerCategory = "residential" | "commercial" | "civic" | "i
 
 export interface BuildingMarkerFeature {
   id: string;
-  geometry: PreviewBuildingFeature["geometry"];
+  geometry: { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
   height_m: number | null;
   semantic_class: string;
   building: string | null;
