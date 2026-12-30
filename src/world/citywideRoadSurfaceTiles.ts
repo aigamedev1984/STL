@@ -50,6 +50,8 @@ export interface CitywideRoadSurfaceTileIndex {
     omitted_ground_surface_count: number;
     omitted_ground_source_corridor_count: number;
     omitted_ground_area_m2: number;
+    source_ground_area_m2: number;
+    emitted_ground_area_m2: number;
     max_tile_triangle_count: number;
     ground_coverage_complete: boolean;
     outside_terrain_grid_omitted_area_m2: number;
@@ -58,6 +60,7 @@ export interface CitywideRoadSurfaceTileIndex {
 }
 interface CitywideRoadSurfaceTileManifest extends CitywideRoadSurfaceTileIndex {
   index_sha256: string;
+  omitted_ground_asset: TileAsset & { record_count: number };
 }
 interface RoadSurfaceTilePayload {
   type: "STLCitywideRoadSurfaceTile";
@@ -106,6 +109,23 @@ function safeAssetUrl(asset: TileAsset): string {
     throw new Error("Citywide road surface tile has unsafe asset integrity metadata.");
   }
   return BASE_URL + asset.file + "?sha256=" + asset.sha256;
+}
+
+async function fetchTextAsset(asset: TileAsset, label: string): Promise<string> {
+  const response = await fetch(safeAssetUrl(asset), { cache: "force-cache" });
+  if (!response.ok) throw new Error(label + " request failed: HTTP " + response.status);
+  const compressed = new Uint8Array(await response.arrayBuffer());
+  if (compressed.byteLength !== asset.bytes || await sha256(compressed) !== asset.sha256) {
+    throw new Error(label + " compressed integrity check failed.");
+  }
+  const buffer = compressed.buffer.slice(compressed.byteOffset, compressed.byteOffset + compressed.byteLength) as ArrayBuffer;
+  const raw = new Uint8Array(await new Response(
+    new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip")),
+  ).arrayBuffer());
+  if (raw.byteLength !== asset.uncompressed_bytes || await sha256(raw) !== asset.uncompressed_sha256) {
+    throw new Error(label + " decompressed integrity check failed.");
+  }
+  return new TextDecoder().decode(raw);
 }
 
 async function fetchPayload<T>(asset: TileAsset, label: string, signal: AbortSignal): Promise<T> {
@@ -161,7 +181,16 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
       || manifest.summary.omitted_ground_source_corridor_count < 0
       || !Number.isFinite(manifest.summary?.omitted_ground_area_m2)
       || manifest.summary.omitted_ground_area_m2 < 0
-      || manifest.summary?.ground_coverage_complete !== true
+      || !Number.isFinite(manifest.summary?.source_ground_area_m2)
+      || manifest.summary.source_ground_area_m2 <= 0
+      || !Number.isFinite(manifest.summary?.emitted_ground_area_m2)
+      || manifest.summary.emitted_ground_area_m2 < 0
+      || Math.abs(manifest.summary.emitted_ground_area_m2 + manifest.summary.omitted_ground_area_m2
+        - manifest.summary.source_ground_area_m2) > Math.max(1e-6, manifest.summary.source_ground_area_m2 * 1e-8)
+      || manifest.summary.omitted_ground_area_m2 / manifest.summary.source_ground_area_m2 > 0.005
+      || typeof manifest.summary?.ground_coverage_complete !== "boolean"
+      || !manifest.omitted_ground_asset || !Number.isSafeInteger(manifest.omitted_ground_asset.record_count)
+      || manifest.omitted_ground_asset.record_count !== manifest.summary.omitted_ground_surface_count
       || !Number.isSafeInteger(manifest.summary?.vertex_count) || manifest.summary.vertex_count !== manifest.summary.triangle_count * 3
       || !/^[0-9a-f]{64}$/.test(manifest.index_sha256)) {
     throw new Error("Unsupported or inconsistent citywide road surface tile manifest.");
@@ -205,6 +234,52 @@ export async function loadCitywideRoadSurfaceTileIndex(): Promise<CitywideRoadSu
       || index.summary.triangle_count !== index.tiles.reduce((sum, tile) => sum + tile.triangle_count, 0)
       || index.summary.surface_count !== index.tiles.reduce((sum, tile) => sum + tile.surface_count, 0)) {
     throw new Error("Citywide road surface tile aggregate counts are invalid.");
+  }
+  const omittedText = await fetchTextAsset(manifest.omitted_ground_asset, "Omitted-ground road surface sidecar");
+  const omittedRecords = omittedText.split(/\\r?\\n/).filter(line => line.trim().length > 0).map(line => {
+    try {
+      return JSON.parse(line) as {
+        grade_classification?: string;
+        status?: string;
+        emitted_triangle_count?: number;
+        triangles?: unknown[];
+        source_corridor_ids?: string[];
+        source_area_m2?: number;
+        no_data_omitted_area_m2?: number;
+        outside_grid_omitted_area_m2?: number;
+      };
+    } catch {
+      throw new Error("Omitted-ground road surface sidecar contains invalid JSONL.");
+    }
+  });
+  const omittedCorridorIds = new Set<string>();
+  let omittedArea = 0;
+  for (const record of omittedRecords) {
+    const noDataArea = record.no_data_omitted_area_m2;
+    const outsideArea = record.outside_grid_omitted_area_m2;
+    const sourceArea = record.source_area_m2;
+    if (record.grade_classification !== "ground" || record.status !== "omitted_by_terrain_coverage"
+        || record.emitted_triangle_count !== 0 || !Array.isArray(record.triangles) || record.triangles.length !== 0
+        || !Array.isArray(record.source_corridor_ids) || record.source_corridor_ids.length === 0
+        || record.source_corridor_ids.some(id => typeof id !== "string" || !id.startsWith("osm:"))
+        || typeof noDataArea !== "number" || !Number.isFinite(noDataArea) || noDataArea < 0
+        || typeof outsideArea !== "number" || !Number.isFinite(outsideArea) || outsideArea < 0
+        || typeof sourceArea !== "number" || !Number.isFinite(sourceArea) || sourceArea < 0
+        || Math.abs(sourceArea - noDataArea - outsideArea) > Math.max(1e-6, sourceArea * 1e-8)) {
+      throw new Error("Omitted-ground road surface sidecar contains invalid source accounting.");
+    }
+    record.source_corridor_ids.forEach(id => omittedCorridorIds.add(id));
+    omittedArea += noDataArea + outsideArea;
+  }
+  if (omittedRecords.length !== manifest.summary.omitted_ground_surface_count
+      || omittedCorridorIds.size !== manifest.summary.omitted_ground_source_corridor_count
+      || Math.abs(omittedArea - manifest.summary.omitted_ground_area_m2)
+        > Math.max(1e-6, manifest.summary.omitted_ground_area_m2 * 1e-8)) {
+    throw new Error("Omitted-ground road surface sidecar accounting does not match its manifest.");
+  }
+  const coverageTolerance = Math.max(1e-6, manifest.summary.source_ground_area_m2 * 1e-9);
+  if (manifest.summary.ground_coverage_complete !== (omittedArea <= coverageTolerance)) {
+    throw new Error("Road surface ground coverage flag does not match its omission area.");
   }
   return index;
 }
