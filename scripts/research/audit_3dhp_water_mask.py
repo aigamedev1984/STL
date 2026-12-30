@@ -122,7 +122,12 @@ def _apply_conservative_hydro_exclusion(
 ) -> dict[str, Any]:
     header = json.loads(preview_header_path.read_text(encoding="utf-8"))
     width, height = int(header["width"]), int(header["height"])
-    original_raw = gzip.decompress((preview_header_path.parent / header["data_file"]).read_bytes())
+    original_compressed = (preview_header_path.parent / header["data_file"]).read_bytes()
+    if hashlib.sha256(original_compressed).hexdigest() != header["data_gzip_sha256"]:
+        raise HydrographyAuditError("preview terrain compressed checksum mismatch")
+    original_raw = gzip.decompress(original_compressed)
+    if hashlib.sha256(original_raw).hexdigest() != header["data_sha256"]:
+        raise HydrographyAuditError("preview terrain uncompressed checksum mismatch")
     original = np.frombuffer(original_raw, dtype="<f4").reshape((height, width))
     original_nodata = ~np.isfinite(original)
 
@@ -138,7 +143,10 @@ def _apply_conservative_hydro_exclusion(
     expected_water_sha = candidate_report["water_mask_grid"]["sha256"]
     if hashlib.sha256(water_bytes).hexdigest() != expected_water_sha:
         raise HydrographyAuditError("water-mask grid checksum does not match its audit report")
-    existing_water = np.frombuffer(gzip.decompress(water_bytes), dtype=np.uint8).reshape((height, width)).astype(bool)
+    water_values = np.frombuffer(gzip.decompress(water_bytes), dtype=np.uint8)
+    if water_values.size != width * height:
+        raise HydrographyAuditError("water-mask grid byte count does not match preview dimensions")
+    existing_water = water_values.reshape((height, width)).astype(bool)
 
     rows, cols = np.indices((height, width))
     east = float(header["origin_east"]) + cols * float(header["spacing_east"])
