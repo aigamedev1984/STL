@@ -114,6 +114,20 @@ class RoadCorridorIRTests(unittest.TestCase):
                     hashlib.sha256((second / name).read_bytes()).hexdigest(),
                 )
 
+    def test_rejects_manifest_checksum_mismatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "source"
+            root.mkdir()
+            _write_export(root)
+            output = Path(temporary) / "output"
+            build_road_corridor_ir(root, output)
+            manifest_path = output / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["summary"]["aligned_corridor_count"] += 1
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(RoadCorridorIRError):
+                validate_road_corridor_ir(output)
+
     def test_rejects_source_checksum_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "source"
