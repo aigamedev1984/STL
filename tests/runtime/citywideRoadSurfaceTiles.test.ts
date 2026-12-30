@@ -93,6 +93,14 @@ describe("citywide terrain-conformed road surface tile index", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects a tile that exceeds the runtime resident triangle budget", async () => {
+    const index = makeIndex();
+    index.summary.max_tile_triangle_count = 650001;
+    const manifest = { ...index, index_sha256: "a".repeat(64) };
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(manifest), { status: 200 })) as typeof fetch;
+    await expect(loadCitywideRoadSurfaceTileIndex()).rejects.toThrow(/Unsupported or inconsistent/);
+  });
+
   it("rejects an index whose bytes do not match the manifest checksum", async () => {
     const index = makeIndex();
     const bytes = new TextEncoder().encode(JSON.stringify(index) + "\n");
