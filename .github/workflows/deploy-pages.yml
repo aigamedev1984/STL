@@ -19,6 +19,8 @@ on:
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
       - "scripts/world/compile_citywide_residential_estimate_tiles.py"
       - "scripts/world/compile_citywide_osm_water_tiles.py"
+      - "scripts/world/compile_citywide_osm_bridge_inventory.py"
+      - "tests/world/test_citywide_osm_bridge_inventory.py"
       - "src/world/citywideWaterTiles.ts"
       - "tests/world/test_citywide_osm_water_tiles.py"
       - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
@@ -154,6 +156,18 @@ jobs:
               --output-dir public/data/citywide-green-space-tiles --validate-only
           else
             echo "::warning::The latest citywide source artifact predates green-space tiles; this deployment will retain the current map layers until the next source refresh completes."
+          fi
+          if [ -d artifacts/citywide-source/citywide-bridge-inventory ]; then
+            mkdir -p public/data/citywide-bridge-inventory
+            cp -a artifacts/citywide-source/citywide-bridge-inventory/. public/data/citywide-bridge-inventory/
+            python -m scripts.world.compile_citywide_osm_bridge_inventory \
+              --input-dir artifacts/citywide-source/source/osm \
+              --output-dir public/data/citywide-bridge-inventory --validate-only
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::The source artifact predates the bridge inventory; this preview will omit the bridge list."
+          else
+            echo "::error::The citywide source artifact is missing the full-scan bridge inventory."
+            exit 1
           fi
           if [ -d artifacts/citywide-source/citywide-water-tiles ]; then
             mkdir -p public/data/citywide-water-tiles
