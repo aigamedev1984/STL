@@ -30,6 +30,7 @@ import { CitywideRoadTileStreamer, loadCitywideRoadTileIndex } from "./world/cit
 import { CitywideRoadSurfaceTileStreamer, loadCitywideRoadSurfaceTileIndex } from "./world/citywideRoadSurfaceTiles";
 import { CitywideResidentialEstimateTileStreamer, loadCitywideResidentialEstimateTileIndex } from "./world/citywideResidentialEstimateTiles";
 import { CitywideGreenSpaceTileStreamer, loadCitywideGreenSpaceTileIndex } from "./world/citywideGreenSpaceTiles";
+import { CitywideWaterTileStreamer, loadCitywideWaterTileIndex } from "./world/citywideWaterTiles";
 
 const root = document.querySelector<HTMLElement>("#scene-root");
 const positionReadout = document.querySelector<HTMLElement>("#position-readout");
@@ -95,13 +96,14 @@ arch.name = "gateway-arch-design-reference";
 arch.rotation.y = Math.PI / 2;
 world.add(arch);
 
-const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading", residential:"loading", greenSpace:"loading", citywide:"loading" };
-const refreshPreviewStatus = ():void => { dataStatus.textContent="Terrain: "+previewStatus.terrain+" · Buildings: "+previewStatus.buildings+" · Roads: "+previewStatus.roads+" · Residential estimates: "+previewStatus.residential+" · Green spaces: "+previewStatus.greenSpace+" · Citywide: "+previewStatus.citywide; };
+const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading", residential:"loading", greenSpace:"loading", water:"loading", citywide:"loading" };
+const refreshPreviewStatus = ():void => { dataStatus.textContent="Terrain: "+previewStatus.terrain+" · Buildings: "+previewStatus.buildings+" · Roads: "+previewStatus.roads+" · Residential estimates: "+previewStatus.residential+" · Green spaces: "+previewStatus.greenSpace+" · Water: "+previewStatus.water+" · Citywide: "+previewStatus.citywide; };
 let citywideStreamer: CitywideBuildingTileStreamer | null = null;
 let citywideRoadStreamer: CitywideRoadTileStreamer | null = null;
 let citywideRoadSurfaceStreamer: CitywideRoadSurfaceTileStreamer | null = null;
 let citywideResidentialEstimateStreamer: CitywideResidentialEstimateTileStreamer | null = null;
 let citywideGreenSpaceStreamer: CitywideGreenSpaceTileStreamer | null = null;
+let citywideWaterStreamer: CitywideWaterTileStreamer | null = null;
 let legacyBuildingGroup: Group | null = null;
 let legacyRoadGroup: Group | null = null;
 let citywideBuildingsActivated = false;
@@ -124,19 +126,21 @@ const disposeBuildingGroup = (group: Group):void => {
 };
 const loadLocalWorld = async ():Promise<void> => {
  const assets=await loadLocalMapAssets();
- const [citywideTerrain,indexResult,roadIndexResult,roadSurfaceIndexResult,residentialEstimateIndexResult,greenSpaceIndexResult]=await Promise.all([
+ const [citywideTerrain,indexResult,roadIndexResult,roadSurfaceIndexResult,residentialEstimateIndexResult,greenSpaceIndexResult,waterIndexResult]=await Promise.all([
   loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
   loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
   loadCitywideRoadTileIndex().catch((error:unknown)=>{console.warn("Citywide OSM road tiles unavailable; retaining downtown roads.",error);return null;}),
   loadCitywideRoadSurfaceTileIndex().catch((error:unknown)=>{console.info("Terrain-conformed road surface tiles are unavailable or fail coverage/frame validation; using the existing OSM road layer.",error);return null;}),
   loadCitywideResidentialEstimateTileIndex().catch((error:unknown)=>{console.warn("Citywide residential estimate tiles unavailable; using observed source buildings only.",error);return null;}),
   loadCitywideGreenSpaceTileIndex().catch((error:unknown)=>{console.warn("Citywide green-space tiles unavailable; retaining terrain and building layers.",error);return null;}),
+  loadCitywideWaterTileIndex().catch((error:unknown)=>{console.warn("Citywide water tiles unavailable; retaining other map layers.",error);return null;}),
  ]);
  let citywideIndex=indexResult;
  let citywideRoadIndex=roadIndexResult;
  let citywideRoadSurfaceIndex=roadSurfaceIndexResult;
  let residentialEstimateIndex=residentialEstimateIndexResult;
  let greenSpaceIndex=greenSpaceIndexResult;
+ let waterIndex=waterIndexResult;
  if(citywideTerrain&&citywideIndex){
   const [tileAnchorEast,tileAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
   const terrainAnchorEast=citywideTerrain.header.preview_frame.anchor_easting;
@@ -271,6 +275,10 @@ const loadLocalWorld = async ():Promise<void> => {
   citywideGreenSpaceStreamer=new CitywideGreenSpaceTileStreamer(world,greenSpaceIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
   previewStatus.greenSpace=greenSpaceIndex.summary.source_feature_count+" park/green-space features indexed; streaming near camera · OSM (ODbL-1.0)";
  }else previewStatus.greenSpace="no citywide green-space package";
+ if(waterIndex&&citywideTerrain){
+  citywideWaterStreamer=new CitywideWaterTileStreamer(world,waterIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
+  previewStatus.water=waterIndex.summary.source_feature_count+" mapped water features indexed; streaming near camera";
+ }else previewStatus.water="no citywide water package";
  if(citywideRoadSurfaceIndex&&citywideTerrain){
   citywideRoadSurfaceStreamer=new CitywideRoadSurfaceTileStreamer(world,citywideRoadSurfaceIndex,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
   previewStatus.roads=citywideRoadSurfaceIndex.summary.triangle_count.toLocaleString()+" terrain-conformed road triangles indexed; streaming near camera";
@@ -471,6 +479,15 @@ const renderFrame = (now: number): void => {
     refreshPreviewStatus();
   }
 
+  if(citywideWaterStreamer){
+    citywideWaterStreamer.update(camera,now);
+    const waterStats=citywideWaterStreamer.getStats();
+    previewStatus.water=waterStats.residentFeatures+" water fragments / "+waterStats.residentTiles+" streamed tiles";
+    if(waterStats.skippedTerrainPolygons>0)previewStatus.water+=" / "+waterStats.skippedTerrainPolygons+" terrain-unsupported";
+    if(waterStats.failedTiles>0)previewStatus.water+=" / "+waterStats.failedTiles+" failed";
+    refreshPreviewStatus();
+  }
+
   if(citywideGreenSpaceStreamer){
     citywideGreenSpaceStreamer.update(camera,now);
     const greenStats=citywideGreenSpaceStreamer.getStats();
@@ -517,6 +534,7 @@ window.addEventListener("beforeunload", () => {
   citywideRoadSurfaceStreamer?.dispose();
   citywideResidentialEstimateStreamer?.dispose();
   citywideGreenSpaceStreamer?.dispose();
+  citywideWaterStreamer?.dispose();
   renderer.dispose();
   world.traverse((object) => { if (object instanceof Mesh) { object.geometry.dispose(); const material=object.material; if(Array.isArray(material)) material.forEach((item)=>item.dispose()); else material.dispose(); } });
 });

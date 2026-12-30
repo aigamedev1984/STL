@@ -18,6 +18,9 @@ on:
       - "scripts/world/validate_citywide_terrain.py"
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
       - "scripts/world/compile_citywide_residential_estimate_tiles.py"
+      - "scripts/world/compile_citywide_osm_water_tiles.py"
+      - "src/world/citywideWaterTiles.ts"
+      - "tests/world/test_citywide_osm_water_tiles.py"
       - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
       - "research/results/residential-gap-estimated-attributes.manifest.json"
       - "tests/world/test_citywide_residential_estimate_tiles.py"
@@ -151,6 +154,18 @@ jobs:
               --output-dir public/data/citywide-green-space-tiles --validate-only
           else
             echo "::warning::The latest citywide source artifact predates green-space tiles; this deployment will retain the current map layers until the next source refresh completes."
+          fi
+          if [ -d artifacts/citywide-source/citywide-water-tiles ]; then
+            mkdir -p public/data/citywide-water-tiles
+            cp -a artifacts/citywide-source/citywide-water-tiles/. public/data/citywide-water-tiles/
+            python -m scripts.world.compile_citywide_osm_water_tiles \
+              --input-dir artifacts/citywide-source/source/osm \
+              --output-dir public/data/citywide-water-tiles --validate-only
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::warning::The main-branch source artifact predates water tiles; the source workflow for this PR builds and validates the full water package."
+          else
+            echo "::error::The citywide source artifact is missing the full-scan water package."
+            exit 1
           fi
           python -m scripts.world.validate_citywide_terrain public/data/citywide-terrain
           python -m scripts.world.validate_citywide_microsoft_building_tiles public/data/citywide-building-tiles

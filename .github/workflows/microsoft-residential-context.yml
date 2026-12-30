@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/citywide-water-layer
     paths:
       - ".github/workflows/microsoft-residential-context.yml"
       - "scripts/research/analyze_microsoft_residential_context.py"
@@ -20,7 +21,9 @@ on:
       - "scripts/world/compile_citywide_microsoft_building_tiles.py"
       - "scripts/world/compile_citywide_osm_road_tiles.py"
       - "scripts/world/compile_citywide_osm_green_space_tiles.py"
+      - "scripts/world/compile_citywide_osm_water_tiles.py"
       - "tests/world/test_citywide_osm_green_space_tiles.py"
+      - "tests/world/test_citywide_osm_water_tiles.py"
       - "scripts/world/validate_citywide_osm_road_tiles.py"
       - "tests/world/test_citywide_osm_road_tiles.py"
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
@@ -109,6 +112,7 @@ jobs:
           python -m unittest tests.world.test_citywide_microsoft_building_tiles -v
           python -m unittest tests.world.test_citywide_osm_road_tiles -v
           python -m unittest tests.world.test_citywide_osm_green_space_tiles -v
+          python -m unittest tests.world.test_citywide_osm_water_tiles -v
           python -m unittest tests.world.test_citywide_terrain tests.world.test_citywide_terrain_validator tests.world.test_compare_citywide_downtown_terrain -v
 
       - name: Export SHA-256-pinned Microsoft building footprints
@@ -162,6 +166,15 @@ jobs:
           python -m scripts.world.compile_citywide_osm_green_space_tiles \
             --input-dir artifacts/source/osm \
             --output-dir artifacts/citywide-green-space-tiles --validate-only
+
+      - name: Compile and validate citywide water polygons and waterways
+        run: |
+          python -m scripts.world.compile_citywide_osm_water_tiles \
+            --input-dir artifacts/source/osm \
+            --output-dir artifacts/citywide-water-tiles
+          python -m scripts.world.compile_citywide_osm_water_tiles \
+            --input-dir artifacts/source/osm \
+            --output-dir artifacts/citywide-water-tiles --validate-only
 
       - name: Acquire pinned NOAA NADCON5 grids for EPSG:6344 transforms
         run: |
@@ -233,6 +246,7 @@ jobs:
             artifacts/citywide-building-tiles/
             artifacts/citywide-road-tiles/
             artifacts/citywide-green-space-tiles/
+            artifacts/citywide-water-tiles/
             artifacts/citywide-terrain/
           if-no-files-found: error
           retention-days: 90
