@@ -199,6 +199,8 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
     seen_way_ids: set[str] = set()
     max_node_spread = 0.0
     quarantine_reasons: Counter[str] = Counter()
+    road_class_counts: Counter[str] = Counter()
+    width_method_counts: Counter[str] = Counter()
 
     for feature in _iter_features(feature_path, feature_count):
         feature_scan_count += 1
@@ -247,6 +249,8 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
         seen_way_ids.add(way_id)
         width = _width_evidence(tags)
         grade = _grade_value(tags)
+        road_class_counts[tags["highway"]] += 1
+        width_method_counts[width["method"]] += 1
         record = {
             "corridor_id": way_id,
             "source": {
@@ -368,6 +372,15 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
             "grade_groups": groups,
         })
 
+    grade_class_counts = Counter(
+        group["grade_classification"]
+        for junction in junctions for group in junction["grade_groups"]
+    )
+    connection_status_counts = Counter(
+        group["connection_status"]
+        for junction in junctions for group in junction["grade_groups"]
+    )
+
     output_dir.mkdir(parents=True, exist_ok=True)
     corridors.sort(key=lambda item: item["corridor_id"])
     quarantined.sort(key=lambda item: (item.get("source_way_id", ""), item["reason"]))
@@ -409,6 +422,11 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
             "aligned_corridor_count": len(corridors),
             "quarantined_count": len(quarantined),
             "quarantine_reasons": dict(sorted(quarantine_reasons.items())),
+            "corridor_road_class_counts": dict(sorted(road_class_counts.items())),
+            "corridor_width_method_counts": dict(sorted(width_method_counts.items())),
+            "junction_grade_class_counts": dict(sorted(grade_class_counts.items())),
+            "junction_connection_status_counts": dict(sorted(connection_status_counts.items())),
+            "ambiguous_grade_group_count": grade_class_counts["ambiguous"],
             "shared_node_count": shared_node_count,
             "cross_grade_shared_node_count": cross_grade_node_count,
             "junction_group_count": sum(len(item["grade_groups"]) for item in junctions),
