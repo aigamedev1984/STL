@@ -758,3 +758,14 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 - Full source accounting passed: 69,242/69,242 eligible corridor IDs accounted for, zero unaccounted.
 - Compiler time 143.29 s; peak RSS 2,055.77 MiB. The compressed surface asset is 41.47 MB.
 - The output remains a research artifact. No runtime road renderer, terrain-conformed road asset, or deployment changed. Stage 4 terrain conformance and Stage 5 runtime tile packaging remain.
+
+
+## Full-city terrain-conformed road surfaces — 2026-12-30
+
+- CI run [52804337787](https://github.com/aigamedev1984/STL/actions/runs/52804337787) successfully compiled all Stage 3 road surfaces against the validated citywide terrain grid.
+- Exact projected road/terrain anchor delta: 0.000 m; pinned NADCON5 grid manifest matched.
+- 5,283 ground surface parts generated 4,242,181 terrain-conformed triangles from 815,403 source triangles. Maximum vertical residual: 0.000 m.
+- Ground source area: 23,452,206.59 m²; emitted area: 23,400,375.24 m². NoData omission: 0 m². Outside-grid omission: 51,831.36 m² (~0.221%). Area-balance error: 0.00000071 m².
+- 1,268 bridge/tunnel/other separate-grade surface parts remain XY-only and are not incorrectly draped to ground.
+- Output validator passed checksums, per-surface area/triangle accounting, and every emitted triangle's terrain conformance.
+- Research artifact only. No production renderer, production road tile assets, or deployment changed. Next: runtime 500 m tile packaging and seam validation, separate-grade elevation policy, then controlled runtime integration and browser QA.
