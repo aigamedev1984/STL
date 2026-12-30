@@ -38,3 +38,13 @@ The inventory is a separate semantic layer: source road geometry, OSM tags, and 
 - Unit tests cover explicit bridge retention, exact clipped crossing geometry, tunnel exclusion, non-crossings, conflicting `bridge=no` evidence, and deterministic ordering.
 - The full source workflow scans the complete city export, compiles the inventory, and verifies its compressed and decompressed checksums and record schema.
 - The deployment workflow refuses a current main-branch citywide package without the validated bridge inventory.
+
+## First full-city inventory result
+
+The first end-to-end compile was validated against the latest successful full-city OSM source artifact (snapshot SHA-256 `d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339`). It scanned 69,305 road ways and 1,089 water features and produced:
+
+- 962 source-tagged explicit OSM bridge ways.
+- 281 inferred road-water crossing candidates.
+- 1,243 bridge records across 1,243 unique road ways.
+
+These counts describe that exact source snapshot and may change on the next fresh source scan. They are inventory counts, not a claim that all 281 geometric candidates are confirmed bridge structures.
