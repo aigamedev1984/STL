@@ -374,8 +374,11 @@ export class CitywideRoadTileStreamer {
       if (!junction || typeof junction.id !== "string" || !junction.id
           || !Array.isArray(junction.position_local_m) || junction.position_local_m.length !== 2
           || junction.position_local_m.some(value => !Number.isFinite(value))
-          || !Number.isFinite(junction.radius_m) || junction.radius_m < 1 || junction.radius_m > 40
-          || !Number.isSafeInteger(junction.source_node_id) || junction.connecting_way_count < 2) {
+          || !Array.isArray(junction.polygon_local_m) || junction.polygon_local_m.length < 3
+          || junction.polygon_local_m.length > 16
+          || junction.polygon_local_m.some(point => !Array.isArray(point) || point.length !== 2 || point.some(value => !Number.isFinite(value)))
+          || !Number.isSafeInteger(junction.source_node_id) || !Number.isSafeInteger(junction.connecting_way_count)
+          || junction.connecting_way_count < 2) {
         throw new Error("Citywide OSM road tile contains invalid junction metadata.");
       }
       return junction;
