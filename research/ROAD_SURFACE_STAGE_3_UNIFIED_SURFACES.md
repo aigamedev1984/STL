@@ -82,6 +82,6 @@ See `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md` for the 64-tile scaling s
 
 - Review the 43 quarantined same-grade overlap locations and grade-class edge cases as a targeted QA batch; no address-specific patches.
 - Validate real adjacent-tile surface boundaries across all relevant grade classes.
-- Stage 4: conform ground-road surfaces to the exact citywide terrain facets and retain bridges/tunnels as separate grades.
-- Stage 5: compile terrain-conformed surfaces into runtime 500 m tile assets with hashes, neighbor context, and deterministic seams.
+- Stage 4 full-city ground-road conformance passed in CI run 52804337787: 4,242,181 triangles, 0.000 m vertical residual, 0 m² NoData omission, and 51,831.36 m² outside the terrain grid. Separate-grade surfaces remain XY-only pending deck/grade elevations.
+- Stage 5: package terrain-conformed geometry into runtime 500 m tile assets with hashes, neighbor context, and deterministic seams; resolve the small terrain boundary remainder as part of terrain extent reconciliation.
 - Stage 6: integrate the replacement package with existing independent tile streaming, then remove legacy ribbons/junction fans only after parity checks and browser QA.
