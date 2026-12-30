@@ -17,7 +17,7 @@ export interface PreviewRoadFeature {
 export interface PreviewRoadJunction {
   id: string;
   position_local_m: [number, number];
-  radius_m: number;
+  polygon_local_m: [number, number][];
   road_class: string;
   source_node_id: number;
   connecting_way_count: number;
@@ -190,39 +190,31 @@ export function createRoadPreview(layer: PreviewRoadLayer, baseY = -8.5, terrain
     if (!junction || typeof junction.id !== "string" || !junction.id
         || !Array.isArray(junction.position_local_m) || junction.position_local_m.length !== 2
         || !Number.isFinite(junction.position_local_m[0]) || !Number.isFinite(junction.position_local_m[1])
-        || !Number.isFinite(junction.radius_m) || junction.radius_m < 1 || junction.radius_m > 40
+        || !Array.isArray(junction.polygon_local_m) || junction.polygon_local_m.length < 3
+        || junction.polygon_local_m.length > 16
+        || junction.polygon_local_m.some(point => !Array.isArray(point) || point.length !== 2
+          || !Number.isFinite(point[0]) || !Number.isFinite(point[1]))
         || !Number.isSafeInteger(junction.source_node_id) || !Number.isSafeInteger(junction.connecting_way_count)
         || junction.connecting_way_count < 2) {
       throw new Error("Road junction metadata is invalid.");
     }
-    // Legacy source packages may still contain two-way caps; never render them.
-    if (junction.connecting_way_count < 3) continue;
     const roadClass = STYLES[junction.road_class] ? junction.road_class : "unknown";
     const batch = junctionBatches.get(roadClass) ?? { positions: [], indices: [] };
     junctionBatches.set(roadClass, batch);
-    const [east, north] = junction.position_local_m;
-    const centerHeight = safeTerrainSample(east, north);
-    if (centerHeight === null) continue;
-    const segments = 16;
     const base = batch.positions.length / 3;
-    batch.positions.push(east, baseY + centerHeight + ROAD_SURFACE_CLEARANCE_M + 0.015, -north);
     let valid = true;
-    for (let step = 0; step < segments; step += 1) {
-      const angle = (step / segments) * Math.PI * 2;
-      const ringEast = east + Math.cos(angle) * junction.radius_m;
-      const ringNorth = north + Math.sin(angle) * junction.radius_m;
-      const height = safeTerrainSample(ringEast, ringNorth);
+    for (const [east, north] of junction.polygon_local_m) {
+      const height = safeTerrainSample(east, north);
       if (height === null) { valid = false; break; }
-      batch.positions.push(ringEast, baseY + height + ROAD_SURFACE_CLEARANCE_M + 0.015, -ringNorth);
+      batch.positions.push(east, baseY + height + ROAD_SURFACE_CLEARANCE_M + 0.015, -north);
     }
     if (!valid) {
       batch.positions.length = base * 3;
       continue;
     }
-    for (let step = 0; step < segments; step += 1) {
-      const current = base + 1 + step;
-      const next = base + 1 + ((step + 1) % segments);
-      batch.indices.push(base, current, next);
+    // Compiler emits a deterministic convex hull, so a fan is a valid triangulation.
+    for (let index = 1; index < junction.polygon_local_m.length - 1; index += 1) {
+      batch.indices.push(base, base + index, base + index + 1);
     }
   }
 

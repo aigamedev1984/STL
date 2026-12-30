@@ -176,6 +176,35 @@ def _road_width_m(tags: dict[str, Any]) -> float:
     return defaults.get(str(tags.get("highway", "")), 3.0)
 
 
+
+def _convex_hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Return a deterministic counter-clockwise convex hull without duplicate points."""
+    ordered = sorted(set((round(x, 6), round(y, 6)) for x, y in points))
+    if len(ordered) < 3:
+        return []
+    def cross(o: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower: list[tuple[float, float]] = []
+    for point in ordered:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], point) <= 1e-8:
+            lower.pop()
+        lower.append(point)
+    upper: list[tuple[float, float]] = []
+    for point in reversed(ordered):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], point) <= 1e-8:
+            upper.pop()
+        upper.append(point)
+    return lower[:-1] + upper[:-1]
+
+
+def _polygon_area(points: list[tuple[float, float]]) -> float:
+    return abs(sum(
+        points[index][0] * points[(index + 1) % len(points)][1]
+        - points[(index + 1) % len(points)][0] * points[index][1]
+        for index in range(len(points))
+    )) * 0.5 if len(points) >= 3 else 0.0
+
+
 def _junction_class(references: list[dict[str, Any]]) -> str:
     priority = {
         "motorway": 10, "trunk": 9, "primary": 8, "secondary": 7,
@@ -259,8 +288,15 @@ def compile_citywide_road_tiles(
             "bridge": str(tags.get("bridge", "no")).lower(),
             "tunnel": str(tags.get("tunnel", "no")).lower(),
         }
-        for node_id, position in zip(node_ids, local_coordinates):
-            node_road_references[node_id].append(road_reference)
+        for node_index, (node_id, position) in enumerate(zip(node_ids, local_coordinates)):
+            arm_vectors: list[tuple[float, float]] = []
+            if node_index > 0:
+                previous = local_coordinates[node_index - 1]
+                arm_vectors.append((previous[0] - position[0], previous[1] - position[1]))
+            if node_index + 1 < len(local_coordinates):
+                following = local_coordinates[node_index + 1]
+                arm_vectors.append((following[0] - position[0], following[1] - position[1]))
+            node_road_references[node_id].append({**road_reference, "arm_vectors": arm_vectors})
             previous = node_positions.get(node_id)
             if previous is not None:
                 spread = math.hypot(position[0] - previous[0], position[1] - previous[1])
@@ -367,7 +403,7 @@ def compile_citywide_road_tiles(
     junction_count = 0
     for node_id, references in node_road_references.items():
         distinct = {item["way_id"]: item for item in references}
-        if len(distinct) < 3:
+        if len(distinct) < 2:
             continue
         refs = list(distinct.values())
         levels = {(item["layer"], item["bridge"], item["tunnel"]) for item in refs}
@@ -375,12 +411,26 @@ def compile_citywide_road_tiles(
         if len(levels) != 1:
             continue
         east, north = node_positions[node_id]
+        edge_points: list[tuple[float, float]] = []
+        for reference in refs:
+            half_width = reference["width_m"] * 0.5
+            for dx, dy in reference["arm_vectors"]:
+                length = math.hypot(dx, dy)
+                if length < 1e-4:
+                    continue
+                normal_east, normal_north = dy / length, -dx / length
+                edge_points.append((east + normal_east * half_width, north + normal_north * half_width))
+                edge_points.append((east - normal_east * half_width, north - normal_north * half_width))
+        hull = _convex_hull(edge_points)
+        if len(hull) < 3 or _polygon_area(hull) < 0.15:
+            continue
+        if max(math.hypot(x - east, y - north) for x, y in hull) > 30:
+            continue
         tile_x, tile_y = math.floor(east / tile_size), math.floor(north / tile_size)
-        widest = max(item["width_m"] for item in refs)
         tile_junctions[(tile_x, tile_y)].append({
             "id": f"osm:junction:{node_id}",
             "position_local_m": [east, north],
-            "radius_m": max(1.0, widest * 0.55),
+            "polygon_local_m": [[x, y] for x, y in hull],
             "road_class": _junction_class(refs),
             "source_node_id": node_id,
             "connecting_way_count": len(refs),
@@ -679,14 +729,28 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
                 raise CitywideRoadTileError(f"{tile_id} contains a non-object road junction record")
             junction_id = junction.get("id")
             position = junction.get("position_local_m")
+            polygon = junction.get("polygon_local_m")
             radius = junction.get("radius_m")
+            valid_polygon = (
+                isinstance(polygon, list) and 3 <= len(polygon) <= 16
+                and all(
+                    isinstance(point, list) and len(point) == 2
+                    and all(not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value) for value in point)
+                    and west - 30 <= point[0] <= east + 30 and south - 30 <= point[1] <= north + 30
+                    for point in polygon
+                )
+            )
+            valid_legacy_circle = (
+                polygon is None and not isinstance(radius, bool)
+                and isinstance(radius, (int, float)) and math.isfinite(radius) and 1 <= radius <= 40
+            )
             if (
                 not isinstance(junction_id, str) or not junction_id.startswith("osm:junction:")
                 or junction_id in junction_ids
                 or not isinstance(position, list) or len(position) != 2
                 or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in position)
                 or not (west - 1e-6 <= position[0] <= east + 1e-6 and south - 1e-6 <= position[1] <= north + 1e-6)
-                or isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or not 1 <= radius <= 40
+                or not (valid_polygon or valid_legacy_circle)
                 or not isinstance(junction.get("road_class"), str)
                 or isinstance(junction.get("source_node_id"), bool) or not isinstance(junction.get("source_node_id"), int)
                 or junction_id != f"osm:junction:{junction['source_node_id']}"

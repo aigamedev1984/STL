@@ -370,15 +370,22 @@ export class CitywideRoadTileStreamer {
     if (sourceWayIds.size !== tile.source_way_count) {
       throw new Error("Citywide OSM road tile source way count is inconsistent.");
     }
-    const junctions = (payload.junctions ?? []).map(junction => {
+    const junctions = (payload.junctions ?? []).flatMap(junction => {
       if (!junction || typeof junction.id !== "string" || !junction.id
           || !Array.isArray(junction.position_local_m) || junction.position_local_m.length !== 2
           || junction.position_local_m.some(value => !Number.isFinite(value))
-          || !Number.isFinite(junction.radius_m) || junction.radius_m < 1 || junction.radius_m > 40
-          || !Number.isSafeInteger(junction.source_node_id) || junction.connecting_way_count < 2) {
+          || !Number.isSafeInteger(junction.source_node_id) || !Number.isSafeInteger(junction.connecting_way_count)
+          || junction.connecting_way_count < 2) {
         throw new Error("Citywide OSM road tile contains invalid junction metadata.");
       }
-      return junction;
+      // Older source packages contain circular radius records. Ignore them rather
+      // than rendering the pulse artifact; the next source rebuild emits polygons.
+      if (!Array.isArray(junction.polygon_local_m)) return [];
+      if (junction.polygon_local_m.length < 3 || junction.polygon_local_m.length > 16
+          || junction.polygon_local_m.some(point => !Array.isArray(point) || point.length !== 2 || point.some(value => !Number.isFinite(value)))) {
+        throw new Error("Citywide OSM road tile contains invalid junction polygon geometry.");
+      }
+      return [junction];
     });
     return {
       features: payload.features.map(feature => ({
