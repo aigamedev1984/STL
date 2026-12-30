@@ -412,15 +412,29 @@ def inspect_lpc_outlier_tile(
         preview_source_tile["availability"]["contentLength"]
     )
 
+    preview_source_download = None
+    preview_source_point_report = None
+    preview_source_status = "pending"
+    preview_source_error = None
     with tempfile.TemporaryDirectory(prefix="stl-lpc-outlier-") as directory:
-        root = Path(directory)
-        preview_source_laz_path = root / preview_source_name
-        preview_source_download = _download(
-            preview_source_url, preview_source_laz_path, preview_source_expected_bytes
-        )
-        preview_source_point_report = _inspect_laz(
-            preview_source_laz_path, "6344", grid_dir, preview_header, clusters
-        )
+        preview_source_laz_path = Path(directory) / preview_source_name
+        try:
+            preview_source_download = _download(
+                preview_source_url, preview_source_laz_path, preview_source_expected_bytes
+            )
+            preview_source_point_report = _inspect_laz(
+                preview_source_laz_path, "6344", grid_dir, preview_header, clusters
+            )
+            preview_source_status = "completed"
+        except HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504}:
+                raise
+            preview_source_status = "deferred_source_rate_limit"
+            preview_source_error = {
+                "http_status": error.code,
+                "reason": str(error.reason),
+                "retryable": True,
+            }
 
     return {
         "schema_version": "1.0.0",
@@ -438,6 +452,8 @@ def inspect_lpc_outlier_tile(
         },
         "point_cloud": point_report,
         "preview_source_point_cloud_2017": {
+            "status": preview_source_status,
+            "source_error": preview_source_error,
             "project": "MO_Saint_Louis_Lidar_2017_B17",
             "workunit": "MO_StLouis_2017",
             "horizontal_crs": "EPSG:6344",
@@ -453,7 +469,8 @@ def inspect_lpc_outlier_tile(
             "The 2017 St. Louis project uses class 2 for ground, class 6 for buildings, class 10 for rail, and class 17 for bridge decks.",
             "Compare class-specific point elevations at the same residual nodes across both acquisition years; a class-17 or class-6 cluster can explain why a bare-earth DEM differs from a surface-like preview.",
             "The report is a local source cross-check only; it does not authorize production terrain replacement.",
-            "Both LAZ source tiles are deleted after inspection and are not uploaded or committed.",
+            "If the 2017 public point-cloud host rate-limits the request, that comparison is explicitly deferred and the pinned 2020 evidence remains available.",
+            "Any downloaded LAZ source tile is deleted after inspection and is not uploaded or committed.",
         ],
     }
 
