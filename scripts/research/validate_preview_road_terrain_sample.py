@@ -15,7 +15,7 @@ import struct
 from pathlib import Path
 from typing import Any
 
-from scripts.research.terrain_facet_conformance import TerrainGrid, conform_triangle
+from scripts.research.terrain_facet_conformance import TerrainGrid, conform_triangle_with_coverage
 from scripts.research.validate_terrain_conformance import (
     normalize_float32_nodata,
     validate_conformed_triangles,
@@ -59,9 +59,14 @@ def _load_terrain() -> TerrainGrid:
 def _cell_range(points: list[tuple[float, float]], grid: TerrainGrid):
     cols = [(east - grid.origin_east) / grid.spacing_east for east, _ in points]
     rows = [(grid.origin_north - north) / grid.spacing_north for _, north in points]
-    c0, c1 = math.floor(min(cols)), math.floor(max(cols))
-    r0, r1 = math.floor(min(rows)), math.floor(max(rows))
-    if c0 < 0 or r0 < 0 or c1 >= grid.width - 1 or r1 >= grid.height - 1:
+    # Clamp the candidate-cell window to terrain bounds rather than rejecting
+    # partially covered roads. The coverage API separately accounts for the
+    # source footprint outside the terrain grid.
+    c0 = max(0, math.floor(min(cols)))
+    c1 = min(grid.width - 2, math.floor(max(cols)))
+    r0 = max(0, math.floor(min(rows)))
+    r1 = min(grid.height - 2, math.floor(max(rows)))
+    if c0 > c1 or r0 > r1:
         return None
     return c0, c1, r0, r1
 
@@ -118,7 +123,7 @@ def build_real_preview_sample(max_segments: int = MAX_SEGMENTS) -> dict[str, Any
                 if rectangle is None:
                     continue
                 bounds = _cell_range(list(rectangle), grid)
-                if bounds is None or not _all_cells_valid(bounds, grid):
+                if bounds is None:
                     continue
                 candidates.append((feature["id"], rectangle))
                 if len(candidates) >= max_segments:
@@ -130,6 +135,9 @@ def build_real_preview_sample(max_segments: int = MAX_SEGMENTS) -> dict[str, Any
 
     source_area = 0.0
     emitted_area = 0.0
+    no_data_area = 0.0
+    outside_grid_area = 0.0
+    area_balance_error = 0.0
     emitted_triangles = []
     source_segment_count = 0
     for _, (left_a, right_a, left_b, right_b) in candidates:
@@ -142,19 +150,31 @@ def build_real_preview_sample(max_segments: int = MAX_SEGMENTS) -> dict[str, Any
                 (source[1][0] - source[0][0]) * (source[2][1] - source[0][1])
                 - (source[1][1] - source[0][1]) * (source[2][0] - source[0][0])
             ) * 0.5
-            conformed = conform_triangle(source, grid, clearance=0.30)
+            conformed, coverage = conform_triangle_with_coverage(
+                source, grid, clearance=0.30
+            )
             emitted_triangles.extend(conformed)
+            emitted_area += coverage.emitted_area_m2
+            no_data_area += coverage.no_data_area_m2
+            outside_grid_area += coverage.outside_grid_area_m2
+            area_balance_error += coverage.area_balance_error_m2
         source_segment_count += 1
 
     if source_segment_count == 0 or not emitted_triangles:
         raise AssertionError("no valid OSM road segments intersect the terrain preview")
     report = validate_conformed_triangles(emitted_triangles, grid, clearance=0.30)
-    emitted_area = report.horizontal_area_m2
+    independently_measured_area = report.horizontal_area_m2
+    if abs(independently_measured_area - emitted_area) > max(1e-8, emitted_area * 1e-9):
+        raise AssertionError("independent validator disagrees with compiler emitted area")
     coverage_ratio = emitted_area / source_area
-    if abs(coverage_ratio - 1.0) > 1e-7:
+    accounted_area = emitted_area + no_data_area + outside_grid_area
+    if abs(source_area - accounted_area) > max(1e-8, source_area * 1e-9):
         raise AssertionError(
-            f"real preview road coverage mismatch: {coverage_ratio:.12f}"
+            f"road area accounting failed: source={source_area:.12f}, "
+            f"accounted={accounted_area:.12f}"
         )
+    if area_balance_error > max(1e-8, source_area * 1e-9):
+        raise AssertionError("per-triangle road area balance exceeds tolerance")
     return {
         "status": "passed",
         "source": "checked-in OSM-attributed St. Louis road preview",
@@ -164,6 +184,10 @@ def build_real_preview_sample(max_segments: int = MAX_SEGMENTS) -> dict[str, Any
         "emitted_triangle_count": report.triangle_count,
         "source_area_m2": source_area,
         "emitted_area_m2": emitted_area,
+        "no_data_omitted_area_m2": no_data_area,
+        "outside_grid_omitted_area_m2": outside_grid_area,
+        "accounted_area_m2": accounted_area,
+        "area_balance_error_m2": area_balance_error,
         "coverage_ratio": coverage_ratio,
         "max_vertical_residual_m": report.max_vertical_residual_m,
         "p95_vertical_residual_m": report.p95_vertical_residual_m,

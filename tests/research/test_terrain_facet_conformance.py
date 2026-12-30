@@ -93,3 +93,52 @@ def test_runtime_nodata_rule_omits_both_facets_of_partial_cell():
     grid = TerrainGrid(2, 2, 0, 1, 1, 1, [0.0, 0.0, 0.0, None])
     source = ((0.1, 0.9), (0.4, 0.9), (0.1, 0.6))
     assert conform_triangle(source, grid) == ()
+
+
+def test_coverage_report_accounts_for_partial_no_data_cell_without_hiding_area():
+    from scripts.research.terrain_facet_conformance import conform_triangle_with_coverage
+
+    grid = TerrainGrid(2, 2, 0, 1, 1, 1, [0.0, 0.0, 0.0, None])
+    # The source triangle covers the complete cell. Runtime omits both facets.
+    source = ((0.0, 1.0), (1.0, 1.0), (0.0, 0.0))
+    triangles, report = conform_triangle_with_coverage(source, grid)
+    assert triangles == ()
+    assert report.source_area_m2 == pytest.approx(0.5)
+    assert report.emitted_area_m2 == pytest.approx(0.0)
+    assert report.no_data_area_m2 == pytest.approx(0.5)
+    assert report.outside_grid_area_m2 == pytest.approx(0.0)
+    assert report.area_balance_error_m2 < 1e-10
+
+
+def test_coverage_report_separates_outside_grid_area_from_valid_emission():
+    from scripts.research.terrain_facet_conformance import conform_triangle_with_coverage
+
+    grid = TerrainGrid(2, 2, 0, 1, 1, 1, [2.0, 2.0, 2.0, 2.0])
+    source = ((-0.5, 1.0), (0.5, 1.0), (-0.5, 0.0))
+    triangles, report = conform_triangle_with_coverage(source, grid)
+    assert triangles
+    assert report.source_area_m2 == pytest.approx(0.5)
+    assert report.emitted_area_m2 == pytest.approx(0.125)
+    assert report.no_data_area_m2 == pytest.approx(0.0)
+    assert report.outside_grid_area_m2 == pytest.approx(0.375)
+    assert report.area_balance_error_m2 < 1e-10
+
+
+def test_coverage_report_partitions_mixed_valid_no_data_and_outside_area():
+    from scripts.research.terrain_facet_conformance import conform_triangle_with_coverage
+
+    grid = TerrainGrid(4, 2, 0, 1, 1, 1, [
+        0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, None, 0.0,
+    ])
+    source = ((-0.5, 1.0), (2.5, 1.0), (-0.5, 0.0))
+    _, report = conform_triangle_with_coverage(source, grid)
+    assert report.source_area_m2 == pytest.approx(1.5)
+    assert report.emitted_area_m2 > 0
+    assert report.no_data_area_m2 > 0
+    assert report.outside_grid_area_m2 > 0
+    assert report.source_area_m2 == pytest.approx(
+        report.emitted_area_m2 + report.no_data_area_m2 + report.outside_grid_area_m2,
+        abs=1e-9,
+    )
+    assert report.area_balance_error_m2 < 1e-9
