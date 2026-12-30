@@ -109,7 +109,7 @@ Work:
 
 ### Stage 3 — Unified road-surface construction
 
-**Status:** Initial topology-constrained 8-tile citywide sample passed CI on run `52656315160`; measured build 23.257 s and peak RSS 1,150.94 MiB. Stage 3 remains in progress pending larger connected-component stress, all-tile seams, and terrain conformance. See `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md` and `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md`.
+**Status:** Initial topology-constrained 8-tile citywide sample merged in PR #258 (merge commit `80076d14f958d8714537d60d6f800fc2153cc41c`). CI run `52656315160` passed; measured build 23.257 s and peak RSS 1,150.94 MiB. Stage 3 remains in progress pending larger connected-component stress, all-tile seams, and terrain conformance. See `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md` and `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md`.
 
 **Purpose:** Remove the ribbon-under-junction architecture.
 
