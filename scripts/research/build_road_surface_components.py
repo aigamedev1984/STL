@@ -152,7 +152,7 @@ def _choose_tiles(
     grade_classes = ("ground", "bridge", "tunnel", "layer", "ambiguous")
     grade_counts: dict[tuple[int, int], Counter[str]] = {}
     for tile, indexes in tile_corridors.items():
-        grade_counts[tile] = Counter(corridors[index]["grade"]["classification"] for index in indexes)
+        grade_counts[tile] = Counter(surface_corridors[index]["grade"]["classification"] for index in indexes)
     for grade_class in grade_classes:
         candidates = sorted(
             (
@@ -232,18 +232,33 @@ def build_road_surface_components(
     corridor_by_id = {item["corridor_id"]: item for item in corridors}
     if len(corridor_by_id) != len(corridors):
         raise RoadSurfaceComponentError("corridor IDs are not unique")
+    excluded_corridors = [
+        {
+            "source_corridor_id": item["corridor_id"],
+            "operational_status": item.get("operational_status", "operational_or_unspecified"),
+            "reason": "non_operational_road_status",
+        }
+        for item in corridors
+        if item.get("operational_status", "operational_or_unspecified") == "non_operational"
+    ]
+    surface_corridors = [
+        item for item in corridors
+        if item.get("operational_status", "operational_or_unspecified") != "non_operational"
+    ]
+    surface_corridor_ids = {item["corridor_id"] for item in surface_corridors}
 
-    disjoint = _DisjointSet(sorted(corridor_by_id))
+    disjoint = _DisjointSet(sorted(surface_corridor_ids))
     for junction in junctions:
         for group in junction.get("grade_groups", []):
             if group.get("connection_status") != "same_grade_connection_candidate":
                 continue
-            corridor_ids = sorted(set(group.get("corridor_ids", [])))
+            all_corridor_ids = set(group.get("corridor_ids", []))
+            if any(corridor_id not in corridor_by_id for corridor_id in all_corridor_ids):
+                raise RoadSurfaceComponentError("junction references an unknown corridor")
+            corridor_ids = sorted(all_corridor_ids & surface_corridor_ids)
             if len(corridor_ids) < 2:
-                raise RoadSurfaceComponentError("same-grade junction candidate has fewer than two corridors")
+                continue
             for corridor_id in corridor_ids:
-                if corridor_id not in corridor_by_id:
-                    raise RoadSurfaceComponentError(f"junction references unknown corridor {corridor_id}")
                 if corridor_by_id[corridor_id]["grade"]["key"] != group["grade_group_key"]:
                     raise RoadSurfaceComponentError("junction grade key differs from its source corridor")
             for corridor_id in corridor_ids[1:]:
@@ -253,7 +268,8 @@ def build_road_surface_components(
     corridor_roots: list[str] = []
     tile_corridors: dict[tuple[int, int], list[int]] = defaultdict(list)
     grade_class_counts: Counter[str] = Counter()
-    for corridor in corridors:
+    source_grade_class_counts = Counter(item["grade"]["classification"] for item in corridors)
+    for corridor in surface_corridors:
         coords = corridor["geometry"]["coordinates"]
         centerline = LineString(coords)
         width = float(corridor["width"]["width_m"])
@@ -279,20 +295,20 @@ def build_road_surface_components(
             for tile_y in tile_ys:
                 tile_corridors[(tile_x, tile_y)].append(index)
 
-    selected_tiles = _choose_tiles(tile_corridors, corridors, maximum_tiles)
+    selected_tiles = _choose_tiles(tile_corridors, surface_corridors, maximum_tiles)
     surfaces: list[dict[str, Any]] = []
     surface_geometries: list[Polygon] = []
     tile_summaries = []
     for tile_x, tile_y in selected_tiles:
         tile_id = f"{tile_x}:{tile_y}"
         core = box(tile_x * tile_size_m, tile_y * tile_size_m, (tile_x + 1) * tile_size_m, (tile_y + 1) * tile_size_m)
-        indexes = sorted(set(tile_corridors[(tile_x, tile_y)]), key=lambda index: corridors[index]["corridor_id"])
+        indexes = sorted(set(tile_corridors[(tile_x, tile_y)]), key=lambda index: surface_surface_corridors[index]["corridor_id"])
         by_component: dict[tuple[str, str], list[int]] = defaultdict(list)
         for index in indexes:
             clipped_area = polygons[index].intersection(core).area
             if clipped_area <= overlap_tolerance_m2:
                 continue
-            corridor = corridors[index]
+            corridor = surface_corridors[index]
             # Ambiguous grade signatures are never joined, even when their tags match.
             component_id = corridor["corridor_id"] if corridor["grade"]["classification"] == "ambiguous" else corridor_roots[index]
             by_component[(corridor["grade"]["key"], component_id)].append(index)
@@ -395,6 +411,8 @@ def build_road_surface_components(
     surface_asset = _write_gzip(output_dir / "surfaces.jsonl.gz", surfaces)
     conflict_asset = _write_gzip(output_dir / "overlap-conflicts.jsonl.gz", conflicts)
     quarantine_asset = _write_gzip(output_dir / "quarantine.jsonl.gz", quarantined)
+    excluded_corridors.sort(key=lambda item: item["source_corridor_id"])
+    excluded_asset = _write_gzip(output_dir / "excluded-corridors.jsonl.gz", excluded_corridors)
     manifest = {
         "type": "STLRoadSurfaceComponentSample",
         "schema_version": SCHEMA_VERSION,
@@ -419,8 +437,11 @@ def build_road_surface_components(
         },
         "summary": {
             "source_corridor_count": len(corridors),
+            "surface_eligible_corridor_count": len(surface_corridors),
+            "excluded_non_operational_corridor_count": len(excluded_corridors),
             "source_junction_count": len(junctions),
-            "source_grade_class_counts": dict(sorted(grade_class_counts.items())),
+            "source_grade_class_counts": dict(sorted(source_grade_class_counts.items())),
+            "surface_eligible_grade_class_counts": dict(sorted(grade_class_counts.items())),
             "indexed_tile_count": len(tile_corridors),
             "selected_tiles": tile_summaries,
             "surface_count": len(surfaces),
@@ -435,6 +456,7 @@ def build_road_surface_components(
             "surfaces": surface_asset,
             "overlap_conflicts": conflict_asset,
             "quarantine": quarantine_asset,
+            "excluded_corridors": excluded_asset,
         },
     }
     manifest["manifest_sha256"] = _sha256(_canonical(manifest) + b"\n")
