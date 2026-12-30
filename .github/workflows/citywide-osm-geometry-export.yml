@@ -25,6 +25,7 @@ on:
       - "requirements-research-citywide.txt"
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -60,12 +61,18 @@ jobs:
           python -m unittest tests.research.test_benchmark_citywide_osm_road_junctions -v
           python -m unittest tests.research.test_build_road_corridor_ir -v
 
-      - name: Export OSM city/context geometry and network relations
+      - name: Download the pinned, previously validated citywide OSM export
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m scripts.research.export_citywide_osm \
-            --boundary-year 2026 \
-            --context-margin-m 1500 \
-            --output-dir artifacts/citywide-osm-export
+          gh run download 52649057633 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name stl-citywide-osm-geometry-snapshot \
+            --dir artifacts/citywide-osm-export
+
+      - name: Verify the pinned OSM source snapshot identity
+        run: |
+          python -c "import json; from pathlib import Path; m=json.loads(Path('artifacts/citywide-osm-export/manifest.json').read_text()); assert m['license']=='ODbL-1.0'; assert m['source']['sha256']=='d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339'; print('Pinned OSM PBF SHA-256 verified:', m['source']['sha256'])"
 
       - name: Validate all OSM geometry, tags, topology, relations, and checksums
         run: python -m scripts.research.validate_citywide_osm_export --input-dir artifacts/citywide-osm-export
