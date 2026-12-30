@@ -454,11 +454,13 @@ const renderFrame = (now: number): void => {
     if(stats.residentTiles>0&&!citywideBuildingsActivated){
       citywideBuildingsActivated=true;
       if(legacyBuildingGroup){world.remove(legacyBuildingGroup);disposeBuildingGroup(legacyBuildingGroup);legacyBuildingGroup=null;}
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles";
+      const markerCounts=stats.categoryMarkerCounts;
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers";
       previewStatus.citywide="active / "+stats.residentTiles+" resident tiles / "+stats.inFlight+" loading";
       refreshPreviewStatus();
     }else if(citywideBuildingsActivated){
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles";
+      const markerCounts=stats.categoryMarkerCounts;
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers";
       previewStatus.citywide=stats.residentTiles+" resident / "+stats.inFlight+" loading / "+stats.failedTiles+" failed";
     }
   }
