@@ -130,6 +130,43 @@ def _find_tile_in_directory_tree(directory_url: str, tile_id: str) -> tuple[dict
         )
     return matches[0], visited
 
+def _select_preview_source_tile(
+    inventory_path: Path,
+    outliers: list[dict],
+    preview_header: dict,
+) -> dict:
+    inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+    frame = preview_header["preview_frame"]
+    anchor_e = float(frame["anchor_easting"])
+    anchor_n = float(frame["anchor_northing"])
+    points = [
+        (
+            anchor_e + float(item["local_east_m"]),
+            anchor_n + float(item["local_north_m"]),
+        )
+        for item in outliers
+    ]
+    tiles = []
+    for inspection in inventory.get("candidateResourceInspections", []):
+        tiles.extend((inspection.get("vpcInventory") or {}).get("intersectingTiles", []))
+    matches = []
+    for tile in tiles:
+        bounds = tile.get("projectedBbox") or []
+        if len(bounds) < 5:
+            continue
+        min_x, min_y, max_x, max_y = (
+            float(bounds[0]), float(bounds[1]), float(bounds[3]), float(bounds[4])
+        )
+        if all(min_x <= x <= max_x and min_y <= y <= max_y for x, y in points):
+            matches.append(tile)
+    if len(matches) != 1:
+        raise ValueError(
+            "expected one pinned 2017 source LAZ tile to contain all residual points; "
+            f"found {[item.get('id') for item in matches]}"
+        )
+    return matches[0]
+
+
 def _download(url: str, destination: Path, expected_bytes: int | None = None) -> dict:
     pinned_expected_bytes = expected_bytes
     request = Request(url, headers={"User-Agent": USER_AGENT}, method="HEAD")
@@ -370,6 +407,7 @@ def inspect_lpc_outlier_tile(
     aoi_path: Path,
     vertical_report_path: Path,
     preview_header_path: Path,
+    preview_lidar_inventory_path: Path,
     grid_dir: Path,
     expected_workunit_id: str = "222509",
 ) -> dict:
@@ -389,12 +427,29 @@ def inspect_lpc_outlier_tile(
     print(json.dumps({key: workunit.get(key) for key in ("project", "workunit", "workunit_id", "horiz_crs", "vert_crs", "geoid", "lpc_link")}, sort_keys=True))
     tile, searched_directories = _find_tile_in_directory_tree(str(workunit["lpc_link"]), tile_id)
     preview_header = json.loads(preview_header_path.read_text(encoding="utf-8"))
+    preview_source_tile = _select_preview_source_tile(
+        preview_lidar_inventory_path, outliers, preview_header
+    )
+    preview_source_url = str(preview_source_tile["dataUrl"])
+    preview_source_name = preview_source_url.rsplit("/", 1)[-1]
+    preview_source_expected_bytes = int(
+        preview_source_tile["availability"]["contentLength"]
+    )
 
     with tempfile.TemporaryDirectory(prefix="stl-lpc-outlier-") as directory:
-        laz_path = Path(directory) / str(tile["name"])
+        root = Path(directory)
+        laz_path = root / str(tile["name"])
         download = _download(str(tile["url"]), laz_path)
         point_report = _inspect_laz(
             laz_path, str(workunit["horiz_crs"]), grid_dir, preview_header, clusters
+        )
+
+        preview_source_laz_path = root / preview_source_name
+        preview_source_download = _download(
+            preview_source_url, preview_source_laz_path, preview_source_expected_bytes
+        )
+        preview_source_point_report = _inspect_laz(
+            preview_source_laz_path, "6344", grid_dir, preview_header, clusters
         )
 
     return {
@@ -421,11 +476,23 @@ def inspect_lpc_outlier_tile(
             "download": download,
         },
         "point_cloud": point_report,
+        "preview_source_point_cloud_2017": {
+            "project": "MO_Saint_Louis_Lidar_2017_B17",
+            "workunit": "MO_StLouis_2017",
+            "horizontal_crs": "EPSG:6344",
+            "vertical_crs": "EPSG:5703 NAVD88 height - GEOID12B",
+            "tile_id": preview_source_tile.get("id"),
+            "filename": preview_source_name,
+            "url": preview_source_url,
+            "download": preview_source_download,
+            "point_cloud": preview_source_point_report,
+        },
         "interpretation": [
-            "LAS class 2 is classified ground and class 17 is bridge deck in this USGS project; other classes remain separately reported.",
-            "A local ground-class elevation distribution consistent with the OPR DEM would support, but not by itself prove, the OPR terrain interpretation.",
+            "The 2020 USGS project uses class 2 for ground and class 17 for bridge deck; class 1 is processed but unclassified.",
+            "The 2017 St. Louis project uses class 2 for ground, class 6 for buildings, class 10 for rail, and class 17 for bridge decks.",
+            "Compare class-specific point elevations at the same residual nodes across both acquisition years; a class-17 or class-6 cluster can explain why a bare-earth DEM differs from a surface-like preview.",
             "The report is a local source cross-check only; it does not authorize production terrain replacement.",
-            "The LAZ source tile is deleted after inspection and is not uploaded or committed.",
+            "Both LAZ source tiles are deleted after inspection and are not uploaded or committed.",
         ],
     }
 
@@ -435,12 +502,13 @@ def main() -> int:
     parser.add_argument("--aoi", type=Path, default=Path("research/aois/arch-downtown-preflight.geojson"))
     parser.add_argument("--vertical-report", type=Path, default=Path("artifacts/terrain-water-grade-audit.json"))
     parser.add_argument("--preview-header", type=Path, default=Path("public/data/terrain-preview.ce4b89f810288e4f.json"))
+    parser.add_argument("--preview-lidar-inventory", type=Path, default=Path("research/results/usgs-2017-arch-aoi-vpc-inventory.json"))
     parser.add_argument("--grid-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/terrain-lpc-outlier-audit.json"))
     parser.add_argument("--expected-workunit-id", default="222509")
     args = parser.parse_args()
     report = inspect_lpc_outlier_tile(
-        args.aoi, args.vertical_report, args.preview_header, args.grid_dir,
+        args.aoi, args.vertical_report, args.preview_header, args.preview_lidar_inventory, args.grid_dir,
         args.expected_workunit_id,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
