@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from shapely.geometry import Polygon, box
+
+from scripts.research.build_road_corridor_ir import build_road_corridor_ir
+from scripts.research.build_road_surface_components import (
+    _triangulate_polygon,
+    build_road_surface_components,
+    validate_road_surface_components,
+)
+from tests.research.test_build_road_corridor_ir import _write_export
+
+
+def _feature(object_id, node_ids, coordinates):
+    return {
+        "type": "Feature",
+        "id": f"osm:way:{object_id}:line",
+        "properties": {
+            "source_object_type": "way",
+            "source_object_id": str(object_id),
+            "geometry_role": "line",
+            "layers": ["transportation"],
+            "way_node_ids": node_ids,
+            "way_node_alignment": True,
+            "tags": {"highway": "residential"},
+        },
+        "geometry": {"type": "LineString", "coordinates": coordinates},
+    }
+
+
+def _write_crossing_without_shared_node_export(root: Path):
+    center = [-90.184914, 38.624523]
+    features = [
+        _feature(3001, [1, 2, 3], [[-90.1851, 38.624523], center, [-90.1847, 38.624523]]),
+        _feature(3002, [4, 5, 6], [[-90.184914, 38.62435], center, [-90.184914, 38.6247]]),
+    ]
+    payload = b"".join(json.dumps(item, sort_keys=True, separators=(",", ":")).encode() + b"\n" for item in features)
+    asset = root / "features.jsonl.gz"
+    with asset.open("wb") as raw:
+        with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as stream:
+            stream.write(payload)
+    digest = hashlib.sha256(asset.read_bytes()).hexdigest()
+    manifest = {
+        "provider": "OpenStreetMap contributors",
+        "license": "ODbL-1.0",
+        "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
+        "source": {"url": "https://example.invalid/test.osm.pbf", "downloaded_at_utc": "2026-12-30T00:00:00Z", "sha256": "test-pbf-sha"},
+        "extract": {"sha256": "test-extract-sha"},
+        "assets": {"features": {"path": asset.name, "feature_count": len(features), "compressed_sha256": digest}},
+    }
+    (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+class RoadSurfaceComponentTests(unittest.TestCase):
+    def _build_connected_ir(self, root: Path) -> Path:
+        source = root / "source"
+        source.mkdir()
+        _write_export(source)
+        ir = root / "ir"
+        build_road_corridor_ir(source, ir)
+        return ir
+
+    def test_same_grade_corridors_union_and_cross_grade_groups_stay_separate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ir = self._build_connected_ir(root)
+            output = root / "surfaces"
+            result = build_road_surface_components(ir, output, maximum_tiles=4)
+            validation = validate_road_surface_components(output)
+
+        summary = result["manifest"]["summary"]
+        self.assertEqual(validation["status"], "passed")
+        self.assertEqual(summary["same_grade_overlap_conflict_count"], 0)
+        self.assertEqual(summary["quarantined_surface_count"], 0)
+        with gzip.open(output / "surfaces.jsonl.gz", "rt", encoding="utf-8") as stream:
+            surfaces = [json.loads(line) for line in stream]
+        by_class = {item["grade_classification"]: item for item in surfaces}
+        self.assertEqual(set(by_class), {"ground", "bridge", "ambiguous"})
+        self.assertEqual(len(by_class["ground"]["source_corridor_ids"]), 3)
+        self.assertEqual(len(by_class["bridge"]["source_corridor_ids"]), 1)
+        self.assertEqual(len(by_class["ambiguous"]["source_corridor_ids"]), 1)
+        self.assertEqual(by_class["ground"]["status"], "valid")
+        self.assertEqual(by_class["bridge"]["status"], "valid")
+        self.assertEqual(by_class["ambiguous"]["status"], "valid")
+        self.assertEqual(len(by_class["ground"]["triangles"]) > 0, True)
+
+    def test_same_grade_overlap_without_shared_source_topology_is_quarantined(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            _write_crossing_without_shared_node_export(source)
+            ir = root / "ir"
+            build_road_corridor_ir(source, ir)
+            output = root / "surfaces"
+            result = build_road_surface_components(ir, output, maximum_tiles=1)
+            validate_road_surface_components(output)
+
+            with gzip.open(output / "surfaces.jsonl.gz", "rt", encoding="utf-8") as stream:
+                surfaces = [json.loads(line) for line in stream]
+            with gzip.open(output / "overlap-conflicts.jsonl.gz", "rt", encoding="utf-8") as stream:
+                conflicts = [json.loads(line) for line in stream]
+
+        self.assertEqual(result["manifest"]["summary"]["same_grade_overlap_conflict_count"], 1)
+        self.assertEqual(result["manifest"]["summary"]["quarantined_surface_count"], 2)
+        self.assertEqual(len(conflicts), 1)
+        self.assertGreater(conflicts[0]["overlap_area_m2"], 0)
+        self.assertTrue(all(item["status"] == "quarantined_same_grade_topology_overlap" for item in surfaces))
+        self.assertTrue(all(not item["triangles"] for item in surfaces))
+
+    def test_constrained_triangulation_preserves_polygon_hole(self):
+        polygon = Polygon(
+            [(0, 0), (40, 0), (40, 30), (0, 30), (0, 0)],
+            [[(12, 8), (28, 8), (28, 22), (12, 22), (12, 8)]],
+        )
+        triangles, metrics = _triangulate_polygon(polygon)
+        self.assertEqual(metrics["hole_count"], 1)
+        self.assertGreater(len(triangles), 0)
+        self.assertAlmostEqual(metrics["triangle_area_m2"], polygon.area, places=7)
+        self.assertEqual(metrics["outside_area_m2"], 0.0)
+
+    def test_outputs_are_deterministic(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ir = self._build_connected_ir(root)
+            first, second = root / "first", root / "second"
+            build_road_surface_components(ir, first, maximum_tiles=4)
+            build_road_surface_components(ir, second, maximum_tiles=4)
+            for name in ("surfaces.jsonl.gz", "overlap-conflicts.jsonl.gz", "quarantine.jsonl.gz"):
+                self.assertEqual(
+                    hashlib.sha256((first / name).read_bytes()).hexdigest(),
+                    hashlib.sha256((second / name).read_bytes()).hexdigest(),
+                )
+
+    def test_rejects_modified_surface_manifest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ir = self._build_connected_ir(root)
+            output = root / "surfaces"
+            build_road_surface_components(ir, output, maximum_tiles=4)
+            manifest_path = output / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["summary"]["surface_count"] += 1
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(Exception):
+                validate_road_surface_components(output)
+
+
+if __name__ == "__main__":
+    unittest.main()
