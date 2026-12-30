@@ -2,6 +2,20 @@
 
 Each stage is delivered in a focused pull request. The assistant owns technical review, corrections, merging, and deployment. The promoter only performs browser/real-world verification that the assistant cannot reliably perform. A stage is not complete merely because it builds: its acceptance evidence and promoter-facing tests must pass.
 
+
+## Playable Saint Louis survival-map completion — active priority
+
+The next release objective is a complete, usable city map for a future survival game. Work is prioritized by visible world coverage and gameplay usefulness, not by perfecting one geometry subsystem in isolation.
+
+1. **Continuous city base:** render citywide terrain, the connected street network, and commercial/residential/other building footprints across the city. Keep the 500 m streaming and stable source identity contracts. Use source-backed geometry first; preserve explicit estimated and unknown states rather than inventing certainty.
+2. **Recognizable land cover and places:** add tiled park, recreation, woodland, grass, cemetery, wetland, and other meaningful green-space polygons; distinguish water from land and preserve source tags. Add simplified tree/canopy indicators only where area evidence supports them.
+3. **Gameplay-facing building categories:** provide distinct, queryable residential, commercial, civic, industrial, and ancillary classifications. Visual category markers are an overlay, not a replacement for building geometry. Residential landuse context alone must never label individual buildings as residential.
+4. **Gameplay-facing geography:** expose stable feature IDs, category tags, source confidence, terrain position, and spatial queries so later systems can place loot, shelter, resources, encounters, and navigation without rewriting the map pipeline.
+5. **Visual and functional QA:** verify representative downtown, residential, commercial, industrial, park, riverfront, and edge-of-city locations. Check that roads meet terrain, buildings sit on terrain, tiles stream and unload cleanly, and no large geographic gaps or overlaps appear.
+6. **Accuracy refinement:** improve footprints, heights, terrain, road surfaces, and vegetation using public evidence while retaining the coverage-first playable world. A small unresolved edge-coverage issue must be documented and isolated; it must not indefinitely block unrelated city layers.
+
+Road-surface engineering remains important, but the completed geometry compiler is a supporting subsystem. Its remaining production gates should be addressed alongside the broader map, not treated as the entire project. The map is not ready for survival mechanics until citywide coverage and the gameplay-facing feature catalog are usable.
+
 ## Stage 0 — Engineering Foundation
 **Goal:** establish architecture, rules, decision register, quality gates, documentation, and research/experiment plan.  
 **Scope:** documentation and repository governance only; no city runtime or generated data.  
