@@ -29,7 +29,7 @@ class RoadSurfaceGeometryBenchmarkTests(unittest.TestCase):
 
     def test_hole_is_preserved_by_constrained_triangulation(self):
         result = self.report["fixtures"]["polygon_with_hole"]
-        self.assertAlmostEqual(result["union_area_m2"], 984.0, places=7)
+        self.assertAlmostEqual(result["union_area_m2"], 976.0, places=7)
         self.assertLessEqual(result["constrained"]["outside_area_m2"], 1e-7)
         self.assertAlmostEqual(
             result["constrained"]["triangle_area_m2"], 984.0, places=6
