@@ -27,13 +27,6 @@ SCHEMA_VERSION = "1.0.0"
 SOURCE_LICENSE = "ODbL-1.0"
 SOURCE_PROVIDER = "OpenStreetMap contributors"
 NODE_POSITION_TOLERANCE_M = 0.05
-TAG_KEYS = (
-    "highway", "name", "name:en", "ref", "width", "lanes", "surface",
-    "oneway", "access", "vehicle", "motor_vehicle", "foot", "bicycle",
-    "bridge", "tunnel", "layer", "junction", "service", "maxspeed",
-    "turn:lanes", "destination", "construction",
-)
-
 
 class RoadCorridorIRError(ValueError):
     """Raised when a source snapshot cannot be converted without ambiguity loss."""
@@ -274,7 +267,7 @@ def build_road_corridor_ir(source_dir: Path, output_dir: Path) -> dict[str, Any]
             "road_class": tags["highway"],
             "width": width,
             "grade": grade,
-            "semantics": {key: tags[key] for key in TAG_KEYS if key in tags},
+            "semantics": dict(sorted(tags.items())),
             "topology": {
                 "start_node_id": node_ids[0],
                 "end_node_id": node_ids[-1],
