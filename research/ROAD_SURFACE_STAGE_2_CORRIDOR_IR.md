@@ -1,6 +1,6 @@
 # Road Surface Stage 2 — Corridor and Grade-Aware Topology IR
 
-**Status:** Initial versioned IR compiler implemented; citywide CI validation pending  
+**Status:** Complete and merged in PR #257; citywide CI validation passed  
 **Scope:** Offline research/compiler product only. No production road assets or browser runtime are changed.
 
 ## Purpose
@@ -76,6 +76,22 @@ The unit suite verifies:
 - Every output sidecar passes compressed/uncompressed integrity and record-count validation.
 
 The citywide workflow runs these tests, then builds and validates the IR against the same pinned OSM export used by the Stage 1 geometry benchmark. The resulting citywide sidecars are retained as a short-lived CI artifact, not committed as production assets.
+
+## Citywide validation results
+
+GitHub Actions run `52652941181` passed all unit, source snapshot, citywide geometry/topology/checksum, benchmark, IR build, and IR validation steps using the pinned Missouri PBF SHA-256 `d69095b924c82e522aeeb1fae1f7cef50839e4bf199c63f982e6c17c4bb21339`.
+
+- 69,305 aligned highway corridors compiled; 0 quarantined features.
+- 104,323 shared source nodes and 106,476 grade groups.
+- 2,152 shared nodes have multiple grade signatures.
+- Maximum projected position spread at shared source nodes: 0.0 m.
+- Width evidence: 381 explicit width tags, 5,795 lane-count estimates, 63,129 highway-class defaults.
+- Grade classes: 103,914 ground, 1,632 bridge, 455 tunnel, 452 layer-specific, 23 ambiguous.
+- Junction statuses: 102,268 same-grade connection candidates, 4,185 grade-conflict do-not-union groups, 23 ambiguous do-not-union groups.
+- Corridor sidecar: 10,709,382 compressed bytes (69,305 records).
+- Junction sidecar: 16,381,702 compressed bytes (104,323 records).
+- Quarantine sidecar: 20 compressed bytes (0 records).
+- Full CI source + IR artifact: `stl-citywide-osm-geometry-snapshot`, artifact ID `18198929592`, 47,171,440 bytes, 14-day retention.
 
 ## Known limitations / next gates
 
