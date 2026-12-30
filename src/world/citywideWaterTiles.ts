@@ -161,20 +161,20 @@ export async function loadCitywideWaterTileIndex(): Promise<CitywideWaterTileInd
 }
 
 function finite(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Green-space " + label + " must be finite.");
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Water " + label + " must be finite.");
   return value;
 }
 function makePath(ring: number[][], target: Shape | import("three").Path): void {
-  if (!Array.isArray(ring) || ring.length < 4) throw new Error("Green-space polygon ring is incomplete.");
+  if (!Array.isArray(ring) || ring.length < 4) throw new Error("Water polygon ring is incomplete.");
   const first = ring[0], last = ring[ring.length - 1];
-  if (first[0] !== last[0] || first[1] !== last[1]) throw new Error("Green-space polygon ring must be closed.");
+  if (first[0] !== last[0] || first[1] !== last[1]) throw new Error("Water polygon ring must be closed.");
   target.moveTo(finite(first[0], "easting"), finite(first[1], "northing"));
   for (let index = 1; index < ring.length; index += 1) {
     target.lineTo(finite(ring[index][0], "easting"), finite(ring[index][1], "northing"));
   }
 }
 function shapeFromRings(rings: number[][][]): Shape {
-  if (!Array.isArray(rings) || rings.length === 0) throw new Error("Green-space polygon has no rings.");
+  if (!Array.isArray(rings) || rings.length === 0) throw new Error("Water polygon has no rings.");
   const shape = new Shape();
   makePath(rings[0], shape);
   for (const ring of rings.slice(1)) {
@@ -229,7 +229,7 @@ export function createWaterTilePreview(
     if (!feature || typeof feature.fragment_id !== "string" || !feature.fragment_id
         || typeof feature.source_feature_id !== "string" || !feature.source_feature_id.startsWith("osm:")
         || !Object.prototype.hasOwnProperty.call(WATER_COLORS, feature.category)) {
-      throw new Error("Green-space tile contains an invalid feature record.");
+      throw new Error("Water tile contains an invalid feature record.");
     }
     const category = feature.category;
     for (const polygon of polygonsOf(feature)) {
