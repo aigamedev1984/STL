@@ -7,6 +7,8 @@ on:
       - "scripts/world/compile_citywide_osm_bridge_inventory.py"
       - "tests/world/test_citywide_osm_bridge_inventory.py"
       - "research/CITYWIDE_BRIDGE_IDENTIFICATION.md"
+      - ".github/workflows/microsoft-residential-context.yml"
+      - ".github/workflows/deploy-pages.yml"
       - ".github/workflows/citywide-bridge-validation.yml"
 
 permissions:
