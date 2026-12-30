@@ -40,7 +40,17 @@ def _cross(a: Point2, b: Point2, p: Point2) -> float:
 
 
 def _signed_area(poly: Sequence[Point2]) -> float:
-    return 0.5 * sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
+    # Translate to a local origin before the shoelace sum. Projected city
+    # coordinates can be hundreds of kilometres from zero; subtracting large
+    # absolute-coordinate products needlessly loses low-order precision.
+    if len(poly) < 3:
+        return 0.0
+    origin_x, origin_y = poly[0]
+    return 0.5 * sum(
+        (poly[i][0] - origin_x) * (poly[(i + 1) % len(poly)][1] - origin_y)
+        - (poly[(i + 1) % len(poly)][0] - origin_x) * (poly[i][1] - origin_y)
+        for i in range(len(poly))
+    )
 
 
 def _clip_convex(subject: Sequence[Point2], clip: Sequence[Point2]) -> list[Point2]:
@@ -107,10 +117,14 @@ def conform_triangle(triangle: Triangle2, terrain: TerrainGrid, clearance: float
             tr, ztr = terrain.vertex(col + 1, row)
             bl, zbl = terrain.vertex(col, row + 1)
             br, zbr = terrain.vertex(col + 1, row + 1)
+            # terrainPreview.ts emits both triangles only when all four
+            # cell corners are finite. Match that cell-level NoData rule;
+            # emitting one facet from a partially valid cell would create
+            # road geometry over a cell where the terrain mesh has no faces.
+            if any(z is None for z in (ztl, ztr, zbl, zbr)):
+                continue
             # Exact renderer topology: TL-BL-TR and TR-BL-BR.
             for facet in (((tl, ztl), (bl, zbl), (tr, ztr)), ((tr, ztr), (bl, zbl), (br, zbr))):
-                if any(z is None for _, z in facet):
-                    continue
                 polygon = _clip_convex(triangle, tuple(p for p, _ in facet))
                 if len(polygon) < 3 or abs(_signed_area(polygon)) <= _EPS:
                     continue
