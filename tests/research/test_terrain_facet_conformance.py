@@ -127,9 +127,9 @@ def test_coverage_report_separates_outside_grid_area_from_valid_emission():
 def test_coverage_report_partitions_mixed_valid_no_data_and_outside_area():
     from scripts.research.terrain_facet_conformance import conform_triangle_with_coverage
 
-    grid = TerrainGrid(3, 2, 0, 1, 1, 1, [
-        0.0, 0.0, 0.0,
-        0.0, None, 0.0,
+    grid = TerrainGrid(4, 2, 0, 1, 1, 1, [
+        0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, None, 0.0,
     ])
     source = ((-0.5, 1.0), (2.5, 1.0), (-0.5, 0.0))
     _, report = conform_triangle_with_coverage(source, grid)
