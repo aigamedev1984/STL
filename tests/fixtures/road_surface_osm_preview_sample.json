@@ -6,7 +6,6 @@
     "source_dataset": "OpenStreetMap",
     "source_license": "ODbL-1.0",
     "coordinate_reference": "EPSG:6344",
-    "source_asset_sha256": "454906977271a998",
     "extent_note": "Gateway Arch-centered preview subset, not citywide. Geometry stress-test only; preview connectors are not a substitute for the full OSM node/grade topology."
   },
   "groups": [
