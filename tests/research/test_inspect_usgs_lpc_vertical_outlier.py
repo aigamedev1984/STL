@@ -2,12 +2,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from scripts.research.inspect_usgs_lpc_vertical_outlier import (
-    _find_tile_in_directory_tree,
+    _load_pinned_lpc_tile_manifest,
     _select_preview_source_tile,
-    _select_tile,
     _statistics,
     _tile_id_from_outliers,
 )
@@ -28,35 +26,46 @@ class USGSLidarPointCloudOutlierTests(unittest.TestCase):
                 {"tile": "source_2293_7170.tif"},
             ])
 
-    def test_selects_exact_matching_laz_tile(self):
-        files = [
-            {"name": "USGS_LPC_project_2293_7130.laz", "url": "https://example.test/a"},
-            {"name": "USGS_LPC_project_2293_7150.laz", "url": "https://example.test/b"},
-            {"name": "USGS_LPC_project_2293_7150.xml", "url": "https://example.test/c"},
-        ]
-        self.assertEqual(_select_tile(files, "2293_7150")["url"], "https://example.test/b")
+    def test_loads_pinned_2020_lpc_manifest_for_the_expected_tile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "lpc.json"
+            path.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "status": "verified_download",
+                "source": {
+                    "workunit_id": 222509,
+                    "horizontal_crs": "EPSG:6457",
+                    "project": "IL_HicksDome_FluorsparDistrict_2019_D19",
+                },
+                "tile": {
+                    "tile_id": "2293_7150",
+                    "filename": "tile.laz",
+                    "url": "https://example.test/tile.laz",
+                    "bytes": 1234,
+                    "sha256": "a" * 64,
+                },
+            }), encoding="utf-8")
+            source, tile = _load_pinned_lpc_tile_manifest(path, "2293_7150")
+        self.assertEqual(source["workunit_id"], 222509)
+        self.assertEqual(tile["filename"], "tile.laz")
 
-    def test_rejects_ambiguous_laz_tile_listing(self):
-        with self.assertRaisesRegex(ValueError, "found"):
-            _select_tile([
-                {"name": "project_a_2293_7150.laz", "url": "https://example.test/a"},
-                {"name": "project_b_2293_7150.laz", "url": "https://example.test/b"},
-            ], "2293_7150")
-
-    def test_searches_nested_lpc_directories_for_the_tile(self):
-        pages = {
-            "https://example.test/root/": b'<html><a href="LAZ/">LAZ</a></html>',
-            "https://example.test/root/LAZ/": b'<html><a href="USGS_LPC_project_2293_7150.laz">tile</a></html>',
-        }
-        with patch(
-            "scripts.research.inspect_usgs_lpc_vertical_outlier._request_directory_bytes",
-            side_effect=lambda url, limit: pages[url],
-        ):
-            tile, visited = _find_tile_in_directory_tree(
-                "https://example.test/root/", "2293_7150"
-            )
-        self.assertEqual(tile["name"], "USGS_LPC_project_2293_7150.laz")
-        self.assertEqual(len(visited), 2)
+    def test_rejects_pinned_lpc_manifest_for_another_tile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "lpc.json"
+            path.write_text(json.dumps({
+                "schema_version": "1.0.0",
+                "status": "verified_download",
+                "source": {"workunit_id": 222509, "horizontal_crs": "EPSG:6457"},
+                "tile": {
+                    "tile_id": "2293_7150",
+                    "filename": "tile.laz",
+                    "url": "https://example.test/tile.laz",
+                    "bytes": 1234,
+                    "sha256": "a" * 64,
+                },
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                _load_pinned_lpc_tile_manifest(path, "2293_7170")
 
     def test_selects_2017_vpc_tile_containing_all_outlier_nodes(self):
         with tempfile.TemporaryDirectory() as directory:
