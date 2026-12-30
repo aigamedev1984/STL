@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/citywide-water-layer
     paths:
       - ".github/workflows/microsoft-residential-context.yml"
       - "scripts/research/analyze_microsoft_residential_context.py"
