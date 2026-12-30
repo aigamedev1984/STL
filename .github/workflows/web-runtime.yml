@@ -15,7 +15,7 @@ on:
       - "tests/fixtures/road_surface_osm_preview_sample.json"
       - ".github/workflows/web-runtime.yml"
   push:
-    branches: [main]
+    branches: [main, "research/road-surface-geometry-benchmark"]
     paths:
       - "index.html"
       - "package.json"
