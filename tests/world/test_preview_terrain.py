@@ -8,6 +8,7 @@ try:
     from rasterio.io import MemoryFile
     from rasterio.transform import from_origin
     from scripts.world.build_preview_terrain import build_products, bilinear_sample, TerrainPreviewError
+    from scripts.world.validate_map_assets import validate_terrain_header, ValidationError as MapValidationError
     TERRAIN_DEPENDENCIES_AVAILABLE = True
 except ImportError:
     TERRAIN_DEPENDENCIES_AVAILABLE = False
@@ -34,6 +35,9 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
         decoded=gzip.decompress(compressed)
         values=np.frombuffer(decoded,dtype="<f4").reshape(3,3)
         self.assertEqual(header["type"],"STLPreviewTerrainGrid")
+        self.assertEqual(header["schema_version"],"0.2.0")
+        header["data_file"]="terrain-preview.bin.gz"
+        self.assertEqual(validate_terrain_header(header,"terrain-preview.bin.gz")["row_order"],"north_to_south")
         self.assertEqual(header["grid_registration"],"pixel_center")
         self.assertEqual(header["origin_reference"],"centre_of_sample_at_row_0_column_0")
         self.assertEqual(header["row_order"],"north_to_south")
@@ -50,6 +54,12 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
         self.assertAlmostEqual(float(values[0,2]),2.0)
         self.assertAlmostEqual(float(values[2,0]),-2.0)
         self.assertEqual(header["data_bytes"],36)
+        invalid=dict(header); invalid["row_order"]="south_to_north"
+        with self.assertRaisesRegex(MapValidationError,"orientation"):
+            validate_terrain_header(invalid,"terrain-preview.bin.gz")
+        invalid=dict(header); invalid["origin_reference"]="corner_of_pixel"
+        with self.assertRaisesRegex(MapValidationError,"centre of row 0"):
+            validate_terrain_header(invalid,"terrain-preview.bin.gz")
         self.assertEqual(header["data_gzip_sha256"],__import__("hashlib").sha256(compressed).hexdigest())
     def test_rejects_nodata_and_wrong_crs(self):
         array=np.array([[1,2],[3,-9999]],dtype=np.float32)
