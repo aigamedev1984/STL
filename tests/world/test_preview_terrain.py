@@ -36,6 +36,7 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
         values=np.frombuffer(decoded,dtype="<f4").reshape(3,3)
         self.assertEqual(header["type"],"STLPreviewTerrainGrid")
         self.assertEqual(header["schema_version"],"0.2.0")
+        self.assertEqual(header["vertical_base"],"relative_to_game_coordinate_datum_elevation")
         header["data_file"]="terrain-preview.bin.gz"
         self.assertEqual(validate_terrain_header(header,"terrain-preview.bin.gz")["row_order"],"north_to_south")
         self.assertEqual(header["grid_registration"],"pixel_center")
