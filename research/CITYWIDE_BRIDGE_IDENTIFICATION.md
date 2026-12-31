@@ -70,6 +70,7 @@ An OSM way is evidence for a mapped road/path segment, not automatically a disti
 - Stair (highway=steps) ways are retained in the inventory but are not rendered as independent bridge decks.
 - Construction and proposed ways are retained for audit but excluded from the current physical bridge layer.
 - Footway, cycleway, path, pedestrian, and bridleway ways that run parallel within 8 m of a vehicle bridge for at least 55% of their length are treated as components of that road bridge, not extra structures.
+- Near-identical vehicle ways with the same road name, within 3 m and substantially overlapping, are consolidated into one deck. Clearly separated carriageways remain separate structures (so two real bridge decks can still be shown).
 - Nearby, substantially overlapping ways with the same pedestrian-route name are consolidated to one representative deck. Its width expands to cover the mapped parallel components; the source records remain intact.
 - Standalone pedestrian/cycle bridges remain renderable, with pedestrian-scale widths (typically 2.0–3.0 m) rather than the vehicle-road fallback.
 - Vehicle bridge ways remain distinct when the source geometry indicates separate alignments. The system does not fabricate three decks merely because three path/road ways happen to be tagged as bridges.
