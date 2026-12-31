@@ -28,7 +28,7 @@ This candidate is **not an approved production release and has not been imported
 | Coordinate convention | Explicitly documented; production origin unresolved |
 | Persistent identity | Registry builder/validator and browser resolver exist; gameplay save integration does not |
 | Tile ownership and geometry fragments | Deterministic baker and validators exist; exact current citywide package reconciliation still needs artifact-level audit |
-| LOD | Four declared geometry levels and independent resources are implemented |
+| LOD | Generic normalized bake supports four declared levels and independent resources; current citywide candidate layer packages do not declare LOD resources |
 | Runtime streaming | Existing Three.js citywide streaming/cache/scheduler work exists; Unity equivalent is not implemented |
 | Candidate world package | Reproducible candidate run recorded; not permanent and not deployable |
 | Unity importer/runtime | Not demonstrated |
@@ -117,6 +117,8 @@ Default LOD tolerances are:
 
 The LOD generator requires valid 3D geometry, preserves geometry type and Z values, and enforces a 2D Hausdorff error bound. These are geometric simplification tolerances, not claims of source positional accuracy.
 
+**Package-family distinction:** the current candidate's 500 m building, road, green-space, and water layers use separate layer-specific indexes/manifests (each schema 1.0.0). They are not the generic `STLTileManifest` / `STLTilePayload` output described above. The candidate's citywide layer manifests contain no LOD fields or separate LOD-resource references. Do not claim that the candidate already ships the generic baker's four LOD resources; this is a real package-contract gap for the Unity migration.
+
 ### 4.3 Bake reproducibility manifest
 
 - Type/schema: `STLBakeManifest` / `1.0.0`.
@@ -197,7 +199,7 @@ The candidate's citywide building, road, green-space, and water packages each us
 
 The current 500 m citywide runtime packages and Three.js work also include tile catalog/indexing, residency policy, LOD selection, bounded resource cache, request scheduling, and browser streaming. These systems are documented as existing browser capabilities; they are not automatically suitable Unity code. Unity should reuse their policies and data contracts where appropriate, but implement Unity-native asynchronous IO, cancellation, resource lifetime, mesh creation, and memory budgeting.
 
-Important distinction: the current package's LOD is geometry simplification metadata/resources. It is not evidence that a Unity renderer, GPU mesh residency, collider strategy, or distance/importance policy has been validated.
+Important distinction: the generic normalized baker's LOD is geometry simplification metadata/resources. The current candidate citywide layer manifests do not declare those LOD resources. The browser's runtime LOD selection/cache policies do not prove that a multiresolution tile payload is present. None of this is evidence that a Unity renderer, GPU mesh residency, collider strategy, or distance/importance policy has been validated.
 
 ## 9. Build, candidate, and deployment workflows
 
@@ -296,7 +298,7 @@ The test fixtures cover schema rejection, provenance, coordinate axis policy, lo
 
 Do not start by importing the entire city. Use a small, contiguous, representative downtown fixture cut from one exact candidate release.
 
-**Recommended fixture:** a contiguous **5 × 5 group of adjacent 500 m cells** centred on the Gateway Arch site-level preview anchor (tile indices −2 through +2 on each axis), with a one-tile dependency halo only where fragment/neighbor resolution requires it. A 3 × 3 test around the anchor contains only 68 building tile records; the 5 × 5 selection is a more useful first dense-city sample. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, feature identity registry, semantic sidecars, provenance, and all referenced LOD resources. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads.
+**Recommended fixture:** a contiguous **5 × 5 group of adjacent 500 m cells** centred on the Gateway Arch site-level preview anchor (tile indices −2 through +2 on each axis), with a one-tile dependency halo only where fragment/neighbor resolution requires it. A 3 × 3 test around the anchor contains only 68 building tile records; the 5 × 5 selection is a more useful first dense-city sample. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, feature identity registry, semantic sidecars, provenance, and every payload referenced by those manifests. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads. The current citywide candidate manifests do not declare independent LOD resources; treat that as an explicit gap to resolve in the Unity consumption profile rather than inventing or silently assuming LOD assets.
 
 The selected 5 × 5 cells currently contain the following tile-local records in the candidate manifests (these are fixture counts, not citywide totals):
 - Buildings: 318 building tile records in 22 of the 25 cells.
