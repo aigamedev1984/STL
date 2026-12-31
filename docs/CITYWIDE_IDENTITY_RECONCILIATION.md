@@ -15,7 +15,7 @@ The output is an identity build product, **not** a deployable world package, a U
 
 ## Candidate reconciliation
 
-The adapter independently verified all **5,557** files declared by `world-release.json` against their byte counts and SHA-256 hashes before consuming the source layers. Gzip parsing is bounded by a 64 MiB per-asset decompression limit and a 1 GiB aggregate decompression budget; individual tiles are capped at 10,000 features and JSONL records at 1 MiB. The actual run decompressed **287,803,600 bytes**, within those limits.
+The adapter independently verified all **5,557** files declared by `world-release.json` against their byte counts and SHA-256 hashes before consuming the source layers. Gzip parsing is bounded by a 64 MiB per-asset decompression limit and a 1 GiB aggregate decompression budget; individual tiles are capped at 10,000 features and JSONL records at 1 MiB. The release manifest is capped at 10,000 assets, 128 MiB per compressed asset, and 512 MiB total compressed assets; source-feature count is capped at 500,000. The actual run decompressed **287,803,600 bytes**, within those limits.
 
 | Source layer | Source identities | Treatment |
 |---|---:|---|
