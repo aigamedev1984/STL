@@ -33,9 +33,16 @@ def validate_terrain_header(t, expected_data_file):
         value = t.get(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValidationError(f"Terrain {key} must be finite")
+    encoding = t.get("data_encoding")
+    if not isinstance(encoding, str) or "little-endian float32 C-order row-major" not in encoding:
+        raise ValidationError("Terrain sample encoding must declare little-endian Float32 C-order row-major")
     frame = t.get("preview_frame", {})
     anchor_e, anchor_n = frame.get("anchor_easting"), frame.get("anchor_northing")
-    if anchor_e is not None and anchor_n is not None:
+    if (anchor_e is None) != (anchor_n is None):
+        raise ValidationError("Terrain preview frame must provide both anchor easting and northing")
+    if anchor_e is not None:
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in (anchor_e, anchor_n)):
+            raise ValidationError("Terrain preview anchor coordinates must be finite")
         if not math.isclose(t["origin_east"], t["origin_east_absolute"] - anchor_e, rel_tol=0, abs_tol=1e-6):
             raise ValidationError("Terrain local east origin does not match its absolute pixel-centre origin")
         if not math.isclose(t["origin_north"], t["origin_north_absolute"] - anchor_n, rel_tol=0, abs_tol=1e-6):
