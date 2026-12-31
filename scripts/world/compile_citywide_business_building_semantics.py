@@ -527,6 +527,61 @@ def _resolve_address_building(
     return {"method": "no_address_building_match", "confidence": "unassigned"}
 
 
+def _resolve_place_address(
+    place: dict[str, Any],
+    address_candidates: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
+    matches: list[dict[str, Any]] = []
+    ambiguous_indices: set[int] = set()
+    for address in place.get("addresses", []):
+        if not isinstance(address, dict):
+            continue
+        keys = parse_site_address(address.get("freeform"))
+        if not keys:
+            continue
+        result = _resolve_address_building(
+            address_candidates.get(keys["base"], []), keys.get("unit")
+        )
+        if result.get("building_index") is not None:
+            matches.append(result)
+        else:
+            ambiguous_indices.update(int(index) for index in result.get("building_indices", []))
+    building_indices = sorted({int(row["building_index"]) for row in matches})
+    if len(building_indices) == 1 and not (ambiguous_indices - set(building_indices)):
+        selected = [row for row in matches if int(row["building_index"]) == building_indices[0]]
+        confidence = "high" if any(row.get("confidence") == "high" for row in selected) else "medium"
+        return {
+            "method": "address_match_osm_building_or_point",
+            "confidence": confidence,
+            "building_index": building_indices[0],
+            "sources": sorted({source for row in selected for source in row.get("sources", [])}),
+        }
+    if len(building_indices) > 1 or ambiguous_indices:
+        return {
+            "method": "ambiguous_address_building_match",
+            "confidence": "ambiguous",
+            "building_indices": sorted(set(building_indices) | ambiguous_indices),
+        }
+    return {"method": "no_address_building_match", "confidence": "unassigned"}
+
+
+def _place_parcel_use_records(
+    place: dict[str, Any],
+    parcel_by_base: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    for address in place.get("addresses", []):
+        if not isinstance(address, dict):
+            continue
+        keys = parse_site_address(address.get("freeform"))
+        if not keys:
+            continue
+        for record in _parcel_matches_for_address(parcel_by_base, keys.get("base"), keys.get("unit")):
+            record["_match_source"] = "overture_place_address_hash"
+            records.append(record)
+    return records
+
+
 def compile_business_semantics(
     source_root: Path,
     places_root: Path,
