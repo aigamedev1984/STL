@@ -14,6 +14,8 @@ FEATURE_KINDS = {"building", "road", "terrain", "water", "vegetation", "landmark
 HEIGHT_METHODS = {"lidar_measured", "authoritative_source", "osm_overture_tag", "imagery_ml_estimate", "floor_count_estimate", "contextual_estimate", "unknown"}
 HEIGHT_CONFIDENCE = {"surveyed", "high", "medium", "low", "unknown"}
 REVIEW_STATES = {"unreviewed", "accepted", "quarantined", "rejected"}
+GAME_ORIGIN_ANCHOR = "Gateway Arch site-level locator (game datum)"
+MAX_ORIGIN_TRANSFORM_ACCURACY_M = 5.0
 
 
 def _fail(message: str) -> None:
@@ -70,8 +72,12 @@ def validate_dataset(data: Any) -> dict[str, int]:
     if crs.get("linear_unit") != "metre" or crs.get("axis_order") != ["east", "north", "up"]:
         _fail("coordinate reference must declare metre units and [east, north, up] axis order")
     origin = data.get("local_origin")
-    if not isinstance(origin, dict) or origin.get("anchor") != "Gateway Arch ground-level midpoint":
-        _fail("local_origin must identify the approved Gateway Arch ground-level midpoint anchor")
+    if not isinstance(origin, dict) or origin.get("anchor") != GAME_ORIGIN_ANCHOR:
+        _fail("local_origin must identify the Gateway Arch site-level game datum")
+    if origin.get("anchor_precision_class") != "site_level_locator" or origin.get("survey_control") is not False:
+        _fail("local_origin must declare a site-level locator, not survey control")
+    if not isinstance(origin.get("anchor_source"), str) or not origin["anchor_source"].strip():
+        _fail("local_origin.anchor_source must identify the locator source")
     state = origin.get("status")
     if state == "unresolved":
         if origin.get("projected_easting_northing_m") is not None or origin.get("elevation_m") is not None:
@@ -85,8 +91,11 @@ def validate_dataset(data: Any) -> dict[str, int]:
         _finite_number(origin.get("elevation_m"), "local_origin.elevation_m")
         if origin.get("horizontal_crs") != "EPSG:6344":
             _fail("resolved local origin.horizontal_crs must be EPSG:6344")
-        if not isinstance(origin.get("vertical_crs"), str) or not origin["vertical_crs"].strip():
-            _fail("resolved local origin.vertical_crs is required")
+        if origin.get("vertical_crs") != "EPSG:5703":
+            _fail("resolved local origin.vertical_crs must be EPSG:5703")
+        _finite_number(origin.get("anchor_transform_accuracy_m"), "local_origin.anchor_transform_accuracy_m")
+        if not 0 <= origin["anchor_transform_accuracy_m"] <= MAX_ORIGIN_TRANSFORM_ACCURACY_M:
+            _fail(f"local_origin transform accuracy must be between 0 and {MAX_ORIGIN_TRANSFORM_ACCURACY_M:.1f} m")
         if not isinstance(origin.get("evidence"), list) or not origin["evidence"] or not all(isinstance(item, str) and item.strip() for item in origin["evidence"]):
             _fail("resolved local origin requires evidence references")
     else:
