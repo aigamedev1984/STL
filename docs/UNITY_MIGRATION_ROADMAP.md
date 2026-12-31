@@ -31,7 +31,7 @@ Completed:
 Still open:
 - Complete CI verification and merge of the citywide identity adapter; resolve the OSM POI summary discrepancy in the source compiler/index before accepting the package.
 - Resolve the evidence and uniqueness rules for the 13,818 OSM-linked Microsoft building semantic records before treating them as persistent source aliases.
-- Regenerate the terrain candidate with the now-explicit pixel-centre, north-to-south row, west-to-east column and C-order sample metadata; the existing artifact predates this contract.
+- Regenerate the terrain candidate with preview schema 0.2.0 / citywide schema 1.1.0, explicitly declaring pixel-centre registration, north-to-south rows, west-to-east columns and C-order sample metadata; the existing artifact predates this contract.
 - Define and validate the release-level world package envelope and separate gameplay overlay schema with actual fixture files.
 - Use the adopted HAER Gateway Arch site-level locator as the stable game coordinate datum, record transform accuracy and EPSG:5703 vertical reference, and remove the obsolete surveyed-midpoint requirement. The current candidate still needs a production-frame rebuild and remains non-deployable.
 - Complete the independent downtown fixture validator and import report before creating the Unity project/importer.
