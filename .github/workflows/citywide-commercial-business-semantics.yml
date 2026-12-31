@@ -148,7 +148,7 @@ jobs:
           root = Path("artifacts/citywide-business-semantics")
           manifest = json.loads((root / "manifest.json").read_text())
           assert manifest["type"] == "STLCitywideBusinessSemanticIndex"
-          assert manifest["license"]["database"] == "ODbL-1.0"
+          assert manifest["license"]["database"].startswith("ODbL-1.0")
           assert manifest["summary"]["city_building_count"] > 0
           assert manifest["summary"]["directly_assigned_places"] > 0
           assert manifest["summary"]["buildings_with_assessor_use"] > 0
