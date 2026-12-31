@@ -129,14 +129,26 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
                         "address_base_key_sha256": "b" * 64,
                     },
                 },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [-90.21, 38.61]},
+                    "properties": {
+                        "source_license": "ODbL-1.0",
+                        "source_feature_id": "osm:node:3",
+                        "geometry_role": "point",
+                        "layers": ["shops"],
+                        "tags": {"shop": "supermarket", "name": "Market"},
+                    },
+                },
             ]
             with gzip.open(path, "wt", encoding="utf-8") as stream:
                 for feature in features:
                     stream.write(json.dumps(feature) + "\n")
             buildings, points = _load_osm_building_tags(path)
             self.assertIn("osm:way:1", buildings)
-            self.assertEqual(len(points), 1)
+            self.assertEqual(len(points), 2)
             self.assertEqual(points[0]["address_base_key_sha256"], "b" * 64)
+            self.assertEqual(points[1]["game_category"], "retail")
 
     def test_address_match_requires_a_unique_building_and_exact_unit_when_present(self):
         candidates = {
