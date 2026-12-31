@@ -2,7 +2,7 @@ import unittest
 
 from shapely.geometry import LineString, Polygon
 
-from scripts.world.compile_citywide_osm_bridge_inventory import identify_bridge_records
+from scripts.world.compile_citywide_osm_bridge_inventory import apply_bridge_renderability_policy, identify_bridge_records
 
 
 class CitywideBridgeInventoryTests(unittest.TestCase):
@@ -46,6 +46,29 @@ class CitywideBridgeInventoryTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["classification"], "inferred_water_crossing")
         self.assertEqual(records[0]["bridge_tag"], "no")
+
+
+    def test_parallel_footway_is_suppressed_when_a_road_bridge_represents_the_same_corridor(self):
+        road = self.road("osm:way:100", {"bridge": "yes", "highway": "primary"})
+        path = self.road("osm:way:101", {"bridge": "yes", "highway": "footway"},
+                         LineString([(-10, 3), (10, 3)]))
+        records = identify_bridge_records([road, path], self.water)
+        apply_bridge_renderability_policy(records)
+        by_way = {record["source_way_id"]: record for record in records}
+        self.assertTrue(by_way["osm:way:100"]["renderable"])
+        self.assertFalse(by_way["osm:way:101"]["renderable"])
+
+    def test_stairs_are_not_rendered_as_full_bridge_decks(self):
+        stairs = self.road(tags={"bridge": "yes", "highway": "steps"})
+        records = identify_bridge_records([stairs], self.water)
+        apply_bridge_renderability_policy(records)
+        self.assertFalse(records[0]["renderable"])
+
+    def test_standalone_footbridge_remains_renderable(self):
+        footway = self.road(tags={"bridge": "yes", "highway": "footway"})
+        records = identify_bridge_records([footway], self.water)
+        apply_bridge_renderability_policy(records)
+        self.assertTrue(records[0]["renderable"])
 
     def test_output_order_is_deterministic(self):
         roads = [
