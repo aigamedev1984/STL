@@ -36,6 +36,7 @@ function aliasKey(value: Record<string, string>): string {
     requiredText(value.provider, "source provider").toLowerCase(),
     requiredText(value.dataset, "source dataset").toLowerCase(),
     requiredText(value.source_id, "source ID"),
+    requiredText(value.license, "source license"),
   ].join("|");
 }
 
@@ -72,7 +73,13 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
       aliasOwners.set(key, entry.identity_id);
     }
     if (!sourceKeys.has(canonicalKey)) throw new Error("Persistent identity canonical source is not included in its source aliases.");
-    entries.set(entry.identity_id, entry as WorldIdentityEntry);
+    const immutableEntry = Object.freeze({
+      ...entry,
+      canonical_source: Object.freeze({ ...entry.canonical_source }),
+      source_aliases: Object.freeze(entry.source_aliases.map(alias => Object.freeze({ ...alias }))),
+      successor_identity_ids: entry.successor_identity_ids ? Object.freeze([...entry.successor_identity_ids]) : undefined,
+    }) as Readonly<WorldIdentityEntry>;
+    entries.set(entry.identity_id, immutableEntry);
   }
   const bindings = new Map<string, PersistentIdentityId>();
   for (const binding of registry.feature_bindings) {
