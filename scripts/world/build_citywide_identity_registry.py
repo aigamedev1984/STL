@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a reproducible citywide STL persistent-identity registry from a world candidate."""
 from __future__ import annotations
-import argparse, gzip, hashlib, json, re, sys
+import argparse, gzip, hashlib, json, os, re, sys, tempfile
 from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable
@@ -41,6 +41,24 @@ MAX_RELEASE_ASSETS = 10000
 MAX_SINGLE_COMPRESSED_ASSET_BYTES = 128 * 1024 * 1024
 MAX_TOTAL_COMPRESSED_ASSET_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_SOURCE_FEATURES = 500000
+
+
+def write_json_atomic(path: Path, value: Any) -> None:
+    """Write complete JSON beside the destination, then atomically replace it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=path.name + ".", suffix=".tmp", delete=False) as stream:
+            temporary_path = Path(stream.name)
+            json.dump(value, stream, indent=2, sort_keys=True, ensure_ascii=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, path)
+    except Exception:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def read_json(path: Path) -> Any:
@@ -402,11 +420,9 @@ def main() -> int:
             "max_total_source_features": MAX_TOTAL_SOURCE_FEATURES,
             "previous_bindings_preserved": len(previous["feature_bindings"])},
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(registry, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json_atomic(args.output, registry)
     report_path = args.report or args.output.with_suffix(".report.json")
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json_atomic(report_path, report)
     print(json.dumps(report, sort_keys=True))
     return 0
 
