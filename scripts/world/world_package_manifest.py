@@ -734,10 +734,30 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     report = _read_json(root, "citywide-identity-build-report.json", "citywide identity build report")
     if report.get("release_id") != manifest.get("release_id") or report.get("validation", {}).get("identity_registry_valid") is not True:
         raise WorldPackageManifestError("Citywide identity audit report is invalid or belongs to another release")
-    declared_release_assets = {item.get("path"): item for item in release_manifest.get("assets", []) if isinstance(item, dict)}
-    for path, item in asset_map.items():
-        if declared_release_assets.get(path) != item:
-            raise WorldPackageManifestError(f"Runtime asset is not reconciled with the release audit inventory: {path}")
+    release_assets = release_manifest.get("assets", [])
+    if not isinstance(release_assets, list):
+        raise WorldPackageManifestError("Legacy release asset inventory is invalid")
+    declared_release_assets: dict[str, dict[str, Any]] = {}
+    release_casefold: dict[str, str] = {}
+    for item in release_assets:
+        if not isinstance(item, dict):
+            raise WorldPackageManifestError("Legacy release asset entry must be an object")
+        path = _safe_path(item.get("path"), "legacy release asset path")
+        if path in declared_release_assets or path.casefold() in release_casefold:
+            raise WorldPackageManifestError("Legacy release asset paths are duplicated or case-colliding")
+        declared_release_assets[path] = item
+        release_casefold[path.casefold()] = path
+    audit_asset_map = {item["path"]: item for item in audit_artifacts if item["path"] != "world-release.json"}
+    expected_release_assets = {**asset_map, **audit_asset_map}
+    if set(declared_release_assets) != set(expected_release_assets):
+        missing = sorted(set(expected_release_assets) - set(declared_release_assets))
+        extra = sorted(set(declared_release_assets) - set(expected_release_assets))
+        raise WorldPackageManifestError(f"Legacy release inventory does not exactly classify package files; missing={missing[:5]}, extra={extra[:5]}")
+    for path, item in expected_release_assets.items():
+        if declared_release_assets[path] != item:
+            raise WorldPackageManifestError(f"Release asset metadata does not reconcile: {path}")
+    if release_manifest.get("asset_count") != len(release_assets) or release_manifest.get("total_asset_bytes") != sum(item["bytes"] for item in release_assets):
+        raise WorldPackageManifestError("Legacy release asset count/byte total does not reconcile")
     excluded = manifest.get("excluded_runtime_artifacts", [])
     if not isinstance(excluded, list):
         raise WorldPackageManifestError("Excluded runtime artifact list is invalid")
