@@ -1,4 +1,4 @@
-import { Mesh, PerspectiveCamera } from "three";
+import { PerspectiveCamera, type Mesh } from "three";
 import { describe, expect, it } from "vitest";
 import { createStreamedTerrainPreview, createTerrainPreview, type PreviewTerrainHeader } from "../../src/world/terrainPreview";
 
