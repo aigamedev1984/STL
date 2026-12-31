@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the complete, checksummed local STL map asset package."""
 from __future__ import annotations
-import argparse,gzip,hashlib,io,json,math,struct
+import argparse,gzip,hashlib,io,json,math,struct,zlib
 from pathlib import Path
 try:
     from scripts.world.semantic_identity import validate_identity_registry
@@ -21,7 +21,7 @@ def bounded_gzip_decompress(data, maximum_bytes, label):
     try:
         with gzip.GzipFile(fileobj=io.BytesIO(data), mode="rb") as stream:
             raw = stream.read(maximum_bytes + 1)
-    except (OSError, EOFError) as error:
+    except (OSError, EOFError, zlib.error) as error:
         raise ValidationError(f"{label} gzip invalid: {error}") from error
     if len(raw) > maximum_bytes:
         raise ValidationError(f"{label} exceeds the decompression limit")
