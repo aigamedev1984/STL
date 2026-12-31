@@ -461,6 +461,7 @@ def export_citywide_osm(
         exported_rows = 0
         network_way_count = 0
         network_way_alignment_errors = 0
+        address_keyed_building_area_count = 0
         source_transformer = aoi["source_transformer"]
         inverse_transformer = aoi["inverse_transformer"]
 
@@ -534,6 +535,8 @@ def export_citywide_osm(
                         relation, uncertainty_m, clipped, address_keys,
                     )
                     feature_id = record["id"]
+                    if record["properties"].get("address_base_key_sha256"):
+                        address_keyed_building_area_count += 1
                     connection.execute(
                         "INSERT INTO features VALUES (?, ?)",
                         (feature_id, _canonical_json(record).decode("utf-8")),
@@ -629,6 +632,7 @@ def export_citywide_osm(
                 "boundary_relation_counts": dict(sorted(boundary_relation_counts.items())),
                 "layer_counts": dict(sorted(layer_counts.items())),
                 "network_way_count": network_way_count,
+                "address_keyed_building_area_count": address_keyed_building_area_count,
                 "network_way_node_alignment_errors": network_way_alignment_errors,
                 "relations": relation_quality,
             },
@@ -644,7 +648,7 @@ def export_citywide_osm(
             },
             "limitations": [
                 "OSM tags are community-contributed; height and floor values are not surveyed truth by default.",
-                "Address, contact, phone, email, username, user ID, and changeset metadata are excluded from the exported tag allowlist.",
+                "Raw address, contact, phone, email, username, user ID, and changeset tags are excluded; building areas may carry deterministic SHA-256 address join keys in this short-lived research source package.",
                 "Road and railway ways retain their full source geometry and node IDs for graph construction; they are not clipped at the context boundary.",
                 "Non-network line and non-building polygon features are clipped to the 1,500 m context polygon.",
                 "The OSM smart extract is reference-complete for ways and multipolygon relations; route and turn-restriction relation member completeness is measured separately.",
