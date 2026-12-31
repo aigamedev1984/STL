@@ -143,7 +143,7 @@ class CitywideAddressSearchIndexTests(unittest.TestCase):
         self.assertEqual(manifest["summary"]["unit_key_count"], 1)
         self.assertEqual(result["record_count"], 3)
 
-        index = json.loads(gzip.decompress((self.output / "address-search-index.json.gz").read_bytes()))
+        index = json.loads((self.output / "address-search-index.json").read_text(encoding="utf-8"))
         self.assertTrue(all("address" not in record and "street" not in record for record in index["records"]))
         self.assertTrue(all("base_key_sha256" in record for record in index["records"]))
         self.assertEqual({record["base_key_sha256"] for record in index["records"]}, {BASE_A, BASE_B})
@@ -163,8 +163,8 @@ class CitywideAddressSearchIndexTests(unittest.TestCase):
 
     def test_rejects_corrupt_compiled_index(self) -> None:
         compile_address_search_index(self.source, self.output)
-        path = self.output / "address-search-index.json.gz"
-        path.write_bytes(b"not gzip")
+        path = self.output / "address-search-index.json"
+        path.write_text("{invalid json", encoding="utf-8")
         with self.assertRaises(AddressSearchIndexError):
             validate_address_search_index(self.output)
 
