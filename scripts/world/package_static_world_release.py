@@ -153,6 +153,18 @@ def _copy_tree(source: Path, destination: Path, label: str) -> None:
     shutil.copytree(source, destination)
 
 
+def _copy_preview_files(source: Path, destination: Path) -> None:
+    if not source.is_dir():
+        raise StaticWorldPackageError(f"Missing downtown preview directory: {source}")
+    for path in sorted(source.iterdir()):
+        if path.is_symlink() or not path.is_file():
+            raise StaticWorldPackageError(
+                "Downtown preview package must contain only flat regular files; "
+                f"unexpected entry: {path.name}"
+            )
+        shutil.copy2(path, destination / path.name)
+
+
 def _asset_inventory(output_dir: Path) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for path in sorted(item for item in output_dir.rglob("*") if item.is_file()):
@@ -198,7 +210,7 @@ def package_static_world_release(
     preview_manifest = _read_json(preview_data_dir / "map-manifest.json", "downtown preview manifest")
     if preview_manifest.get("type") != "STLMapAssetManifest":
         raise StaticWorldPackageError("Downtown preview manifest has an unsupported type.")
-    _copy_tree(preview_data_dir, output_dir, "downtown preview data")
+    _copy_preview_files(preview_data_dir, output_dir)
 
     layer_reports: dict[str, dict[str, Any]] = {}
     for spec in LAYER_SPECS:
