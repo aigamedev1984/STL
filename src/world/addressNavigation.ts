@@ -237,10 +237,10 @@ export function parseAddressQuery(query: string): ParsedAddressQuery {
   const addressPart = removeTrailingLocality(
     firstPart.toUpperCase().replace(/[.,]/g, " ").split(/\s+/).filter(Boolean),
   ).join(" ");
-  const unitMatch = addressPart.match(/\s+(?:APT|APARTMENT|UNIT|SUITE|STE|FL|FLOOR|ROOM|RM|#)\s*([A-Z0-9-]+)\s*$/i);
+  const unitMatch = addressPart.match(/\s+(?:APT|APARTMENT|UNIT|SUITE|STE|FL|FLOOR|ROOM|RM|#)\s*(.+)\s*$/i);
   const unit = unitMatch ? normalizeUnit(unitMatch[1]) : "";
   const withoutUnit = unitMatch ? addressPart.slice(0, unitMatch.index).trim() : addressPart;
-  const houseMatch = withoutUnit.match(/^([A-Z0-9]+(?:\s+\d+\/\d+)?(?:-[A-Z0-9]+)?)\s+(.+)$/i);
+  const houseMatch = withoutUnit.match(/^([A-Z0-9]+(?:\/[A-Z0-9]+)?(?:\s+\d+\/\d+)?(?:-[A-Z0-9]+)?)\s+(.+)$/i);
   if (!houseMatch) {
     throw new Error("Enter the street number and street name, for example: 100 Market St, St. Louis, MO.");
   }
