@@ -1,7 +1,7 @@
 import "./style.css";
 import {
   AmbientLight,
-  Camera,
+  type Camera,
   Color,
   DirectionalLight,
   Fog,
