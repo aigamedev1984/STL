@@ -2,6 +2,13 @@ name: Citywide commercial business semantics research
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Microsoft residential semantic context (research)
+    types:
+      - completed
+    branches:
+      - main
   push:
     branches:
       - main
@@ -11,6 +18,12 @@ on:
       - "tests/research/test_overture_places_export.py"
       - "scripts/world/compile_citywide_business_building_semantics.py"
       - "tests/world/test_citywide_business_building_semantics.py"
+      - "scripts/world/address_matching.py"
+      - "tests/world/test_address_matching.py"
+      - "scripts/research/export_city_assessor_parcel_uses.py"
+      - "tests/research/test_city_assessor_parcel_uses.py"
+      - "scripts/research/export_citywide_osm.py"
+      - "tests/research/test_export_citywide_osm.py"
       - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
       - "requirements-research-citywide.txt"
   pull_request:
@@ -52,22 +65,29 @@ jobs:
           python -m pip install -r requirements-research-citywide.txt
           python -m pip check
 
-      - name: Download latest successful main citywide building and OSM source package
+      - name: Download matching citywide building and OSM source package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RUN_ID=$(gh run list --workflow microsoft-residential-context.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            RUN_ID="${{ github.event.workflow_run.id }}"
+          else
+            RUN_ID=$(gh run list --workflow microsoft-residential-context.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          fi
           if [ -z "$RUN_ID" ]; then
-            echo "::error::No successful main citywide building/OSM source package is available."
+            echo "::error::No successful citywide building/OSM source package is available."
             exit 1
           fi
-          echo "Using main source workflow run $RUN_ID"
+          echo "Using source workflow run $RUN_ID"
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name stl-microsoft-osm-residential-context --dir artifacts/source-package
 
       - name: Run source-contract and association tests
         run: |
           python -m unittest tests.research.test_overture_places_export -v
           python -m unittest tests.world.test_citywide_business_building_semantics -v
+          python -m unittest tests.world.test_address_matching -v
+          python -m unittest tests.research.test_city_assessor_parcel_uses -v
+          python -m unittest tests.research.test_export_citywide_osm -v
 
       - name: Export citywide Overture Places snapshot
         run: |
@@ -75,6 +95,12 @@ jobs:
             --release 2026-12-16.0 \
             --context-margin-m 1500 \
             --output artifacts/citywide-overture-places
+
+      - name: Export privacy-preserving City Assessor parcel uses
+        run: |
+          python -m scripts.research.export_city_assessor_parcel_uses \
+            --output artifacts/city-assessor-parcel-uses \
+            --download-dir artifacts/assessor-source
 
       - name: Compile place-to-building associations and game categories
         run: |
@@ -88,6 +114,14 @@ jobs:
           python - <<'PY'
           import gzip, hashlib, json
           from pathlib import Path
+          parcel_root = Path("artifacts/city-assessor-parcel-uses")
+          parcel_manifest = json.loads((parcel_root / "manifest.json").read_text())
+          parcel_asset = parcel_manifest["assets"]["parcel_uses"]
+          parcel_path = parcel_root / parcel_asset["file"]
+          assert parcel_path.is_file() and hashlib.sha256(parcel_path.read_bytes()).hexdigest() == parcel_asset["sha256"]
+          assert parcel_manifest["summary"]["raw_addresses_retained"] is False
+          assert parcel_manifest["summary"]["owner_fields_retained"] is False
+
           places_root = Path("artifacts/citywide-overture-places")
           places_manifest = json.loads((places_root / "manifest.json").read_text())
           places_asset = places_manifest["assets"]["places"]
@@ -104,6 +138,7 @@ jobs:
           assert manifest["license"]["database"] == "ODbL-1.0"
           assert manifest["summary"]["city_building_count"] > 0
           assert manifest["summary"]["directly_assigned_places"] > 0
+          assert manifest["summary"]["buildings_with_assessor_use"] > 0
           assert manifest["summary"]["ambiguous_place_count"] == 0
           for tile in manifest["assets"]["tiles"]:
               path = root / tile["asset"]["file"]
@@ -122,5 +157,6 @@ jobs:
           path: |
             artifacts/citywide-overture-places/
             artifacts/citywide-business-semantics/
+            artifacts/city-assessor-parcel-uses/
           if-no-files-found: error
           retention-days: 14
