@@ -23,6 +23,8 @@ interface BridgeRecord {
     coordinates: number[][] | number[][][];
   };
   length_m: number;
+  renderable?: boolean;
+  render_reason?: string;
 }
 interface BridgeManifest {
   type: "STLCitywideBridgeInventory";
@@ -120,7 +122,12 @@ export function bridgeRoadWidth(highway: string | null): number {
     case "residential": case "unclassified": case "road": return 6;
     case "service": case "living_street": return 4.5;
     case "track": return 3.5;
-    default: return 5.5;
+    case "cycleway": return 2.5;
+    case "footway": case "path": return 2.0;
+    case "bridleway": return 2.5;
+    case "pedestrian": return 3.0;
+    case "steps": return 1.5;
+    default: return 4.0;
   }
 }
 export function requiredBridgeRise(
@@ -302,7 +309,7 @@ export class CitywideBridgeStreamer {
     private readonly waterHeightAt: (east: number, north: number) => number | null = () => null,
     private readonly getWaterRevision: () => number = () => 0,
   ) {
-    this.indexedRecords=records.map(record=>{let east=0,north=0,count=0;for(const line of lineParts(record))for(const point of line){east+=point[0];north+=point[1];count++;}return{record,east:count?east/count:0,north:count?north/count:0};});
+    this.indexedRecords=records.filter(record=>record.renderable !== false).map(record=>{let east=0,north=0,count=0;for(const line of lineParts(record))for(const point of line){east+=point[0];north+=point[1];count++;}return{record,east:count?east/count:0,north:count?north/count:0};});
   }
   update(camera: Camera, now = performance.now()): void {
     if (now - this.lastUpdate < UPDATE_INTERVAL_MS) return;
