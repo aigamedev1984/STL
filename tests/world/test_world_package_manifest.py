@@ -33,8 +33,8 @@ def make_package(root: Path) -> None:
         "name": "Gateway Arch site-level locator (game datum)",
         "source": "Library of Congress HAER MO-40",
         "source_url": "https://www.loc.gov/item/mo1124/",
-        "latitude": 38.6247,
-        "longitude": -90.1848,
+        "latitude": 38.624523,
+        "longitude": -90.184914,
     }
     terrain_frame = {
         "status": "adopted_game_coordinate_datum",
@@ -42,8 +42,8 @@ def make_package(root: Path) -> None:
         "anchor_source": "Library of Congress HAER MO-40",
         "anchor_precision_class": "site_level_locator",
         "survey_control": False,
-        "anchor_easting": 731870.3,
-        "anchor_northing": 4296985.3,
+        "anchor_easting": 745068.2996751404,
+        "anchor_northing": 4278870.558401982,
         "anchor_transform_accuracy_m": 2.0,
         "anchor_transform_operation": "approved NAD83(2011) to UTM zone 15N operation",
         "anchor_transform_grid_manifest_sha256": "a" * 64,
@@ -91,7 +91,7 @@ def make_package(root: Path) -> None:
         "connectors": ("connectors-preview.json.gz", gzip.compress(b'{"features":[]}', mtime=0), "0.1.0", "application/gzip"),
         "semantic_graph": ("semantic-graph.json.gz", gzip.compress(b'{"nodes":[],"edges":[]}', mtime=0), "1.1.0", "application/gzip"),
         "identities": ("world-identities.json.gz", gzip.compress(b'{"schema_version":"1.2.0"}', mtime=0), "1.2.0", "application/gzip"),
-        "terrain_header": ("terrain-preview.json", json.dumps({"schema_version": "0.1.0", "preview_frame": {"anchor_easting": 731870.3, "anchor_northing": 4296985.3}}).encode("utf-8"), "0.1.0", "application/json"),
+        "terrain_header": ("terrain-preview.json", json.dumps({"schema_version": "0.1.0", "preview_frame": {"anchor_easting": 745068.2996751404, "anchor_northing": 4278870.558401982}}).encode("utf-8"), "0.1.0", "application/json"),
         "terrain_data": ("terrain-preview.bin.gz", gzip.compress(b"preview-terrain", mtime=0), "0.1.0", "application/gzip"),
     }
     for key, (filename, payload, schema_version, media_type) in preview_payloads.items():
@@ -111,8 +111,8 @@ def make_package(root: Path) -> None:
             "anchor": {
                 "name": "Gateway Arch site-level locator",
                 "source": "Library of Congress HAER MO-40",
-                "latitude": 38.6247,
-                "longitude": -90.1848,
+                "latitude": 38.624523,
+                "longitude": -90.184914,
             },
         },
         "assets": preview_assets,
