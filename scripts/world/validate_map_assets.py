@@ -46,7 +46,14 @@ def validate(root):
     release=m.get("source_snapshots",{}).get("buildings",{}).get("release")
     if not release or m.get("source_snapshots",{}).get("roads",{}).get("release")!=release: raise ValidationError("Building/road source releases differ")
     if b.get("source",{}).get("license")!="ODbL-1.0" or r.get("source",{}).get("license")!="ODbL-1.0": raise ValidationError("Overture license metadata missing")
-    if t.get("type")!="STLPreviewTerrainGrid" or t.get("data_file")!=assets["terrain_data"]["file"]: raise ValidationError("Terrain header/data asset mismatch")
+    if t.get("type")!="STLPreviewTerrainGrid" or t.get("schema_version") not in {"0.1.0","0.2.0"} or t.get("data_file")!=assets["terrain_data"]["file"]: raise ValidationError("Terrain header/data asset mismatch")
+    if t.get("schema_version")=="0.2.0":
+        if t.get("grid_registration")!="pixel_center" or t.get("origin_reference")!="centre_of_sample_at_row_0_column_0": raise ValidationError("Terrain sample origin must be the centre of row 0, column 0")
+        if t.get("row_order")!="north_to_south" or t.get("column_order")!="west_to_east" or t.get("array_order")!="C_row_major": raise ValidationError("Terrain row/column orientation or array order is unsupported")
+        column_step=t.get("column_step_east_m"); row_step=t.get("row_step_north_m")
+        if isinstance(column_step,bool) or not isinstance(column_step,(int,float)) or not math.isfinite(column_step) or column_step<=0: raise ValidationError("Terrain eastward column step must be finite and positive")
+        if isinstance(row_step,bool) or not isinstance(row_step,(int,float)) or not math.isfinite(row_step) or row_step>=0: raise ValidationError("Terrain northing row step must be finite and negative")
+        if not math.isclose(float(t.get("spacing_east",float("nan"))),column_step,rel_tol=0,abs_tol=1e-9) or not math.isclose(float(t.get("spacing_north",float("nan"))),abs(row_step),rel_tol=0,abs_tol=1e-9): raise ValidationError("Terrain spacing magnitudes do not match signed sample steps")
     identity_report={"entry_count":0}
     actual_bindings=set()
     if identities is not None:
@@ -104,7 +111,7 @@ def validate(root):
     if nodata!=t.get("no_data_count") or valid!=t.get("valid_pixel_count") or valid==0: raise ValidationError("Terrain valid/NoData counts mismatch")
     if t.get("coordinate_reference",{}).get("horizontal")!="EPSG:6344": raise ValidationError("Terrain CRS mismatch")
     return {"building_features":len(b["features"]),"road_features":len(r["features"]),"terrain_width":w,"terrain_height":h,
-      "terrain_valid_pixels":valid,"terrain_nodata_pixels":nodata,"asset_bytes":sum(x["bytes"] for x in assets.values()),"persistent_identities":identity_report["entry_count"],"identity_feature_bindings":len(actual_bindings),"semantic_nodes":graph_report["node_count"],"semantic_edges":graph_report["edge_count"],"road_connector_edges":graph_report.get("road_uses_connector_count",0),"connector_position_count":sum(feature.get("position_status")=="consistent_source_references" for feature in connectors.get("features",[])) if has_connectors else 0,"connector_quarantined_count":sum(feature.get("position_status")!="consistent_source_references" for feature in connectors.get("features",[])) if has_connectors else 0,"source_release":release}
+      "terrain_valid_pixels":valid,"terrain_nodata_pixels":nodata,"terrain_coordinate_schema":t.get("schema_version"),"terrain_grid_registration":t.get("grid_registration","legacy_unstated"),"terrain_row_order":t.get("row_order","legacy_unstated"),"terrain_column_order":t.get("column_order","legacy_unstated"),"asset_bytes":sum(x["bytes"] for x in assets.values()),"persistent_identities":identity_report["entry_count"],"identity_feature_bindings":len(actual_bindings),"semantic_nodes":graph_report["node_count"],"semantic_edges":graph_report["edge_count"],"road_connector_edges":graph_report.get("road_uses_connector_count",0),"connector_position_count":sum(feature.get("position_status")=="consistent_source_references" for feature in connectors.get("features",[])) if has_connectors else 0,"connector_quarantined_count":sum(feature.get("position_status")!="consistent_source_references" for feature in connectors.get("features",[])) if has_connectors else 0,"source_release":release}
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("--root",default="public/data"); a=p.parse_args()
     print(json.dumps(validate(Path(a.root)),indent=2)); return 0
