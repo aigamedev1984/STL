@@ -557,12 +557,12 @@ const renderFrame = (now: number): void => {
       citywideBuildingsActivated=true;
       if(legacyBuildingGroup){world.remove(legacyBuildingGroup);disposeBuildingGroup(legacyBuildingGroup);legacyBuildingGroup=null;}
       const markerCounts=stats.categoryMarkerCounts;
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers";
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" business classifications ("+stats.businessZonedBuildings+" zoned)";
       previewStatus.citywide="active / "+stats.residentTiles+" resident tiles / "+stats.inFlight+" loading";
       refreshPreviewStatus();
     }else if(citywideBuildingsActivated){
       const markerCounts=stats.categoryMarkerCounts;
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers";
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" business classifications ("+stats.businessZonedBuildings+" zoned)";
       previewStatus.citywide=stats.residentTiles+" resident / "+stats.inFlight+" loading / "+stats.failedTiles+" failed";
     }
   }
