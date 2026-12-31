@@ -326,11 +326,17 @@ def main() -> int:
     manifest = read_json(root / "map-manifest.json")
     identity_asset = manifest["assets"]["identities"]
     previous_path = safe_asset(root, identity_asset["file"])
-    previous = read_gzip_json(previous_path)
+    budget = DecompressionBudget()
     if hashlib.sha256(previous_path.read_bytes()).hexdigest() != identity_asset["sha256"]:
         raise PackageError("Previous downtown identity registry checksum mismatch.")
+    previous_raw = budget.read(previous_path)
+    if len(previous_raw) != identity_asset.get("uncompressed_bytes") or hashlib.sha256(previous_raw).hexdigest() != identity_asset.get("uncompressed_sha256"):
+        raise PackageError("Previous downtown identity registry decompression integrity mismatch.")
+    try:
+        previous = json.loads(previous_raw.decode("utf-8"))
+    except Exception as exc:
+        raise PackageError(f"Invalid previous identity registry JSON: {exc}") from exc
 
-    budget = DecompressionBudget()
     groups = {
         "microsoft_buildings": load_buildings(root, budget),
         "roads": load_roads(root, budget),
