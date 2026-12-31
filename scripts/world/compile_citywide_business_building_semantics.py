@@ -332,7 +332,7 @@ def summarize_building(
             primary = "mixed_use"
         else:
             primary = place_categories[0]
-    elif parcel_use:
+    elif parcel_use and parcel_categories:
         if len(parcel_categories) > 1 or (
             osm_category == "residential" and any(category != "residential" for category in parcel_categories)
         ) or (
