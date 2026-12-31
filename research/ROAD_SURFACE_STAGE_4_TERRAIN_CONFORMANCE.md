@@ -277,3 +277,14 @@ The workflow's independent output validator re-opened both compressed assets, ve
 - **Passed:** full-city ground-road facet conformance, zero vertical residual, exact source/terrain frame match, area accounting, NoData accounting, asset checksums, and per-surface validation.
 - **Still required:** recover or reconcile the 0.221% outside-grid boundary area; establish deck elevations for separate-grade surfaces; validate adjacent 500 m tile seams; package the resulting assets in runtime-loadable tile files; compare with the current renderer and browser-test before replacing legacy road ribbons/junctions.
 - **Not required to block the broader city map:** the small boundary remainder can be handled alongside citywide terrain extent reconciliation while work proceeds on tile packaging and the rest of the city.
+
+## Stage 5 full-city runtime package and seam audit (2026-12-31)
+
+- CI run [52885982975](https://github.com/aigamedev1984/STL/actions/runs/52885982975) built the full 500 m runtime package as artifact 18298465212.
+- 993 occupied tiles contain 4,242,181 ground triangles and 12,726,543 vertices. The largest tile contains 17,882 triangles, comfortably below the runtime's per-residency triangle budget.
+- Total tile geometry is 152.10 MB compressed and 722.39 MB uncompressed. The browser still loads only nearby tiles; the package is not staged to production.
+- Mainline CI run [52888225877](https://github.com/aigamedev1984/STL/actions/runs/52888225877) passed the integrated seam validator across 1,877 adjacent tile pairs and 3,636 boundary sides: zero mismatches, zero unmatched boundary length, and 0.000 m maximum vertical residual at 1 cm horizontal/vertical tolerances.
+- Coverage remains fail-closed: 51,831.36 m² (approximately 0.221%) of ground-road area lies outside the current terrain grid, with 0.00 m² omitted due to NoData. Sixteen complete surface fragments across eight source corridors are omitted; partial outside-grid loss is included in the total. The package manifest correctly reports ground coverage as incomplete.
+- The separate-grade sidecar contains 1,268 parts (914 bridge, 193 tunnel, 161 layer-classified). They retain XY geometry and source identity but no deck/tunnel elevation; they are not rendered as ground roads.
+- PR #288's source build [52888942724](https://github.com/aigamedev1984/STL/actions/runs/52888942724) successfully acquired the expanded 885 × 1,661 USGS terrain grid at approximately 19.97 × 19.99 m spacing. The provenance records all 1,027 road tiles, a 100 m coverage margin, and an exact 0.000 m anchor match. Two terrain vertices are NoData. A subsequent full-city conformance build against this new grid must prove zero outside-grid and NoData road area before production activation.
+

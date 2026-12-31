@@ -780,3 +780,21 @@ The project priority is the playable city map, not road geometry in isolation. T
 - Citywide building tiles already carry explicit OSM building semantic matches and a separate residential-landuse-context flag. The context flag is not occupancy evidence. A new runtime overlay is being added to render compact markers only for explicitly matched residential and recognized commercial/civic/industrial building tags, with stable source-feature IDs retained on the instanced marker groups.
 - Next map layer after category markers: tiled OSM green-space and recreation polygons, preserving park/wood/grass/wetland classes and separate water semantics. Avoid blanket tree placement over all green land; use area class and canopy evidence where available.
 - User browser verification of the current citywide deployment and new map overlays remains pending; automated CI success is not a substitute for visual confirmation.
+
+## Bridge structure grouping and visual verification — 2026-12-31
+
+- PR #285 merged the Gravois Avenue bridge grouping correction. Consecutive OSM road ways are combined into one structure when they form a continuous, near-collinear same-name road bridge; parallel footway components that follow the vehicle bridge are suppressed as duplicate structures without deleting source records.
+- The deployed inventory was verified to contain one renderable Gravois vehicle bridge using the combined geometry from both source road ways. The user has now visually verified the deployed result as correct.
+- Source OSM way identity and original geometries remain preserved.
+
+## Citywide road-surface package and terrain coverage — 2026-12-31
+
+- PR #286 enables the full city road-surface pipeline on main. PR #287 adds a fail-closed seam validator and was merged.
+- Full-city runtime package build [52885982975](https://github.com/aigamedev1984/STL/actions/runs/52885982975) succeeded. Artifact 18298465212 contains 993 occupied 500 m tiles, 4,242,181 ground triangles, and 12,726,543 vertices. The largest tile contains 17,882 triangles.
+- Mainline run [52888225877](https://github.com/aigamedev1984/STL/actions/runs/52888225877) passed the integrated seam validator across 1,877 adjacent tile pairs and 3,636 boundary sides: zero mismatches, zero unmatched boundary length, and 0.000 m maximum vertical residual at 1 cm tolerances.
+- Ground coverage is not yet complete: 51,831.36 m² (approximately 0.221%) lies outside the current terrain grid; NoData omission is 0 m². The package correctly remains fail-closed and is not deployed.
+- Separate-grade sidecar: 1,268 parts (914 bridge, 193 tunnel, 161 layer-classified). These have no deck/tunnel elevations and are not draped to ground.
+- PR #288 source workflow run [52888942724](https://github.com/aigamedev1984/STL/actions/runs/52888942724) successfully acquired an 885 × 1,661 USGS terrain grid at approximately 19.97 × 19.99 m spacing. Its provenance records all 1,027 road tiles, a 100 m margin, and an exact 0.000 m anchor match; two terrain vertices are NoData. The full-city road conformance rebuild against this new terrain remains required to prove zero omitted road area.
+- PR #288 also makes the geometry export workflow consume the exact source workflow artifact via workflow_run, so the OSM snapshot and terrain grid used for conformance are from the same validated source run. The latest PR source workflow rerun is still validating the workflow path-filter update.
+- Before requesting more browser verification, investigate the earlier user report of very slow loading and excessive computer load. Preserve city fidelity; profile and bound initial tile residency, decompression, mesh construction, and per-frame selection rather than dropping city data.
+
