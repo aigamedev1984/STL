@@ -195,6 +195,8 @@ export interface CitywideTileStreamerStats {
   businessFailedTiles: number;
   lastBusinessError: string | null;
   businessPrimaryCategoryCounts: Record<string, number>;
+  businessZonedBuildings: number;
+  businessZoningCategoryCounts: Record<string, number>;
 }
 
 export class CitywideBuildingTileStreamer {
@@ -204,6 +206,8 @@ export class CitywideBuildingTileStreamer {
     markerCounts: Record<BuildingMarkerCategory, number>;
     businessFeatureIds: string[];
     businessCategoryCounts: Record<string, number>;
+    businessZoningCounts: Record<string, number>;
+    businessZonedBuildings: number;
   }>();
   private readonly businessSemanticsByBuildingId = new Map<string, CitywideBusinessSemanticFeature>();
   private readonly businessTilesById = new Map<string, CitywideBusinessSemanticTileEntry>();
@@ -347,6 +351,8 @@ export class CitywideBuildingTileStreamer {
 
       const businessFeatureIds: string[] = [];
       const businessCategoryCounts: Record<string, number> = {};
+      const businessZoningCounts: Record<string, number> = {};
+      let businessZonedBuildings = 0;
       if (businessTile) {
         const businessEntry = this.businessTilesById.get(tile.tile_id);
         if (!businessEntry || businessTile.type !== "STLCitywideBusinessSemanticTile"
@@ -377,6 +383,10 @@ export class CitywideBuildingTileStreamer {
             for (const row of businessTile.features) {
               businessFeatureIds.push(row.id);
               businessCategoryCounts[row.primary_game_category] = (businessCategoryCounts[row.primary_game_category] ?? 0) + 1;
+              if (row.zoning_districts.length > 0) businessZonedBuildings += 1;
+              for (const category of row.zoning_categories) {
+                businessZoningCounts[category] = (businessZoningCounts[category] ?? 0) + 1;
+              }
             }
           }
         }
@@ -426,6 +436,8 @@ export class CitywideBuildingTileStreamer {
         markerCounts: markers.counts,
         businessFeatureIds,
         businessCategoryCounts,
+        businessZoningCounts,
+        businessZonedBuildings,
       });
       if (businessTile) {
         for (const row of businessTile.features) this.businessSemanticsByBuildingId.set(row.id, row);
@@ -447,10 +459,16 @@ export class CitywideBuildingTileStreamer {
 
   getStats(): CitywideTileStreamerStats {
     const businessPrimaryCategoryCounts: Record<string, number> = {};
+    const businessZoningCategoryCounts: Record<string, number> = {};
+    let businessZonedBuildings = 0;
     for (const resident of this.resident.values()) {
       for (const [category, count] of Object.entries(resident.businessCategoryCounts)) {
         businessPrimaryCategoryCounts[category] = (businessPrimaryCategoryCounts[category] ?? 0) + count;
       }
+      for (const [category, count] of Object.entries(resident.businessZoningCounts)) {
+        businessZoningCategoryCounts[category] = (businessZoningCategoryCounts[category] ?? 0) + count;
+      }
+      businessZonedBuildings += resident.businessZonedBuildings;
     }
     return {
       residentTiles: this.resident.size,
@@ -469,6 +487,8 @@ export class CitywideBuildingTileStreamer {
       businessFailedTiles: this.businessFailed.size,
       lastBusinessError: this.lastBusinessError,
       businessPrimaryCategoryCounts,
+      businessZonedBuildings,
+      businessZoningCategoryCounts,
     };
   }
 
