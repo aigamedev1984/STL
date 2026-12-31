@@ -48,7 +48,9 @@ class AssessorParcelUseTests(unittest.TestCase):
             self.assertEqual(summary["parcel_handle_count"], 2)
 
     def test_all_official_primary_zoning_districts_are_classified(self):
-        self.assertEqual(set(ZONING_DISTRICTS), set("ABCDEFGHIJKL"))
+        self.assertTrue(set("ABCDEFGHIJKL").issubset(ZONING_DISTRICTS))
+        self.assertEqual(ZONING_DISTRICTS["X"]["name"], "Not Zoned")
+        self.assertEqual(ZONING_DISTRICTS["X"]["category"], "not_zoned")
         self.assertEqual(ZONING_DISTRICTS["A"]["category"], "residential_zoning")
         self.assertEqual(ZONING_DISTRICTS["F"]["category"], "commercial_zoning")
         self.assertEqual(ZONING_DISTRICTS["J"]["category"], "industrial_zoning")
