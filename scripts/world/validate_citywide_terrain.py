@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import math
+import re
 import zlib
 from pathlib import Path
 
@@ -104,6 +105,15 @@ def validate_citywide_terrain(root: Path) -> dict:
             raise CitywideTerrainValidationError("terrain origin must be a site-level locator, not survey control")
         if frame.get("anchor_source") != "Library of Congress HAER MO-40":
             raise CitywideTerrainValidationError("terrain game datum source is invalid")
+        operation = frame.get("anchor_transform_operation")
+        grid_hash = frame.get("anchor_transform_grid_manifest_sha256")
+        pyproj_version = frame.get("pyproj_version")
+        if not isinstance(operation, str) or not operation.strip():
+            raise CitywideTerrainValidationError("terrain coordinate operation provenance is missing")
+        if not isinstance(grid_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", grid_hash):
+            raise CitywideTerrainValidationError("terrain transform grid manifest SHA-256 is invalid")
+        if not isinstance(pyproj_version, str) or not pyproj_version.strip():
+            raise CitywideTerrainValidationError("terrain pyproj version provenance is missing")
         accuracy = frame.get("anchor_transform_accuracy_m")
         if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
             raise CitywideTerrainValidationError("terrain anchor transform accuracy must be known and no worse than 5 m")
