@@ -345,9 +345,13 @@ def _load_osm_building_tags(path: Path) -> tuple[dict[str, dict[str, Any]], list
             properties = feature.get("properties") or {}
             role = properties.get("geometry_role")
             layers = properties.get("layers", [])
+            raw_tags = properties.get("tags") if isinstance(properties.get("tags"), dict) else {}
             is_building_area = role == "area" and "buildings" in layers
             is_address_point = role == "point" and "address_points" in layers
-            if not is_building_area and not is_address_point:
+            is_business_point = role == "point" and any(
+                raw_tags.get(key) for key in ("shop", "amenity", "office", "craft", "tourism", "leisure", "historic")
+            )
+            if not is_building_area and not is_address_point and not is_business_point:
                 continue
             if properties.get("source_license") != "ODbL-1.0":
                 raise BusinessSemanticError("OSM semantic feature is missing ODbL provenance")
@@ -355,13 +359,10 @@ def _load_osm_building_tags(path: Path) -> tuple[dict[str, dict[str, Any]], list
             if not isinstance(source_id, str):
                 continue
             if is_building_area:
-                tags = properties.get("tags")
-                if not isinstance(tags, dict):
-                    continue
                 relevant = {
-                    key: str(tags[key])
+                    key: str(raw_tags[key])
                     for key in OSM_RELEVANT_TAGS
-                    if tags.get(key) is not None and str(tags[key]).strip()
+                    if raw_tags.get(key) is not None and str(raw_tags[key]).strip()
                 }
                 result[source_id] = {
                     "tags": relevant,
@@ -369,7 +370,6 @@ def _load_osm_building_tags(path: Path) -> tuple[dict[str, dict[str, Any]], list
                     "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
                 }
             elif role == "point" and isinstance(feature.get("geometry"), dict):
-                raw_tags = properties.get("tags") if isinstance(properties.get("tags"), dict) else {}
                 relevant = {
                     key: str(raw_tags[key])
                     for key in OSM_RELEVANT_TAGS
