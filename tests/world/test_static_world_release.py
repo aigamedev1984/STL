@@ -66,7 +66,7 @@ class StaticWorldReleaseTests(unittest.TestCase):
                 else {"anchor_projected_m": ANCHOR, "status": "temporary-simulation-frame-not-production-world-origin"}
             )
             coordinate_reference = (
-                {"horizontal": "EPSG:6344", "vertical": "EPSG:5703"}
+                {"horizontal": "EPSG:6344", "vertical": "EPSG:5703", "horizontal_axis_order": ["east", "north"]}
                 if layer_id == "terrain"
                 else {"projected": "EPSG:6344", "units": "metres", "axis_order": ["east", "north"]}
             )
