@@ -693,20 +693,23 @@ def compile_business_semantics(
             "building_tile_manifest_sha256": source_info["manifest_sha256"],
             "building_tile_index_sha256": source_info["index_sha256"],
             "osm_manifest_sha256": source_info["osm_manifest_sha256"],
+            "assessor_parcel_manifest_sha256": sha256_file(parcel_uses_root / "manifest.json") if parcel_uses_root else None,
             "osm_attribution": "© OpenStreetMap contributors",
             "overture_attribution": "© Overture Maps Foundation; see per-record source licenses and notices.",
             "microsoft_attribution": "Microsoft Global ML Building Footprints; Bing Maps imagery contributors",
+            "assessor_attribution": "City of St. Louis Assessor Office; see the City public-dataset terms.",
         },
         "license": {
             "database": "ODbL-1.0",
             "reason": "This semantic association database contains OSM-derived building tags and links them to building identities and Overture Places records. Original source licenses are retained per record.",
-            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"],
+            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0", "City of St. Louis public-dataset terms"],
         },
         "association_policy": {
             "automatic": "A place point is assigned only when exactly one city building footprint contains it.",
             "review_radius_m": review_radius_m,
             "nearby_policy": "Nearest footprints are review-only; no distance-only automatic assignments.",
             "multi_tenant": "Multiple distinct place records may be assigned to one building.",
+            "assessor_use": "Assessor parcel-use records join to a building only by an exact normalized address hash; raw addresses and owner fields are not retained.",
         },
         "summary": {
             "city_building_count": city_feature_count,
@@ -758,9 +761,10 @@ def main() -> None:
     parser.add_argument("--source-root", type=Path, required=True)
     parser.add_argument("--places-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--parcel-uses-root", type=Path)
     parser.add_argument("--review-radius-m", type=float, default=REVIEW_RADIUS_M)
     args = parser.parse_args()
-    manifest = compile_business_semantics(args.source_root, args.places_root, args.output, args.review_radius_m)
+    manifest = compile_business_semantics(args.source_root, args.places_root, args.output, args.review_radius_m, args.parcel_uses_root)
     print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
 
 
