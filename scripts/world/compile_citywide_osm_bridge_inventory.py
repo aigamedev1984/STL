@@ -179,11 +179,11 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
                     renderable, reason = False, "parallel_path_component_of_nearby_road_bridge"
                     break
         record["renderable"], record["render_reason"] = renderable, reason
-        if renderable:
+        if renderable and highway in MINOR_HIGHWAYS:
             record["render_width_m"] = {
                 "footway": 2.0, "path": 2.0, "cycleway": 2.5,
                 "pedestrian": 3.0, "bridleway": 2.5,
-            }.get(highway, 4.0)
+            }.get(highway, 2.0)
     # Several OSM ways can describe the edges or access components of one
     # named greenway/footbridge. Keep the longest centreline and widen its deck
     # to span the nearby parallel components instead of rendering each as a
@@ -210,9 +210,13 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
         if duplicate_of is None:
             representatives.append((record, geometry))
         else:
+            base_width = {
+                "footway": 2.0, "path": 2.0, "cycleway": 2.5,
+                "pedestrian": 3.0, "bridleway": 2.5,
+            }.get(duplicate_of.get("highway"), 2.0)
             duplicate_of["render_width_m"] = max(
-                duplicate_of.get("render_width_m", 2.0),
-                duplicate_of.get("render_width_m", 2.0) + 2.0 * duplicate_distance,
+                duplicate_of.get("render_width_m", base_width),
+                base_width + 2.0 * duplicate_distance,
             )
             record["renderable"] = False
             record["render_reason"] = "parallel_component_of_same_named_pedestrian_bridge"
