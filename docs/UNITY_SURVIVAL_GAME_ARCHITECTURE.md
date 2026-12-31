@@ -78,7 +78,8 @@ These are logical bounded contexts. Implement them incrementally; do not create 
 | WorldPresentation | Terrain/road/building/vegetation meshes, materials, visual LOD | Canonical feature identity or survival rules |
 | Player | Player identity, movement intent/state, interaction capability, player-owned state boundaries | Item definitions or world streaming |
 | Survival | Health, stamina, hunger, thirst, temperature/exposure, conditions, recovery rules | UI widgets or player animation |
-| ItemsInventory | Item definitions, stacks, containers, equipment slots, transfers | Crafting recipes or world rendering |\n| PlacesBusinessSemantics | Source-derived places/POIs, business categories, operating-status hints and evidence-bearing place-to-building associations | Building identity, authoritative shop availability or business simulation rules |
+| ItemsInventory | Item definitions, stacks, containers, equipment slots, transfers | Crafting recipes or world rendering 
+| PlacesBusinessSemantics | Source-derived places/POIs, business categories, operating-status hints and evidence-bearing place-to-building associations | Building identity, authoritative shop availability or business simulation rules |
 | Crafting | Recipes, requirements, stations, output transactions | Inventory storage implementation |
 | ResourcesLoot | Resource nodes, scavenging/search outcomes, loot tables, respawn policies | Building mesh generation |
 | BuildingsInteriors | Building identity bindings, entrances, interior instances, room/portal topology, enter/exit workflows | Source footprint geometry mutation |
@@ -160,7 +161,8 @@ Use distinct strongly typed IDs, serialized as stable strings at file/save bound
 - InteriorId: stable identity for an authored/generated interior instance, linked to its parent BuildingId.
 - ItemDefinitionId: content identity for an item type, not an individual item instance.
 - ItemInstanceId: persistent identity for a unique item instance only when unique state matters; ordinary stack counts need not allocate one ID per unit.
-- PlaceId: persistent identity for a source-derived semantic place/POI (Overture Place or OSM POI), separate from the physical building it may be associated with.\n- LocationId: stable authored/gameplay location identity, optionally linked to one or more world feature or Place IDs.
+- PlaceId: persistent identity for a source-derived semantic place/POI (Overture Place or OSM POI), separate from the physical building it may be associated with.
+- LocationId: stable authored/gameplay location identity, optionally linked to one or more world feature or Place IDs.
 - TileKey: spatial/cache address only; never persistent gameplay identity.
 - ContentId: stable content definition identity plus explicit content version.
 
