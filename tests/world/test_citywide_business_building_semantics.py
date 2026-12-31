@@ -10,6 +10,7 @@ from scripts.world.compile_citywide_business_building_semantics import (
     classify_osm_tags,
     game_category_for_place,
     summarize_building,
+    summarize_parcel_use,
 )
 
 
@@ -68,6 +69,31 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(summary["game_categories"], ["food_and_drink", "generic_commercial", "retail"])
         self.assertEqual(summary["occupant_count"], 2)
         self.assertTrue(summary["multi_place"])
+
+    def test_assessor_parcel_use_fills_building_category_without_a_place(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-1",
+            "address_base_key_sha256": "a" * 64,
+            "_match_method": "address_hash_unit",
+            "_match_source": "osm_building_address_hash",
+            "landuse_codes": [
+                {"code": "5810", "description": "Eating Places", "game_category": "food_and_drink"}
+            ],
+        }])
+        self.assertEqual(parcel_use["primary_game_category"], "food_and_drink")
+        self.assertEqual(parcel_use["association_confidence"], "high")
+        summary = summarize_building("unknown", [], {}, parcel_use)
+        self.assertEqual(summary["primary_game_category"], "food_and_drink")
+
+    def test_multiple_assessor_use_categories_mark_parcel_mixed_use(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-2",
+            "landuse_codes": [
+                {"code": "5810", "description": "Eating Places", "game_category": "food_and_drink"},
+                {"code": "6110", "description": "Banking", "game_category": "professional_services"},
+            ],
+        }])
+        self.assertEqual(parcel_use["primary_game_category"], "mixed_use")
 
     def test_residential_building_with_business_place_becomes_mixed_use(self):
         summary = summarize_building("residential", [{"game_category": "professional_services"}], {"building": "house"})
