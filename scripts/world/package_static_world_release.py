@@ -43,13 +43,6 @@ WITHHELD_LAYERS = {
             "The current City dataset/GIS terms do not establish a clear redistribution basis."
         ),
     },
-    "residential_estimates": {
-        "status": "withheld_research_only",
-        "reason": (
-            "The committed source manifest declares automatic_runtime_approval=false "
-            "and status=research_only_not_measured_or_runtime_approved."
-        ),
-    },
     "road_surfaces": {
         "status": "withheld_quality_gate",
         "reason": (
@@ -296,6 +289,7 @@ def package_static_world_release(
     business_reference_dir: Path,
     places_root: Path,
     residential_estimates_manifest: Path,
+    residential_estimates_dir: Path,
     output_dir: Path,
     archive_path: Path,
     release_id: str,
@@ -338,9 +332,21 @@ def package_static_world_release(
     )
     _copy_tree(business_semantics_dir, output_dir / "citywide-business-semantics", "open-source business semantics")
 
-    residential_manifest = _read_json(residential_estimates_manifest, "residential estimate status manifest")
-    if residential_manifest.get("status") != "research_only_not_measured_or_runtime_approved" or residential_manifest.get("policy", {}).get("automatic_runtime_approval") is not False:
-        raise StaticWorldPackageError("Residential estimate status changed; require a fresh approval review.")
+    residential_source_manifest = _read_json(residential_estimates_manifest, "residential estimate source status manifest")
+    if residential_source_manifest.get("status") != "research_only_not_measured_or_runtime_approved" or residential_source_manifest.get("policy", {}).get("automatic_runtime_approval") is not False:
+        raise StaticWorldPackageError("Residential estimate source status changed; require a fresh review.")
+    residential_package_manifest = _read_json(residential_estimates_dir / "manifest.json", "residential estimate tile package")
+    residential_index_path = residential_estimates_dir / "residential-estimate-tile-index.json"
+    if (
+        residential_package_manifest.get("type") != "STLResidentialEstimateTileIndex"
+        or residential_package_manifest.get("schema_version") != "1.0.0"
+        or residential_package_manifest.get("source", {}).get("license") != "ODbL-1.0"
+        or residential_package_manifest.get("package_status") != "approximate_residential_layer_separate_from_observed_source_layers"
+        or not residential_index_path.is_file()
+        or _sha256(residential_index_path) != residential_package_manifest.get("index_sha256")
+    ):
+        raise StaticWorldPackageError("Residential estimate tile package is not a verified non-authoritative ODbL layer.")
+    _copy_tree(residential_estimates_dir, output_dir / "citywide-residential-estimates", "residential estimate tiles")
 
     anchor = layer_reports["terrain"]["anchor"]
     for layer_id, report in layer_reports.items():
@@ -415,6 +421,14 @@ def package_static_world_release(
                 "bytes": business_report["bytes"],
                 "feature_count": business_report["feature_count"],
             },
+            "residential_estimates": {
+                "status": "included_non_authoritative_estimate",
+                "directory": "citywide-residential-estimates",
+                "manifest": "manifest.json",
+                "source_status": residential_source_manifest.get("status"),
+                "runtime_height_policy": residential_package_manifest.get("runtime_height_policy"),
+                "summary": residential_package_manifest.get("summary", {}),
+            },
             **WITHHELD_LAYERS,
         },
         "assets": assets,
@@ -447,7 +461,7 @@ def package_static_world_release(
         "building_tile_index_sha256": building_index_sha,
         "business_semantics_withheld": False,
         "assessor_enrichment_withheld": True,
-        "residential_estimates_withheld": True,
+        "residential_estimates_withheld": False,
         "address_search_withheld": True,
     }
 
@@ -460,6 +474,7 @@ def main() -> None:
     parser.add_argument("--business-reference-dir", type=Path, required=True)
     parser.add_argument("--places-root", type=Path, required=True)
     parser.add_argument("--residential-estimates-manifest", type=Path, required=True)
+    parser.add_argument("--residential-estimates-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--archive-path", type=Path, required=True)
     parser.add_argument("--release-id", required=True)
@@ -475,6 +490,7 @@ def main() -> None:
         business_reference_dir=args.business_reference_dir,
         places_root=args.places_root,
         residential_estimates_manifest=args.residential_estimates_manifest,
+        residential_estimates_dir=args.residential_estimates_dir,
         output_dir=args.output_dir,
         archive_path=args.archive_path,
         release_id=args.release_id,
