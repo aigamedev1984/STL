@@ -8,6 +8,7 @@ downtown preview package. Raw source extracts are deliberately excluded.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -35,14 +36,11 @@ LAYER_SPECS: tuple[dict[str, str], ...] = (
 )
 
 WITHHELD_LAYERS = {
-    "business_semantics": {
+    "assessor_enrichment": {
         "status": "withheld_pending_redistribution_review",
         "reason": (
-            "The candidate semantic package contains Assessor-derived parcel-use/zoning "
-            "associations and records City dataset terms without a clear redistribution "
-            "license. DATA_GOVERNANCE.md requires unresolved or restricted data to be "
-            "quarantined from public outputs. Overture/OSM-only semantic extraction is a "
-            "separate future task."
+            "Assessor-derived parcel-use, parcel geometry, and zoning attributes are excluded. "
+            "The current City dataset/GIS terms do not establish a clear redistribution basis."
         ),
     },
     "residential_estimates": {
@@ -189,11 +187,104 @@ def _write_deterministic_zip(source_dir: Path, archive_path: Path) -> None:
             archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
+def _validate_open_business_semantics(
+    package_dir: Path,
+    reference_dir: Path,
+    places_root: Path,
+    expected_building_index_sha: str,
+) -> dict[str, Any]:
+    manifest = _read_json(package_dir / "manifest.json", "open-source business semantic manifest")
+    reference = _read_json(reference_dir / "manifest.json", "business semantic compatibility manifest")
+    places_manifest_path = places_root / "manifest.json"
+    if not places_manifest_path.is_file():
+        raise StaticWorldPackageError("Missing pinned Overture Places snapshot manifest.")
+    places_manifest_sha = _sha256(places_manifest_path)
+    source = manifest.get("source", {})
+    reference_source = reference.get("source", {})
+    if manifest.get("type") != "STLCitywideBusinessSemanticIndex" or manifest.get("schema_version") != "1.0.0":
+        raise StaticWorldPackageError("Open-source business semantic package has an unsupported schema.")
+    if source.get("building_tile_index_sha256") != expected_building_index_sha:
+        raise StaticWorldPackageError("Open-source business semantics do not match the selected building tile index.")
+    if reference_source.get("building_tile_index_sha256") != expected_building_index_sha:
+        raise StaticWorldPackageError("Reference business semantics do not match the selected building tile index.")
+    if source.get("places_manifest_sha256") != places_manifest_sha or reference_source.get("places_manifest_sha256") != places_manifest_sha:
+        raise StaticWorldPackageError("Business semantics do not use the exact pinned Overture Places snapshot.")
+    if any(key.startswith(("assessor", "zoning")) for key in source):
+        raise StaticWorldPackageError("Open-source business package still contains Assessor/zoning source provenance.")
+    license_info = manifest.get("license", {})
+    if license_info.get("additional_terms") != []:
+        raise StaticWorldPackageError("Open-source business package contains unresolved additional license terms.")
+    allowed_licenses = {"ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"}
+    if not set(license_info.get("source_licenses", [])) <= allowed_licenses:
+        raise StaticWorldPackageError("Open-source business package contains an unapproved source license.")
+    summary = manifest.get("summary", {})
+    if summary.get("buildings_with_assessor_use", 0) != 0 or summary.get("buildings_with_zoning", 0) != 0:
+        raise StaticWorldPackageError("Open-source business package contains Assessor-derived use or zoning counts.")
+    index_path = package_dir / "business-tile-index.json"
+    if not index_path.is_file() or _sha256(index_path) != manifest.get("index_sha256"):
+        raise StaticWorldPackageError("Open-source business tile index checksum mismatch.")
+    index = _read_json(index_path, "open-source business tile index")
+    if (
+        index.get("type") != manifest["type"]
+        or index.get("schema_version") != manifest["schema_version"]
+        or index.get("coordinate_reference") != manifest.get("coordinate_reference")
+        or index.get("summary") != summary
+        or index.get("tiles") != manifest.get("assets", {}).get("tiles")
+    ):
+        raise StaticWorldPackageError("Open-source business manifest and tile index disagree.")
+    tiles = manifest.get("assets", {}).get("tiles")
+    if not isinstance(tiles, list) or not tiles or len(tiles) != summary.get("tile_count"):
+        raise StaticWorldPackageError("Open-source business semantic tile inventory is invalid.")
+    feature_count = 0
+    for tile in tiles:
+        asset = tile.get("asset", {})
+        relative = Path(str(asset.get("file", "")))
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise StaticWorldPackageError("Business semantic tile path is unsafe.")
+        path = package_dir / relative
+        if not path.is_file() or path.stat().st_size != asset.get("bytes") or _sha256(path) != asset.get("sha256"):
+            raise StaticWorldPackageError(f"Business semantic tile failed integrity validation: {relative}")
+        try:
+            raw = gzip.decompress(path.read_bytes())
+            payload = json.loads(raw)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise StaticWorldPackageError(f"Business semantic tile is corrupt: {relative}") from error
+        if len(raw) != asset.get("uncompressed_bytes") or hashlib.sha256(raw).hexdigest() != asset.get("uncompressed_sha256"):
+            raise StaticWorldPackageError(f"Business semantic tile decompressed checksum mismatch: {relative}")
+        features = payload.get("features")
+        if payload.get("type") != "STLCitywideBusinessSemanticTile" or not isinstance(features, list):
+            raise StaticWorldPackageError(f"Business semantic tile has an unsupported payload: {relative}")
+        if len(features) != tile.get("feature_count") or payload.get("feature_count") != len(features):
+            raise StaticWorldPackageError(f"Business semantic tile feature count mismatch: {relative}")
+        for feature in features:
+            if "parcel_use" in feature or feature.get("assessor_game_categories") not in (None, []):
+                raise StaticWorldPackageError("Business feature contains Assessor-derived parcel-use categories.")
+            if feature.get("zoning_primary_category") is not None or feature.get("zoning_categories") not in (None, []) or feature.get("zoning_districts") not in (None, []):
+                raise StaticWorldPackageError("Business feature contains Assessor-derived zoning attributes.")
+            for place in feature.get("places", []):
+                if any(key in place for key in ("address", "addresses", "phone", "owner", "owner_name", "site_address")):
+                    raise StaticWorldPackageError("Business place record contains an address/contact/owner field.")
+                for record_source in place.get("sources", []):
+                    if record_source.get("license") not in allowed_licenses:
+                        raise StaticWorldPackageError("Business place record contains an unapproved source license.")
+        feature_count += len(features)
+    return {
+        "manifest": manifest,
+        "reference_manifest": reference,
+        "file_count": sum(1 for path in package_dir.rglob("*") if path.is_file()),
+        "bytes": sum(path.stat().st_size for path in package_dir.rglob("*") if path.is_file()),
+        "feature_count": feature_count,
+        "places_manifest_sha256": places_manifest_sha,
+    }
+
+
 def package_static_world_release(
     *,
     preview_data_dir: Path,
     source_package_dir: Path,
     business_semantics_dir: Path,
+    business_reference_dir: Path,
+    places_root: Path,
     residential_estimates_manifest: Path,
     output_dir: Path,
     archive_path: Path,
@@ -225,12 +316,10 @@ def package_static_world_release(
         layer_reports[spec["id"]] = report
 
     building_index_sha = layer_reports["buildings"]["manifest"].get("index_sha256")
-    business_manifest = _read_json(business_semantics_dir / "manifest.json", "business semantic manifest")
-    business_source = business_manifest.get("source", {})
-    if business_manifest.get("type") != "STLCitywideBusinessSemanticIndex":
-        raise StaticWorldPackageError("Business semantic artifact has an unsupported type.")
-    if business_source.get("building_tile_index_sha256") != building_index_sha:
-        raise StaticWorldPackageError("Business semantic artifact does not match the selected building tile index.")
+    business_report = _validate_open_business_semantics(
+        business_semantics_dir, business_reference_dir, places_root, building_index_sha
+    )
+    _copy_tree(business_semantics_dir, output_dir / "citywide-business-semantics", "open-source business semantics")
 
     residential_manifest = _read_json(residential_estimates_manifest, "residential estimate status manifest")
     if residential_manifest.get("status") != "research_only_not_measured_or_runtime_approved" or residential_manifest.get("policy", {}).get("automatic_runtime_approval") is not False:
@@ -264,6 +353,7 @@ def package_static_world_release(
             "business_semantics_run_id": business_run_id,
             "business_semantics_head_sha": business_run_sha,
             "business_semantics_building_index_match": True,
+            "business_semantics_places_snapshot_match": True,
         },
         "pipeline": {
             "repository": "aigamedev1984/STL",
@@ -298,6 +388,16 @@ def package_static_world_release(
                 }
                 for layer_id, report in layer_reports.items()
             },
+            "business_semantics": {
+                "status": "included_partial_open_sources",
+                "directory": "citywide-business-semantics",
+                "manifest": "manifest.json",
+                "source": business_report["manifest"].get("source", {}),
+                "summary": business_report["manifest"].get("summary", {}),
+                "file_count": business_report["file_count"],
+                "bytes": business_report["bytes"],
+                "feature_count": business_report["feature_count"],
+            },
             **WITHHELD_LAYERS,
         },
         "assets": assets,
@@ -328,7 +428,8 @@ def package_static_world_release(
         "manifest_sha256": manifest_hash,
         "osm_source_sha256": next(iter(osm_hashes)),
         "building_tile_index_sha256": building_index_sha,
-        "business_semantics_withheld": True,
+        "business_semantics_withheld": False,
+        "assessor_enrichment_withheld": True,
         "residential_estimates_withheld": True,
         "address_search_withheld": True,
     }
@@ -339,6 +440,8 @@ def main() -> None:
     parser.add_argument("--preview-data-dir", type=Path, required=True)
     parser.add_argument("--source-package-dir", type=Path, required=True)
     parser.add_argument("--business-semantics-dir", type=Path, required=True)
+    parser.add_argument("--business-reference-dir", type=Path, required=True)
+    parser.add_argument("--places-root", type=Path, required=True)
     parser.add_argument("--residential-estimates-manifest", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--archive-path", type=Path, required=True)
@@ -352,6 +455,8 @@ def main() -> None:
         preview_data_dir=args.preview_data_dir,
         source_package_dir=args.source_package_dir,
         business_semantics_dir=args.business_semantics_dir,
+        business_reference_dir=args.business_reference_dir,
+        places_root=args.places_root,
         residential_estimates_manifest=args.residential_estimates_manifest,
         output_dir=args.output_dir,
         archive_path=args.archive_path,
