@@ -36,8 +36,8 @@ function aliasKey(value: Record<string, string>): string {
     requiredText(value.provider, "source provider").toLowerCase(),
     requiredText(value.dataset, "source dataset").toLowerCase(),
     requiredText(value.source_id, "source ID"),
-    requiredText(value.license, "source license"),
   ].join("|");
+  requiredText(value.license, "source license");
 }
 
 export function createWorldIdentityIndex(registry: WorldIdentityRegistry): WorldIdentityIndex {
