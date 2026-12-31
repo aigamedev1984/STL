@@ -567,6 +567,18 @@ def compile_business_semantics(
                 "association_confidence": association["confidence"],
             }
             buildings[index]["places"].append(business)
+            for address in place.get("addresses", []):
+                if not isinstance(address, dict):
+                    continue
+                keys = parse_site_address(address.get("freeform"))
+                if not keys:
+                    continue
+                parcel_records = _parcel_matches_for_address(
+                    parcel_by_base, keys.get("base"), keys.get("unit")
+                )
+                for parcel_record in parcel_records:
+                    parcel_record["_match_source"] = "overture_place_address_hash"
+                buildings[index]["parcel_use_records"].extend(parcel_records)
             assignment_counts["directly_assigned_places"] += 1
         elif association["method"] == "ambiguous_multiple_footprints":
             ambiguous.append({
