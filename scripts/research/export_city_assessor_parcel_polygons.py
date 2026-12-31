@@ -104,14 +104,15 @@ def _safe_shapefile_members(archive: zipfile.ZipFile) -> dict[str, bytes]:
     members = [name for name in archive.namelist() if Path(name).suffix.casefold() in {".shp", ".shx", ".dbf", ".prj"}]
     by_suffix: dict[str, list[str]] = {}
     for name in members:
-        if Path(name).name != name or name.startswith("/") or ".." in Path(name).parts:
+        member_path = Path(name)
+        if member_path.is_absolute() or ".." in member_path.parts or not member_path.name:
             raise ParcelPolygonExportError("Parcel shapefile archive contains an unsafe member path")
-        by_suffix.setdefault(Path(name).suffix.casefold(), []).append(name)
+        by_suffix.setdefault(member_path.suffix.casefold(), []).append(name)
     if any(len(by_suffix.get(suffix, [])) != 1 for suffix in (".shp", ".shx", ".dbf", ".prj")):
         raise ParcelPolygonExportError("Expected exactly one SHP, SHX, DBF, and PRJ file in parcel archive")
-    stems = {Path(by_suffix[suffix][0]).stem.casefold() for suffix in (".shp", ".shx", ".dbf", ".prj")}
-    if len(stems) != 1:
-        raise ParcelPolygonExportError("Parcel shapefile component names do not share one stem")
+    component_paths = [Path(by_suffix[suffix][0]) for suffix in (".shp", ".shx", ".dbf", ".prj")]
+    if len({item.stem.casefold() for item in component_paths}) != 1 or len({str(item.parent) for item in component_paths}) != 1:
+        raise ParcelPolygonExportError("Parcel shapefile component names do not share one directory and stem")
     return {suffix: archive.read(by_suffix[suffix][0]) for suffix in (".shp", ".shx", ".dbf", ".prj")}
 
 
@@ -196,48 +197,60 @@ def export_parcel_polygons(
         reader.close()
         raise ParcelPolygonExportError("Current parcel polygon shapefile is missing HANDLE")
     handle_index = fields.index("handle")
-    output_rows: list[dict[str, Any]] = []
+    output.mkdir(parents=True, exist_ok=True)
+    parcel_path = output / "parcel-polygons.jsonl.gz"
     rejected: dict[str, int] = {"missing_handle": 0, "invalid_geometry": 0, "outside_building_extent": 0}
     seen_handles: set[str] = set()
     repaired_count = 0
     source_count = 0
-    for geometry_record, attribute_record in zip(reader.iterShapes(), reader.iterRecords()):
-        source_count += 1
-        handle = str(attribute_record[handle_index] or "").strip()
-        if not handle:
-            rejected["missing_handle"] += 1
-            continue
-        geometry = shape(geometry_record.__geo_interface__)
-        if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon"):
-            rejected["invalid_geometry"] += 1
-            continue
-        if not geometry.is_valid:
-            geometry = make_valid(geometry)
-            repaired_count += 1
-        if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
-            rejected["invalid_geometry"] += 1
-            continue
-        projected = transform_geometry(transformer.transform, geometry)
-        local = translate(projected, xoff=-anchor[0], yoff=-anchor[1])
-        if local.is_empty or not local.is_valid:
-            rejected["invalid_geometry"] += 1
-            continue
-        if not local.intersects(building_extent):
-            rejected["outside_building_extent"] += 1
-            continue
-        if handle in seen_handles:
-            raise ParcelPolygonExportError(f"Duplicate parcel HANDLE in current polygon layer: {handle}")
-        seen_handles.add(handle)
-        output_rows.append({"handle": handle, "geometry": mapping(local)})
+    retained_count = 0
+    with parcel_path.open("wb") as handle_stream:
+        with gzip.GzipFile(fileobj=handle_stream, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
+            for geometry_record, attribute_record in zip(reader.iterShapes(), reader.iterRecords()):
+                source_count += 1
+                handle = str(attribute_record[handle_index] or "").strip()
+                if not handle:
+                    rejected["missing_handle"] += 1
+                    continue
+                geometry = shape(geometry_record.__geo_interface__)
+                if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon"):
+                    rejected["invalid_geometry"] += 1
+                    continue
+                if not geometry.is_valid:
+                    geometry = make_valid(geometry)
+                    repaired_count += 1
+                if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
+                    rejected["invalid_geometry"] += 1
+                    continue
+                projected = transform_geometry(transformer.transform, geometry)
+                local = translate(projected, xoff=-anchor[0], yoff=-anchor[1])
+                if local.is_empty or not local.is_valid:
+                    rejected["invalid_geometry"] += 1
+                    continue
+                if not local.intersects(building_extent):
+                    rejected["outside_building_extent"] += 1
+                    continue
+                if handle in seen_handles:
+                    raise ParcelPolygonExportError(f"Duplicate parcel HANDLE in current polygon layer: {handle}")
+                seen_handles.add(handle)
+                row = {"handle": handle, "geometry": mapping(local)}
+                stream.write((json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8"))
+                retained_count += 1
 
     reader.close()
-    if source_count < 100_000 or len(output_rows) < 100_000:
+    if source_count < 100_000 or retained_count < 100_000:
         raise ParcelPolygonExportError(
-            f"Current parcel polygon coverage is unexpectedly small: scanned={source_count}, retained={len(output_rows)}"
+            f"Current parcel polygon coverage is unexpectedly small: scanned={source_count}, retained={retained_count}"
         )
-    output_rows.sort(key=lambda row: row["handle"])
-    output.mkdir(parents=True, exist_ok=True)
-    asset = _write_jsonl_gzip(output / "parcel-polygons.jsonl.gz", output_rows)
+    compressed = parcel_path.read_bytes()
+    asset = {
+        "file": parcel_path.name,
+        "compression": "gzip",
+        "feature_count": retained_count,
+        "bytes": len(compressed),
+        "uncompressed_bytes": None,
+        "sha256": sha256_bytes(compressed),
+    }
     manifest = {
         "type": "STLCityAssessorParcelPolygonSnapshot",
         "schema_version": "1.0.0",
@@ -265,7 +278,7 @@ def export_parcel_polygons(
         "preview_frame": building_frame,
         "summary": {
             "source_parcel_polygon_count": source_count,
-            "retained_parcel_polygon_count": len(output_rows),
+            "retained_parcel_polygon_count": retained_count,
             "unique_handle_count": len(seen_handles),
             "geometry_repaired_count": repaired_count,
             "rejected": rejected,
