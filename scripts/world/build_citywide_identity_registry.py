@@ -15,6 +15,30 @@ class PackageError(ValueError):
     """A world candidate cannot safely be converted to persistent identities."""
 
 
+class DecompressionBudget:
+    """Bound per-asset and aggregate decompressed bytes before JSON parsing."""
+    def __init__(self, max_asset_bytes: int = 64 * 1024 * 1024, max_total_bytes: int = 1024 * 1024 * 1024):
+        self.max_asset_bytes = max_asset_bytes
+        self.max_total_bytes = max_total_bytes
+        self.total_bytes = 0
+
+    def read(self, path: Path) -> bytes:
+        try:
+            with gzip.open(path, "rb") as stream:
+                raw = stream.read(self.max_asset_bytes + 1)
+        except Exception as exc:
+            raise PackageError(f"Unable to decompress {path}: {exc}") from exc
+        if len(raw) > self.max_asset_bytes:
+            raise PackageError(f"Decompressed asset exceeds per-file limit: {path}")
+        if self.total_bytes + len(raw) > self.max_total_bytes:
+            raise PackageError("Candidate exceeds aggregate decompression budget.")
+        self.total_bytes += len(raw)
+        return raw
+
+
+MAX_TILE_FEATURES = 10000
+
+
 def read_json(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
