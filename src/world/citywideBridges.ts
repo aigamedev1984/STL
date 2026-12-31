@@ -25,6 +25,7 @@ interface BridgeRecord {
   length_m: number;
   renderable?: boolean;
   render_reason?: string;
+  render_width_m?: number;
 }
 interface BridgeManifest {
   type: "STLCitywideBridgeInventory";
@@ -177,7 +178,9 @@ function buildBridge(
   group.userData.sourceWayId = record.source_way_id;
   group.userData.confidence = record.confidence;
   group.userData.classification = record.classification;
-  const width = bridgeRoadWidth(record.highway);
+  const width = Number.isFinite(record.render_width_m) && (record.render_width_m ?? 0) > 0
+    ? record.render_width_m as number
+    : bridgeRoadWidth(record.highway);
   const deckMaterial = new MeshStandardMaterial({ color: 0x454849, roughness: 0.9, metalness: 0.05 });
   const beamMaterial = new MeshStandardMaterial({ color: 0x62696b, roughness: 0.72, metalness: 0.28 });
   const railMaterial = new MeshStandardMaterial({ color: 0x9ba5a5, roughness: 0.55, metalness: 0.5 });
