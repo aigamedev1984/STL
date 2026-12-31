@@ -87,8 +87,8 @@ jobs:
           assert business["name"] == "Citywide commercial business semantics research"
           assert source["head_sha"] and business["head_sha"]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"source_head_sha={source['head_sha']}\\n")
-              output.write(f"business_head_sha={business['head_sha']}\\n")
+              output.write(f"source_head_sha={source['head_sha']}\n")
+              output.write(f"business_head_sha={business['head_sha']}\n")
           PY
 
       - name: Download exact successful citywide geometry snapshot
