@@ -20,7 +20,8 @@ def make_package(root: Path, schema_version: str = "1.1.0") -> dict:
     compressed = gzip.compress(raw, mtime=0)
     header = {
         "type": "STLCitywideTerrainGrid",
-        "schema_version": schema_version,\n        "data_file": "terrain-citywide.bin.gz",
+        "schema_version": schema_version,
+        "data_file": "terrain-citywide.bin.gz",
         "width": 2,
         "height": 2,
         "data_bytes": len(raw),
