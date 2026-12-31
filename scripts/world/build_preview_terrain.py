@@ -161,9 +161,10 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                     "project_qc":{"NVA_RMSEz_metres":0.037,"VVA_RMSEz_metres":0.044,
                         "scope":"project-wide checkpoint statistics; not a local terrain accuracy guarantee"},
                     "attribution":"U.S. Geological Survey 3D Elevation Program; hosted by MSDIS"},
-                "preview_frame":{"status":"provisional_not_production_world_origin",
+                "preview_frame":{"status":"adopted_game_coordinate_datum",
                     "anchor":ANCHOR,"anchor_easting":float(anchor_e),"anchor_northing":float(anchor_n),
-                    "anchor_elevation_is_vertical_normalization_only":True},
+                    "anchor_precision_class":"site_level_locator","anchor_source":ANCHOR["source"],
+                    "survey_control":False,"anchor_elevation_is_vertical_normalization_only":True},
                 "limitations":["AOI is a provisional rectangular preflight extent, not the final Ring 0 boundary.",
                     "The terrain represents the 2017 bare-earth DEM epoch, not current surface conditions.",
                     "DEM values are bilinearly resampled to the preview grid; the runtime mesh is not a survey surface.",
@@ -193,6 +194,8 @@ def main():
     anchor_e,anchor_n=transformer.transform(ANCHOR["longitude"],ANCHOR["latitude"],errcheck=True)
     tiff,request_info=export_dem(bounds,args.width,args.height)
     header,compressed=build_products(tiff,bounds,anchor_e,anchor_n,args.width,args.height)
+    accuracy = float(transformer.accuracy)
+    header["preview_frame"]["anchor_transform_accuracy_m"] = accuracy if math.isfinite(accuracy) and accuracy >= 0 else None
     header["acquisition_request"]=request_info
     header_path=Path(args.header_output); data_path=Path(args.data_output)
     header_path.parent.mkdir(parents=True,exist_ok=True); data_path.parent.mkdir(parents=True,exist_ok=True)
