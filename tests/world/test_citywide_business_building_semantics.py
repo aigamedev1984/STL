@@ -128,6 +128,25 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(parcel_use["primary_game_category"], "unknown")
         self.assertEqual(parcel_use["zoning_primary_category"], "commercial_zoning")
 
+    def test_zoning_only_parcel_keeps_unknown_current_use(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-zoned-commercial",
+            "landuse_codes": [],
+            "zoning_codes": [
+                {
+                    "field": "ZONING1",
+                    "code": "F",
+                    "district_name": "Neighborhood Commercial District",
+                    "zoning_category": "commercial_zoning",
+                }
+            ],
+        }])
+        self.assertEqual(parcel_use["primary_game_category"], "unknown")
+        self.assertEqual(parcel_use["zoning_primary_category"], "commercial_zoning")
+        summary = summarize_building("non_residential", [], {}, parcel_use)
+        self.assertEqual(summary["primary_game_category"], "generic_non_residential")
+        self.assertEqual(summary["zoning_primary_category"], "commercial_zoning")
+
     def test_multiple_assessor_use_categories_mark_parcel_mixed_use(self):
         parcel_use = summarize_parcel_use([{
             "handle": "parcel-2",
