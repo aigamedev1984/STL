@@ -369,7 +369,7 @@ export class CitywideResidentialEstimateTileStreamer {
         this.baseY,
       );
       parent.add(markers.group);
-      const markerCount = markers.counts.estimated_residential;
+      const markerCount = markers.counts.residential;
       if (controller.signal.aborted || !this.desired.has(tile.tile_id)) {
         disposeGroup(parent);
         return;
