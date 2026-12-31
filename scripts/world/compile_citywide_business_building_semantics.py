@@ -612,10 +612,18 @@ def compile_business_semantics(
     multi_place_buildings = 0
     buildings_with_categorized_places = 0
     buildings_with_osm_classifiable_tags = 0
+    buildings_with_assessor_use = 0
+    buildings_with_assessor_business_category = 0
     city_feature_count = len(buildings)
     for building in buildings:
         places_for_building = sorted(building["places"], key=lambda row: row["place_id"])
-        summary = summarize_building(building["semantic_class"], places_for_building, building["osm_tags"])
+        parcel_use = summarize_parcel_use(building.pop("parcel_use_records", []))
+        if parcel_use:
+            buildings_with_assessor_use += 1
+            if any(category != "residential" for category in parcel_use["game_categories"]):
+                buildings_with_assessor_business_category += 1
+            building["parcel_use"] = parcel_use
+        summary = summarize_building(building["semantic_class"], places_for_building, building["osm_tags"], parcel_use)
         building.update(summary)
         if places_for_building:
             buildings_with_places += 1
@@ -706,6 +714,8 @@ def compile_business_semantics(
             "buildings_with_categorized_places": buildings_with_categorized_places,
             "multi_place_buildings": multi_place_buildings,
             "buildings_with_osm_classifiable_tags": buildings_with_osm_classifiable_tags,
+            "buildings_with_assessor_use": buildings_with_assessor_use,
+            "buildings_with_assessor_business_category": buildings_with_assessor_business_category,
             "invalid_building_geometry_count": invalid_geometry_count,
             "place_count": len(places),
             **dict(assignment_counts),
