@@ -24,6 +24,7 @@ from urllib.parse import urlencode
 from shapely import make_valid
 from shapely.affinity import translate
 from shapely.geometry import box, mapping, shape
+from shapely.ops import unary_union
 
 SERVICE_LAYER_URL = (
     "https://maps8.stlouis-mo.gov/arcgis/rest/services/"
@@ -166,6 +167,20 @@ def _write_stream_asset(path: Path, raw_bytes: int, raw_digest: str, feature_cou
     }
 
 
+def _merge_parcel_geometry(existing: Any | None, incoming: Any) -> tuple[Any, bool]:
+    """Merge multiple polygon features that share one authoritative parcel HANDLE."""
+    if existing is None:
+        return incoming, False
+    merged = unary_union([existing, incoming])
+    if merged.is_empty or merged.geom_type not in ("Polygon", "MultiPolygon"):
+        raise ParcelPolygonExportError("Duplicate HANDLE union produced non-polygonal geometry")
+    if not merged.is_valid:
+        merged = make_valid(merged)
+    if merged.is_empty or merged.geom_type not in ("Polygon", "MultiPolygon") or not merged.is_valid:
+        raise ParcelPolygonExportError("Duplicate HANDLE union could not be repaired as polygon geometry")
+    return merged, True
+
+
 def _parcel_page_query_params(offset: int) -> dict[str, Any]:
     if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
         raise ParcelPolygonExportError("parcel page offset must be a non-negative integer")
@@ -196,12 +211,11 @@ def export_parcel_polygons(output: Path, source_root: Path) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     parcel_path = output / "parcel-polygons.jsonl.gz"
     rejected = {"missing_handle": 0, "invalid_geometry": 0, "outside_building_extent": 0}
-    seen_handles: set[str] = set()
+    geometry_by_handle: dict[str, Any] = {}
+    handle_feature_counts: dict[str, int] = {}
+    duplicate_handle_feature_count = 0
     repaired_count = 0
-    retained_count = 0
     scanned_count = 0
-    uncompressed_bytes = 0
-    uncompressed_digest = hashlib.sha256()
     page_count = math.ceil(total_count / PAGE_SIZE)
 
     with parcel_path.open("wb") as handle_stream:
@@ -244,26 +258,34 @@ def export_parcel_polygons(output: Path, source_root: Path) -> dict[str, Any]:
                     if not local.intersects(building_extent):
                         rejected["outside_building_extent"] += 1
                         continue
-                    if handle in seen_handles:
-                        raise ParcelPolygonExportError(f"Duplicate parcel HANDLE in current polygon layer: {handle}")
-                    seen_handles.add(handle)
-                    row = {"handle": handle, "geometry": mapping(local)}
-                    raw_line = (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
-                    stream.write(raw_line)
-                    uncompressed_bytes += len(raw_line)
-                    uncompressed_digest.update(raw_line)
-                    retained_count += 1
+                    previous = geometry_by_handle.get(handle)
+                    merged, was_duplicate = _merge_parcel_geometry(previous, local)
+                    geometry_by_handle[handle] = merged
+                    handle_feature_counts[handle] = handle_feature_counts.get(handle, 0) + 1
+                    if was_duplicate:
+                        duplicate_handle_feature_count += 1
                 if page_number % 5 == 0 or page_number == page_count:
                     print(
                         f"Scanned {scanned_count:,}/{total_count:,} parcel polygons; "
-                        f"retained {retained_count:,}.",
+                        f"retained {len(geometry_by_handle):,} unique parcel handles.",
                         flush=True,
                     )
 
+    retained_count = len(geometry_by_handle)
     if scanned_count != total_count or retained_count < 100_000:
         raise ParcelPolygonExportError(
             f"Parcel polygon scan coverage is incomplete: scanned={scanned_count}/{total_count}, retained={retained_count}"
         )
+    uncompressed_bytes = 0
+    uncompressed_digest = hashlib.sha256()
+    with parcel_path.open("wb") as handle_stream:
+        with gzip.GzipFile(fileobj=handle_stream, mode="wb", filename="", mtime=0, compresslevel=6) as stream:
+            for handle, geometry in sorted(geometry_by_handle.items()):
+                row = {"handle": handle, "geometry": mapping(geometry)}
+                raw_line = (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+                stream.write(raw_line)
+                uncompressed_bytes += len(raw_line)
+                uncompressed_digest.update(raw_line)
     asset = _write_stream_asset(parcel_path, uncompressed_bytes, uncompressed_digest.hexdigest(), retained_count)
     manifest = {
         "type": "STLCityAssessorParcelPolygonSnapshot",
@@ -302,7 +324,9 @@ def export_parcel_polygons(output: Path, source_root: Path) -> dict[str, Any]:
             "source_parcel_polygon_count": total_count,
             "scanned_parcel_polygon_count": scanned_count,
             "retained_parcel_polygon_count": retained_count,
-            "unique_handle_count": len(seen_handles),
+            "unique_handle_count": retained_count,
+            "duplicate_handle_feature_count": duplicate_handle_feature_count,
+            "maximum_features_per_handle": max(handle_feature_counts.values(), default=0),
             "geometry_repaired_count": repaired_count,
             "rejected": rejected,
             "raw_addresses_requested": False,
