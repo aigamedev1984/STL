@@ -99,6 +99,27 @@ describe("downtown building preview geometry", () => {
       if(object instanceof LineSegments){object.geometry.dispose();object.material.dispose();}});
   });
 
+  it("creates distinct gameplay-scale massing for residential, commercial, and civic buildings without reliable heights", () => {
+    const layer: PreviewBuildingLayer = {
+      type: "STLPreviewBuildingLayer", schema_version: "1.0.0", feature_count: 3,
+      features: [
+        { id: "home", geometry: polygon, height_m: null, height_status: "unknown", semantic_class: "residential" },
+        { id: "shop", geometry: polygon, height_m: null, height_status: "unknown", semantic_class: "non_residential", game_category: "retail" },
+        { id: "school", geometry: polygon, height_m: null, height_status: "unknown", semantic_class: "non_residential", game_category: "education" },
+      ],
+    };
+    const result = createBuildingPreview(layer, -8.5);
+    expect(result.extrudedBuildingCount).toBe(3);
+    expect(result.group.children.map(child => child.name).sort()).toEqual([
+      "citywide-civic-building-massing", "citywide-commercial-building-massing",
+      "citywide-residential-building-massing", "overture-building-footprint-outlines",
+    ].sort());
+    result.group.traverse(object => {
+      if (object instanceof Mesh) { object.geometry.dispose(); (object.material as import("three").Material).dispose(); }
+      if (object instanceof LineSegments) { object.geometry.dispose(); object.material.dispose(); }
+    });
+  });
+
   it("rejects duplicate feature IDs and open polygon rings", () => {
     const duplicate: PreviewBuildingLayer = {
       type: "STLPreviewBuildingLayer", schema_version: "0.1.0", feature_count: 2,
