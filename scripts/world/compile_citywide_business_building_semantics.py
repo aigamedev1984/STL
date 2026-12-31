@@ -23,6 +23,8 @@ from pyproj import CRS, Transformer
 from shapely.geometry import Point, shape
 from shapely.strtree import STRtree
 
+from scripts.world.address_matching import parse_site_address
+
 
 SCHEMA_VERSION = "1.0.0"
 PROJECT_CRS = "EPSG:6344"
@@ -222,21 +224,73 @@ def classify_osm_tags(tags: dict[str, str] | None) -> str | None:
     return OSM_BUILDING_MAP.get(building)
 
 
+def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    unique: dict[str, dict[str, Any]] = {}
+    for record in records:
+        identity = str(record.get("handle") or record.get("parcel_id") or record.get("address_base_key_sha256") or "")
+        if identity:
+            unique[identity] = record
+    rows = list(unique.values())
+    if not rows:
+        return None
+    landuse: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        for item in row.get("landuse_codes", []):
+            key = (str(item.get("code") or ""), str(item.get("description") or ""))
+            if key[0]:
+                landuse[key] = item
+    categories = sorted({
+        str(item["game_category"])
+        for item in landuse.values()
+        if item.get("game_category")
+    })
+    if not categories:
+        return None
+    primary = "mixed_use" if len(categories) > 1 else categories[0]
+    methods = {str(row.get("_match_method") or "address_hash_base") for row in rows}
+    confidence = "high" if len(rows) == 1 and methods == {"address_hash_unit"} else "medium"
+    return {
+        "primary_game_category": primary,
+        "game_categories": categories,
+        "parcel_count": len(rows),
+        "landuse_codes": [
+            {"code": code, "description": description, "game_category": landuse[(code, description)].get("game_category")}
+            for code, description in sorted(landuse)
+        ],
+        "assessor_class_codes": sorted({
+            str(row["assessor_class_code"])
+            for row in rows if row.get("assessor_class_code")
+        }),
+        "association_method": "normalized_address_hash",
+        "association_confidence": confidence,
+    }
+
+
 def summarize_building(
     semantic_class: str,
     places: list[dict[str, Any]],
     osm_tags: dict[str, str] | None,
+    parcel_use: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     categorized = [place for place in places if place.get("game_category")]
-    categories = sorted({str(place["game_category"]) for place in categorized})
+    place_categories = sorted({str(place["game_category"]) for place in categorized})
     osm_category = classify_osm_tags(osm_tags)
-    source_conflict = bool(osm_category and categories and osm_category not in categories
-                           and osm_category not in {"generic_commercial"})
-    if categories:
-        if len(categories) > 1 or (semantic_class == "residential" and categories[0] != "residential"):
+    parcel_categories = sorted(set(parcel_use.get("game_categories", []))) if parcel_use else []
+    all_categories = sorted(set(place_categories) | set(parcel_categories) | ({osm_category} if osm_category else set()))
+    source_conflict = bool(
+        (osm_category and place_categories and osm_category not in place_categories and osm_category != "generic_commercial")
+        or (parcel_categories and place_categories and not set(parcel_categories).intersection(place_categories)
+            and not set(parcel_categories).issubset({"generic_commercial"}))
+    )
+    if place_categories:
+        if len(place_categories) > 1 or len(parcel_categories) > 1 or (
+            semantic_class == "residential" and place_categories[0] != "residential"
+        ) or ("residential" in parcel_categories and place_categories[0] != "residential"):
             primary = "mixed_use"
         else:
-            primary = categories[0]
+            primary = place_categories[0]
+    elif parcel_use:
+        primary = parcel_use["primary_game_category"]
     elif osm_category:
         primary = osm_category
     elif semantic_class == "non_residential":
@@ -247,21 +301,20 @@ def summarize_building(
         primary = "ancillary"
     else:
         primary = "unknown"
-    if osm_category and osm_category not in categories:
-        categories = sorted(set(categories) | {osm_category})
     return {
         "primary_game_category": primary,
-        "game_categories": categories,
+        "game_categories": all_categories,
         "place_count": len(places),
         "occupant_count": len(categorized),
         "multi_place": len(places) > 1,
         "source_conflict": source_conflict,
         "osm_game_category": osm_category,
+        "assessor_game_categories": parcel_categories,
     }
 
 
-def _load_osm_building_tags(path: Path) -> dict[str, dict[str, str]]:
-    result: dict[str, dict[str, str]] = {}
+def _load_osm_building_tags(path: Path) -> dict[str, dict[str, Any]]:
+    result: dict[str, dict[str, Any]] = {}
     with gzip.open(path, "rt", encoding="utf-8") as stream:
         for line in stream:
             feature = json.loads(line)
@@ -279,8 +332,42 @@ def _load_osm_building_tags(path: Path) -> dict[str, dict[str, str]]:
                 for key in OSM_RELEVANT_TAGS
                 if tags.get(key) is not None and str(tags[key]).strip()
             }
-            result[source_id] = relevant
+            result[source_id] = {
+                "tags": relevant,
+                "address_base_key_sha256": properties.get("address_base_key_sha256"),
+                "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
+            }
     return result
+
+
+def _load_parcel_uses(parcel_root: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    manifest_path = parcel_root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("type") != "STLCityAssessorParcelUseSnapshot" or manifest.get("schema_version") != "1.0.0":
+        raise BusinessSemanticError("Unsupported City Assessor parcel-use manifest")
+    asset = manifest.get("assets", {}).get("parcel_uses", {})
+    path = parcel_root / asset.get("file", "")
+    if not path.is_file() or path.stat().st_size != asset.get("bytes") or sha256_file(path) != asset.get("sha256"):
+        raise BusinessSemanticError("Assessor parcel-use asset failed integrity validation")
+    rows = [json.loads(line) for line in gzip.open(path, "rt", encoding="utf-8")]
+    if len(rows) != asset.get("feature_count"):
+        raise BusinessSemanticError("Assessor parcel-use feature count mismatch")
+    return rows, manifest
+
+
+def _parcel_matches_for_address(
+    parcel_by_base: dict[str, list[dict[str, Any]]],
+    base_hash: str | None,
+    unit_hash: str | None,
+) -> list[dict[str, Any]]:
+    if not base_hash:
+        return []
+    candidates = parcel_by_base.get(base_hash, [])
+    if unit_hash:
+        exact = [row for row in candidates if row.get("address_unit_key_sha256") == unit_hash]
+        if exact:
+            return [{**row, "_match_method": "address_hash_unit"} for row in exact]
+    return [{**row, "_match_method": "address_hash_base"} for row in candidates]
 
 
 def _load_places(places_root: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
