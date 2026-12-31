@@ -291,16 +291,27 @@ def summarize_building(
         (osm_category and place_categories and osm_category not in place_categories and osm_category != "generic_commercial")
         or (parcel_categories and place_categories and not set(parcel_categories).intersection(place_categories)
             and not set(parcel_categories).issubset({"generic_commercial"}))
+        or (osm_category and parcel_categories and osm_category not in parcel_categories
+            and osm_category != "generic_commercial")
     )
     if place_categories:
         if len(place_categories) > 1 or len(parcel_categories) > 1 or (
             semantic_class == "residential" and place_categories[0] != "residential"
-        ) or ("residential" in parcel_categories and place_categories[0] != "residential"):
+        ) or ("residential" in parcel_categories and place_categories[0] != "residential") or (
+            osm_category == "residential" and place_categories[0] != "residential"
+        ):
             primary = "mixed_use"
         else:
             primary = place_categories[0]
     elif parcel_use:
-        primary = parcel_use["primary_game_category"]
+        if len(parcel_categories) > 1 or (
+            osm_category == "residential" and any(category != "residential" for category in parcel_categories)
+        ) or (
+            "residential" in parcel_categories and osm_category and osm_category != "residential"
+        ):
+            primary = "mixed_use"
+        else:
+            primary = parcel_use["primary_game_category"]
     elif osm_category:
         primary = osm_category
     elif semantic_class == "non_residential":
