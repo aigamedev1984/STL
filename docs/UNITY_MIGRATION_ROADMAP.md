@@ -13,6 +13,8 @@ The current repository audit, package baseline, known gaps, risks, and recommend
 
 ## Phase 1 progress checkpoint — 2026-12-31
 
+Second-pass review findings and remaining gates are tracked in [Phase 1 Architecture and Identity — Second-Pass Audit](PHASE_1_SECOND_PASS_AUDIT.md). The identity hardening corrections are under review in [PR #312](https://github.com/aigamedev1984/STL/pull/312); do not treat them as merged or CI-verified until the PR checks pass.
+
 **Status: In progress.** Architecture and identity foundations are now established; the Unity importer and production package have not yet been implemented.
 
 Completed:

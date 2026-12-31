@@ -60,6 +60,7 @@ def validate_identity_registry(registry:Any)->dict[str,int]:
     if not isinstance(bindings, list):
         raise IdentityError("feature_bindings must be an array")
     bound_features: set[str] = set()
+    entries_by_id = {entry["identity_id"]: entry for entry in entries}
     for index, binding in enumerate(bindings):
         if not isinstance(binding, dict):
             raise IdentityError(f"feature_bindings[{index}] must be an object")
@@ -69,6 +70,12 @@ def validate_identity_registry(registry:Any)->dict[str,int]:
             raise IdentityError(f"duplicate feature binding: {feature_id}")
         if identity_id not in ids:
             raise IdentityError(f"feature binding references unknown identity: {identity_id}")
+        feature_type = feature_id.split(":", 1)[0]
+        # Some legacy normalized feature IDs are provider-prefixed (for example
+        # osm:way/123); only enforce a type prefix when the prefix is a known
+        # entity type. New typed bindings use building:..., place:..., etc.
+        if feature_type in ENTITY_TYPES and feature_type != entries_by_id[identity_id]["entity_type"]:
+            raise IdentityError(f"feature binding entity type mismatch: {feature_id}")
         bound_features.add(feature_id)
     for e in entries:
         for successor in e.get("successor_identity_ids",[]):
@@ -78,8 +85,9 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
     """Preserve exact source identities; ambiguous merges/splits require reviewed migrations."""
     release=_text(release_id,"release_id")
     previous=copy.deepcopy(previous_registry) if previous_registry is not None else {"type":"STLWorldIdentityRegistry","schema_version":SCHEMA_VERSION,"registry_id":REGISTRY_ID,"release_id":release,"entries":[]}
-    if previous.get("schema_version") in {"1.1.0","1.2.0"}: previous["schema_version"]=SCHEMA_VERSION
+    # Validate against the schema the file actually declares before upgrading it.
     validate_identity_registry(previous)
+    if previous.get("schema_version") in {"1.1.0","1.2.0"}: previous["schema_version"]=SCHEMA_VERSION
     if not isinstance(features,list): raise IdentityError("features must be an array")
     entries={e["identity_id"]:e for e in previous["entries"]}; alias_to_id={}
     for e in previous["entries"]:
@@ -87,20 +95,16 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
             key=alias_key(a); old=alias_to_id.get(key)
             if old is not None and old!=e["identity_id"]: raise IdentityError(f"previous registry has conflicting source alias: {'|'.join(key)}")
             alias_to_id[key]=e["identity_id"]
-    seen={}
-    seen_feature_ids=set()
-    feature_bindings=[]
+    seen={}; seen_feature_ids=set(); feature_bindings=[]
     for i,f in enumerate(features):
         if not isinstance(f,dict): raise IdentityError(f"features[{i}] must be an object")
         feature_id=_text(f.get("id"),f"features[{i}].id")
         if feature_id in seen_feature_ids: raise IdentityError(f"duplicate current feature id: {feature_id}")
-        seen_feature_ids.add(feature_id)
-        kind=f.get("kind")
+        seen_feature_ids.add(feature_id); kind=f.get("kind")
         if kind not in ENTITY_TYPES: raise IdentityError(f"features[{i}].kind is unsupported for persistent identity")
         provenance=f.get("provenance")
         if not isinstance(provenance,list) or not provenance: raise IdentityError(f"features[{i}].provenance must contain source records")
-        alias_details={alias_key(s):source_alias(s) for s in provenance}
-        aliases=sorted(alias_details)
+        alias_details={alias_key(s):source_alias(s) for s in provenance}; aliases=sorted(alias_details)
         for key in aliases:
             if key in seen: raise IdentityError(f"current source alias appears on multiple features: {'|'.join(key)}")
             seen[key]=i

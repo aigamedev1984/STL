@@ -1,0 +1,69 @@
+# Phase 1 Architecture and Identity — Second-Pass Audit
+
+**Audit date:** 2026-12-31  
+**Scope:** Unity survival architecture, world-package consumption profile, persistent identity contract, identity builder/validators, browser identity index, and the existing geometry benchmark boundary.  
+**Disposition:** Architecture is a sound foundation, but Phase 1 remains in progress. The concrete identity-validation defects found in this pass are being corrected in PR #312. The remaining items below are explicit gates, not permission to start the Unity importer.
+
+## 1. Findings corrected in PR #312
+
+### 1.1 Schema migration validation bypass — high severity
+
+The identity builder changed a previous registry's declared schema to 1.3.0 before validating it. The local map-package validator did the same for schema 1.1.0/1.2.0. That could allow a schema 1.2.0 registry containing a 1.3.0-only `place` entity to pass validation.
+
+**Correction:** validate against the schema the document declares, then migrate valid 1.1.0/1.2.0 registries forward. The package validator no longer rewrites the schema before validation. Regression coverage rejects an invalid 1.2.0 registry during migration.
+
+### 1.2 Feature-binding type consistency — high severity
+
+Python and TypeScript did not enforce the same feature-binding type rule. A typed binding such as `place:...` could point at a building identity in Python. Legacy provider-prefixed normalized IDs such as `osm:way/123` must remain valid, so validation only interprets a prefix as an entity type when it is one of the known entity types.
+
+**Correction:** both runtimes validate recognized typed prefixes against the target identity type while preserving legacy IDs.
+
+### 1.3 Runtime identity registry integrity — medium severity
+
+The TypeScript index previously accepted entity types that were not legal for the registry's declared schema, did not check cross-entry source-alias ownership or canonical-source inclusion, and retained mutable nested entry data.
+
+**Correction:** schema-specific entity-type validation, source alias and canonical-source checks, required source-license metadata, and immutable copied identity records were added to the runtime index.
+
+## 2. Architecture review
+
+The architecture's major decisions are appropriate for the intended expandable single-player survival game:
+
+- Domain/application logic is separated from Unity presentation and infrastructure.
+- Capability ownership and module boundaries avoid a central gameplay manager.
+- World geography, gameplay overlays, and rebuildable presentation are separate.
+- Persistent identities do not depend on tile residency, mesh indices, or GameObject instances.
+- Streaming and persistent simulation have separate lifecycles and budgets.
+- Module-owned save snapshots and explicit migrations provide a scalable persistence seam.
+- DOTS/ECS and multiplayer are deferred until justified by measured need or a product decision.
+
+The following refinements were added to the architecture document during this pass:
+
+- A dedicated Interaction capability now owns target acquisition and interaction request orchestration; target modules retain authority over their own state and rules.
+- The architecture diagram is explicitly described as a responsibility map, not a dependency arrow.
+- Package/content trust boundaries now prohibit executable content and require safe paths, integrity checks, bounded decompression/allocation, and authenticated release provenance for distribution.
+- Numerical performance budgets are required before production importer/performance claims, and must be tied to an agreed minimum PC rather than invented in advance.
+- Save/world-package compatibility now requires explicit declarations and tested identity/content migrations.
+- URP is marked provisional until the Phase 0 render-pipeline decision is recorded.
+
+## 3. Runtime/package boundary that must remain explicit
+
+The standalone TypeScript identity index understands registry schema 1.3.0 and the `place` entity type. The current browser `loadLocalMapAssets()` preview loader still validates its existing preview package shape and schema 1.1.0/1.2.0; it does not load a citywide place sidecar or a full citywide registry. These are different responsibilities. Do not claim that the current preview package loader consumes the future citywide 1.3.0 release until its manifest, place payload, binding coverage, and tests are deliberately extended.
+
+The geometry benchmark remains a packaging experiment, not a production importer or proof of runtime performance. Its own report correctly disclaims GPU, memory, frame-time, and production geometry measurements.
+
+## 4. Phase 1 exit gates still open
+
+1. **Citywide persistent identity registry:** implement the reproducible adapter over the candidate tile packages; deduplicate fragments; reconcile source aliases; preserve the existing downtown identity history; and emit a complete report. Do not automatically merge the 13,818 OSM-linked Microsoft building semantic records until match method, confidence, and uniqueness evidence are available.
+2. **Identity reconciliation evidence:** verify that the 3,695 matching road source aliases preserve the 2,637 existing road identities, and document unmatched/historical identities. Keep green-space/water fragment deduplication separate from physical identity.
+3. **Coordinate proof:** resolve terrain row progression and pixel registration/cell-centre convention from the source compiler and known samples. Resolve the production Gateway Arch origin from authoritative evidence; the current preview frame remains provisional.
+4. **Release envelope:** define and validate the release-level `STLWorldPackageManifest` against actual candidate/fixture artifacts, including component references, compatibility, provenance/attribution, and checksums.
+5. **Gameplay overlay contract:** define the independent, versioned overlay boundary for entrances, enterability, interiors, resource nodes, NPC homes, construction, ownership, and save-state references. Keep addresses out of the game runtime.
+6. **Fixtures and independent validation:** validate dense downtown, residential blocks, parks, riverfront, tile boundaries, negative local coordinates, missing elevation, unusual geometry, and unsupported cases. Reconcile source/import counts and fail on unexplained loss.
+7. **Security/resource validation:** make package size, decompression, geometry complexity, path, and allocation limits executable validator requirements, not documentation only.
+8. **Performance baseline:** select minimum hardware and render pipeline in Phase 0, then define measurable CPU/GPU/memory/streaming/simulation budgets before Phase 2/4 acceptance.
+9. **Visual appearance contract:** footprints alone do not produce a convincing 3D Saint Louis. Define how available height/level evidence, building archetypes, roof/facade appearance, frontage and neighborhood context are represented or procedurally supplied. Preserve whether each value is source-derived, estimated, inferred, or authored; unknown values need controlled fallbacks. This is visual/gameplay data, not address lookup or survey-level reconstruction.
+10. **CI evidence:** PR #312 must pass the world-pipeline and browser runtime checks. No CI success is claimed by this audit until GitHub reports those checks for the PR head.
+
+## 5. Decision
+
+**Do not start the Unity importer or gameplay runtime yet.** The architecture does not need a wholesale redesign. The correct next step is to finish the remaining Phase 1 data, coordinate, package, fixture, and validation gates above. This preserves the modular architecture while avoiding a Unity implementation built on provisional coordinates or incomplete identity/package contracts.
