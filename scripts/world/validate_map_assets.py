@@ -174,7 +174,7 @@ def validate(root):
         elif (root/"world-identities.json").is_file() and (root/"world-identities.json").read_bytes()!=payload["identities"]: raise ValidationError("Legacy stable identity registry does not match packaged registry")
     compressed=payload["terrain_data"]
     if len(compressed)>MAX_ASSET_COMPRESSED_BYTES: raise ValidationError("Terrain compressed asset exceeds size limit")
-    if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
+    if len(compressed)!=t.get("data_gzip_bytes") or sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum/size mismatch")
     w,h=t.get("width"),t.get("height")
     if isinstance(w,bool) or isinstance(h,bool) or not isinstance(w,int) or not isinstance(h,int) or not 16<=w<=2048 or not 16<=h<=2048: raise ValidationError("Terrain dimensions mismatch")
     expected_raw_bytes=w*h*4
