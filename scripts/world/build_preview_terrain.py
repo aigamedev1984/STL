@@ -10,7 +10,7 @@ import numpy as np
 SERVICE_URL = "https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer"
 AOI_PATH = Path("research/aois/arch-downtown-preflight.geojson")
 ANCHOR = {"longitude": -90.184914, "latitude": 38.624523,
-          "name": "Gateway Arch site-level locator", "source": "Library of Congress HAER MO-40",
+          "name": "Gateway Arch site-level locator (game datum)", "source": "Library of Congress HAER MO-40",
           "source_url": "https://www.loc.gov/item/mo1124/"}
 TARGET_EPSG = 6344
 VERTICAL_EPSG = 5703
@@ -136,6 +136,13 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                 "origin_north":float(transform.f+transform.e*0.5-anchor_n),
                 "origin_east_absolute":float(transform.c+transform.a*0.5),
                 "origin_north_absolute":float(transform.f+transform.e*0.5),
+                "origin_reference":"centre_of_sample_at_row_0_column_0",
+                "grid_registration":"pixel_center",
+                "row_order":"north_to_south",
+                "column_order":"west_to_east",
+                "array_order":"C_row_major",
+                "column_step_east_m":float(transform.a),
+                "row_step_north_m":float(transform.e),
                 "spacing_east":float(transform.a),"spacing_north":float(-transform.e),
                 "vertical_base":"relative_to_provisional_preview_anchor",
                 "anchor_elevation_metres":float(anchor_z),
@@ -165,7 +172,7 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
             }
             raw=relative.tobytes(order="C")
     compressed=gzip.compress(raw,compresslevel=9,mtime=0)
-    header["data_encoding"]="gzip-compressed little-endian float32 row-major"
+    header["data_encoding"]="gzip-compressed little-endian float32 C-order row-major; row 0 is northmost and columns increase eastward"
     header["data_bytes"]=len(raw)
     header["data_gzip_bytes"]=len(compressed)
     header["data_sha256"]=hashlib.sha256(raw).hexdigest()
