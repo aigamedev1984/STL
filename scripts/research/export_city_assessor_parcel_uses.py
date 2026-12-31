@@ -55,7 +55,9 @@ def _download(url: str, path: Path) -> dict[str, Any]:
 
 def _walk_vocabulary(value: Any):
     if isinstance(value, dict):
-        if "identifier" in value and ("title" in value or "name" in value):
+        code_fields = ("code", "value", "identifier", "element_id")
+        title_fields = ("title", "name", "description", "label", "element_name")
+        if any(field in value for field in code_fields) and any(field in value for field in title_fields):
             yield value
         for child in value.values():
             yield from _walk_vocabulary(child)
@@ -68,8 +70,12 @@ def load_landuse_vocabulary(path: Path) -> dict[str, str]:
     payload = json.loads(path.read_text(encoding="utf-8-sig"))
     result: dict[str, str] = {}
     for row in _walk_vocabulary(payload):
-        code = normalize_code(row.get("identifier"))
-        title = str(row.get("title") or row.get("name") or "").strip()
+        code_value = row.get("code") or row.get("value") or row.get("identifier") or row.get("element_id")
+        title = str(
+            row.get("title") or row.get("name") or row.get("description")
+            or row.get("label") or row.get("element_name") or ""
+        ).strip()
+        code = normalize_code(code_value)
         if code and title:
             result[code] = title
     if len(result) < 100:
