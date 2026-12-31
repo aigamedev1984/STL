@@ -410,8 +410,10 @@ export class CitywideBuildingTileStreamer {
       };
       const preview = createBuildingPreview(layer, this.baseY, this.terrainHeightAt);
       const semanticById = new Map(semantic.features.map(row => [row.microsoft_feature_id, row]));
+      const businessById = new Map((businessTile?.features ?? []).map(row => [row.id, row]));
       const markerFeatures = geometry.features.map(feature => {
         const row = semanticById.get(feature.id);
+        const business = businessById.get(feature.id);
         const match = row?.osm_building_semantic_match;
         return {
           id: feature.id,
@@ -420,6 +422,9 @@ export class CitywideBuildingTileStreamer {
           semantic_class: row?.semantic_class ?? "unknown",
           building: match?.building ?? null,
           building_use: match?.building_use ?? null,
+          business_category: business?.primary_game_category ?? null,
+          zoning_primary_category: business?.zoning_primary_category ?? null,
+          zoning_categories: business?.zoning_categories ?? [],
         };
       });
       const markers = createBuildingCategoryMarkers(markerFeatures, this.terrainHeightAt, this.baseY);
