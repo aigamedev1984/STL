@@ -304,7 +304,8 @@ const loadLocalWorld = async ():Promise<void> => {
  previewStatus.residential="waiting for estimate tiles";
  if(citywideIndex&&citywideTerrain){
   citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation,businessSemanticIndex);
-  previewStatus.citywide=citywideIndex.tiles.length+" building tiles indexed; streaming near camera";
+  const zoningSummary=businessSemanticIndex?" / "+businessSemanticIndex.summary.buildings_with_commercial_zoning+" commercial-zoned + "+businessSemanticIndex.summary.buildings_with_industrial_zoning+" industrial-zoned buildings":"";
+  previewStatus.citywide=citywideIndex.tiles.length+" building tiles indexed; "+(businessSemanticIndex?businessSemanticIndex.summary.city_building_count+" business classifications indexed"+zoningSummary:"business/zoning semantics unavailable")+"; streaming near camera";
  }else previewStatus.citywide="citywide building package unavailable";
  if(residentialEstimateIndex&&citywideTerrain){
   citywideResidentialEstimateStreamer=new CitywideResidentialEstimateTileStreamer(world,residentialEstimateIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
@@ -558,7 +559,7 @@ const renderFrame = (now: number): void => {
       citywideBuildingsActivated=true;
       if(legacyBuildingGroup){world.remove(legacyBuildingGroup);disposeBuildingGroup(legacyBuildingGroup);legacyBuildingGroup=null;}
       const markerCounts=stats.categoryMarkerCounts;
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" business classifications ("+stats.businessZonedBuildings+" zoned)";
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" loaded classifications ("+stats.businessZonedBuildings+" zoned)";
       previewStatus.citywide="active / "+stats.residentTiles+" resident tiles / "+stats.inFlight+" loading";
       refreshPreviewStatus();
     }else if(citywideBuildingsActivated){
