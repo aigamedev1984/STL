@@ -99,10 +99,10 @@ jobs:
       - name: Find validated citywide source package run
         id: find_source_package
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
-            RUN_ID="\${{ github.event.workflow_run.id }}"
+            RUN_ID="${{ github.event.workflow_run.id }}"
           else
             RUN_ID=$(gh run list --workflow microsoft-residential-context.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           fi
@@ -115,9 +115,9 @@ jobs:
 
       - name: Download validated citywide source package
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download "\${{ steps.find_source_package.outputs.run_id }}" \
+          gh run download "${{ steps.find_source_package.outputs.run_id }}" \
             --repo "$GITHUB_REPOSITORY" \
             --name stl-microsoft-osm-residential-context \
             --dir artifacts/citywide-source
