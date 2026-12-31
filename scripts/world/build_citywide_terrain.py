@@ -316,17 +316,40 @@ def build_citywide_terrain(
     margin_m: float = DEFAULT_MARGIN_M,
     width: int = DEFAULT_WIDTH,
     height: int = DEFAULT_HEIGHT,
+    road_tile_index_path: Path | None = None,
+    road_coverage_margin_m: float = 100.0,
+    target_pixel_size_m: float | None = None,
 ) -> dict:
     grid_directory = os.environ.get("STL_NADCON5_GRID_DIR")
     if not grid_directory:
         raise CitywideTerrainError("STL_NADCON5_GRID_DIR is required; pinned NADCON5 grids must be acquired before production-frame reprojection")
     configure_grid_directory(grid_directory)
     bounds, aoi = projected_city_bounds(year, margin_m)
-    inventory = fetch_source_inventory(bounds)
-    tiff, request_info = export_dem(bounds, width, height)
     anchor_transformer, _ = build_transform("OGC:CRS84", grid_dir=grid_directory)
     _check_transform_accuracy(anchor_transformer, "Anchor to EPSG:6344")
     anchor_e, anchor_n = anchor_transformer.transform(ANCHOR["longitude"], ANCHOR["latitude"], errcheck=True)
+    road_coverage_metadata = None
+    if road_tile_index_path is not None:
+        try:
+            road_index_bytes = road_tile_index_path.read_bytes()
+            road_tile_index = json.loads(road_index_bytes)
+        except (OSError, json.JSONDecodeError) as error:
+            raise CitywideTerrainError(f"cannot read citywide road tile index: {error}") from error
+        bounds, road_coverage_metadata = expand_bounds_to_road_tiles(
+            bounds,
+            road_tile_index,
+            float(anchor_e),
+            float(anchor_n),
+            road_coverage_margin_m,
+        )
+        road_coverage_metadata["road_tile_index_sha256"] = hashlib.sha256(road_index_bytes).hexdigest()
+        aoi["road_tile_coverage"] = road_coverage_metadata
+    if target_pixel_size_m is not None:
+        width, height = grid_dimensions_for_pixel_size(bounds, target_pixel_size_m)
+        aoi["target_pixel_size_m"] = float(target_pixel_size_m)
+    aoi["terrain_bounds_m"] = dict(bounds)
+    inventory = fetch_source_inventory(bounds)
+    tiff, request_info = export_dem(bounds, width, height)
     header, compressed = build_products(tiff, bounds, float(anchor_e), float(anchor_n), width, height)
 
     header["type"] = "STLCitywideTerrainGrid"
@@ -376,6 +399,8 @@ def build_citywide_terrain(
         "data_file": str(data_path),
         "width": width,
         "height": height,
+        "terrain_bounds_m": dict(bounds),
+        "road_tile_coverage": road_coverage_metadata,
         "spacing_east_m": header["spacing_east"],
         "spacing_north_m": header["spacing_north"],
         "valid_pixels": header["valid_pixel_count"],
@@ -395,10 +420,15 @@ def main() -> int:
     parser.add_argument("--context-margin-m", type=float, default=DEFAULT_MARGIN_M)
     parser.add_argument("--width", type=int, default=DEFAULT_WIDTH)
     parser.add_argument("--height", type=int, default=DEFAULT_HEIGHT)
+    parser.add_argument("--road-tile-index", type=Path)
+    parser.add_argument("--road-coverage-margin-m", type=float, default=100.0)
+    parser.add_argument("--target-pixel-size-m", type=float)
     args = parser.parse_args()
     report = build_citywide_terrain(
         args.output_dir, year=args.boundary_year, margin_m=args.context_margin_m,
-        width=args.width, height=args.height,
+        width=args.width, height=args.height, road_tile_index_path=args.road_tile_index,
+        road_coverage_margin_m=args.road_coverage_margin_m,
+        target_pixel_size_m=args.target_pixel_size_m,
     )
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
