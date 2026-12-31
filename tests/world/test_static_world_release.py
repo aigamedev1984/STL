@@ -224,19 +224,19 @@ class StaticWorldReleaseTests(unittest.TestCase):
             }],
         }
         address_raw = (json.dumps(address_index, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
-        address_compressed = gzip.compress(address_raw, mtime=0)
-        (self.address_dir / "address-search-index.json.gz").write_bytes(address_compressed)
+        (self.address_dir / "address-search-index.json").write_bytes(address_raw)
         write_json(self.address_dir / "manifest.json", {
             "type": "STLCitywideAddressSearchPackage",
             "schema_version": "1.0.0",
             "source": address_source,
             "summary": {"record_count": 1},
             "assets": {"index": {
-                "file": "address-search-index.json.gz",
-                "bytes": len(address_compressed),
-                "sha256": hashlib.sha256(address_compressed).hexdigest(),
+                "file": "address-search-index.json",
+                "bytes": len(address_raw),
+                "sha256": hashlib.sha256(address_raw).hexdigest(),
                 "uncompressed_bytes": len(address_raw),
                 "uncompressed_sha256": hashlib.sha256(address_raw).hexdigest(),
+                "compression": "none",
             }},
             "privacy_policy": {"raw_addresses_included": False},
         })
