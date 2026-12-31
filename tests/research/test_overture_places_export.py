@@ -1,9 +1,12 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from shapely.geometry import Point
 
 from scripts.research.export_citywide_overture_places import (
     _clean_place,
+    _copy_required_licenses,
     _source_license,
 )
 
@@ -82,6 +85,24 @@ class OverturePlacesExportTests(unittest.TestCase):
         clean, reason = _clean_place(self.record(confidence=1.5), self.aoi)
         self.assertIsNone(clean)
         self.assertEqual(reason, "invalid_confidence")
+
+    def test_foursquare_records_package_required_apache_license_and_notice(self):
+        records = [{
+            "sources": [{"license": "Apache-2.0"}],
+        }]
+        with tempfile.TemporaryDirectory() as directory:
+            assets = _copy_required_licenses(Path(directory), records)
+            self.assertEqual(set(assets), {"APACHE-2.0.txt", "Foursquare-OS-Places-NOTICE.txt"})
+            for asset in assets.values():
+                path = Path(directory) / asset["file"]
+                self.assertEqual(path.stat().st_size, asset["bytes"])
+            notice = (Path(directory) / assets["Foursquare-OS-Places-NOTICE.txt"]["file"]).read_text()
+            self.assertIn("© 2026 Foursquare Labs, Inc.", notice)
+            self.assertIn("NOTICE OF CHANGES", notice)
+
+    def test_non_foursquare_records_do_not_add_unneeded_apache_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(_copy_required_licenses(Path(directory), [{"sources": [{"license": "CDLA-Permissive-2.0"}]}]), {})
 
     def test_nonpoint_geometry_is_rejected(self):
         clean, reason = _clean_place(
