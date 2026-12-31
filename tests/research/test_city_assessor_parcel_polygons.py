@@ -1,10 +1,13 @@
 import unittest
 
+from shapely.geometry import box
+
 from scripts.research.export_city_assessor_parcel_polygons import (
     DATUM_TRANSFORMATION,
     DATUM_TRANSFORMATION_ACCURACY_M,
     DATUM_TRANSFORMATION_WKID,
     ParcelPolygonExportError,
+    _merge_parcel_geometry,
     _parcel_page_query_params,
     _validate_geojson_crs,
 )
@@ -50,6 +53,24 @@ class CityAssessorParcelPolygonExportTests(unittest.TestCase):
         self.assertEqual(params["datumTransformation"], DATUM_TRANSFORMATION)
         with self.assertRaises(ParcelPolygonExportError):
             _parcel_page_query_params(-1)
+
+    def test_duplicate_handle_polygons_are_unioned(self):
+        first = box(0, 0, 5, 10)
+        merged, duplicate = _merge_parcel_geometry(None, first)
+        self.assertFalse(duplicate)
+        merged, duplicate = _merge_parcel_geometry(merged, box(5, 0, 10, 10))
+        self.assertTrue(duplicate)
+        self.assertEqual(merged.geom_type, "Polygon")
+        self.assertEqual(merged.area, 100.0)
+        self.assertTrue(merged.is_valid)
+
+    def test_duplicate_handle_disjoint_parts_remain_a_multipolygon(self):
+        first = box(0, 0, 5, 10)
+        merged, _ = _merge_parcel_geometry(None, first)
+        merged, duplicate = _merge_parcel_geometry(merged, box(20, 0, 25, 10))
+        self.assertTrue(duplicate)
+        self.assertEqual(merged.geom_type, "MultiPolygon")
+        self.assertEqual(merged.area, 100.0)
 
     def test_datum_transformation_is_explicit_and_accurate(self):
         self.assertEqual(DATUM_TRANSFORMATION_WKID, 108354)
