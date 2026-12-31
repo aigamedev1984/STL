@@ -128,7 +128,12 @@ function lineParts(record: BridgeRecord): number[][][] {
     ? [record.geometry.coordinates as number[][]]
     : record.geometry.coordinates as number[][][];
 }
-function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeightSampler): Group | null {
+function buildBridge(
+  record: BridgeRecord,
+  baseY: number,
+  terrain: TerrainHeightSampler,
+  waterHeightAt: (east: number, north: number) => number | null,
+): Group | null {
   const group = new Group();
   group.name = "beam-bridge-" + record.id;
   group.userData.bridgeId = record.id;
@@ -141,8 +146,15 @@ function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeight
   const railMaterial = new MeshStandardMaterial({ color: 0x9ba5a5, roughness: 0.55, metalness: 0.5 });
   let partCount = 0;
   for (const coordinates of lineParts(record)) {
-    const points = coordinates.map(point => new Vector3(point[0], 0, -point[1]));
-    if (points.length < 2) continue;
+    const sourcePoints = coordinates.map(point => new Vector3(point[0], 0, -point[1]));
+    if (sourcePoints.length < 2) continue;
+    const points: Vector3[] = [sourcePoints[0].clone()];
+    for (let i = 1; i < sourcePoints.length; i += 1) {
+      const start = sourcePoints[i - 1], end = sourcePoints[i];
+      const distance = start.distanceTo(end);
+      const steps = Math.max(1, Math.ceil(distance / 3));
+      for (let step = 1; step <= steps; step += 1) points.push(start.clone().lerp(end, step / steps));
+    }
     const lengths: number[] = [0];
     for (let i = 1; i < points.length; i += 1) lengths.push(lengths[i - 1] + points[i].distanceTo(points[i - 1]));
     const total = lengths[lengths.length - 1];
@@ -152,7 +164,18 @@ function buildBridge(record: BridgeRecord, baseY: number, terrain: TerrainHeight
     if (startTerrain === null || endTerrain === null || !Number.isFinite(startTerrain) || !Number.isFinite(endTerrain)) continue;
     const startY = baseY + startTerrain + 0.34;
     const endY = baseY + endTerrain + 0.34;
-    const rise = Math.min(3.2, Math.max(1.35, total * 0.018));
+    // Size the parabolic camber against every sampled water surface crossed by
+    // the span. Endpoint terrain alone is not sufficient to establish clearance.
+    let rise = Math.max(1.35, total * 0.018);
+    for (let i = 0; i < points.length; i += 1) {
+      const waterY = waterHeightAt(points[i].x, -points[i].z);
+      if (waterY === null || !Number.isFinite(waterY)) continue;
+      const t = lengths[i] / total;
+      const envelope = 4 * t * (1 - t);
+      const linearY = startY + (endY - startY) * t;
+      if (envelope > 1e-5) rise = Math.max(rise, (waterY + 0.75 - linearY) / envelope);
+      else if (waterY + 0.75 > linearY) rise = Math.max(rise, waterY + 0.75 - linearY + 1.35);
+    }
     const sampleY = (distance: number): number => {
       const t = distance / total;
       return startY + (endY - startY) * t + rise * 4 * t * (1 - t);
@@ -236,16 +259,23 @@ export interface CitywideBridgeStats {
 export class CitywideBridgeStreamer {
   private readonly resident = new Map<string, Group>();
   private lastUpdate = -Infinity;
+  private lastWaterRevision = -1;
+  private skippedTerrain = 0;
   constructor(
     private readonly scene: Group,
     private readonly records: BridgeRecord[],
     private readonly terrain: TerrainHeightSampler,
     private readonly baseY = -8.5,
+    private readonly waterHeightAt: (east: number, north: number) => number | null = () => null,
+    private readonly getWaterRevision: () => number = () => 0,
   ) {}
   update(camera: Camera, now = performance.now()): void {
     if (now - this.lastUpdate < UPDATE_INTERVAL_MS) return;
     this.lastUpdate = now;
     camera.updateMatrixWorld();
+    const waterRevision = this.getWaterRevision();
+    const waterChanged = waterRevision !== this.lastWaterRevision;
+    this.lastWaterRevision = waterRevision;
     const maxDistanceSq = MAX_STREAM_DISTANCE_M * MAX_STREAM_DISTANCE_M;
     const selected = this.records.map(record => {
       const lines = lineParts(record);
@@ -261,10 +291,19 @@ export class CitywideBridgeStreamer {
     for (const [id, group] of this.resident) {
       if (!desired.has(id)) { this.scene.remove(group); disposeGroup(group); this.resident.delete(id); }
     }
+    if (waterChanged) {
+      for (const [id, group] of this.resident) {
+        this.scene.remove(group);
+        disposeGroup(group);
+        this.resident.delete(id);
+      }
+    }
+    this.skippedTerrain = 0;
     for (const item of selected) {
       if (this.resident.has(item.record.id)) continue;
-      const group = buildBridge(item.record, this.baseY, this.terrain);
+      const group = buildBridge(item.record, this.baseY, this.terrain, this.waterHeightAt);
       if (group) { this.scene.add(group); this.resident.set(item.record.id, group); }
+      else this.skippedTerrain += 1;
     }
   }
   getStats(): CitywideBridgeStats {
@@ -274,7 +313,7 @@ export class CitywideBridgeStreamer {
       if (group.userData.confidence === "source_tagged") sourceTagged += 1;
       else inferredCandidates += 1;
     }
-    return { residentBridges: this.resident.size, sourceTagged, inferredCandidates, skippedTerrain: 0 };
+    return { residentBridges: this.resident.size, sourceTagged, inferredCandidates, skippedTerrain: this.skippedTerrain };
   }
   dispose(): void {
     for (const group of this.resident.values()) { this.scene.remove(group); disposeGroup(group); }
