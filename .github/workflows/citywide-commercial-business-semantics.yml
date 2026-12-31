@@ -134,6 +134,9 @@ jobs:
           assert parcel_path.is_file() and hashlib.sha256(parcel_path.read_bytes()).hexdigest() == parcel_asset["sha256"]
           assert parcel_manifest["summary"]["raw_addresses_retained"] is False
           assert parcel_manifest["summary"]["owner_fields_retained"] is False
+          assert parcel_manifest["summary"]["retained_parcel_row_count"] > 100000
+          assert parcel_manifest["summary"]["unique_address_hash_count"] > 100000
+          assert parcel_manifest["summary"]["unknown_landuse_code_occurrence_count"] < 1000
 
           places_root = Path("artifacts/citywide-overture-places")
           places_manifest = json.loads((places_root / "manifest.json").read_text())
@@ -151,7 +154,8 @@ jobs:
           assert manifest["license"]["database"].startswith("ODbL-1.0")
           assert manifest["summary"]["city_building_count"] > 0
           assert manifest["summary"]["directly_assigned_places"] > 0
-          assert manifest["summary"]["buildings_with_assessor_use"] > 0
+          assert manifest["summary"]["buildings_with_assessor_use"] > 1000
+          assert manifest["summary"]["buildings_with_assessor_business_category"] > 1000
           assert manifest["summary"]["ambiguous_place_count"] == 0
           for tile in manifest["assets"]["tiles"]:
               path = root / tile["asset"]["file"]
