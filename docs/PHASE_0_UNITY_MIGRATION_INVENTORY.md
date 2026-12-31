@@ -2,8 +2,10 @@
 
 **Audit date:** 2026-12-31  
 **Audited branch:** `main`  
-**Audited commit:** `bfd158b71d4b2198cba14f778d64d6220ea6504d`  
-**Working branch:** `docs/phase-0-unity-migration-inventory`  
+**Repository source-audit commit:** `bfd158b71d4b2198cba14f778d64d6220ea6504d`  
+**Follow-up artifact-audit commit:** `e149caae12ca41e06683952a1fc6af3de6e7b543`  
+**Initial documentation branch:** `docs/phase-0-unity-migration-inventory` (PR #307, merged)  
+**Follow-up audit branch:** `docs/phase-0-candidate-artifact-audit` (PR #308)  
 **Authoritative plan:** [Unity migration roadmap](UNITY_MIGRATION_ROADMAP.md)  
 **Status:** Repository and principal pipeline contracts inspected; candidate baseline identified; Unity import not yet demonstrated.
 
@@ -13,9 +15,11 @@ The repository already contains a substantial engine-independent geographic prep
 
 **The migration should preserve the Python pipeline and its data contracts.** Unity should consume a versioned package through a dedicated importer and one coordinate adapter. No evidence reviewed in this audit justifies replacing the source preparation pipeline or changing the canonical coordinate convention.
 
-The best currently identifiable baseline is static-world candidate run **53013555800**, release ID `stl-world-2026-12-31-snapshot-a`. The recorded candidate manifest SHA-256 is `524dd4613b66cf9aeda7bab77f5e820036843d6fce12fdc7e89b5187980ad743`. Its deterministic archive is **89,766,152 bytes**, SHA-256 `c640e0cd5a6719bf18e85b1c772eeb9c95ab7be5c2bb7ccaa5cda1e81a198472`; it inventories **5,557 assets** and **101,650,418 uncompressed bytes**. The enclosing Actions artifact ZIP has a different digest: `999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5`. These values are recorded in the current `STATUS.md`; the candidate manifest and archive themselves were not downloaded and independently re-hashed during this audit.
+The best currently identifiable baseline is static-world candidate run **53013555800**, release ID `stl-world-2026-12-31-snapshot-a`. The recorded candidate manifest SHA-256 is `524dd4613b66cf9aeda7bab77f5e820036843d6fce12fdc7e89b5187980ad743`. Its deterministic archive is **89,766,152 bytes**, SHA-256 `c640e0cd5a6719bf18e85b1c772eeb9c95ab7be5c2bb7ccaa5cda1e81a198472`; it inventories **5,557 assets** and **101,650,418 uncompressed bytes**. The enclosing Actions artifact ZIP has a different digest: `999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5`. The outer GitHub Actions artifact was downloaded and inspected. Its size is **179,048,447 bytes** and its SHA-256 is `999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5`. It contains the 89,766,152-byte inner release archive. The inner archive's SHA-256 matches the recorded `c640e0cd5a6719bf18e85b1c772eeb9c95ab7be5c2bb7ccaa5cda1e81a198472`; the release manifest SHA-256 matches `524dd4613b66cf9aeda7bab77f5e820036843d6fce12fdc7e89b5187980ad743`. All **5,557 manifest assets** were independently checked: every path exists, every byte count matches, and every SHA-256 matches. The checksum list also matches all assets and the release manifest. No asset was missing or mismatched.
 
-This candidate is **not an approved production release and has not been imported into Unity**. Its manifest deliberately says `deployable: false`, and its world origin remains provisional. It is a reproducible candidate assembled from pinned inputs, not yet the durable immutable release required by the release programme. It is nevertheless the best current source for a migration fixture, subject to retrieving and validating its actual contents.
+The release manifest records the exact source artifacts: citywide geometry workflow run `52967941266`, source head `616a7662344f000aa693e9996b0558f44542d429`; business-semantics workflow run `52992509787`, source head `7f649b4e53065d946eeae7d259484e10e585fb80`. It records application commit `46cac91fac623ef876addc4790b9a07b273d926d`, packager SHA-256 `a792b4035d3e5fb2835e0a9ab0aa7d74c2eda82bed2e6b8541a1a40b3c72d4a7`, and Python `3.12.16`.
+
+This candidate is **not an approved production release and has not been imported into Unity**. Its manifest deliberately says `deployable: false`, and its world origin remains provisional. Its internal asset integrity is now independently verified, but the archive has not yet been independently rebuilt from the two exact source artifacts and compared byte-for-byte. It remains a candidate rather than a permanent immutable release.
 
 ### Readiness snapshot
 
@@ -23,11 +27,11 @@ This candidate is **not an approved production release and has not been imported
 |---|---|
 | Engine-neutral world schema | Implemented and validated by Python code/tests |
 | Coordinate convention | Explicitly documented; production origin unresolved |
-| Persistent identity | Registry builder/validator and browser resolver exist; gameplay save integration does not |
-| Tile ownership and geometry fragments | Deterministic baker and validators exist; exact current citywide package reconciliation still needs artifact-level audit |
-| LOD | Four declared geometry levels and independent resources are implemented |
+| Persistent identity | Downtown preview has an 8,605-entry registry/resolver; the citywide candidate has no citywide persistent identity registry; gameplay save integration does not exist |
+| Tile ownership and geometry fragments | Generic deterministic baker/validators exist; candidate per-layer indexes and provisional frame are verified, but they are a separate package family and Unity reconciliation is not demonstrated |
+| LOD | Generic normalized bake supports four declared levels and independent resources; current citywide candidate layer packages do not declare LOD resources |
 | Runtime streaming | Existing Three.js citywide streaming/cache/scheduler work exists; Unity equivalent is not implemented |
-| Candidate world package | Reproducible candidate run recorded; not permanent and not deployable |
+| Candidate world package | All 5,557 asset hashes/byte counts verified; independent rebuild not repeated; temporary and not deployable |
 | Unity importer/runtime | Not demonstrated |
 | Unity vertical slice | Not demonstrated |
 | Full-city package parity in Unity | Not demonstrated |
@@ -49,24 +53,28 @@ The existing citywide Three.js implementation and static-world release work are 
 
 ## 3. Geographic source inventory
 
-The current candidate and project status identify the following inputs and derived layers. Counts below are **repository-recorded candidate/status values**; they are not a fresh feature recount from the candidate archive in this audit.
+The current candidate release manifest and its per-layer manifests identify the following inputs and derived layers. Counts below are **verified manifest values from the downloaded candidate archive**; they are not a fresh reprocessing or recount of the original source datasets.
 
 | Source or layer | Recorded current state | Provenance, licensing, and limitations |
 |---|---|---|
-| Microsoft Global ML building footprints | Candidate includes 152,283 footprints | CDLA-Permissive-2.0. Model-derived heights are estimates, not surveyed heights; unknown and quarantined cases must remain explicit. |
+| Microsoft Global ML building footprints | **152,283 footprints** across **1,025 occupied 500 m tiles** | Source release 2026-11-12; CDLA-Permissive-2.0. 151,470 heights are imagery-ML estimates and 813 are unknown. The heights are not surveyed. 133,172 footprints are in residential-landuse context, which is not proof of residential occupancy. |
 | Overture buildings/places | Pinned Overture release 2026-12-16.0 used by the downtown preview and semantic processing | ODbL-1.0 for the Overture-derived layers documented in the package. Overture Places and building indices are snapshot-bound; semantic coverage is partial. |
-| OpenStreetMap roads and other mapped features | Candidate records 69,320 OSM road ways; OSM also supplies water/green-space/bridge and explicit building semantics where included | ODbL-1.0. Preserve attribution and source IDs. OSM connector references are topology evidence, not a complete pedestrian or vehicle routing graph. |
-| Citywide terrain | Included as a citywide terrain layer; current status describes a 768 × 1,536 grid in the earlier citywide runtime pipeline | USGS 3DEP-derived terrain with EPSG:5703 vertical reference. The provisional simulation anchor remains unresolved. |
+| OpenStreetMap roads and other mapped features | **69,320 road ways**, **1,027 road tiles**, **86,877 road fragments**, and **86,087 junction records** | ODbL-1.0. Road tile summaries include 59,009 ways inside the City boundary, 435 crossing it, and 9,876 context ways. Preserve attribution/source IDs. Road/connector data is not a complete pedestrian or vehicle routing graph. |
+| Green-space tiles | **17,722 source features**, 917 occupied 500 m tiles, 21,527 tile fragments | OSM/ODbL-1.0. Categories include agriculture, cemetery, garden, grassland, nature reserve, park, recreation, scrub, wetland, and woodland. |
+| Water tiles | **1,090 source features**, 532 occupied 500 m tiles, 1,741 tile fragments | OSM/ODbL-1.0. Includes mapped rivers, streams, lakes, ponds, basins, canals, drainage, and other water features. |
+| Citywide terrain | **768 × 1,536 Float32 samples**; 4,718,592 raw bytes, 4,068,558 gzip bytes, and 2 NoData cells | USGS 3DEP; EPSG:6344 horizontal and EPSG:5703/NAVD88 vertical. The 1,500 m context buffer has projected bounds 731,860.029–747,643.878 m east and 4,266,910.155–4,296,995.070 m north. The provisional simulation anchor remains unresolved. |
 | Downtown terrain reference | 2017 USGS/MSDIS bare-earth DEM, 1 m source resampled to approximately 4 m; 512 × 544 samples in the committed downtown preview | EPSG:6344 horizontal and EPSG:5703 vertical. It is a historical bare-earth surface, not current surface/building-height data. |
-| Residential estimates | Candidate includes 3,508 estimate features | Non-authoritative gameplay/rendering priors. Recorded source tiers: 974 ORNL manual 2024 records and 2,534 legacy NGA 2012 unverified records. Do not promote to verified buildings or measured heights. |
-| Business semantics | Candidate includes Overture/OSM-only semantic output | Partial: status records 5,571 buildings linked to categorized place records and 3,700 buildings classifiable from explicit OSM tags. Assessor-derived use/zoning enrichment is excluded pending redistribution review. |
-| Bridge inventory | Included in candidate | Inventory/semantic layer; presence does not imply that all bridge geometry, collision, or grade relationships are complete. |
-| Static address index | Included in candidate; 14,630 records in the release programme | Hashed address keys and OSM feature IDs/geometry roles/coordinates only; raw address strings are not published. Address navigation is not a gameplay requirement and must not drive Unity migration architecture. |
+| Residential estimates | **3,508 estimates** across 152 1,000 m tiles | Non-authoritative gameplay/rendering priors: 974 ORNL Manual 2024 and 2,534 legacy NGA Unverified 2012 records (ODbL-1.0). Do not promote to verified buildings or measured heights. |
+| Business semantics | **113,594 city building records**, **27,405 place records**, 693 tiles | Partial Overture/OSM-only layer: 5,571 buildings have categorized places and 3,700 are classifiable from explicit OSM tags. No Assessor-use or zoning records are included; redistribution review remains open. |
+| Bridge inventory | **1,244 candidate records**: 963 explicit OSM bridge ways and 281 inferred water-crossing candidates; 781 renderable ways | ODbL-1.0. Inferred records represent road centerline portions crossing mapped water, not verified bridge structures. 463 duplicate/non-operational ways are suppressed. |
+| Static address index | **14,630 records**: 14,101 unique base keys and 103 unit keys | Hashed address keys and OSM feature IDs/geometry roles/coordinates only; raw address strings are not published. Address navigation is not a gameplay requirement and must not drive Unity migration architecture. |
 | Gateway Arch landmark | Downtown reference includes a parametric design-reference mesh | A recognizable visual QA aid, not a surveyed as-built model or an origin control. |
 
 ### Source scope
 
-The production geography target remains the **City of St. Louis**. Some source acquisition and research datasets use a 1,500 m context margin or buffered bounding boxes. Those buffers are processing/continuity context, not authorization to expand the playable geography to the metropolitan area. The exact release boundary and any context-only features must be read from the candidate's manifests before import.
+The production geography target remains the **City of St. Louis**. The terrain AOI manifest records a projected city area of **171.487643 km²** with a **1,500 m context margin**; its rectangular context bounds are 731,860.029–747,643.878 m east and 4,266,910.155–4,296,995.070 m north in EPSG:6344. The OSM road manifest separately classifies 59,009 ways inside the City boundary, 435 crossing the boundary, and 9,876 context ways. Context features are not permission to expand the playable geography to the metropolitan area.
+
+The candidate's layer indices use 500 m cells in a **temporary local preview frame** centred on the HAER Gateway Arch site-level locator `[745068.2996751404, 4278870.558401982]` EPSG:6344. This is not the production origin. The building tile index covers local bounds from −13,500 to +2,500 m east and −12,000 to +18,500 m north; the road index covers −15,000 to +2,000 m east and −12,000 to +21,000 m north. These are layer/tile coverage extents, not a replacement for the exact City polygon boundary.
 
 ### Deliberately withheld or unresolved layers
 
@@ -111,6 +119,8 @@ Default LOD tolerances are:
 - `lod3`: 0.5 m
 
 The LOD generator requires valid 3D geometry, preserves geometry type and Z values, and enforces a 2D Hausdorff error bound. These are geometric simplification tolerances, not claims of source positional accuracy.
+
+**Package-family distinction:** the current candidate's 500 m building, road, green-space, and water layers use separate layer-specific indexes/manifests (each schema 1.0.0). They are not the generic `STLTileManifest` / `STLTilePayload` output described above. The candidate's citywide layer manifests contain no LOD fields or separate LOD-resource references. Do not claim that the candidate already ships the generic baker's four LOD resources; this is a real package-contract gap for the Unity migration.
 
 ### 4.3 Bake reproducibility manifest
 
@@ -166,9 +176,11 @@ The identity contract is implemented in `scripts/world/semantic_identity.py` and
 - Merge/split lifecycle transitions require explicit successor identity IDs.
 - Feature bindings connect current normalized feature IDs to persistent IDs for package-local joins.
 
-The downtown registry currently records 8,605 identities (437 buildings, 2,986 roads, 5,182 connectors) in the repository status/identity documentation. The separate semantic graph records 10,280 evidence-backed `road_uses_connector` edges. These connector nodes are not automatically physical intersections and do not establish a routable graph.
+The downtown registry currently records 8,605 identities (437 buildings, 2,986 roads, 5,182 connectors). Its separate semantic graph records 10,280 evidence-backed `road_uses_connector` edges. These connector nodes are not automatically physical intersections and do not establish a routable graph. These identity and semantic assets belong to the **downtown preview**, not the complete citywide dataset.
 
-The browser runtime has a validated feature-to-identity resolver and lazy semantic/topology index. **Gameplay save data does not yet consume persistent IDs**; this is a future integration requirement, not a completed capability.
+The candidate archive contains the downtown `world-identities`, semantic-graph, and connector sidecars, but it does **not** contain a citywide `STLWorldIdentityRegistry` covering all 152,283 Microsoft building footprints and 69,320 OSM road ways. Citywide building records currently use Microsoft source-feature IDs such as `microsoft:global:2026-11-12:<source-hash>`; these are source identifiers, not `stl:<entity-type>:<UUIDv5>` persistent gameplay identities. Citywide semantic sidecars are snapshot-bound to their source feature/index IDs; they do not replace the persistent identity contract.
+
+The browser runtime has a validated feature-to-identity resolver for the downtown preview and a lazy semantic/topology index. **Gameplay save data does not yet consume persistent IDs**, and the citywide package still needs a persistent identity build/reconciliation step before loot, interiors, NPCs, quests, or saves can safely bind to citywide buildings/roads.
 
 ## 7. Provenance, uncertainty, and source rights
 
@@ -188,9 +200,11 @@ A Unity import report must not collapse these categories into one generic buildi
 
 The engine-neutral baker assigns one owner tile to each feature using a deterministic representative anchor. The manifest uses a global EPSG:6344 grid and half-open tile bounds. Full feature geometry is clipped into the tiles it intersects, with a single canonical owner and references/metadata that permit the importer to reconstruct identity and coverage. Fragment validation checks ownership metadata, duplicate/missing references, source-derived coverage/partition, LOD resources, and hashes.
 
+The candidate's citywide building, road, green-space, and water packages each use 500 m tiles, but they are **separate per-layer tile indexes in a provisional local preview frame**. The road index identifies grid `epsg6344-preview-anchor-500m-v1`; this is not the engine-neutral baker's `epsg6344-global-v1` grid with project origin `[0,0]`. The normalized baker and candidate runtime package therefore share the EPSG:6344 metre convention but are not interchangeable tile schemas or coordinate frames.
+
 The current 500 m citywide runtime packages and Three.js work also include tile catalog/indexing, residency policy, LOD selection, bounded resource cache, request scheduling, and browser streaming. These systems are documented as existing browser capabilities; they are not automatically suitable Unity code. Unity should reuse their policies and data contracts where appropriate, but implement Unity-native asynchronous IO, cancellation, resource lifetime, mesh creation, and memory budgeting.
 
-Important distinction: the current package's LOD is geometry simplification metadata/resources. It is not evidence that a Unity renderer, GPU mesh residency, collider strategy, or distance/importance policy has been validated.
+Important distinction: the generic normalized baker's LOD is geometry simplification metadata/resources. The current candidate citywide layer manifests do not declare those LOD resources. The browser's runtime LOD selection/cache policies do not prove that a multiresolution tile payload is present. None of this is evidence that a Unity renderer, GPU mesh residency, collider strategy, or distance/importance policy has been validated.
 
 ## 9. Build, candidate, and deployment workflows
 
@@ -201,7 +215,8 @@ Important distinction: the current package's LOD is geometry simplification meta
 - Recorded release ID: `stl-world-2026-12-31-snapshot-a`.
 - Candidate run's test job and package job both completed successfully. The package job downloaded exact prior artifacts, revalidated baked packages, compiled Overture/OSM-only semantics, validated residential estimates, compiled the local address index, revalidated downtown preview assets, built the deterministic candidate, and retained the candidate artifact.
 - The workflow is designed not to reacquire geographic source data during candidate packaging.
-- Candidate source input defaults in the workflow are geometry run `52967941266` and business-semantics run `52992509787`; the package manifest records source workflow IDs and head SHAs.
+- The release manifest confirms geometry run `52967941266` at head `616a7662344f000aa693e9996b0558f44542d429` and business-semantics run `52992509787` at head `7f649b4e53065d946eeae7d259484e10e585fb80`.
+- The manifest records application commit `46cac91fac623ef876addc4790b9a07b273d926d`, packager SHA-256 `a792b4035d3e5fb2835e0a9ab0aa7d74c2eda82bed2e6b8541a1a40b3c72d4a7`, and Python `3.12.16`.
 - The candidate's archive and manifest hashes are recorded in the Executive Summary. PR #305 corrected the archive digest, distinguishing the inner release archive from the outer Actions artifact ZIP.
 
 ### Current production deployment
@@ -212,7 +227,7 @@ The Pages workflow remains a browser-reference deployment, not a Unity build. Th
 
 The candidate workflow is reproducible from the pinned source artifacts and the committed residential-estimate input, according to the current status and release-programme records. The package script produces a release manifest and deterministic archive, records source run IDs/SHAs and pipeline metadata, inventories each file with size/hash, and verifies cross-layer snapshot/anchor compatibility.
 
-**What is not yet established:** the candidate archive has not been published as a permanent immutable release; the artifact has finite Actions retention; the actual archive has not been independently re-downloaded/rebuilt and compared in this audit; and the candidate is not currently deployable because required release gates remain open.
+**Verified in this follow-up audit:** the outer artifact and inner release archive were downloaded; the inner archive and release-manifest digests match; all 5,557 asset sizes and SHA-256 values match the release manifest; and the source workflow run IDs/head SHAs are confirmed from the manifest. **Still not established:** an independent rebuild from those exact source artifacts and a byte-for-byte comparison; permanent immutable publication; or deployability. The candidate remains temporary and non-deployable because release gates remain open.
 
 ## 10. Test and validation coverage
 
@@ -288,15 +303,21 @@ The test fixtures cover schema rejection, provenance, coordinate axis policy, lo
 
 Do not start by importing the entire city. Use a small, contiguous, representative downtown fixture cut from one exact candidate release.
 
-**Recommended fixture:** a contiguous **3 × 3 group of adjacent 500 m city tiles** centred on the downtown/Gateway Arch district, with a one-tile dependency halo only where fragment/neighbor resolution requires it. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, feature identity registry, semantic sidecars, provenance, and all referenced LOD resources. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads.
+**Recommended fixture:** a contiguous **5 × 5 group of adjacent 500 m cells** centred on the Gateway Arch site-level preview anchor (tile indices −2 through +2 on each axis), with a one-tile dependency halo only where fragment/neighbor resolution requires it. A 3 × 3 test around the anchor contains only 68 building tile records; the 5 × 5 selection is a more useful first dense-city sample. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, semantic sidecars, provenance, and every payload referenced by those manifests. Generate a district-scoped persistent identity registry from the citywide source provenance for this fixture; do not reuse the downtown preview's 8,605-entry registry as if it covered the citywide features. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads. The current citywide candidate manifests do not declare independent LOD resources; treat that as an explicit gap to resolve in the Unity consumption profile rather than inventing or silently assuming LOD assets.
+
+The selected 5 × 5 cells currently contain the following tile-local records in the candidate manifests (these are fixture counts, not citywide totals):
+- Buildings: 318 building tile records in 22 of the 25 cells.
+- Roads: 5,004 tile-level source-way references and 5,040 road fragments in 20 cells.
+- Green space: 1,919 tile-local geometry records in 14 cells.
+- Water: 42 tile-local geometry records in 17 cells.
 
 Why this is the smallest useful proof:
-- It is large enough to exercise dense downtown buildings, roads, tile boundaries, terrain, riverfront/green-space context, and a recognizable landmark.
-- Nine adjacent 500 m cells provide multiple shared boundaries and enough variety to test ownership, fragments, LOD changes, and streaming without loading the entire City.
+- It provides a denser building sample than the 3 × 3 alternative while exercising roads, tile boundaries, terrain, riverfront/water, green-space context, and the Gateway Arch landmark.
+- Twenty-five adjacent 500 m cells provide multiple shared boundaries and enough variety to test ownership, fragments, and streaming without loading the entire City; they also provide a representative geometry sample for subsequent LOD implementation.
 - The one-tile halo prevents a fixture from silently truncating features or dependencies that cross the selected boundary.
 - The exact tile indices, geographic bounds, feature counts, and bytes must be selected from the candidate manifests, not guessed from the provisional origin or a screenshot.
 
-The Unity import proof must produce a machine-readable report reconciling source and imported feature counts by layer/type, persistent IDs, tile ownership, bounds, rejected records, checksums, and LOD resources. It must then visually compare fixed camera positions against the existing Three.js reference. The origin remains marked provisional until separately resolved; the proof can test relative package consistency but cannot claim survey-level alignment.
+The Unity import proof must produce a machine-readable report reconciling source and imported feature counts by layer/type, persistent IDs, tile ownership, bounds, rejected records, checksums, and the presence or absence of declared LOD resources. It must then visually compare fixed camera positions against the existing Three.js reference. The origin remains marked provisional until separately resolved; the proof can test relative package consistency but cannot claim survey-level alignment.
 
 ## 13. Phase 1 requirements
 
@@ -306,10 +327,10 @@ Phase 1 should establish and version a Unity consumption profile for the existin
 2. Pin package/schema versions and explicitly define required versus optional layers.
 3. Define geometry handling for points, lines, polygons, holes, multipolygons, Z, NoData, fragments, and cross-tile ownership.
 4. Define coordinate/vertical/origin fields and fail-closed behavior for unsupported or unresolved values.
-5. Define persistent identity, source alias, provenance, uncertainty, and semantic sidecar mappings.
+5. Define persistent identity, source alias, provenance, uncertainty, and semantic sidecar mappings; build and validate citywide identities because the current candidate's registry only covers the downtown preview.
 6. Specify deterministic tile lookup, neighbor/dependency resolution, LOD resource lookup, and content-hash verification.
 7. Define a fixture manifest and exact downtown fixture selection from the candidate's actual manifests.
-8. Build an independent package validator/fixture test that does not depend on Three.js.
+8. Build an independent package validator/fixture test that does not depend on Three.js, including reconciliation of citywide source feature IDs to the generated persistent identity registry.
 9. Define Unity import reports and source/import reconciliation requirements before writing the production importer.
 10. Preserve current package data and source pipeline; no broad rewrite or premature binary-format conversion.
 
@@ -324,7 +345,7 @@ The current official Unity release information identifies **Unity 6.7 LTS (Edito
 - Platform: Windows x64 PC.
 - Packages: built-in/official packages only when required; pin versions, avoid cloud services, avoid paid Asset Store assets, and do not add packages merely for convenience.
 - Scripting: do not opt into experimental CoreCLR player support for the first vertical slice; use the supported production backend and revisit only after a documented compatibility/performance review.
-- Hardware: minimum and recommended Windows specifications remain **unresolved** because no authoritative hardware target is recorded in the repository. Set and document them before the Phase 2 foundation is considered complete; measure the Phase 4 slice on the minimum target rather than inferring Unity performance from the browser viewer.
+- Hardware (provisional engineering budgets; not yet benchmarked): **minimum** 6-core desktop CPU, 16 GB RAM, SSD, DirectX 12 GPU in the GTX 1660 6 GB class, targeting 1080p/30 fps on low-to-medium settings; **recommended** 8-core CPU, 32 GB RAM, SSD, RTX 3060 12 GB class or equivalent, targeting 1080p/60 fps on medium-to-high settings. These are planning floors, not performance guarantees. Measure the Phase 4 slice on the minimum profile and revise only from benchmark evidence.
 
 Unity Personal is advertised as free for eligible individuals/small organizations. The current official threshold is total finances no greater than US$200,000 over the most recent 12 months; eligibility is the licensee's responsibility and must be verified before relying on Personal. Do not assume that free eligibility applies without checking the current terms. No paid license, service, hosting, or asset is authorized.
 
@@ -342,17 +363,18 @@ Completed in this audit:
 - Current main branch and migration roadmap reviewed.
 - Principal documentation and source preparation/packaging scripts inspected.
 - World schema, coordinate transform, tile manifest/baker, bake manifest, identity, semantic graph, and representative validators/tests inspected.
-- Candidate release run, candidate hashes, archive size, asset count, and CI job results identified from repository records.
+- Candidate release archive downloaded; all 5,557 asset hashes/byte counts independently verified; exact source workflow IDs/head commits, layer inventories, and candidate CI job results identified.
 - Existing browser/runtime capabilities separated from Unity capabilities.
 - Major data, licensing, origin, packaging, identity, LOD, streaming, and performance risks documented.
 - A practical representative package strategy and Phase 1 requirements established.
-- Recommended no-cost Unity toolchain recorded, with unresolved hardware target explicitly identified.
+- Recommended no-cost Unity toolchain and provisional minimum/recommended hardware budgets recorded; Unity Personal eligibility and actual target-hardware benchmarking remain unverified.
 
 Still outstanding before Phase 0 can be called fully closed:
-- Download and independently inspect candidate run 53013555800's archive and release manifest; verify its exact per-layer feature counts, bounds, tile ownership, and checksums against the recorded values.
-- Pin the exact source artifact run IDs and source head commits from the candidate manifest, and independently reproduce the archive from those exact inputs.
-- Resolve or explicitly defer the production world-origin decision with documented evidence; do not bypass the bake gate.
-- Confirm Unity Personal eligibility and freeze the minimum/recommended Windows hardware target.
+- Independently rebuild the candidate from geometry run 52967941266 (head `616a7662344f000aa693e9996b0558f44542d429`) and business-semantics run 52992509787 (head `7f649b4e53065d946eeae7d259484e10e585fb80`), then compare the release manifest and archive byte-for-byte. The current artifact's internal hashes and source lineage are verified, but a fresh rebuild has not been run.
+- Build a citywide persistent identity registry from source provenance, retain source aliases, and reconcile it against the citywide feature catalog; the candidate's existing identity registry only covers the downtown preview.
+- Production-origin selection is explicitly deferred on the evidence recorded in Section 5; authoritative control acquisition remains a pre-production bake/release gate.
+- Confirm Unity Personal eligibility before relying on the free license.
+- Benchmark the provisional minimum/recommended hardware budgets in the Phase 4 vertical slice and revise from measured results.
 - Verify the selected Unity Editor patch and URP/Input package set in a clean Windows project before Phase 2 implementation.
 
 No production code, source dataset, browser runtime, deployment, or canonical data was changed as part of this inventory. Phase 1 should not begin by rewriting the pipeline; it should close the package-contract ambiguities and baseline evidence gaps above.
