@@ -45,6 +45,7 @@ class LocalMapPackageTests(unittest.TestCase):
             "preview_frame": {
                 "status": "adopted_game_coordinate_datum", "anchor_precision_class": "site_level_locator",
                 "anchor_source": "Library of Congress HAER MO-40", "survey_control": False,
+                "anchor_transform_accuracy_m": 2.0,
                 "anchor_easting": 1000.0, "anchor_northing": 2000.0,
             },
             "grid_registration": "pixel_center",
