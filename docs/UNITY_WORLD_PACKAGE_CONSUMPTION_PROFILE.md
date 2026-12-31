@@ -20,7 +20,7 @@ The following schemas are implemented by Python validators/builders and are the 
 
 | Contract | Current version | Responsibility |
 |---|---:|---|
-| STLWorldDataset | 1.0.0 | Normalized source features, geometry, provenance, CRS and local-origin state |
+| STLWorldDataset | 1.1.0 (legacy 1.0.0 accepted) | Normalized source features, geometry, provenance, CRS and local-origin state |
 | STLTileManifest | 1.0.0 | Global tile grid, canonical owner catalog, per-tile payload refs/checksums |
 | STLTilePayload | 1.2.0 | Owner metadata, base geometry fragments, LOD declarations and LOD resource descriptors |
 | STLTileLODResource | 1.0.0 | Independently checksummed fragment geometry for one tile and one LOD |
@@ -28,6 +28,8 @@ The following schemas are implemented by Python validators/builders and are the 
 | STLBakeManifest | 1.0.0 | Canonical input/build metadata, source snapshots, coordinate operations, output checksums |
 | STLWorldIdentityRegistry | 1.3.0 | Persistent IDs for physical features and semantic places, source aliases, lifecycle/successors and package-local feature bindings |
 | STLWorldSemanticGraph | 1.1.0 | Evidence-bearing semantic/topology relationships; not a complete navigation graph |
+
+STLWorldDataset schema 1.1.0 replaces the former survey-midpoint wording with the adopted HAER site-level game datum. The validator continues to accept schema 1.0.0 using its original anchor contract; new datasets must use schema 1.1.0 and explicitly declare that the locator is not survey control.
 
 Authoritative implementations:
 - scripts/world/validate_world_dataset.py
