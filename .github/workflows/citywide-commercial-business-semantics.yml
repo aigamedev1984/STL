@@ -137,6 +137,10 @@ jobs:
           assert parcel_manifest["summary"]["retained_parcel_row_count"] > 100000
           assert parcel_manifest["summary"]["unique_address_hash_count"] > 100000
           assert parcel_manifest["summary"]["unknown_landuse_code_occurrence_count"] < 1000
+          assert parcel_manifest["summary"]["zoning_source_parcel_row_count"] > 100000
+          assert parcel_manifest["summary"]["zoning_matched_parcel_count"] > 100000
+          assert sum(parcel_manifest["summary"]["zoning_code_record_counts"].values()) > 100000
+          assert parcel_manifest["summary"]["unknown_zoning_code_occurrence_count"] < 1000
 
           places_root = Path("artifacts/citywide-overture-places")
           places_manifest = json.loads((places_root / "manifest.json").read_text())
@@ -156,6 +160,8 @@ jobs:
           assert manifest["summary"]["directly_assigned_places"] > 0
           assert manifest["summary"]["buildings_with_assessor_use"] > 1000
           assert manifest["summary"]["buildings_with_assessor_business_category"] > 1000
+          assert manifest["summary"]["buildings_with_zoning"] > 1000
+          assert manifest["summary"]["buildings_with_commercial_zoning"] > 1000
           assert manifest["summary"]["ambiguous_spatial_place_count"] == 0
           assert manifest["summary"]["ambiguous_address_place_count"] < manifest["summary"]["place_count"]
           if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run":
