@@ -170,6 +170,5 @@ jobs:
           path: |
             artifacts/citywide-overture-places/
             artifacts/citywide-business-semantics/
-            artifacts/city-assessor-parcel-uses/
           if-no-files-found: error
           retention-days: 14
