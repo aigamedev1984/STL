@@ -52,7 +52,8 @@ interface AddressSearchIndexManifest {
   type: string;
   schema_version: string;
   source: { license: string; [key: string]: unknown };
-  assets: { index: { file: string; sha256: string } };
+  assets: { index: { file: string; bytes: number; sha256: string } };
+  coordinate_reference: { coordinates: string; axis_order: string[] };
   summary: { record_count: number };
   privacy_policy: { raw_addresses_included: boolean };
 }
@@ -61,6 +62,8 @@ interface AddressSearchIndexPayload {
   type: string;
   schema_version: string;
   source: { license: string; [key: string]: unknown };
+  coordinate_reference: { coordinates: string; axis_order: string[] };
+  summary: { record_count: number };
   records: AddressSearchIndexRecord[];
 }
 
@@ -302,6 +305,8 @@ export async function loadStaticAddressSearchIndex(
         || manifest.schema_version !== "1.0.0"
         || manifest.source?.license !== "ODbL-1.0"
         || manifest.privacy_policy?.raw_addresses_included !== false
+        || manifest.coordinate_reference?.coordinates !== "OGC:CRS84"
+        || JSON.stringify(manifest.coordinate_reference?.axis_order) !== JSON.stringify(["longitude", "latitude"])
         || !manifest.assets?.index?.file
         || !/^[A-Za-z0-9._-]+$/.test(manifest.assets.index.file)) {
       throw new Error("The bundled address index manifest is invalid or violates its privacy contract.");
@@ -313,13 +318,15 @@ export async function loadStaticAddressSearchIndex(
     });
     if (!indexResponse.ok) throw new Error("Local address index returned HTTP " + indexResponse.status + ".");
     const bytes = await indexResponse.arrayBuffer();
-    if (await sha256Hex(bytes) !== manifest.assets.index.sha256) {
+    if (bytes.byteLength !== manifest.assets.index.bytes || await sha256Hex(bytes) !== manifest.assets.index.sha256) {
       throw new Error("The bundled address index failed its SHA-256 integrity check.");
     }
     const index = JSON.parse(new TextDecoder().decode(bytes)) as AddressSearchIndexPayload;
     if (index.type !== "STLCitywideAddressSearchIndex"
         || index.schema_version !== "1.0.0"
         || JSON.stringify(index.source) !== JSON.stringify(manifest.source)
+        || JSON.stringify(index.coordinate_reference) !== JSON.stringify(manifest.coordinate_reference)
+        || index.summary?.record_count !== manifest.summary.record_count
         || !Array.isArray(index.records)
         || index.records.length !== manifest.summary.record_count
         || !index.records.every(validateAddressRecord)) {
