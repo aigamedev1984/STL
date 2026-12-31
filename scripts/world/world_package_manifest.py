@@ -222,7 +222,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("Terrain coordinate transform accuracy must be known and no worse than 5 m")
     operation = frame.get("anchor_transform_operation")
     grid_hash = frame.get("anchor_transform_grid_manifest_sha256")
-    pyproj_version = frame.get("pyproj_version")
+    pyproj_version = frame.get("anchor_transform_pyproj_version")
     if not isinstance(operation, str) or not operation.strip():
         raise WorldPackageManifestError("Terrain coordinate operation provenance is missing")
     if not isinstance(grid_hash, str) or not SHA256_RE.fullmatch(grid_hash):
@@ -378,6 +378,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         "transform_operation": operation,
         "transform_grid_manifest_sha256": grid_hash,
         "pyproj_version": pyproj_version,
+        "proj_version": frame.get("anchor_transform_proj_version"),
     }
     source_artifacts = release.get("source_artifacts", {})
     build_provenance = {"release_id": release["release_id"], "source_artifacts": source_artifacts, "pipeline": release.get("pipeline", {})}
