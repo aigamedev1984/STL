@@ -334,31 +334,46 @@ def summarize_building(
     }
 
 
-def _load_osm_building_tags(path: Path) -> dict[str, dict[str, Any]]:
+def _load_osm_building_tags(path: Path) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     result: dict[str, dict[str, Any]] = {}
+    address_points: list[dict[str, Any]] = []
     with gzip.open(path, "rt", encoding="utf-8") as stream:
         for line in stream:
             feature = json.loads(line)
             properties = feature.get("properties") or {}
-            if properties.get("geometry_role") != "area" or "buildings" not in properties.get("layers", []):
+            role = properties.get("geometry_role")
+            layers = properties.get("layers", [])
+            is_building_area = role == "area" and "buildings" in layers
+            is_address_point = role == "point" and "address_points" in layers
+            if not is_building_area and not is_address_point:
                 continue
             if properties.get("source_license") != "ODbL-1.0":
-                raise BusinessSemanticError("OSM building feature is missing ODbL provenance")
+                raise BusinessSemanticError("OSM semantic feature is missing ODbL provenance")
             source_id = properties.get("source_feature_id")
-            tags = properties.get("tags")
-            if not isinstance(source_id, str) or not isinstance(tags, dict):
+            if not isinstance(source_id, str):
                 continue
-            relevant = {
-                key: str(tags[key])
-                for key in OSM_RELEVANT_TAGS
-                if tags.get(key) is not None and str(tags[key]).strip()
-            }
-            result[source_id] = {
-                "tags": relevant,
-                "address_base_key_sha256": properties.get("address_base_key_sha256"),
-                "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
-            }
-    return result
+            if is_building_area:
+                tags = properties.get("tags")
+                if not isinstance(tags, dict):
+                    continue
+                relevant = {
+                    key: str(tags[key])
+                    for key in OSM_RELEVANT_TAGS
+                    if tags.get(key) is not None and str(tags[key]).strip()
+                }
+                result[source_id] = {
+                    "tags": relevant,
+                    "address_base_key_sha256": properties.get("address_base_key_sha256"),
+                    "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
+                }
+            elif properties.get("address_base_key_sha256") and isinstance(feature.get("geometry"), dict):
+                address_points.append({
+                    "source_feature_id": source_id,
+                    "address_base_key_sha256": properties.get("address_base_key_sha256"),
+                    "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
+                    "geometry": feature["geometry"],
+                })
+    return result, address_points
 
 
 def _load_parcel_uses(parcel_root: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -487,7 +502,7 @@ def compile_business_semantics(
     tiles, index, source_info = _load_buildings(source_root)
     transformer: Transformer = source_info["transformer"]
     anchor = source_info["anchor"]
-    osm_features_by_source = _load_osm_building_tags(source_root / "source" / "osm" / "features.geojsonl.gz")
+    osm_features_by_source, osm_address_points = _load_osm_building_tags(source_root / "source" / "osm" / "features.geojsonl.gz")
     parcel_manifest = None
     parcel_by_base: dict[str, list[dict[str, Any]]] = defaultdict(list)
     if parcel_uses_root is not None:
