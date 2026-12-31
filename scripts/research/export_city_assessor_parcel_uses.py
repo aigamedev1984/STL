@@ -55,10 +55,11 @@ def _download(url: str, path: Path) -> dict[str, Any]:
 
 def _walk_vocabulary(value: Any):
     if isinstance(value, dict):
+        normalized = {str(key).casefold(): child for key, child in value.items()}
         code_fields = ("code", "value", "identifier", "element_id")
         title_fields = ("title", "name", "description", "label", "element_name")
-        if any(field in value for field in code_fields) and any(field in value for field in title_fields):
-            yield value
+        if any(field in normalized for field in code_fields) and any(field in normalized for field in title_fields):
+            yield normalized
         for child in value.values():
             yield from _walk_vocabulary(child)
     elif isinstance(value, list):
