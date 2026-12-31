@@ -28,6 +28,13 @@ describe("beam bridge water clearance", () => {
     }
   });
 
+  it("raises the deck above terrain that rises beneath the bridge span", () => {
+    const samples = [{ distance: 50, elevation: 8, clearance: 0.4 }];
+    const rise = requiredBridgeRise(2, 2, 100, samples);
+    const deckY = 2 + rise;
+    expect(deckY).toBeGreaterThanOrEqual(8.4 - 1e-9);
+  });
+
   it("retains the minimum design camber when no water is crossed", () => {
     expect(requiredBridgeRise(2, 3, 40, [])).toBe(1.35);
   });
