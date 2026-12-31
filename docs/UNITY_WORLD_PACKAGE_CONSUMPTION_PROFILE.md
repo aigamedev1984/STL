@@ -123,7 +123,7 @@ The actual terrain header records:
 - gzip-compressed little-endian Float32 row-major samples;
 - 4,718,592 raw bytes, 4,068,558 compressed bytes, two NaN NoData samples;
 - vertical_base relative_to_provisional_preview_anchor and anchor elevation 136.37397346304624 m;
-- an explicitly provisional HAER site-level preview frame, not the production origin.
+- the HAER site-level game datum is now the adopted coordinate origin; the current candidate's frame ID and terrain header remain provisional until the package is regenerated under the final contract.
 
 The source compiler establishes a north-up raster: row 0 is the northernmost row and row indices increase southward; columns increase west-to-east. The local and absolute origin coordinates refer to the centre of sample [row 0, column 0], not the outer raster corner. The raw array is C-order row-major little-endian Float32. Schema 0.2.0 now declares `grid_registration=pixel_center`, `row_order=north_to_south`, `column_order=west_to_east`, and signed sample steps; the map-asset validator enforces these declarations. The existing candidate artifact predates this metadata and must be regenerated before Unity import.
 
