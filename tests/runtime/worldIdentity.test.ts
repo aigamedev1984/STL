@@ -77,6 +77,19 @@ describe("persistent world identity index", () => {
     expect(() => createWorldIdentityIndex(value)).toThrow(/maps to multiple identities/);
   });
 
+  it("rejects merged or split identities without explicit successors", () => {
+    const value = registry();
+    value.entries[0].status = "merged";
+    expect(() => createWorldIdentityIndex(value)).toThrow(/invalid lifecycle successors/);
+  });
+
+  it("rejects lifecycle successors that are not present in the registry", () => {
+    const value = registry();
+    value.entries[0].status = "retired";
+    value.entries[0].successor_identity_ids = ["stl:building:123e4567-e89b-52d3-a456-426614174099"];
+    expect(() => createWorldIdentityIndex(value)).toThrow(/unknown lifecycle successor/);
+  });
+
   it("validates identity IDs before save/gameplay code accepts them", () => {
     const index = createWorldIdentityIndex(registry());
     expect(assertPersistentIdentity(index, buildingId)).toBe(buildingId);
