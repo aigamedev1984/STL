@@ -1,3 +1,5 @@
+import gzip
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +10,7 @@ from shapely.strtree import STRtree
 from scripts.world.address_matching import address_match_keys
 from scripts.world.compile_citywide_business_building_semantics import (
     _associate_point,
+    _load_osm_building_tags,
     _resolve_address_building,
     _resolve_place_address,
     classify_osm_tags,
@@ -97,6 +100,43 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
             ],
         }])
         self.assertEqual(parcel_use["primary_game_category"], "mixed_use")
+
+    def test_osm_loader_reads_building_and_address_point_hashes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "features.geojsonl.gz"
+            features = [
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]},
+                    "properties": {
+                        "source_license": "ODbL-1.0",
+                        "source_feature_id": "osm:way:1",
+                        "geometry_role": "area",
+                        "layers": ["buildings"],
+                        "tags": {"building": "commercial"},
+                        "address_base_key_sha256": "a" * 64,
+                    },
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [-90.2, 38.6]},
+                    "properties": {
+                        "source_license": "ODbL-1.0",
+                        "source_feature_id": "osm:node:2",
+                        "geometry_role": "point",
+                        "layers": ["address_points"],
+                        "tags": {},
+                        "address_base_key_sha256": "b" * 64,
+                    },
+                },
+            ]
+            with gzip.open(path, "wt", encoding="utf-8") as stream:
+                for feature in features:
+                    stream.write(json.dumps(feature) + "\n")
+            buildings, points = _load_osm_building_tags(path)
+            self.assertIn("osm:way:1", buildings)
+            self.assertEqual(len(points), 1)
+            self.assertEqual(points[0]["address_base_key_sha256"], "b" * 64)
 
     def test_address_match_requires_a_unique_building_and_exact_unit_when_present(self):
         candidates = {
