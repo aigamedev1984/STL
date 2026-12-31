@@ -24,7 +24,7 @@ def validate_citywide_terrain(root: Path) -> dict:
         compressed = data_path.read_bytes()
     except (OSError, json.JSONDecodeError) as error:
         raise CitywideTerrainValidationError(f"cannot read terrain package: {error}") from error
-    if not isinstance(header, dict) or header.get("type") != "STLCitywideTerrainGrid" or header.get("schema_version") != "1.0.0":
+    if not isinstance(header, dict) or header.get("type") != "STLCitywideTerrainGrid" or header.get("schema_version") not in {"1.0.0", "1.1.0"}:
         raise CitywideTerrainValidationError("unsupported citywide terrain header")
     width, height = header.get("width"), header.get("height")
     if any(isinstance(value, bool) or not isinstance(value, int) or value < 2 or value > 2048 for value in (width, height)):
@@ -60,8 +60,52 @@ def validate_citywide_terrain(root: Path) -> dict:
     if not isinstance(source.get("vertical_datums"), list) or not source["vertical_datums"]:
         raise CitywideTerrainValidationError("terrain source vertical datum metadata is missing")
     frame = header.get("preview_frame") or {}
-    if frame.get("status") != "provisional_not_production_world_origin":
-        raise CitywideTerrainValidationError("terrain preview frame must remain explicitly provisional")
+    if header.get("schema_version") == "1.0.0":
+        if frame.get("status") != "provisional_not_production_world_origin":
+            raise CitywideTerrainValidationError("legacy terrain frame must remain explicitly provisional")
+        coordinate_contract = {"grid_registration": "legacy_unstated", "row_order": "legacy_unstated"}
+    else:
+        if frame.get("status") != "adopted_game_coordinate_datum":
+            raise CitywideTerrainValidationError("terrain must identify the adopted game coordinate datum")
+        if frame.get("anchor_precision_class") != "site_level_locator" or frame.get("survey_control") is not False:
+            raise CitywideTerrainValidationError("terrain origin must be a site-level locator, not survey control")
+        if frame.get("anchor_source") != "Library of Congress HAER MO-40":
+            raise CitywideTerrainValidationError("terrain game datum source is invalid")
+        accuracy = frame.get("anchor_transform_accuracy_m")
+        if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
+            raise CitywideTerrainValidationError("terrain anchor transform accuracy must be known and no worse than 5 m")
+        expected = {
+            "grid_registration": "pixel_center",
+            "origin_reference": "centre_of_sample_at_row_0_column_0",
+            "row_order": "north_to_south",
+            "column_order": "west_to_east",
+            "array_order": "C_row_major",
+        }
+        for key, value in expected.items():
+            if header.get(key) != value:
+                raise CitywideTerrainValidationError(f"terrain {key} must be {value}")
+        column_step, row_step = header.get("column_step_east_m"), header.get("row_step_north_m")
+        spacing_east, spacing_north = header.get("spacing_east"), header.get("spacing_north")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0 for value in (column_step, spacing_east, spacing_north)):
+            raise CitywideTerrainValidationError("terrain eastward step and spacing magnitudes must be finite and positive")
+        if isinstance(row_step, bool) or not isinstance(row_step, (int, float)) or not math.isfinite(row_step) or row_step >= 0:
+            raise CitywideTerrainValidationError("terrain northing row step must be finite and negative")
+        if not math.isclose(float(spacing_east), float(column_step), rel_tol=0, abs_tol=1e-9) or not math.isclose(float(spacing_north), abs(float(row_step)), rel_tol=0, abs_tol=1e-9):
+            raise CitywideTerrainValidationError("terrain spacing magnitudes do not match signed sample steps")
+        for key in ("origin_east", "origin_north", "origin_east_absolute", "origin_north_absolute"):
+            value = header.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise CitywideTerrainValidationError(f"terrain {key} must be finite")
+        anchor_e, anchor_n = frame.get("anchor_easting"), frame.get("anchor_northing")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in (anchor_e, anchor_n)):
+            raise CitywideTerrainValidationError("terrain anchor coordinates must be finite")
+        if not math.isclose(header["origin_east"], header["origin_east_absolute"] - anchor_e, rel_tol=0, abs_tol=1e-6):
+            raise CitywideTerrainValidationError("terrain local east origin does not match absolute pixel-centre origin")
+        if not math.isclose(header["origin_north"], header["origin_north_absolute"] - anchor_n, rel_tol=0, abs_tol=1e-6):
+            raise CitywideTerrainValidationError("terrain local north origin does not match absolute pixel-centre origin")
+        if "little-endian float32 C-order row-major" not in str(header.get("data_encoding", "")):
+            raise CitywideTerrainValidationError("terrain data encoding must declare little-endian Float32 C-order row-major")
+        coordinate_contract = {"grid_registration": header["grid_registration"], "row_order": header["row_order"]}
     return {
         "valid": True,
         "width": width,
@@ -75,6 +119,8 @@ def validate_citywide_terrain(root: Path) -> dict:
         "source_catalog_candidate_count": len(source["catalog_intersection_candidates"]),
         "vertical_datums": source["vertical_datums"],
         "compressed_sha256": header["data_gzip_sha256"],
+        "schema_version": header["schema_version"],
+        **coordinate_contract,
     }
 
 
