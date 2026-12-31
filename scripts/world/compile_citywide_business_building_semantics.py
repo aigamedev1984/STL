@@ -615,21 +615,55 @@ def compile_business_semantics(
         if base_hash:
             address_hash_buildings[base_hash].append(building_index)
     ambiguous_building_address_hash_count = 0
-    if parcel_by_base:
-        for base_hash, building_indices in address_hash_buildings.items():
-            if len(building_indices) != 1:
-                ambiguous_building_address_hash_count += 1
-                continue
+    address_candidates: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for base_hash, building_indices in address_hash_buildings.items():
+        if len(building_indices) != 1:
+            ambiguous_building_address_hash_count += 1
+        for building_index in building_indices:
+            address_candidates[base_hash].append({
+                "building_index": building_index,
+                "unit_hash": buildings[building_index].get("_osm_address_unit_key_sha256"),
+                "source": "osm_building_address_hash",
+            })
+        if parcel_by_base and len(building_indices) == 1:
             building = buildings[building_indices[0]]
             parcel_records = _parcel_matches_for_address(
-                parcel_by_base,
-                base_hash,
-                building.get("_osm_address_unit_key_sha256"),
+                parcel_by_base, base_hash, building.get("_osm_address_unit_key_sha256")
             )
             for parcel_record in parcel_records:
                 parcel_record["_match_source"] = "osm_building_address_hash"
             building["parcel_use_records"].extend(parcel_records)
+
     tree = STRtree(geometries)
+    osm_address_point_counts: Counter[str] = Counter()
+    for address_feature in osm_address_points:
+        geometry = shape(address_feature["geometry"])
+        points = list(geometry.geoms) if geometry.geom_type == "MultiPoint" else [geometry]
+        for source_point in points:
+            if source_point.geom_type != "Point":
+                continue
+            east, north = transformer.transform(source_point.x, source_point.y, errcheck=True)
+            local_point = Point(east - anchor[0], north - anchor[1])
+            association = _associate_point(local_point, tree, geometries, 0.0)
+            if association["method"] == "point_inside_footprint":
+                building_index = association["building_index"]
+                base_hash = address_feature["address_base_key_sha256"]
+                unit_hash = address_feature.get("address_unit_key_sha256")
+                address_candidates[base_hash].append({
+                    "building_index": building_index,
+                    "unit_hash": unit_hash,
+                    "source": "osm_address_point_hash",
+                })
+                osm_address_point_counts["points_inside_buildings"] += 1
+                parcel_records = _parcel_matches_for_address(parcel_by_base, base_hash, unit_hash)
+                for parcel_record in parcel_records:
+                    parcel_record["_match_source"] = "osm_address_point_hash"
+                buildings[building_index]["parcel_use_records"].extend(parcel_records)
+            elif association["method"] == "ambiguous_multiple_footprints":
+                osm_address_point_counts["ambiguous_points"] += 1
+            else:
+                osm_address_point_counts["points_outside_buildings"] += 1
+
     unassigned: list[dict[str, Any]] = []
     ambiguous: list[dict[str, Any]] = []
     assignment_counts: Counter[str] = Counter()
