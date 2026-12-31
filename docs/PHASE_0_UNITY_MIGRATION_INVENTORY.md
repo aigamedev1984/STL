@@ -4,7 +4,8 @@
 **Audited branch:** `main`  
 **Repository source-audit commit:** `bfd158b71d4b2198cba14f778d64d6220ea6504d`  
 **Follow-up artifact-audit commit:** `e149caae12ca41e06683952a1fc6af3de6e7b543`  
-**Working branch:** `docs/phase-0-unity-migration-inventory`  
+**Initial documentation branch:** `docs/phase-0-unity-migration-inventory` (PR #307, merged)  
+**Follow-up audit branch:** `docs/phase-0-candidate-artifact-audit` (PR #308)  
 **Authoritative plan:** [Unity migration roadmap](UNITY_MIGRATION_ROADMAP.md)  
 **Status:** Repository and principal pipeline contracts inspected; candidate baseline identified; Unity import not yet demonstrated.
 
