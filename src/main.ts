@@ -171,6 +171,7 @@ const loadLocalWorld = async ():Promise<void> => {
   if(!Number.isFinite(businessAnchorEast)||!Number.isFinite(businessAnchorNorth)
       ||Math.abs(businessAnchorEast-buildingAnchorEast)>0.01
       ||Math.abs(businessAnchorNorth-buildingAnchorNorth)>0.01
+      ||businessSemanticIndex.source.building_tile_index_sha256!==citywideIndex.index_sha256
       ||businessSemanticIndex.assets.tiles.some(tile=>!buildingTileIds.has(tile.tile_id))){
     console.error("Citywide business semantics and building tiles use different source frames or tile identities; disabling business semantics.");
     businessSemanticIndex=null;
