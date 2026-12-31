@@ -564,7 +564,7 @@ const renderFrame = (now: number): void => {
       refreshPreviewStatus();
     }else if(citywideBuildingsActivated){
       const markerCounts=stats.categoryMarkerCounts;
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" business classifications ("+stats.businessZonedBuildings+" zoned)";
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" loaded classifications ("+stats.businessZonedBuildings+" zoned)";
       previewStatus.citywide=stats.residentTiles+" resident / "+stats.inFlight+" loading / "+stats.failedTiles+" failed";
     }
   }
