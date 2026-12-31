@@ -119,22 +119,11 @@ jobs:
             --output artifacts/city-assessor-parcel-uses \
             --download-dir artifacts/assessor-source
 
-      - name: Acquire pinned NADCON5 grids for parcel geometry transformation
-        run: |
-          python scripts/world/acquire_nadcon5_grids.py \
-            --output-dir artifacts/nadcon5-grids \
-            --manifest artifacts/nadcon5-grid-manifest.json \
-            --pinned-manifest research/NADCON5_GRID_MANIFEST.json
-
       - name: Export current City Assessor parcel polygons in the STL coordinate frame
-        env:
-          STL_NADCON5_GRID_DIR: artifacts/nadcon5-grids
         run: |
           python -m scripts.research.export_city_assessor_parcel_polygons \
             --source-root artifacts/source-package \
-            --output-dir artifacts/city-assessor-parcel-polygons \
-            --download-dir artifacts/assessor-parcel-polygon-source \
-            --grid-dir artifacts/nadcon5-grids
+            --output-dir artifacts/city-assessor-parcel-polygons
 
       - name: Compile place-to-building associations and game categories
         run: |
