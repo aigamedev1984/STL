@@ -303,7 +303,7 @@ export class CitywideBuildingTileStreamer {
             return null;
           })
         : Promise.resolve(null);
-      const [geometry, semantic, businessTile] = await Promise.all([
+      let [geometry, semantic, businessTile] = await Promise.all([
         fetchPayload<GeometryTile>(tile.geometry_asset, tile.tile_id + " geometry", controller.signal),
         fetchPayload<SemanticTile>(tile.semantic_asset, tile.tile_id + " semantic sidecar", controller.signal),
         businessPromise,
