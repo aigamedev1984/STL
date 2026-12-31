@@ -274,6 +274,11 @@ async function sha256Hex(value: string | ArrayBuffer): Promise<string> {
 
 function validateAddressRecord(value: unknown): value is AddressSearchIndexRecord {
   if (!value || typeof value !== "object") return false;
+  const rawAddressFields = [
+    "address", "street", "house_number", "name", "phone", "email",
+    "owner", "owner_name", "username", "user_id", "changeset_id",
+  ];
+  if (rawAddressFields.some(field => field in value)) return false;
   const record = value as Partial<AddressSearchIndexRecord>;
   return typeof record.base_key_sha256 === "string"
     && /^[0-9a-f]{64}$/.test(record.base_key_sha256)
