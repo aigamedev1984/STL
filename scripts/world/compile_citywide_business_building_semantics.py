@@ -310,7 +310,7 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
         "zoning_districts": zoning_districts,
         "zoning_categories": zoning_categories,
         "zoning_primary_category": zoning_primary_category,
-        "zoning_association_method": "parcel_handle_via_normalized_address_hash",
+        "zoning_association_method": "parcel_handle_via_spatial_intersection" if "parcel_polygon_coverage" in methods else "parcel_handle_via_normalized_address_hash",
         "association_method": "parcel_polygon_intersection" if "parcel_polygon_coverage" in methods else "normalized_address_hash",
         "association_methods": sorted(methods),
         "association_sources": sources,
@@ -1074,8 +1074,7 @@ def compile_business_semantics(
     buildings_with_assessor_use = 0
     buildings_with_assessor_business_category = 0
     buildings_with_zoning = 0
-    buildings_with_commercial_zoning = 0
-    buildings_with_industrial_zoning = 0
+    zoning_building_counts: Counter[str] = Counter()
     city_feature_count = len(buildings)
     for building in buildings:
         places_for_building = sorted(building["places"], key=lambda row: row["place_id"])
@@ -1089,10 +1088,13 @@ def compile_business_semantics(
                     buildings_with_assessor_business_category += 1
             if parcel_use.get("zoning_districts"):
                 buildings_with_zoning += 1
-            if "commercial_zoning" in parcel_use.get("zoning_categories", []):
-                buildings_with_commercial_zoning += 1
-            if "industrial_zoning" in parcel_use.get("zoning_categories", []):
-                buildings_with_industrial_zoning += 1
+            building_zoning_categories = set(parcel_use.get("zoning_categories", []))
+            for zoning_category in building_zoning_categories:
+                zoning_building_counts[zoning_category] += 1
+            if len(building_zoning_categories) > 1:
+                zoning_building_counts["mixed_zoning"] += 1
+            if len(parcel_use.get("zoning_districts", [])) > 1:
+                zoning_building_counts["multiple_zoning_districts"] += 1
             building["parcel_use"] = parcel_use
         summary = summarize_building(building["semantic_class"], places_for_building, building["osm_tags"], parcel_use)
         building.update(summary)
@@ -1199,8 +1201,16 @@ def compile_business_semantics(
             "buildings_with_assessor_use": buildings_with_assessor_use,
             "buildings_with_assessor_business_category": buildings_with_assessor_business_category,
             "buildings_with_zoning": buildings_with_zoning,
-            "buildings_with_commercial_zoning": buildings_with_commercial_zoning,
-            "buildings_with_industrial_zoning": buildings_with_industrial_zoning,
+            "buildings_with_residential_zoning": zoning_building_counts["residential_zoning"],
+            "buildings_with_commercial_zoning": zoning_building_counts["commercial_zoning"],
+            "buildings_with_industrial_zoning": zoning_building_counts["industrial_zoning"],
+            "buildings_with_unrestricted_zoning": zoning_building_counts["unrestricted_zoning"],
+            "buildings_with_special_district_zoning": zoning_building_counts["special_district_zoning"],
+            "buildings_with_not_zoned_designation": zoning_building_counts["not_zoned"],
+            "buildings_with_unknown_zoning_code": zoning_building_counts["unknown_zoning"],
+            "buildings_with_mixed_zoning_categories": zoning_building_counts["mixed_zoning"],
+            "buildings_with_multiple_zoning_districts": zoning_building_counts["multiple_zoning_districts"],
+            "buildings_without_zoning_record": city_feature_count - buildings_with_zoning,
             "parcel_polygon_source_feature_count": parcel_polygon_manifest["summary"]["source_parcel_polygon_count"] if parcel_polygon_manifest else 0,
             "parcel_polygon_count": len(parcel_handles),
             "parcel_polygon_duplicate_handle_feature_count": parcel_polygon_manifest["summary"]["duplicate_handle_feature_count"] if parcel_polygon_manifest else 0,
