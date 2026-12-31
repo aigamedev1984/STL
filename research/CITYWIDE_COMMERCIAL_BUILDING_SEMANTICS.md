@@ -1,0 +1,107 @@
+# Citywide commercial and business-building semantics
+
+**Status:** Source strategy established; first Overture Places extraction is being validated. No new business identities or categories are yet deployed to the runtime.  
+**Area:** 2026 U.S. Census St. Louis city (GEOID 29510) plus a 1,500 m context margin.  
+**Goal:** Assign useful, evidence-backed game categories and optional tenant/business identities to every commercial/non-residential building that can be supported by public data, while retaining explicit unknown states for the remainder.
+
+## Executive decision
+
+Use a layered evidence model. The project must not infer a business from a building's shape, size, roof, façade, or a broad commercial land-use polygon. A building is assigned a detailed business type only when a mapped business/place record or explicit OSM feature is spatially associated with that footprint. Buildings without that evidence keep a generic use class or unknown.
+
+The preferred citywide point-of-interest source is **Overture Maps Places**, pinned to release 2026-12-16.0 for the first research build. It supplies place names, detailed category taxonomy, addresses, operating status, existence confidence, brand, and per-property source provenance. The new taxonomy has roughly 2,300 categories and supports a hierarchy from broad categories to specific types. Overture documents global coverage but also warns about duplicates, junk records, and incomplete properties; confidence is an existence signal, not a calibrated probability or category-accuracy score.
+
+The City of St. Louis business-license data is a useful independent cross-check, not the sole source. A public October 2025 SLDC snapshot has 6,239 records, while a recent third-party city-data analysis counted 20,968 Overture Places records in St. Louis. That analysis found only 3,106/6,238 geocoded licenses (49.8%) matched an Overture place using a 50 m/name-token heuristic. The match is approximate, and the license snapshot is not a complete or current business register. The official City's current business-license search covers only current-year Graduated Business Licenses and explicitly excludes other license types. Do not assume a missing license means a business does not exist.
+
+## Source hierarchy
+
+1. **Overture Places** — primary detailed business/POI source. Keep ID, name, brand, basic category, full taxonomy hierarchy/alternates, addresses for matching, operating status, confidence, and source provenance. Omit phone numbers, emails, social profiles, and other contact details from the game data.
+2. **OpenStreetMap POIs and building tags** — independent source for shop=*, amenity=*, office=*, craft=*, tourism=*, building=*, and building:use=*. OSM shop values describe the type of retail/service location; restaurants and other food/drink venues commonly use amenity=*. Preserve original tags and OSM IDs; keep ODbL attribution and derivative-database obligations.
+3. **City business licenses** — potentially useful to validate trade names and fill category gaps. The official license search says current-year GBL records only; the October 2025 public snapshot is a historical annual snapshot. The City public-dataset terms provide access without charge but disclaim accuracy; separate City GIS terms prohibit redistribution of GIS information without written permission. Therefore this source is research-only until its exact data distribution terms and reuse rights are confirmed. Do not place its business names, license records, or derived records into the runtime package at this stage.
+4. **Building form / land use / zoning** — broad context only. It can support generic commercial, industrial, warehouse, or civic use where explicit mapped evidence exists, but never a named tenant or detailed business type by itself.
+
+Google Maps is not an extraction source for this project. Google explicitly prohibits scraping, bulk exporting, indexing, storing, or redistributing business names/addresses and also prohibits using Places coordinates for point-in-polygon analysis or creating derivative content. It would also introduce a paid API dependency and conflict with the no-cost static-data architecture.
+
+## Building association policy
+
+A place point and a building footprint are different entities. One building may contain many businesses, and one business may occupy multiple buildings. Do not force a one-to-one join.
+
+- **Direct containment:** a place point falls inside exactly one building footprint. This is the strongest spatial association.
+- **Address-supported association:** normalized street address and unit/suite information agree, and the place point is within a small, documented distance of the building. Prefer exact address evidence over distance alone.
+- **Unique-nearest fallback:** a place point lies just outside footprints because of geocoding/entrance offsets. Accept only within a conservative threshold, with a clear distance margin over the next candidate; record this as lower confidence.
+- **Ambiguous:** overlapping footprints, tied candidates, multiple buildings at a shared parcel, or unresolved address/unit conflict. Retain the POI unassigned for review rather than guessing.
+- **Multi-tenant:** allow multiple distinct places in one building. Keep their GERS IDs and categories independently. Do not deduplicate different businesses merely because they share a building or address.
+- **Mixed use:** a building with both residential and business records is mixed_use; do not erase residential status or choose one tenant as the whole-building use.
+- **POI outside a footprint:** keep it as an unassigned place. Do not attach it to the nearest building across a road, rail corridor, courtyard, or parcel boundary without additional evidence.
+
+Each assignment must preserve the POI ID, building feature ID, association method, distance, address evidence, category source, source license, operating status, and confidence fields.
+
+## Stable game taxonomy
+
+Keep the raw source taxonomy and add a project-owned stable category, so source taxonomy changes do not break gameplay. Initial top-level categories:
+
+- Food retail: supermarket/grocery, convenience store, specialty food, liquor store (business type only; no alcohol content is generated).
+- Food and drink: restaurant, fast food, café, bakery, bar/pub.
+- General retail: department/general store, clothing, books/stationery, electronics, home/furniture, hardware, sporting goods, gifts, auto parts.
+- Health: pharmacy, clinic, dentist, veterinary, hospital, medical office.
+- Personal services: hair/beauty, laundry/dry cleaning, fitness, repair, personal care.
+- Professional services: financial/bank, legal, accounting, real estate, insurance, travel, other office.
+- Automotive: gas station, vehicle sales, repair/service, car wash, parking.
+- Lodging and visitor services: hotel, motel, lodging, visitor attraction.
+- Entertainment and culture: cinema, music venue, museum, gallery, event venue.
+- Education and community: school, college, childcare, library, community service, religious use.
+- Industrial and logistics: factory, workshop, storage, warehouse, distribution.
+- Generic commercial / generic industrial / civic / ancillary / vacant-or-closed / unknown.
+
+The game category is a roll-up for mechanics, not a replacement for source taxonomy. Multiple tenant categories remain attached to a mixed-use building. Vacancy is only assigned where a reliable explicit vacancy/closure source supports it; absence of a POI does not mean vacant.
+
+## Confidence and coverage reporting
+
+- **High:** exact footprint containment plus detailed source category; or exact address/unit join corroborated by geometry.
+- **Medium:** unique-nearest association within the accepted radius with no competing footprint, supported by source address or matching building entrance.
+- **Low / review:** category known but building association uncertain, multiple candidates, or weak source confidence. Do not automatically assign a named business to a building.
+- **Generic only:** explicit building/use tag but no business-specific POI.
+- **Unknown:** no adequate evidence.
+
+Report, citywide and per category:
+- non-residential building count;
+- buildings with detailed POI assignment;
+- buildings with generic-only classification;
+- unknown/unmatched buildings;
+- unassigned POIs;
+- multi-tenant and mixed-use buildings;
+- closed/temporary-status places;
+- association method and confidence distribution;
+- duplicate, ambiguous, and out-of-footprint candidates.
+
+Coverage must be measured against all non-residential buildings, not just POI counts. The objective is to maximize reliable coverage without manufacturing detail.
+
+## Licensing and privacy controls
+
+- Overture Places is multi-license. The exporter retains each source provider and its documented license; unknown providers are excluded from the runtime-eligible snapshot and counted for review. Current documented provider licenses include CDLA-Permissive-2.0, Apache-2.0 (Foursquare), and CC0-1.0 (AllThePlaces). Preserve required attribution/notices.
+- OSM-derived semantics remain ODbL-1.0 and are kept separate from Microsoft building geometry.
+- City business-license data remains research-only pending exact redistribution permission.
+- Google Maps business names, addresses, coordinates, and review content are not scraped or stored.
+- Do not ingest contact names, private emails, phone numbers, or owner mailing addresses into the game.
+- No live third-party APIs in the browser. All runtime data must be static, versioned, checksummed, and spatially tiled.
+
+## Implementation sequence
+
+1. Export and audit the pinned Overture Places snapshot with per-record license filtering and source provenance.
+2. Expand the OSM POI semantic export to include office, craft, company, and the relevant business tags, while keeping contact fields excluded.
+3. Build a citywide place-to-footprint association compiler with exact containment, address-supported joins, conservative nearest fallback, and explicit ambiguity quarantine.
+4. Map source taxonomy to the stable game taxonomy; preserve all tenant records and multi-use relationships.
+5. Audit category coverage, false matches, duplicate places, and unassigned places across downtown, commercial corridors, industrial areas, neighborhood strips, and mixed-use blocks.
+6. Compile compact, independently streamed semantic sidecars keyed to existing building IDs and 500 m tiles.
+7. Integrate labels/interactions into the runtime only after source and association QA passes.
+
+## References
+
+- Overture Places guide: https://docs.overturemaps.org/guides/places/
+- Overture Place schema: https://docs.overturemaps.org/schema/reference/places/place/
+- Overture attribution/licensing: https://docs.overturemaps.org/attribution/
+- OSM shops and amenity tagging: https://wiki.openstreetmap.org/wiki/Shops
+- OSM building attributes: https://wiki.openstreetmap.org/wiki/Building_attributes
+- City business license search: https://www.stlouis-mo.gov/government/departments/license/business-license-search.cfm
+- City public dataset terms: https://dynamic.stlouis-mo.gov/opendata/terms.cfm
+- City GIS terms: https://www.stlouis-mo.gov/government/departments/planning/mapping-graphics/terms.cfm
+- St. Louis business-license / Overture Places coverage comparison: https://research.taylorgeospatial.org/314maps/questions/business-licenses-versus-overture-ground-truth/
