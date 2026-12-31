@@ -211,7 +211,7 @@ The envelope declares `address_lookup=false`, `gameplay_overlay_included=false`,
 
 The current validators enforce:
 
-- World package: maximum 10,000 runtime assets, 512 MiB per asset, 2 GiB total runtime assets, 16 MiB package manifest, and 256 MiB identity registry.
+- World package: maximum 10,000 runtime assets, 512 MiB per asset, 2 GiB total runtime assets, 16 MiB package manifest, and 512 MiB identity registry.
 - Citywide terrain: maximum 2,048 × 2,048 Float32 samples, 32 MiB compressed payload, 1 MiB header, bounded decompression, integrity checks, and symlink rejection.
 - Browser preview assets: bounded per-asset and aggregate compressed/decompressed reads, safe flat paths, symlink rejection, and terrain dimension limits.
 - Citywide identity build: bounded compressed/decompressed inputs, tile/record/manifest/feature counts, safe paths, and deterministic output.
