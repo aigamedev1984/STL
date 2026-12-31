@@ -141,6 +141,7 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
         "archive_bytes": archive_path.stat().st_size,
         "archive_sha256": _sha256(archive_path),
         "address_search_included": False,
+        "address_search_withheld": True,
     }
 
 
