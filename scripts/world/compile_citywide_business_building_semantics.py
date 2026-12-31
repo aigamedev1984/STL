@@ -1002,12 +1002,13 @@ def compile_business_semantics(
             "overture_attribution": "© Overture Maps Foundation; see per-record source licenses and notices.",
             "microsoft_attribution": "Microsoft Global ML Building Footprints; Bing Maps imagery contributors",
             "assessor_attribution": "City of St. Louis Assessor Office; see the City public-dataset terms.",
+            "zoning_attribution": "City of St. Louis Assessor Office and Planning & Urban Design Agency; Land Records DBF, zoning fields ZONING1-ZONING3.",
         },
         "license": {
             "database": "ODbL-1.0 for OSM-derived database content; the composite package also retains Overture per-source licenses and City of St. Louis public-dataset terms.",
             "reason": "This semantic association database contains OSM-derived building tags and links them to building identities and Overture Places records. Original source licenses and City dataset terms are retained separately.",
             "additional_terms": ["City of St. Louis public-dataset terms; no separate SPDX license is declared for the Assessor tabular dataset."],
-            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0", "City of St. Louis public-dataset terms"],
+            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0", "City of St. Louis public-dataset terms (Assessor land-use and zoning)"],
         },
         "association_policy": {
             "automatic": "A place point is assigned only when exactly one city building footprint contains it.",
