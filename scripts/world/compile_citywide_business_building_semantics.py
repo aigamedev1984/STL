@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""Compile Overture Places and explicit OSM building tags into per-building game semantics.
+
+The output is a separate, versioned 500 m semantic layer. It never changes
+building geometry. Place points are automatically assigned only when exactly
+one city building footprint contains the point; near misses are review
+candidates, not guessed assignments.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import math
+import shutil
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from pyproj import CRS, Transformer
+from shapely.geometry import Point, shape
+from shapely.strtree import STRtree
+
+
+SCHEMA_VERSION = "1.0.0"
+PROJECT_CRS = "EPSG:6344"
+SOURCE_CRS = "OGC:CRS84"
+REVIEW_RADIUS_M = 15.0
+
+ROOT_CATEGORY_MAP = {
+    "services_and_business": "professional_services",
+    "food_and_drink": "food_and_drink",
+    "shopping": "retail",
+    "health_care": "healthcare",
+    "lifestyle_services": "personal_services",
+    "travel_and_transportation": "transportation",
+    "education": "education",
+    "community_and_government": "civic_government",
+    "arts_and_entertainment": "entertainment_culture",
+    "sports_and_recreation": "recreation",
+    "lodging": "lodging",
+}
+RELIGIOUS_CATEGORIES = {
+    "christian_place_of_worship", "muslim_place_of_worship", "hindu_place_of_worship",
+    "jewish_place_of_worship", "buddhist_place_of_worship", "place_of_worship",
+    "religious_organization",
+}
+CULTURAL_CATEGORIES = {
+    "historic_site", "monument", "museum", "art_gallery", "cultural_center",
+    "arts_and_entertainment", "music_venue", "theatre_venue", "movie_theater",
+    "performing_arts_venue", "event_venue", "stadium_arena", "zoo",
+}
+INDUSTRIAL_CATEGORIES = {
+    "manufacturer", "storage_facility", "warehouse", "supplier_or_distributor",
+    "b2b_industrial_and_machine_service", "b2b_transportation_and_storage_service",
+    "distribution_center", "factory", "industrial_service",
+}
+AUTOMOTIVE_CATEGORIES = {
+    "automotive_service", "gas_station", "fueling_station", "auto_dealer",
+    "vehicle_dealer", "vehicle_parts_store", "vehicle_service", "car_wash",
+}
+PARKING_CATEGORIES = {"parking", "parking_garage", "parking_lot"}
+RESIDENTIAL_CATEGORIES = {
+    "apartment", "condominium", "private_lodging", "senior_living_facility",
+    "assisted_living_facility", "retirement_community",
+}
+NON_BUILDING_CATEGORIES = {
+    "park", "dog_park", "beach", "garden", "river", "lake", "bridge", "pier",
+    "nature_reserve", "mountain", "recreational_trail_or_path", "public_plaza",
+    "public_fountain", "playground", "sport_field", "sport_court", "sport_league",
+    "sport_team", "national_park", "golf_course",
+}
+OSM_AMENITY_MAP = {
+    "restaurant": "food_and_drink", "fast_food": "food_and_drink",
+    "cafe": "food_and_drink", "bar": "food_and_drink", "pub": "food_and_drink",
+    "biergarten": "food_and_drink", "bank": "professional_services", "atm": "professional_services",
+    "clinic": "healthcare", "doctors": "healthcare", "dentist": "healthcare",
+    "hospital": "healthcare", "pharmacy": "healthcare", "veterinary": "healthcare",
+    "school": "education", "university": "education", "college": "education",
+    "kindergarten": "education", "childcare": "education", "library": "education",
+    "place_of_worship": "religious", "fire_station": "civic_government",
+    "police": "civic_government", "townhall": "civic_government",
+    "courthouse": "civic_government", "post_office": "civic_government",
+    "community_centre": "civic_government", "social_facility": "civic_government",
+    "fuel": "automotive", "car_wash": "automotive", "vehicle_inspection": "automotive",
+    "parking": "parking", "theatre": "entertainment_culture",
+    "cinema": "entertainment_culture", "music_venue": "entertainment_culture",
+    "events_venue": "entertainment_culture", "museum": "entertainment_culture",
+}
+OSM_SHOP_MAP = {
+    "car_repair": "automotive", "car_parts": "automotive", "car": "automotive",
+    "tyres": "automotive", "fuel": "automotive",
+    "chemist": "healthcare", "medical_supply": "healthcare",
+    "beauty": "personal_services", "hairdresser": "personal_services",
+    "laundry": "personal_services", "repair": "personal_services",
+}
+OSM_TOURISM_MAP = {
+    "hotel": "lodging", "motel": "lodging", "guest_house": "lodging",
+    "hostel": "lodging", "museum": "entertainment_culture",
+    "attraction": "entertainment_culture",
+}
+OSM_BUILDING_MAP = {
+    "commercial": "generic_commercial", "retail": "retail",
+    "office": "professional_services", "industrial": "industrial_logistics",
+    "warehouse": "industrial_logistics", "school": "education",
+    "university": "education", "college": "education", "hospital": "healthcare",
+    "church": "religious", "cathedral": "religious", "mosque": "religious",
+    "synagogue": "religious", "temple": "religious", "hotel": "lodging",
+    "restaurant": "food_and_drink", "fire_station": "civic_government",
+    "government": "civic_government", "public": "civic_government",
+    "parking": "parking", "house": "residential", "detached": "residential",
+    "semidetached_house": "residential", "residential": "residential",
+    "apartments": "residential", "terrace": "residential",
+}
+OSM_RELEVANT_TAGS = (
+    "building", "building:use", "amenity", "shop", "tourism", "historic",
+    "name", "brand", "operator", "office", "craft",
+)
+
+
+class BusinessSemanticError(ValueError):
+    """Raised when a source package or semantic association is invalid."""
+
+
+def sha256_bytes(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _write_gzip_json(path: Path, value: dict[str, Any]) -> dict[str, Any]:
+    raw = (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as handle:
+        with gzip.GzipFile(fileobj=handle, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
+            stream.write(raw)
+    compressed = path.read_bytes()
+    return {
+        "file": path.name,
+        "compression": "gzip",
+        "bytes": len(compressed),
+        "uncompressed_bytes": len(raw),
+        "sha256": sha256_bytes(compressed),
+        "uncompressed_sha256": sha256_bytes(raw),
+    }
+
+
+def _write_gzip_jsonl(path: Path, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    raw = b"".join(
+        (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+        for row in rows
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as handle:
+        with gzip.GzipFile(fileobj=handle, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
+            stream.write(raw)
+    compressed = path.read_bytes()
+    return {
+        "file": path.name,
+        "compression": "gzip",
+        "feature_count": len(rows),
+        "bytes": len(compressed),
+        "uncompressed_bytes": len(raw),
+        "sha256": sha256_bytes(compressed),
+        "uncompressed_sha256": sha256_bytes(raw),
+    }
+
+
+def game_category_for_place(place: dict[str, Any]) -> str | None:
+    basic = str(place.get("basic_category") or "").strip().casefold()
+    taxonomy = place.get("taxonomy") if isinstance(place.get("taxonomy"), dict) else {}
+    hierarchy = taxonomy.get("hierarchy") if isinstance(taxonomy.get("hierarchy"), list) else []
+    root = str(hierarchy[0]).casefold() if hierarchy else ""
+    if basic in NON_BUILDING_CATEGORIES:
+        return None
+    if basic in RESIDENTIAL_CATEGORIES:
+        return "residential"
+    if basic in RELIGIOUS_CATEGORIES:
+        return "religious"
+    if basic in CULTURAL_CATEGORIES:
+        return "entertainment_culture"
+    if basic in INDUSTRIAL_CATEGORIES:
+        return "industrial_logistics"
+    if basic in AUTOMOTIVE_CATEGORIES:
+        return "automotive"
+    if basic in PARKING_CATEGORIES:
+        return "parking"
+    if root == "cultural_and_historic":
+        return "entertainment_culture"
+    if root == "travel_and_transportation":
+        return "automotive" if basic in AUTOMOTIVE_CATEGORIES else "transportation"
+    return ROOT_CATEGORY_MAP.get(root)
+
+
+def classify_osm_tags(tags: dict[str, str] | None) -> str | None:
+    if not isinstance(tags, dict):
+        return None
+    shop = str(tags.get("shop") or "").casefold()
+    if shop:
+        return OSM_SHOP_MAP.get(shop, "retail")
+    amenity = str(tags.get("amenity") or "").casefold()
+    if amenity in OSM_AMENITY_MAP:
+        return OSM_AMENITY_MAP[amenity]
+    tourism = str(tags.get("tourism") or "").casefold()
+    if tourism in OSM_TOURISM_MAP:
+        return OSM_TOURISM_MAP[tourism]
+    historic = str(tags.get("historic") or "").casefold()
+    if historic:
+        return "entertainment_culture"
+    building_use = str(tags.get("building:use") or "").casefold()
+    building = str(tags.get("building") or "").casefold()
+    if building_use in OSM_BUILDING_MAP:
+        return OSM_BUILDING_MAP[building_use]
+    return OSM_BUILDING_MAP.get(building)
+
+
+def summarize_building(
+    semantic_class: str,
+    places: list[dict[str, Any]],
+    osm_tags: dict[str, str] | None,
+) -> dict[str, Any]:
+    categorized = [place for place in places if place.get("game_category")]
+    categories = sorted({str(place["game_category"]) for place in categorized})
+    osm_category = classify_osm_tags(osm_tags)
+    source_conflict = bool(osm_category and categories and osm_category not in categories
+                           and osm_category not in {"generic_commercial"})
+    if categories:
+        if len(categories) > 1 or (semantic_class == "residential" and categories[0] != "residential"):
+            primary = "mixed_use"
+        else:
+            primary = categories[0]
+    elif osm_category:
+        primary = osm_category
+    elif semantic_class == "non_residential":
+        primary = "generic_non_residential"
+    elif semantic_class == "residential":
+        primary = "residential"
+    elif semantic_class == "ancillary":
+        primary = "ancillary"
+    else:
+        primary = "unknown"
+    if osm_category and osm_category not in categories:
+        categories = sorted(set(categories) | {osm_category})
+    return {
+        "primary_game_category": primary,
+        "game_categories": categories,
+        "place_count": len(places),
+        "occupant_count": len(categorized),
+        "multi_place": len(places) > 1,
+        "source_conflict": source_conflict,
+        "osm_game_category": osm_category,
+    }
+
+
+def _load_osm_building_tags(path: Path) -> dict[str, dict[str, str]]:
+    result: dict[str, dict[str, str]] = {}
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        for line in stream:
+            feature = json.loads(line)
+            properties = feature.get("properties") or {}
+            if properties.get("geometry_role") != "area" or "buildings" not in properties.get("layers", []):
+                continue
+            if properties.get("source_license") != "ODbL-1.0":
+                raise BusinessSemanticError("OSM building feature is missing ODbL provenance")
+            source_id = properties.get("source_feature_id")
+            tags = properties.get("tags")
+            if not isinstance(source_id, str) or not isinstance(tags, dict):
+                continue
+            relevant = {
+                key: str(tags[key])
+                for key in OSM_RELEVANT_TAGS
+                if tags.get(key) is not None and str(tags[key]).strip()
+            }
+            result[source_id] = relevant
+    return result
+
+
+def _load_places(places_root: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    manifest_path = places_root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("type") != "STLCitywideOverturePlacesSnapshot" or manifest.get("schema_version") != "1.0.0":
+        raise BusinessSemanticError("Unsupported Overture Places manifest")
+    asset = manifest.get("assets", {}).get("places", {})
+    path = places_root / asset.get("file", "")
+    if not path.is_file() or path.stat().st_size != asset.get("bytes") or sha256_file(path) != asset.get("sha256"):
+        raise BusinessSemanticError("Overture Places asset failed integrity validation")
+    rows = [json.loads(line) for line in gzip.open(path, "rt", encoding="utf-8")]
+    if len(rows) != manifest.get("summary", {}).get("accepted_place_count"):
+        raise BusinessSemanticError("Overture Places manifest feature count mismatch")
+    return rows, manifest
+
+
+def _load_buildings(source_root: Path) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
+    root = source_root / "citywide-building-tiles"
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    index_path = root / "building-tile-index.json"
+    index_bytes = index_path.read_bytes()
+    if sha256_bytes(index_bytes) != manifest.get("index_sha256"):
+        raise BusinessSemanticError("Building tile index checksum mismatch")
+    index = json.loads(index_bytes)
+    if index.get("coordinate_reference", {}).get("projected") != PROJECT_CRS:
+        raise BusinessSemanticError("Building tile CRS must be EPSG:6344")
+    if index.get("source", {}).get("license") != "CDLA-Permissive-2.0":
+        raise BusinessSemanticError("Unexpected building geometry license")
+    anchor = index.get("preview_frame", {}).get("anchor_projected_m")
+    anchor_info = index.get("preview_frame", {}).get("anchor")
+    if not isinstance(anchor, list) or len(anchor) != 2 or not isinstance(anchor_info, dict):
+        raise BusinessSemanticError("Building tile preview anchor is missing")
+    transformer = Transformer.from_crs(
+        CRS.from_user_input(SOURCE_CRS), CRS.from_epsg(6344),
+        always_xy=True, allow_ballpark=False, only_best=True,
+    )
+    projected_anchor = transformer.transform(
+        float(anchor_info["longitude"]), float(anchor_info["latitude"]), errcheck=True,
+    )
+    delta = math.hypot(projected_anchor[0] - anchor[0], projected_anchor[1] - anchor[1])
+    if delta > 0.01:
+        raise BusinessSemanticError(f"Place/building anchor mismatch is {delta:.4f} m")
+    semantic_source_path = source_root / "residential-context" / "semantic-context.jsonl.gz"
+    osm_source_path = source_root / "source" / "osm" / "manifest.json"
+    if not semantic_source_path.is_file() or not osm_source_path.is_file():
+        raise BusinessSemanticError("Source OSM semantic context is incomplete")
+    osm_manifest = json.loads(osm_source_path.read_text(encoding="utf-8"))
+    if osm_manifest.get("license") != "ODbL-1.0":
+        raise BusinessSemanticError("OSM source manifest is not ODbL-1.0")
+    return index["tiles"], index, {
+        "transformer": transformer,
+        "anchor": [float(anchor[0]), float(anchor[1])],
+        "manifest_sha256": sha256_file(root / "manifest.json"),
+        "index_sha256": sha256_bytes(index_bytes),
+        "osm_manifest_sha256": sha256_file(osm_source_path),
+    }
+
+
+def _associate_point(point: Point, tree: STRtree, geometries: list[Any], review_radius_m: float) -> dict[str, Any]:
+    candidate_indices = [int(index) for index in tree.query(point)]
+    containing = sorted(index for index in candidate_indices if geometries[index].covers(point))
+    if len(containing) == 1:
+        return {"method": "point_inside_footprint", "building_index": containing[0], "confidence": "high"}
+    if len(containing) > 1:
+        return {"method": "ambiguous_multiple_footprints", "building_indices": containing, "confidence": "ambiguous"}
+    nearby = [int(index) for index in tree.query(point.buffer(review_radius_m))]
+    distances = sorted(
+        ((float(geometries[index].distance(point)), index) for index in nearby),
+        key=lambda item: (item[0], item[1]),
+    )
+    if distances and distances[0][0] <= review_radius_m:
+        return {
+            "method": "nearby_review_only",
+            "nearest_building_index": distances[0][1],
+            "distance_m": distances[0][0],
+            "second_nearest_distance_m": distances[1][0] if len(distances) > 1 else None,
+            "confidence": "review",
+        }
+    return {"method": "no_footprint_match", "confidence": "unassigned"}
+
+
+def compile_business_semantics(source_root: Path, places_root: Path, output: Path, review_radius_m: float = REVIEW_RADIUS_M) -> dict[str, Any]:
+    if not math.isfinite(review_radius_m) or not 0 <= review_radius_m <= 50:
+        raise BusinessSemanticError("review radius must be between 0 and 50 metres")
+    places, places_manifest = _load_places(places_root)
+    tiles, index, source_info = _load_buildings(source_root)
+    transformer: Transformer = source_info["transformer"]
+    anchor = source_info["anchor"]
+    osm_tags_by_source = _load_osm_building_tags(source_root / "source" / "osm" / "features.geojsonl.gz")
+
+    buildings: list[dict[str, Any]] = []
+    geometries: list[Any] = []
+    tile_rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    tile_meta: dict[str, dict[str, Any]] = {}
+    invalid_geometry_count = 0
+    for tile in tiles:
+        tile_root = source_root / "citywide-building-tiles" / "tiles"
+        geometry_path = tile_root / tile["geometry_asset"]["file"]
+        semantic_path = tile_root / tile["semantic_asset"]["file"]
+        for path, asset in ((geometry_path, tile["geometry_asset"]), (semantic_path, tile["semantic_asset"])):
+            if not path.is_file() or path.stat().st_size != asset["bytes"] or sha256_file(path) != asset["sha256"]:
+                raise BusinessSemanticError(f"Building tile asset failed integrity validation: {path}")
+        geometry_payload = json.loads(gzip.decompress(geometry_path.read_bytes()))
+        semantic_payload = json.loads(gzip.decompress(semantic_path.read_bytes()))
+        semantic_by_id = {
+            row["microsoft_feature_id"]: row
+            for row in semantic_payload.get("features", [])
+        }
+        if geometry_payload.get("feature_count") != tile["feature_count"] or len(semantic_by_id) != tile["feature_count"]:
+            raise BusinessSemanticError(f"Building tile feature count mismatch: {tile['tile_id']}")
+        tile_meta[tile["tile_id"]] = {
+            "tile_id": tile["tile_id"],
+            "tile_x": tile["tile_x"],
+            "tile_y": tile["tile_y"],
+            "bounds_local_m": tile["bounds_local_m"],
+        }
+        for feature in geometry_payload["features"]:
+            if feature.get("boundary_relation") not in ("inside", "crosses"):
+                continue
+            feature_id = feature.get("id")
+            semantic = semantic_by_id.get(feature_id)
+            if not semantic:
+                raise BusinessSemanticError(f"Missing semantic row for building {feature_id}")
+            geometry = shape(feature["geometry"])
+            if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in ("Polygon", "MultiPolygon"):
+                invalid_geometry_count += 1
+                continue
+            osm_match = semantic.get("osm_building_semantic_match") or {}
+            osm_source_id = osm_match.get("osm_source_feature_id")
+            tags = osm_tags_by_source.get(osm_source_id, {}) if osm_source_id else {}
+            record = {
+                "id": feature_id,
+                "tile_id": tile["tile_id"],
+                "boundary_relation": feature["boundary_relation"],
+                "semantic_class": semantic.get("semantic_class", "unknown"),
+                "residential_landuse_context": bool(semantic.get("residential_landuse_context")),
+                "height_m": feature.get("height", {}).get("metres"),
+                "osm_source_feature_id": osm_source_id,
+                "osm_tags": tags,
+                "places": [],
+            }
+            buildings.append(record)
+            geometries.append(geometry)
+    if not buildings:
+        raise BusinessSemanticError("No city building footprints were loaded")
+    tree = STRtree(geometries)
+    unassigned: list[dict[str, Any]] = []
+    ambiguous: list[dict[str, Any]] = []
+    assignment_counts: Counter[str] = Counter()
+    for place in places:
+        coordinates = place.get("coordinates")
+        if not isinstance(coordinates, list) or len(coordinates) != 2:
+            unassigned.append({"id": place.get("id"), "reason": "invalid_coordinates"})
+            continue
+        lon, lat = float(coordinates[0]), float(coordinates[1])
+        easting, northing = transformer.transform(lon, lat, errcheck=True)
+        point = Point(easting - anchor[0], northing - anchor[1])
+        association = _associate_point(point, tree, geometries, review_radius_m)
+        if association["method"] == "point_inside_footprint":
+            index = association["building_index"]
+            category = game_category_for_place(place)
+            business = {
+                "place_id": place["id"],
+                "name": place.get("name"),
+                "brand": place.get("brand"),
+                "basic_category": place.get("basic_category"),
+                "taxonomy": place.get("taxonomy"),
+                "game_category": category,
+                "operating_status": place.get("operating_status", "unknown"),
+                "confidence": place.get("confidence"),
+                "sources": place.get("sources", []),
+                "association_method": association["method"],
+                "association_confidence": association["confidence"],
+            }
+            buildings[index]["places"].append(business)
+            assignment_counts["directly_assigned_places"] += 1
+        elif association["method"] == "ambiguous_multiple_footprints":
+            ambiguous.append({
+                "place_id": place.get("id"),
+                "name": place.get("name"),
+                "basic_category": place.get("basic_category"),
+                "building_ids": [buildings[i]["id"] for i in association["building_indices"]],
+            })
+            assignment_counts["ambiguous_places"] += 1
+        else:
+            row = {
+                "place_id": place.get("id"),
+                "name": place.get("name"),
+                "basic_category": place.get("basic_category"),
+                "operating_status": place.get("operating_status"),
+                "association_method": association["method"],
+            }
+            if association.get("nearest_building_index") is not None:
+                row["nearest_building_id"] = buildings[association["nearest_building_index"]]["id"]
+                row["nearest_distance_m"] = round(association["distance_m"], 3)
+                row["second_nearest_distance_m"] = (
+                    round(association["second_nearest_distance_m"], 3)
+                    if association["second_nearest_distance_m"] is not None else None
+                )
+            unassigned.append(row)
+            assignment_counts["unassigned_places"] += 1
+
+    building_category_counts: Counter[str] = Counter()
+    semantic_class_counts: Counter[str] = Counter()
+    buildings_with_places = 0
+    multi_place_buildings = 0
+    buildings_with_business_occupants = 0
+    buildings_with_osm_business_tags = 0
+    city_feature_count = len(buildings)
+    for building in buildings:
+        places_for_building = sorted(building["places"], key=lambda row: row["place_id"])
+        summary = summarize_building(building["semantic_class"], places_for_building, building["osm_tags"])
+        building.update(summary)
+        if places_for_building:
+            buildings_with_places += 1
+        if len(places_for_building) > 1:
+            multi_place_buildings += 1
+        if summary["occupant_count"] > 0:
+            buildings_with_business_occupants += 1
+        if summary["osm_game_category"]:
+            buildings_with_osm_business_tags += 1
+        semantic_class_counts[building["semantic_class"]] += 1
+        building_category_counts[summary["primary_game_category"]] += 1
+        tile_rows[building["tile_id"]].append({
+            key: value for key, value in building.items() if key != "tile_id"
+        })
+
+    output.mkdir(parents=True, exist_ok=True)
+    tile_entries = []
+    for tile_id in sorted(tile_rows):
+        meta = tile_meta[tile_id]
+        features = sorted(tile_rows[tile_id], key=lambda row: row["id"])
+        name = f"business_{meta['tile_x']}_{meta['tile_y']}.json.gz"
+        asset = _write_gzip_json(output / "tiles" / name, {
+            "type": "STLCitywideBusinessSemanticTile",
+            "schema_version": SCHEMA_VERSION,
+            "tile_id": tile_id,
+            "feature_count": len(features),
+            "features": features,
+        })
+        tile_entries.append({
+            **meta,
+            "feature_count": len(features),
+            "asset": {**asset, "file": f"tiles/{name}"},
+        })
+
+    unassigned_asset = _write_gzip_jsonl(output / "unassigned-places.jsonl.gz", sorted(unassigned, key=lambda row: str(row.get("place_id") or "")))
+    ambiguous_asset = _write_gzip_jsonl(output / "ambiguous-places.jsonl.gz", sorted(ambiguous, key=lambda row: str(row.get("place_id") or "")))
+    license_assets: dict[str, dict[str, Any]] = {}
+    places_license_assets = places_manifest.get("assets", {}).get("licenses", {})
+    if places_license_assets:
+        for item in places_license_assets.values():
+            source_path = places_root / item["file"]
+            if not source_path.is_file() or sha256_file(source_path) != item["sha256"]:
+                raise BusinessSemanticError(f"Third-party license asset failed validation: {source_path}")
+            destination = output / item["file"]
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source_path, destination)
+            license_assets[item["file"]] = {
+                "file": item["file"], "bytes": item["bytes"], "sha256": item["sha256"],
+            }
+
+    manifest = {
+        "type": "STLCitywideBusinessSemanticIndex",
+        "schema_version": SCHEMA_VERSION,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "coordinate_reference": {
+            "projected": PROJECT_CRS,
+            "units": "metres",
+            "axis_order": ["east", "north"],
+            "preview_anchor_projected_m": anchor,
+            "place_transform": transformer.description,
+            "place_transform_accuracy_m": transformer.accuracy,
+        },
+        "source": {
+            "places_provider": "Overture Maps Foundation",
+            "places_release": places_manifest["source"]["release"],
+            "places_manifest_sha256": sha256_file(places_root / "manifest.json"),
+            "building_tile_manifest_sha256": source_info["manifest_sha256"],
+            "building_tile_index_sha256": source_info["index_sha256"],
+            "osm_manifest_sha256": source_info["osm_manifest_sha256"],
+            "osm_attribution": "© OpenStreetMap contributors",
+            "overture_attribution": "© Overture Maps Foundation; see per-record source licenses and notices.",
+            "microsoft_attribution": "Microsoft Global ML Building Footprints; Bing Maps imagery contributors",
+        },
+        "license": {
+            "database": "ODbL-1.0",
+            "reason": "This semantic association database contains OSM-derived building tags and links them to building identities and Overture Places records. Original source licenses are retained per record.",
+            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"],
+        },
+        "association_policy": {
+            "automatic": "A place point is assigned only when exactly one city building footprint contains it.",
+            "review_radius_m": review_radius_m,
+            "nearby_policy": "Nearest footprints are review-only; no distance-only automatic assignments.",
+            "multi_tenant": "Multiple distinct place records may be assigned to one building.",
+        },
+        "summary": {
+            "city_building_count": city_feature_count,
+            "buildings_with_any_place": buildings_with_places,
+            "buildings_with_business_occupants": buildings_with_business_occupants,
+            "multi_place_buildings": multi_place_buildings,
+            "buildings_with_osm_business_tags": buildings_with_osm_business_tags,
+            "invalid_building_geometry_count": invalid_geometry_count,
+            "place_count": len(places),
+            **dict(assignment_counts),
+            "ambiguous_place_count": len(ambiguous),
+            "building_primary_category_counts": dict(sorted(building_category_counts.items())),
+            "building_semantic_class_counts": dict(sorted(semantic_class_counts.items())),
+            "tile_count": len(tile_entries),
+        },
+        "assets": {
+            "tiles": tile_entries,
+            "unassigned_places": unassigned_asset,
+            "ambiguous_places": ambiguous_asset,
+            "licenses": license_assets,
+        },
+    }
+    (output / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    index = {
+        "type": manifest["type"],
+        "schema_version": SCHEMA_VERSION,
+        "coordinate_reference": manifest["coordinate_reference"],
+        "license": manifest["license"],
+        "summary": manifest["summary"],
+        "tiles": tile_entries,
+    }
+    index_bytes = (json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+    (output / "business-tile-index.json").write_bytes(index_bytes)
+    manifest["index_sha256"] = sha256_bytes(index_bytes)
+    (output / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    return manifest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, required=True)
+    parser.add_argument("--places-root", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--review-radius-m", type=float, default=REVIEW_RADIUS_M)
+    args = parser.parse_args()
+    manifest = compile_business_semantics(args.source_root, args.places_root, args.output, args.review_radius_m)
+    print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
