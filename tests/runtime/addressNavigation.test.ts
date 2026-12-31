@@ -44,6 +44,7 @@ async function makeStaticAddressFetcher(records: AddressSearchIndexRecord[]) {
     type: "STLCitywideAddressSearchIndex",
     schema_version: "1.0.0",
     source,
+    coordinate_reference: { coordinates: "OGC:CRS84", axis_order: ["longitude", "latitude"] },
     summary: { record_count: records.length },
     records,
   };
@@ -52,10 +53,12 @@ async function makeStaticAddressFetcher(records: AddressSearchIndexRecord[]) {
     type: "STLCitywideAddressSearchPackage",
     schema_version: "1.0.0",
     source,
+    coordinate_reference: { coordinates: "OGC:CRS84", axis_order: ["longitude", "latitude"] },
     summary: { record_count: records.length },
     assets: {
       index: {
         file: "address-search-index.json",
+        bytes: indexBytes.byteLength,
         sha256: await sha256(indexBytes),
       },
     },
@@ -169,6 +172,7 @@ describe("provider-independent Saint Louis address lookup", () => {
       type: "STLCitywideAddressSearchIndex",
       schema_version: "1.0.0",
       source,
+      coordinate_reference: { coordinates: "OGC:CRS84", axis_order: ["longitude", "latitude"] },
       summary: { record_count: 0 },
       records: [],
     };
@@ -176,8 +180,9 @@ describe("provider-independent Saint Louis address lookup", () => {
       type: "STLCitywideAddressSearchPackage",
       schema_version: "1.0.0",
       source,
+      coordinate_reference: { coordinates: "OGC:CRS84", axis_order: ["longitude", "latitude"] },
       summary: { record_count: 0 },
-      assets: { index: { file: "address-search-index.json", sha256: "0".repeat(64) } },
+      assets: { index: { file: "address-search-index.json", bytes: 0, sha256: "0".repeat(64) } },
       privacy_policy: { raw_addresses_included: false },
     };
     const fetcher = vi.fn<typeof fetch>()
