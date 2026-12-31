@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Camera, Group, Material,
-  Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
+  BufferAttribute, BufferGeometry, Camera, Group, Material,
+  Mesh, MeshStandardMaterial, Object3D, Vector3,
 } from "three";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
@@ -35,7 +35,7 @@ interface BridgeManifest {
 }
 const BASE_URL = "./data/citywide-bridge-inventory/";
 const UPDATE_INTERVAL_MS = 250;
-const MAX_RESIDENT_BRIDGES = 96;
+const MAX_RESIDENT_BRIDGES = 32;
 const MAX_STREAM_DISTANCE_M = 1900;
 const MAX_RECORDS = 5000;
 
@@ -147,6 +147,17 @@ function lineParts(record: BridgeRecord): number[][][] {
     ? [record.geometry.coordinates as number[][]]
     : record.geometry.coordinates as number[][][];
 }
+function appendOrientedBox(positions: number[], indices: number[], center: Vector3, direction: Vector3, normal: Vector3, length: number, height: number, depth: number): void {
+  const x=direction.clone().normalize().multiplyScalar(length/2), y=new Vector3(0,height/2,0), z=normal.clone().normalize().multiplyScalar(depth/2);
+  const corners=[center.clone().sub(x).sub(y).sub(z),center.clone().add(x).sub(y).sub(z),center.clone().add(x).add(y).sub(z),center.clone().sub(x).add(y).sub(z),center.clone().sub(x).sub(y).add(z),center.clone().add(x).sub(y).add(z),center.clone().add(x).add(y).add(z),center.clone().sub(x).add(y).add(z)];
+  const b=positions.length/3; for(const p of corners)positions.push(p.x,p.y,p.z);
+  indices.push(b,b+2,b+1,b,b+3,b+2,b+4,b+5,b+6,b+4,b+6,b+7,b,b+1,b+5,b,b+5,b+4,b+1,b+2,b+6,b+1,b+6,b+5,b+2,b+3,b+7,b+2,b+7,b+6,b+3,b,b+4,b+3,b+4,b+7);
+}
+function createBatchedBoxMesh(positions:number[],indices:number[],material:MeshStandardMaterial,name:string):Mesh|null{
+  if(!positions.length)return null;
+  const geometry=new BufferGeometry();geometry.setAttribute("position",new BufferAttribute(new Float32Array(positions),3));geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
+  const mesh=new Mesh(geometry,material);mesh.name=name;mesh.frustumCulled=true;return mesh;
+}
 function buildBridge(
   record: BridgeRecord,
   baseY: number,
@@ -163,6 +174,7 @@ function buildBridge(
   const deckMaterial = new MeshStandardMaterial({ color: 0x454849, roughness: 0.9, metalness: 0.05 });
   const beamMaterial = new MeshStandardMaterial({ color: 0x62696b, roughness: 0.72, metalness: 0.28 });
   const railMaterial = new MeshStandardMaterial({ color: 0x9ba5a5, roughness: 0.55, metalness: 0.5 });
+  const beamPositions:number[]=[],beamIndices:number[]=[],railPositions:number[]=[],railIndices:number[]=[];
   let partCount = 0;
   for (const coordinates of lineParts(record)) {
     const sourcePoints = coordinates.map(point => new Vector3(point[0], 0, -point[1]));
@@ -241,21 +253,12 @@ function buildBridge(
       const midpoint = points[i].clone().add(points[i + 1]).multiplyScalar(0.5);
       midpoint.y = (sampleY(lengths[i]) + sampleY(lengths[i + 1])) * 0.5 - 0.52;
       const direction = segment.clone().normalize();
-      const orientation = new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), direction);
-      for (const side of [-1, 1]) {
-        const normal = new Vector3(-direction.z, 0, direction.x);
-        const beam = new Mesh(new BoxGeometry(segmentLength + 0.12, 0.72, 0.34), beamMaterial);
-        beam.position.copy(midpoint).addScaledVector(normal, side * (width * 0.38));
-        beam.quaternion.copy(orientation);
-        beam.name = "bridge-longitudinal-beam";
-        group.add(beam);
-        const rail = new Mesh(new BoxGeometry(segmentLength + 0.12, 0.14, 0.14), railMaterial);
-        rail.position.copy(midpoint).addScaledVector(normal, side * (width * 0.48));
-        rail.position.y = (sampleY(lengths[i]) + sampleY(lengths[i + 1])) * 0.5 + 0.88;
-        rail.quaternion.copy(orientation);
-        rail.name = "bridge-safety-rail";
-        group.add(rail);
-      }
+      const normal = new Vector3(-direction.z, 0, direction.x);
+      appendOrientedBox(beamPositions,beamIndices,midpoint.clone().addScaledVector(normal,-width*0.38),direction,normal,segmentLength+0.12,0.72,0.34);
+      appendOrientedBox(beamPositions,beamIndices,midpoint.clone().addScaledVector(normal,width*0.38),direction,normal,segmentLength+0.12,0.72,0.34);
+      const railCenter=midpoint.clone();railCenter.y=(sampleY(lengths[i])+sampleY(lengths[i+1]))*0.5+0.88;
+      appendOrientedBox(railPositions,railIndices,railCenter.clone().addScaledVector(normal,-width*0.48),direction,normal,segmentLength+0.12,0.14,0.14);
+      appendOrientedBox(railPositions,railIndices,railCenter.clone().addScaledVector(normal,width*0.48),direction,normal,segmentLength+0.12,0.14,0.14);
     }
     partCount += 1;
   }
@@ -265,6 +268,9 @@ function buildBridge(
     railMaterial.dispose();
     return null;
   }
+  const beams=createBatchedBoxMesh(beamPositions,beamIndices,beamMaterial,"bridge-longitudinal-beams");
+  const rails=createBatchedBoxMesh(railPositions,railIndices,railMaterial,"bridge-safety-rails");
+  if(beams)group.add(beams); if(rails)group.add(rails);
   return group;
 }
 function disposeGroup(group: Group): void {
@@ -285,6 +291,7 @@ export class CitywideBridgeStreamer {
   private lastUpdate = -Infinity;
   private lastWaterRevision = -1;
   private skippedTerrain = 0;
+  private readonly indexedRecords: Array<{record:BridgeRecord;east:number;north:number}>;
   constructor(
     private readonly scene: Group,
     private readonly records: BridgeRecord[],
@@ -292,7 +299,9 @@ export class CitywideBridgeStreamer {
     private readonly baseY = -8.5,
     private readonly waterHeightAt: (east: number, north: number) => number | null = () => null,
     private readonly getWaterRevision: () => number = () => 0,
-  ) {}
+  ) {
+    this.indexedRecords=records.map(record=>{let east=0,north=0,count=0;for(const line of lineParts(record))for(const point of line){east+=point[0];north+=point[1];count++;}return{record,east:count?east/count:0,north:count?north/count:0};});
+  }
   update(camera: Camera, now = performance.now()): void {
     if (now - this.lastUpdate < UPDATE_INTERVAL_MS) return;
     this.lastUpdate = now;
@@ -301,13 +310,9 @@ export class CitywideBridgeStreamer {
     const waterChanged = waterRevision !== this.lastWaterRevision;
     this.lastWaterRevision = waterRevision;
     const maxDistanceSq = MAX_STREAM_DISTANCE_M * MAX_STREAM_DISTANCE_M;
-    const selected = this.records.map(record => {
-      const lines = lineParts(record);
-      const center = new Vector3();
-      let count = 0;
-      for (const line of lines) for (const point of line) { center.x += point[0]; center.z -= point[1]; count += 1; }
-      if (count) center.multiplyScalar(1 / count);
-      return { record, center, distanceSq: center.distanceToSquared(camera.position) };
+    const selected = this.indexedRecords.map(item => {
+      const dx=item.east-camera.position.x, dz=-item.north-camera.position.z;
+      return {record:item.record,distanceSq:dx*dx+dz*dz};
     }).filter(item => item.distanceSq < maxDistanceSq)
       .sort((a, b) => a.distanceSq - b.distanceSq || a.record.id.localeCompare(b.record.id))
       .slice(0, MAX_RESIDENT_BRIDGES);
