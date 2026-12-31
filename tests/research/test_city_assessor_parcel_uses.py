@@ -38,6 +38,14 @@ class AssessorParcelUseTests(unittest.TestCase):
         self.assertEqual(keys["base"], _parcel_address_keys({"SITEADDR": "1234 South Grand Boulevard"})["base"])
         self.assertEqual(keys["unit"], _parcel_address_keys({"SITEADDR": "1234 S Grand Blvd", "StdUnitNum": "2"})["unit"])
 
+    def test_landuse_vocabulary_accepts_value_and_description_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "vocab.json"
+            rows = [{"value": str(code), "description": f"Use {code}"} for code in range(1000, 1110)]
+            path.write_text(__import__("json").dumps({"elements": rows}))
+            vocabulary = load_landuse_vocabulary(path)
+            self.assertEqual(vocabulary["1000"], "Use 1000")
+
     def test_landuse_vocabulary_requires_a_substantial_code_table(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "vocab.json"
