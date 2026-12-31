@@ -60,6 +60,23 @@ describe("persistent world identity index", () => {
     expect(placeId).not.toBe(buildingId);
   });
 
+  it("rejects place identities in schema 1.2.0", () => {
+    const value = registry();
+    value.entries.push({
+      identity_id: placeId, entity_type: "place", status: "active",
+      canonical_source: {provider:"overture maps foundation",dataset:"places",source_id:"p1",license:"CDLA-Permissive-2.0"},
+      source_aliases: [{provider:"overture maps foundation",dataset:"places",source_id:"p1",license:"CDLA-Permissive-2.0"}],
+    });
+    value.feature_bindings.push({feature_id:"place:overture:p1",identity_id:placeId});
+    expect(() => createWorldIdentityIndex(value)).toThrow(/invalid ID or entity type/);
+  });
+
+  it("rejects source aliases shared by different identities", () => {
+    const value = registry();
+    value.entries[1].source_aliases = [value.entries[0].source_aliases[0]];
+    expect(() => createWorldIdentityIndex(value)).toThrow(/maps to multiple identities/);
+  });
+
   it("validates identity IDs before save/gameplay code accepts them", () => {
     const index = createWorldIdentityIndex(registry());
     expect(assertPersistentIdentity(index, buildingId)).toBe(buildingId);
