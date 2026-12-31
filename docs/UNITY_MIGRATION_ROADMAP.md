@@ -32,7 +32,7 @@ Still open:
 - Resolve the OSM POI summary discrepancy in the source compiler/index before accepting the package, then embed the citywide registry in the unified release envelope.
 - Resolve the evidence and uniqueness rules for the 13,818 OSM-linked Microsoft building semantic records before treating them as persistent source aliases.
 - Merged the terrain coordinate and sample-registration contract in [PR #314](https://github.com/aigamedev1984/STL/pull/314): preview schema 0.2.0 / citywide schema 1.1.0 explicitly declare pixel-centre registration, north-to-south rows, west-to-east columns and C-order samples. The existing artifact still needs regeneration under this contract.
-- Define and validate the release-level world package envelope and separate gameplay overlay schema with actual fixture files.
+- The release-level `STLWorldPackageManifest` schema 1.0.0 and validator are implemented in [PR #315](https://github.com/aigamedev1984/STL/pull/315); fixture tests passed. After merge, rebuild and inspect the production candidate archive. The separate gameplay overlay schema remains open.
 - Use the adopted HAER Gateway Arch site-level locator as the stable game coordinate datum, record the exact coordinate operation, transform-grid hash, pyproj version, transform accuracy and EPSG:5703 vertical reference, and remove the obsolete surveyed-midpoint requirement. The current candidate still needs a production-frame rebuild and remains non-deployable.
 - Complete the independent downtown fixture validator and import report before creating the Unity project/importer.
 
