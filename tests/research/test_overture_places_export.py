@@ -52,6 +52,22 @@ class OverturePlacesExportTests(unittest.TestCase):
         self.assertNotIn("phones", clean)
         self.assertNotIn("emails", clean)
 
+    def test_overture_provenance_inherits_only_when_origin_provider_is_known(self):
+        record = self.record(sources=[
+            {"dataset": "Overture", "record_id": "overture-1"},
+            {"dataset": "Meta", "record_id": "meta-1"},
+        ])
+        clean, reason = _clean_place(record, self.aoi)
+        self.assertIsNone(reason)
+        self.assertEqual(
+            {source["license"] for source in clean["sources"]},
+            {"INHERITED_FROM_ORIGIN_SOURCE", "CDLA-Permissive-2.0"},
+        )
+        record["sources"] = [{"dataset": "Overture", "record_id": "overture-only"}]
+        clean, reason = _clean_place(record, self.aoi)
+        self.assertIsNone(clean)
+        self.assertEqual(reason, "unverified_source_license")
+
     def test_unknown_source_license_is_quarantined(self):
         record = self.record(sources=[{"dataset": "UnknownVendor", "record_id": "x"}])
         clean, reason = _clean_place(record, self.aoi)
