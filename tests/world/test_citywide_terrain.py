@@ -138,6 +138,7 @@ class CitywideTerrainTests(unittest.TestCase):
             "no_data_count": 0,
             "data_bytes": 4,
             "data_gzip_sha256": "fixture-hash",
+            "vertical_base": "relative_to_game_coordinate_datum_elevation",
         }
         with tempfile.TemporaryDirectory() as temporary:
             grid_dir = Path(temporary) / "grids"
@@ -154,6 +155,8 @@ class CitywideTerrainTests(unittest.TestCase):
         pinned_manifest = Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json"
         expected_sha = hashlib.sha256(pinned_manifest.read_bytes()).hexdigest()
         self.assertEqual(written["schema_version"], "1.1.0")
+        self.assertEqual(written["data_file"], "terrain-citywide.bin.gz")
+        self.assertEqual(written["vertical_base"], "relative_to_game_coordinate_datum_elevation")
         self.assertEqual(written["preview_frame"]["status"], "adopted_game_coordinate_datum")
         self.assertEqual(written["preview_frame"]["anchor_precision_class"], "site_level_locator")
         self.assertIs(written["preview_frame"]["survey_control"], False)
