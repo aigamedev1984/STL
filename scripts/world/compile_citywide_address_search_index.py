@@ -121,7 +121,7 @@ def compile_address_search_index(input_dir: Path, output_dir: Path) -> dict[str,
             try:
                 line = raw_line.decode("utf-8")
                 feature = json.loads(line)
-            except json.JSONDecodeError as error:
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
                 raise AddressSearchIndexError(f"Invalid OSM feature JSON at line {line_number}.") from error
             properties = feature.get("properties") or {}
             base_hash = properties.get("address_base_key_sha256")
@@ -230,7 +230,10 @@ def validate_address_search_index(package_dir: Path) -> dict[str, Any]:
     try:
         manifest = json.loads((package_dir / "manifest.json").read_text(encoding="utf-8"))
         asset = manifest.get("assets", {}).get("index", {})
-        index_path = package_dir / asset.get("file", "")
+        relative = Path(str(asset.get("file", "")))
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise AddressSearchIndexError("Compiled address index path is unsafe.")
+        index_path = package_dir / relative
         raw = index_path.read_bytes()
         index = json.loads(raw)
     except (OSError, json.JSONDecodeError) as error:
@@ -239,6 +242,8 @@ def validate_address_search_index(package_dir: Path) -> dict[str, Any]:
         raise AddressSearchIndexError("Compiled address package type/schema is invalid.")
     if manifest.get("source", {}).get("license") != LICENSE or index.get("source", {}).get("license") != LICENSE:
         raise AddressSearchIndexError("Compiled address index license is invalid.")
+    if index.get("source") != manifest.get("source") or index.get("summary") != manifest.get("summary"):
+        raise AddressSearchIndexError("Compiled address index and package manifest disagree.")
     if len(raw) != asset.get("bytes") or _sha256_bytes(raw) != asset.get("sha256"):
         raise AddressSearchIndexError("Compiled address index checksum mismatch.")
     if len(raw) != asset.get("uncompressed_bytes") or _sha256_bytes(raw) != asset.get("uncompressed_sha256"):
