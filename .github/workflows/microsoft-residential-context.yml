@@ -32,6 +32,7 @@ on:
       - "scripts/world/validate_citywide_microsoft_building_tiles.py"
       - "tests/world/test_citywide_microsoft_building_tiles.py"
       - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/coordinate_transform.py"
       - "scripts/world/compare_citywide_downtown_terrain.py"
       - "scripts/world/validate_citywide_terrain.py"
       - "scripts/world/acquire_nadcon5_grids.py"
