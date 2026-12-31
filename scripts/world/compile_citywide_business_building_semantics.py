@@ -733,14 +733,13 @@ def compile_business_semantics(
         association = _associate_point(point, tree, geometries, review_radius_m)
         if association["method"] == "point_inside_footprint":
             index = association["building_index"]
-            category = game_category_for_place(place)
             business = {
                 "place_id": place["id"],
                 "name": place.get("name"),
                 "brand": place.get("brand"),
                 "basic_category": place.get("basic_category"),
                 "taxonomy": place.get("taxonomy"),
-                "game_category": category,
+                "game_category": game_category_for_place(place),
                 "operating_status": place.get("operating_status", "unknown"),
                 "confidence": place.get("confidence"),
                 "sources": place.get("sources", []),
@@ -748,18 +747,9 @@ def compile_business_semantics(
                 "association_confidence": association["confidence"],
             }
             buildings[index]["places"].append(business)
-            for address in place.get("addresses", []):
-                if not isinstance(address, dict):
-                    continue
-                keys = parse_site_address(address.get("freeform"))
-                if not keys:
-                    continue
-                parcel_records = _parcel_matches_for_address(
-                    parcel_by_base, keys.get("base"), keys.get("unit")
-                )
-                for parcel_record in parcel_records:
-                    parcel_record["_match_source"] = "overture_place_address_hash"
-                buildings[index]["parcel_use_records"].extend(parcel_records)
+            buildings[index]["parcel_use_records"].extend(
+                _place_parcel_use_records(place, parcel_by_base)
+            )
             assignment_counts["directly_assigned_places"] += 1
         elif association["method"] == "ambiguous_multiple_footprints":
             ambiguous.append({
@@ -767,25 +757,61 @@ def compile_business_semantics(
                 "name": place.get("name"),
                 "basic_category": place.get("basic_category"),
                 "building_ids": [buildings[i]["id"] for i in association["building_indices"]],
+                "reason": "point_falls_inside_multiple_buildings",
             })
             assignment_counts["ambiguous_places"] += 1
         else:
-            row = {
-                "place_id": place.get("id"),
-                "name": place.get("name"),
-                "basic_category": place.get("basic_category"),
-                "operating_status": place.get("operating_status"),
-                "association_method": association["method"],
-            }
-            if association.get("nearest_building_index") is not None:
-                row["nearest_building_id"] = buildings[association["nearest_building_index"]]["id"]
-                row["nearest_distance_m"] = round(association["distance_m"], 3)
-                row["second_nearest_distance_m"] = (
-                    round(association["second_nearest_distance_m"], 3)
-                    if association["second_nearest_distance_m"] is not None else None
+            address_association = _resolve_place_address(place, address_candidates)
+            if address_association.get("building_index") is not None:
+                index = address_association["building_index"]
+                business = {
+                    "place_id": place["id"],
+                    "name": place.get("name"),
+                    "brand": place.get("brand"),
+                    "basic_category": place.get("basic_category"),
+                    "taxonomy": place.get("taxonomy"),
+                    "game_category": game_category_for_place(place),
+                    "operating_status": place.get("operating_status", "unknown"),
+                    "confidence": place.get("confidence"),
+                    "sources": place.get("sources", []),
+                    "association_method": address_association["method"],
+                    "association_confidence": address_association["confidence"],
+                    "association_sources": address_association.get("sources", []),
+                }
+                buildings[index]["places"].append(business)
+                buildings[index]["parcel_use_records"].extend(
+                    _place_parcel_use_records(place, parcel_by_base)
                 )
-            unassigned.append(row)
-            assignment_counts["unassigned_places"] += 1
+                assignment_counts["address_assigned_places"] += 1
+            elif address_association["method"].startswith("ambiguous"):
+                ambiguous.append({
+                    "place_id": place.get("id"),
+                    "name": place.get("name"),
+                    "basic_category": place.get("basic_category"),
+                    "building_ids": [
+                        buildings[i]["id"] for i in address_association.get("building_indices", [])
+                    ],
+                    "reason": address_association["method"],
+                })
+                assignment_counts["ambiguous_address_places"] += 1
+            else:
+                row = {
+                    "place_id": place.get("id"),
+                    "name": place.get("name"),
+                    "basic_category": place.get("basic_category"),
+                    "operating_status": place.get("operating_status"),
+                    "association_method": association["method"],
+                    "address_association_method": address_association["method"],
+                }
+                if association.get("nearest_building_index") is not None:
+                    row["nearest_building_id"] = buildings[association["nearest_building_index"]]["id"]
+                    row["nearest_distance_m"] = round(association["distance_m"], 3)
+                    row["second_nearest_distance_m"] = (
+                        round(association["second_nearest_distance_m"], 3)
+                        if association["second_nearest_distance_m"] is not None else None
+                    )
+                unassigned.append(row)
+                assignment_counts["unassigned_places"] += 1
 
     building_category_counts: Counter[str] = Counter()
     semantic_class_counts: Counter[str] = Counter()
