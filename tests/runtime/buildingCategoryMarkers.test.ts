@@ -68,8 +68,8 @@ describe("building category markers", () => {
     ], () => 4, -8.5);
 
     expect(result.counts).toEqual({
-      residential: 1,
-      commercial: 1,
+      residential: 2,
+      commercial: 2,
       civic: 1,
       industrial: 1,
       commercial_zoned: 1,
@@ -81,9 +81,7 @@ describe("building category markers", () => {
       marker.userData.category as string,
       marker.userData.sourceFeatureIds as string[],
     ]));
-    expect(categories.get("residential")).toEqual(["microsoft:global:res-1"]);
     expect(categories.get("residential")).toEqual(["microsoft:global:res-1", "fema-usa-structures:estimate-1"]);
-    expect(categories.get("commercial")).toEqual(["microsoft:global:shop-1"]);
     expect(categories.get("civic")).toEqual(["microsoft:global:civic-1"]);
     expect(categories.get("industrial")).toEqual(["microsoft:global:industrial-1"]);
     expect(categories.get("commercial")).toEqual(["microsoft:global:shop-1", "microsoft:global:mixed-1"]);
