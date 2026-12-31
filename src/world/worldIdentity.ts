@@ -60,6 +60,9 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
     if (!STATUSES.has(entry.status as WorldIdentityStatus)) {
       throw new Error("Persistent identity has an unsupported lifecycle status.");
     }
+    if (entry.successor_identity_ids !== undefined && !Array.isArray(entry.successor_identity_ids)) {
+      throw new Error("Persistent identity has invalid lifecycle successors.");
+    }
     const successors = entry.successor_identity_ids ?? [];
     if (!Array.isArray(successors) || successors.some(id => typeof id !== "string" || !id.trim()) ||
         ((entry.status === "merged" || entry.status === "split") && successors.length === 0) ||
@@ -96,17 +99,16 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
   }
   const bindings = new Map<string, PersistentIdentityId>();
   for (const binding of registry.feature_bindings) {
-    if (!binding || typeof binding.feature_id !== "string" || !binding.feature_id.trim()) {
-      throw new Error("Persistent identity feature binding has an invalid feature ID.");
-    }
-    if (bindings.has(binding.feature_id)) throw new Error("Persistent identity registry contains duplicate feature bindings.");
-    const entry = entries.get(binding.identity_id);
+    const featureId = requiredText(binding?.feature_id, "feature binding ID");
+    const identityId = requiredText(binding?.identity_id, "feature binding identity ID");
+    if (bindings.has(featureId)) throw new Error("Persistent identity registry contains duplicate feature bindings.");
+    const entry = entries.get(identityId);
     if (!entry) throw new Error("Persistent identity feature binding references an unknown identity.");
-    const expectedType = binding.feature_id.split(":", 1)[0];
+    const expectedType = featureId.split(":", 1)[0];
     if (ENTITY_TYPES.has(expectedType as WorldEntityType) && expectedType !== entry.entity_type) {
       throw new Error("Persistent identity feature binding has a mismatched entity type.");
     }
-    bindings.set(binding.feature_id, binding.identity_id as PersistentIdentityId);
+    bindings.set(featureId, identityId as PersistentIdentityId);
   }
   return Object.freeze({
     size: entries.size,
