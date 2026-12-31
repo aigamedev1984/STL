@@ -1,6 +1,6 @@
 import unittest
 
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Polygon, shape
 
 from scripts.world.compile_citywide_osm_bridge_inventory import apply_bridge_renderability_policy, identify_bridge_records
 
@@ -59,6 +59,50 @@ class CitywideBridgeInventoryTests(unittest.TestCase):
         self.assertFalse(by_way["osm:way:101"]["renderable"])
 
 
+
+
+    def test_gravois_avenue_contiguous_road_segments_and_flanking_footways_render_as_one_bridge(self):
+        road_a = self.road(
+            "osm:way:1389714270",
+            {"bridge": "yes", "highway": "primary", "name": "Gravois Avenue", "layer": "1"},
+            LineString([(-9389.746420041192, -7036.5696729160845),
+                        (-9411.518480207305, -7057.517553406768)]),
+        )
+        road_b = self.road(
+            "osm:way:43827609",
+            {"bridge": "yes", "highway": "primary", "name": "Gravois Avenue", "layer": "1"},
+            LineString([(-9411.518480207305, -7057.517553406768),
+                        (-9439.499595920439, -7084.424711160362)]),
+        )
+        north_footway = self.road(
+            "osm:way:1442493808",
+            {"bridge": "yes", "highway": "footway", "layer": "1"},
+            LineString([(-9431.297634494142, -7092.536922014318),
+                        (-9382.469807006186, -7043.764849934727)]),
+        )
+        south_footway = self.road(
+            "osm:way:1442493812",
+            {"bridge": "yes", "highway": "footway", "layer": "1"},
+            LineString([(-9447.594027839717, -7076.4093049885705),
+                        (-9398.748135044589, -7027.659015996382)]),
+        )
+        records = identify_bridge_records([road_a, road_b, north_footway, south_footway], self.water)
+        apply_bridge_renderability_policy(records)
+        visible = [record for record in records if record["renderable"]]
+        self.assertEqual(len(visible), 1)
+        bridge = visible[0]
+        self.assertEqual(bridge["source_way_id"], "osm:way:1389714270")
+        self.assertEqual(
+            bridge["render_component_way_ids"],
+            ["osm:way:1389714270", "osm:way:43827609"],
+        )
+        self.assertAlmostEqual(shape(bridge["render_geometry"]).length, 69.0324799, places=4)
+        self.assertAlmostEqual(shape(bridge["geometry"]).length, 30.2131809, places=4)
+        suppressed = {record["source_way_id"]: record["render_reason"]
+                      for record in records if not record["renderable"]}
+        self.assertEqual(suppressed["osm:way:43827609"], "contiguous_segment_of_same_road_bridge")
+        self.assertEqual(suppressed["osm:way:1442493808"], "parallel_path_component_of_nearby_road_bridge")
+        self.assertEqual(suppressed["osm:way:1442493812"], "parallel_path_component_of_nearby_road_bridge")
 
     def test_near_identical_same_named_vehicle_ways_share_one_bridge_deck(self):
         first = self.road("osm:way:301", {"bridge": "yes", "highway": "primary", "name": "Main Street"},

@@ -67,6 +67,8 @@ The inventory's inferred candidates remain candidates: the visual beam-bridge tr
 
 An OSM way is evidence for a mapped road/path segment, not automatically a distinct physical bridge. The source inventory retains every source record and its provenance, while the runtime renderability policy prevents access geometry from becoming duplicate bridge decks:
 
+- Consecutive, endpoint-connected road ways with matching road name, highway class, bridge tag, and layer are joined into one render geometry when they form a simple, near-collinear continuation. Original OSM ways remain separate source records and are listed in `render_component_way_ids`.
+- Parallel footway/path/cycleway ways within 15 m of, and substantially following, a vehicle bridge alignment are treated as bridge-side access/sidewalk components rather than independent bridge decks. Standalone pedestrian bridges without a nearby vehicle bridge remain renderable.
 - Stair (highway=steps) ways are retained in the inventory but are not rendered as independent bridge decks.
 - Construction and proposed ways are retained for audit but excluded from the current physical bridge layer.
 - Footway, cycleway, path, pedestrian, and bridleway ways that run parallel within 8 m of a vehicle bridge for at least 55% of their length are treated as components of that road bridge, not extra structures.

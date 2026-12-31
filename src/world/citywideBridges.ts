@@ -26,6 +26,11 @@ interface BridgeRecord {
   renderable?: boolean;
   render_reason?: string;
   render_width_m?: number;
+  render_geometry?: {
+    type: "LineString" | "MultiLineString";
+    coordinates: number[][] | number[][][];
+  };
+  render_component_way_ids?: string[];
 }
 interface BridgeManifest {
   type: "STLCitywideBridgeInventory";
@@ -151,9 +156,10 @@ export function requiredBridgeRise(
   return rise;
 }
 function lineParts(record: BridgeRecord): number[][][] {
-  return record.geometry.type === "LineString"
-    ? [record.geometry.coordinates as number[][]]
-    : record.geometry.coordinates as number[][][];
+  const geometry = record.render_geometry ?? record.geometry;
+  return geometry.type === "LineString"
+    ? [geometry.coordinates as number[][]]
+    : geometry.coordinates as number[][][];
 }
 function appendOrientedBox(positions: number[], indices: number[], center: Vector3, direction: Vector3, normal: Vector3, length: number, height: number, depth: number): void {
   const x=direction.clone().normalize().multiplyScalar(length/2), y=new Vector3(0,height/2,0), z=normal.clone().normalize().multiplyScalar(depth/2);
