@@ -7,6 +7,8 @@ from shapely.strtree import STRtree
 
 from scripts.world.compile_citywide_business_building_semantics import (
     _associate_point,
+    _resolve_address_building,
+    _resolve_place_address,
     classify_osm_tags,
     game_category_for_place,
     summarize_building,
@@ -94,6 +96,43 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
             ],
         }])
         self.assertEqual(parcel_use["primary_game_category"], "mixed_use")
+
+    def test_address_match_requires_a_unique_building_and_exact_unit_when_present(self):
+        candidates = {
+            "base": [
+                {"building_index": 2, "unit_hash": "unit-a", "source": "osm_address_point_hash"},
+                {"building_index": 2, "unit_hash": "unit-b", "source": "osm_address_point_hash"},
+            ]
+        }
+        exact = _resolve_address_building(candidates["base"], "unit-a")
+        self.assertEqual(exact["building_index"], 2)
+        self.assertEqual(exact["confidence"], "high")
+        no_match = _resolve_address_building(candidates["base"], "unit-c")
+        self.assertNotIn("building_index", no_match)
+
+    def test_place_can_be_associated_by_exact_normalized_address(self):
+        address_candidates = {
+            "base": [
+                {"building_index": 4, "unit_hash": "unit-2", "source": "osm_address_point_hash"}
+            ]
+        }
+        place = {"addresses": [{"freeform": "1000 S Grand Blvd #2, St. Louis, MO 63104"}]}
+        result = _resolve_place_address(place, address_candidates)
+        self.assertEqual(result["building_index"], 4)
+        self.assertEqual(result["confidence"], "high")
+        self.assertEqual(result["method"], "address_match_osm_building_or_point")
+
+    def test_place_address_with_multiple_candidate_buildings_is_ambiguous(self):
+        address_candidates = {
+            "base": [
+                {"building_index": 4, "unit_hash": None, "source": "osm_building_address_hash"},
+                {"building_index": 5, "unit_hash": None, "source": "osm_address_point_hash"},
+            ]
+        }
+        place = {"addresses": [{"freeform": "1000 S Grand Blvd, St. Louis, MO 63104"}]}
+        result = _resolve_place_address(place, address_candidates)
+        self.assertEqual(result["method"], "ambiguous_address_building_match")
+        self.assertEqual(result["building_indices"], [4, 5])
 
     def test_residential_building_with_business_place_becomes_mixed_use(self):
         summary = summarize_building("residential", [{"game_category": "professional_services"}], {"building": "house"})
