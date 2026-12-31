@@ -229,7 +229,7 @@ export class CitywideBuildingTileStreamer {
     private readonly baseY = -8.5,
     private readonly terrainMinElevation = -120,
     private readonly terrainMaxElevation = 80,
-    private readonly businessIndex: CitywideBusinessSemanticIndex | null = null,
+    businessIndex: CitywideBusinessSemanticIndex | null = null,
   ) {
     for (const tile of businessIndex?.assets.tiles ?? []) {
       this.businessTilesById.set(tile.tile_id, tile);
