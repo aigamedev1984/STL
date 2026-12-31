@@ -79,6 +79,8 @@ def validate_citywide_terrain(root: Path) -> dict:
         accuracy = frame.get("anchor_transform_accuracy_m")
         if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
             raise CitywideTerrainValidationError("terrain anchor transform accuracy must be known and no worse than 5 m")
+        if header.get("vertical_base") != "relative_to_game_coordinate_datum_elevation":
+            raise CitywideTerrainValidationError("terrain elevation normalization must reference the adopted game datum")
         expected = {
             "grid_registration": "pixel_center",
             "origin_reference": "centre_of_sample_at_row_0_column_0",
