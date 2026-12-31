@@ -28,6 +28,8 @@ on:
       - "scripts/research/build_road_surface_components.py"
       - "scripts/research/build_citywide_terrain_conformed_road_surfaces.py"
       - "scripts/research/package_citywide_road_surface_tiles.py"
+      - "scripts/research/validate_road_surface_tile_seams.py"
+      - "tests/research/test_validate_road_surface_tile_seams.py"
       - "tests/research/test_benchmark_citywide_osm_road_junctions.py"
       - "tests/research/test_build_road_corridor_ir.py"
       - "tests/research/test_build_road_surface_components.py"
@@ -206,6 +208,11 @@ jobs:
           python -m scripts.research.package_citywide_road_surface_tiles \
             --conformance-dir artifacts/citywide-osm-export/road-terrain-conformance \
             --output-dir artifacts/citywide-osm-export/road-surface-runtime-tiles --validate-only
+
+      - name: Validate shared boundaries between adjacent 500 m road surface tiles
+        run: |
+          python -m scripts.research.validate_road_surface_tile_seams \
+            --package-dir artifacts/citywide-osm-export/road-surface-runtime-tiles
 
       - name: Retain citywide road and terrain frame audit
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
