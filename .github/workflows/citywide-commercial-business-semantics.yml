@@ -22,6 +22,8 @@ on:
       - "tests/world/test_address_matching.py"
       - "scripts/research/export_city_assessor_parcel_uses.py"
       - "tests/research/test_city_assessor_parcel_uses.py"
+      - "scripts/research/export_city_assessor_parcel_polygons.py"
+      - "tests/research/test_city_assessor_parcel_polygons.py"
       - "scripts/research/export_citywide_osm.py"
       - "tests/research/test_export_citywide_osm.py"
       - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
@@ -34,6 +36,8 @@ on:
       - "tests/world/test_address_matching.py"
       - "scripts/research/export_city_assessor_parcel_uses.py"
       - "tests/research/test_city_assessor_parcel_uses.py"
+      - "scripts/research/export_city_assessor_parcel_polygons.py"
+      - "tests/research/test_city_assessor_parcel_polygons.py"
       - "scripts/research/export_citywide_osm.py"
       - "tests/research/test_export_citywide_osm.py"
       - ".github/workflows/citywide-commercial-business-semantics.yml"
@@ -99,6 +103,7 @@ jobs:
           python -m unittest tests.world.test_citywide_business_building_semantics -v
           python -m unittest tests.world.test_address_matching -v
           python -m unittest tests.research.test_city_assessor_parcel_uses -v
+          python -m unittest tests.research.test_city_assessor_parcel_polygons -v
           python -m unittest tests.research.test_export_citywide_osm -v
 
       - name: Export citywide Overture Places snapshot
@@ -114,12 +119,19 @@ jobs:
             --output artifacts/city-assessor-parcel-uses \
             --download-dir artifacts/assessor-source
 
+      - name: Export current City Assessor parcel polygons in the STL coordinate frame
+        run: |
+          python -m scripts.research.export_city_assessor_parcel_polygons \
+            --source-root artifacts/source-package \
+            --output-dir artifacts/city-assessor-parcel-polygons
+
       - name: Compile place-to-building associations and game categories
         run: |
           python -m scripts.world.compile_citywide_business_building_semantics \
             --source-root artifacts/source-package \
             --places-root artifacts/citywide-overture-places \
             --parcel-uses-root artifacts/city-assessor-parcel-uses \
+            --parcel-polygons-root artifacts/city-assessor-parcel-polygons \
             --output artifacts/citywide-business-semantics
 
       - name: Validate citywide business semantic package
@@ -142,6 +154,17 @@ jobs:
           assert sum(parcel_manifest["summary"]["zoning_code_record_counts"].values()) > 100000
           assert parcel_manifest["summary"]["unknown_zoning_code_occurrence_count"] < 1000
 
+          polygon_root = Path("artifacts/city-assessor-parcel-polygons")
+          polygon_manifest = json.loads((polygon_root / "manifest.json").read_text())
+          polygon_asset = polygon_manifest["assets"]["parcel_polygons"]
+          polygon_path = polygon_root / polygon_asset["file"]
+          assert polygon_path.is_file() and hashlib.sha256(polygon_path.read_bytes()).hexdigest() == polygon_asset["sha256"]
+          assert polygon_manifest["summary"]["raw_addresses_requested"] is False
+          assert polygon_manifest["summary"]["owner_fields_requested"] is False
+          assert polygon_manifest["summary"]["non_handle_attributes_requested"] is False
+          assert polygon_manifest["summary"]["retained_parcel_polygon_count"] > 120000
+          assert polygon_manifest["summary"]["source_parcel_polygon_count"] > 130000
+
           places_root = Path("artifacts/citywide-overture-places")
           places_manifest = json.loads((places_root / "manifest.json").read_text())
           places_asset = places_manifest["assets"]["places"]
@@ -158,10 +181,15 @@ jobs:
           assert manifest["license"]["database"].startswith("ODbL-1.0")
           assert manifest["summary"]["city_building_count"] > 0
           assert manifest["summary"]["directly_assigned_places"] > 0
-          assert manifest["summary"]["buildings_with_assessor_use"] > 1000
-          assert manifest["summary"]["buildings_with_assessor_business_category"] > 1000
-          assert manifest["summary"]["buildings_with_zoning"] > 1000
-          assert manifest["summary"]["buildings_with_commercial_zoning"] > 1000
+          assert manifest["summary"]["buildings_with_assessor_use"] > 100000
+          assert manifest["summary"]["buildings_with_assessor_business_category"] > 8000
+          assert manifest["summary"]["buildings_with_zoning"] > 100000
+          assert manifest["summary"]["buildings_with_commercial_zoning"] > 7000
+          assert manifest["summary"]["buildings_with_industrial_zoning"] > 1500
+          assert manifest["summary"]["parcel_polygon_count"] > 120000
+          assert manifest["summary"]["buildings_with_parcel_polygon"] > 100000
+          assert manifest["summary"]["buildings_without_parcel_polygon_match"] < 1000
+          assert manifest["summary"]["building_primary_category_counts"]["unknown"] < 5000
           assert manifest["summary"]["ambiguous_spatial_place_count"] == 0
           assert manifest["summary"]["ambiguous_address_place_count"] < manifest["summary"]["place_count"]
           if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run":

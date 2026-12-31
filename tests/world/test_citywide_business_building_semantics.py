@@ -1,15 +1,18 @@
 import gzip
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from shapely.geometry import Point, box
+from shapely.geometry import Point, box, mapping
 from shapely.strtree import STRtree
 
 from scripts.world.address_matching import address_match_keys
 from scripts.world.compile_citywide_business_building_semantics import (
+    _associate_building_to_parcels,
     _associate_point,
+    _load_parcel_polygons,
     _load_osm_building_tags,
     _resolve_address_building,
     _resolve_place_address,
@@ -44,6 +47,84 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(classify_osm_tags({"amenity": "place_of_worship"}), "religious")
         self.assertEqual(classify_osm_tags({"building": "industrial"}), "industrial_logistics")
         self.assertIsNone(classify_osm_tags({"building": "yes"}))
+
+    def test_parcel_polygon_loader_streams_and_verifies_integrity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = (
+                json.dumps(
+                    {"handle": "parcel-1", "geometry": mapping(box(0, 0, 10, 10))},
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ) + "\n"
+            ).encode("utf-8")
+            compressed = gzip.compress(raw, mtime=0)
+            (root / "parcel-polygons.jsonl.gz").write_bytes(compressed)
+            manifest = {
+                "type": "STLCityAssessorParcelPolygonSnapshot",
+                "schema_version": "1.0.0",
+                "assets": {
+                    "parcel_polygons": {
+                        "file": "parcel-polygons.jsonl.gz",
+                        "bytes": len(compressed),
+                        "sha256": hashlib.sha256(compressed).hexdigest(),
+                        "uncompressed_bytes": len(raw),
+                        "uncompressed_sha256": hashlib.sha256(raw).hexdigest(),
+                        "feature_count": 1,
+                    }
+                },
+                "coordinate_reference": {"target": "EPSG:6344", "axis_order": ["east", "north"]},
+            }
+            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            handles, geometries, loaded_manifest = _load_parcel_polygons(root, minimum_feature_count=1)
+            self.assertEqual(handles, ["parcel-1"])
+            self.assertEqual(geometries[0].area, 100.0)
+            self.assertEqual(loaded_manifest["type"], "STLCityAssessorParcelPolygonSnapshot")
+
+
+    def test_parcel_polygon_association_accepts_a_single_high_coverage_parcel(self):
+        building = box(0, 0, 10, 10)
+        parcels = [box(-1, -1, 11, 11)]
+        result = _associate_building_to_parcels(building, STRtree(parcels), parcels)
+        self.assertEqual(result["method"], "parcel_polygon_intersection")
+        self.assertEqual(result["parcel_indices"], [0])
+        self.assertEqual(result["coverage"], 1.0)
+        self.assertEqual(result["confidence"], "high")
+
+    def test_parcel_polygon_association_combines_multiple_lots_only_when_they_cover_the_building(self):
+        building = box(0, 0, 10, 10)
+        parcels = [box(0, 0, 5, 10), box(5, 0, 10, 10)]
+        result = _associate_building_to_parcels(building, STRtree(parcels), parcels)
+        self.assertEqual(result["method"], "parcel_polygon_intersection")
+        self.assertEqual(result["parcel_indices"], [0, 1])
+        self.assertEqual(result["coverage"], 1.0)
+        self.assertEqual(result["confidence"], "medium")
+
+    def test_parcel_polygon_association_rejects_partial_or_overlapping_candidates(self):
+        building = box(0, 0, 10, 10)
+        partial = [box(0, 0, 6, 10)]
+        partial_result = _associate_building_to_parcels(building, STRtree(partial), partial)
+        self.assertEqual(partial_result["method"], "partial_or_ambiguous_parcel_intersection")
+        self.assertEqual(partial_result["parcel_indices"], [])
+
+        overlapping = [box(-1, -1, 11, 11), box(0, 0, 10, 10)]
+        overlap_result = _associate_building_to_parcels(building, STRtree(overlapping), overlapping)
+        self.assertEqual(overlap_result["method"], "ambiguous_overlapping_parcel_polygons")
+        self.assertEqual(overlap_result["parcel_indices"], [])
+
+    def test_spatial_parcel_match_method_is_preserved_in_summary(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-spatial",
+            "landuse_codes": [
+                {"code": "5810", "description": "Eating Places", "game_category": "food_and_drink"}
+            ],
+            "_match_method": "parcel_polygon_coverage",
+            "_match_source": "city_assessor_parcel_polygon",
+            "_match_confidence": "high",
+        }])
+        self.assertEqual(parcel_use["association_method"], "parcel_polygon_intersection")
+        self.assertEqual(parcel_use["association_methods"], ["parcel_polygon_coverage"])
+        self.assertEqual(parcel_use["association_confidence"], "high")
 
     def test_direct_containment_is_automatic_but_nearby_is_review_only(self):
         geometries = [box(0, 0, 10, 10), box(20, 0, 30, 10)]

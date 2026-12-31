@@ -410,8 +410,10 @@ export class CitywideBuildingTileStreamer {
       };
       const preview = createBuildingPreview(layer, this.baseY, this.terrainHeightAt);
       const semanticById = new Map(semantic.features.map(row => [row.microsoft_feature_id, row]));
+      const businessById = new Map((businessTile?.features ?? []).map(row => [row.id, row]));
       const markerFeatures = geometry.features.map(feature => {
         const row = semanticById.get(feature.id);
+        const business = businessById.get(feature.id);
         const match = row?.osm_building_semantic_match;
         return {
           id: feature.id,
@@ -420,6 +422,9 @@ export class CitywideBuildingTileStreamer {
           semantic_class: row?.semantic_class ?? "unknown",
           building: match?.building ?? null,
           building_use: match?.building_use ?? null,
+          business_category: business?.primary_game_category ?? null,
+          zoning_primary_category: business?.zoning_primary_category ?? null,
+          zoning_categories: business?.zoning_categories ?? [],
         };
       });
       const markers = createBuildingCategoryMarkers(markerFeatures, this.terrainHeightAt, this.baseY);
@@ -482,7 +487,14 @@ export class CitywideBuildingTileStreamer {
         commercial: total.commercial + item.markerCounts.commercial,
         civic: total.civic + item.markerCounts.civic,
         industrial: total.industrial + item.markerCounts.industrial,
-      }), { residential: 0, estimated_residential: 0, commercial: 0, civic: 0, industrial: 0 }),
+        mixed_use: total.mixed_use + item.markerCounts.mixed_use,
+        commercial_zoned: total.commercial_zoned + item.markerCounts.commercial_zoned,
+        industrial_zoned: total.industrial_zoned + item.markerCounts.industrial_zoned,
+        mixed_zoned: total.mixed_zoned + item.markerCounts.mixed_zoned,
+      }), {
+        residential: 0, estimated_residential: 0, commercial: 0, civic: 0, industrial: 0,
+        mixed_use: 0, commercial_zoned: 0, industrial_zoned: 0, mixed_zoned: 0,
+      }),
       businessSemanticBuildings: this.businessSemanticsByBuildingId.size,
       businessFailedTiles: this.businessFailed.size,
       lastBusinessError: this.lastBusinessError,

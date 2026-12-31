@@ -21,6 +21,7 @@ from typing import Any
 
 from pyproj import CRS, Transformer
 from shapely.geometry import Point, shape
+from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from scripts.world.address_matching import parse_site_address
@@ -233,11 +234,21 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
             or record.get("parcel_id")
             or f"{record.get('address_base_key_sha256')}:{record.get('address_unit_key_sha256')}:{codes}"
         )
+        method = str(record.get("_match_method") or "address_hash_base")
+        source = str(record.get("_match_source") or "address_hash")
+        confidence = str(record.get("_match_confidence") or ("high" if method == "address_hash_unit" else "medium"))
         if identity in unique:
             existing = unique[identity]
-            existing["_match_sources"] = sorted(set(existing.get("_match_sources", [])) | {str(record.get("_match_source") or "address_hash")})
+            existing["_match_sources"] = sorted(set(existing.get("_match_sources", [])) | {source})
+            existing["_match_methods"] = sorted(set(existing.get("_match_methods", [])) | {method})
+            existing["_match_confidences"] = sorted(set(existing.get("_match_confidences", [])) | {confidence})
         else:
-            unique[identity] = {**record, "_match_sources": [str(record.get("_match_source") or "address_hash")]}
+            unique[identity] = {
+                **record,
+                "_match_sources": [source],
+                "_match_methods": [method],
+                "_match_confidences": [confidence],
+            }
     rows = list(unique.values())
     if not rows:
         return None
@@ -280,8 +291,9 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
     if not categories and not zoning_districts:
         return None
     primary = "mixed_use" if len(categories) > 1 else categories[0] if categories else "unknown"
-    methods = {str(row.get("_match_method") or "address_hash_base") for row in rows}
-    confidence = "high" if len(rows) == 1 and methods == {"address_hash_unit"} else "medium"
+    methods = {method for row in rows for method in row.get("_match_methods", [str(row.get("_match_method") or "address_hash_base")])}
+    confidences = {confidence for row in rows for confidence in row.get("_match_confidences", [])}
+    confidence = "high" if len(rows) == 1 and confidences == {"high"} else "medium"
     sources = sorted({source for row in rows for source in row.get("_match_sources", [])})
     return {
         "primary_game_category": primary,
@@ -298,8 +310,9 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
         "zoning_districts": zoning_districts,
         "zoning_categories": zoning_categories,
         "zoning_primary_category": zoning_primary_category,
-        "zoning_association_method": "parcel_handle_via_normalized_address_hash",
-        "association_method": "normalized_address_hash",
+        "zoning_association_method": "parcel_handle_via_spatial_intersection" if "parcel_polygon_coverage" in methods else "parcel_handle_via_normalized_address_hash",
+        "association_method": "parcel_polygon_intersection" if "parcel_polygon_coverage" in methods else "normalized_address_hash",
+        "association_methods": sorted(methods),
         "association_sources": sources,
         "association_confidence": confidence,
     }
@@ -364,6 +377,8 @@ def summarize_building(
         "assessor_game_categories": parcel_categories,
         "zoning_districts": parcel_use.get("zoning_districts", []) if parcel_use else [],
         "zoning_categories": parcel_use.get("zoning_categories", []) if parcel_use else [],
+        "assessor_association_method": parcel_use.get("association_method") if parcel_use else None,
+        "assessor_association_methods": parcel_use.get("association_methods", []) if parcel_use else [],
         "zoning_primary_category": parcel_use.get("zoning_primary_category") if parcel_use else None,
     }
 
@@ -452,6 +467,117 @@ def _parcel_matches_for_address(
         if unit_specific:
             return []
     return [{**row, "_match_method": "address_hash_base"} for row in candidates]
+
+
+
+def _load_parcel_polygons(parcel_root: Path, minimum_feature_count: int = 100_000) -> tuple[list[str], list[Any], dict[str, Any]]:
+    manifest_path = parcel_root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("type") != "STLCityAssessorParcelPolygonSnapshot" or manifest.get("schema_version") != "1.0.0":
+        raise BusinessSemanticError("Unsupported City Assessor parcel polygon manifest")
+    asset = manifest.get("assets", {}).get("parcel_polygons", {})
+    path = parcel_root / asset.get("file", "")
+    if not path.is_file() or path.stat().st_size != asset.get("bytes") or sha256_file(path) != asset.get("sha256"):
+        raise BusinessSemanticError("Assessor parcel polygon asset failed compressed integrity validation")
+    handles: list[str] = []
+    geometries: list[Any] = []
+    seen: set[str] = set()
+    raw_digest = hashlib.sha256()
+    raw_bytes = 0
+    with gzip.open(path, "rb") as stream:
+        for raw_line in stream:
+            raw_digest.update(raw_line)
+            raw_bytes += len(raw_line)
+            row = json.loads(raw_line.decode("utf-8"))
+            handle = str(row.get("handle") or "").strip()
+            geometry = shape(row.get("geometry") or {})
+            if not handle or handle in seen:
+                raise BusinessSemanticError("Assessor parcel polygon has a missing or duplicate HANDLE")
+            if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
+                raise BusinessSemanticError(f"Assessor parcel polygon geometry is invalid: {handle}")
+            seen.add(handle)
+            handles.append(handle)
+            geometries.append(geometry)
+    if raw_bytes != asset.get("uncompressed_bytes") or raw_digest.hexdigest() != asset.get("uncompressed_sha256"):
+        raise BusinessSemanticError("Assessor parcel polygon asset failed decompressed integrity validation")
+    if len(handles) != asset.get("feature_count"):
+        raise BusinessSemanticError("Assessor parcel polygon feature count mismatch")
+    if len(handles) < minimum_feature_count:
+        raise BusinessSemanticError(f"Assessor parcel polygon coverage is unexpectedly small: {len(handles)}")
+    if manifest.get("coordinate_reference", {}).get("target") != PROJECT_CRS:
+        raise BusinessSemanticError("Assessor parcel polygons are not in EPSG:6344")
+    if manifest.get("coordinate_reference", {}).get("axis_order") != ["east", "north"]:
+        raise BusinessSemanticError("Assessor parcel polygon axis order is invalid")
+    return handles, geometries, manifest
+
+def _associate_building_to_parcels(
+    building_geometry: Any,
+    parcel_tree: STRtree,
+    parcel_geometries: list[Any],
+    *,
+    single_parcel_coverage: float = 0.85,
+    multi_parcel_coverage: float = 0.85,
+    minimum_component_coverage: float = 0.15,
+) -> dict[str, Any]:
+    """Associate only parcels that geometrically cover a defensible share of a footprint."""
+    area = float(building_geometry.area)
+    if not math.isfinite(area) or area <= 0:
+        return {"method": "invalid_building_area", "parcel_indices": [], "coverage": 0.0}
+    candidate_indices = [int(index) for index in parcel_tree.query(building_geometry)]
+    if not candidate_indices:
+        return {"method": "no_parcel_intersection", "parcel_indices": [], "coverage": 0.0}
+    intersections: list[tuple[int, Any, float]] = []
+    for index in candidate_indices:
+        parcel = parcel_geometries[index]
+        if parcel.covers(building_geometry):
+            intersections.append((index, building_geometry, 1.0))
+            continue
+        overlap = building_geometry.intersection(parcel)
+        ratio = float(overlap.area / area)
+        if ratio > 0.005:
+            intersections.append((index, overlap, ratio))
+    if not intersections:
+        return {
+            "method": "no_meaningful_parcel_intersection",
+            "parcel_indices": [],
+            "coverage": 0.0,
+            "candidate_count": len(candidate_indices),
+        }
+    intersections.sort(key=lambda item: (-item[2], item[0]))
+    significant = [item for item in intersections if item[2] >= minimum_component_coverage]
+    coverage = float(unary_union([item[1] for item in intersections]).area / area)
+    summed_coverage = sum(item[2] for item in intersections)
+    overlap_excess = max(0.0, summed_coverage - coverage)
+    if overlap_excess > 0.10:
+        return {
+            "method": "ambiguous_overlapping_parcel_polygons",
+            "parcel_indices": [],
+            "coverage": min(1.0, coverage),
+            "candidate_count": len(candidate_indices),
+        }
+    if len(significant) >= 2 and coverage >= multi_parcel_coverage:
+        return {
+            "method": "parcel_polygon_intersection",
+            "parcel_indices": [item[0] for item in significant],
+            "coverage": min(1.0, coverage),
+            "confidence": "medium",
+            "candidate_count": len(candidate_indices),
+        }
+    top = intersections[0]
+    if top[2] >= single_parcel_coverage:
+        return {
+            "method": "parcel_polygon_intersection",
+            "parcel_indices": [top[0]],
+            "coverage": min(1.0, coverage),
+            "confidence": "high" if top[2] >= 0.95 else "medium",
+            "candidate_count": len(candidate_indices),
+        }
+    return {
+        "method": "partial_or_ambiguous_parcel_intersection",
+        "parcel_indices": [],
+        "coverage": min(1.0, coverage),
+        "candidate_count": len(candidate_indices),
+    }
 
 
 def _load_places(places_root: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -633,6 +759,7 @@ def compile_business_semantics(
     output: Path,
     review_radius_m: float = REVIEW_RADIUS_M,
     parcel_uses_root: Path | None = None,
+    parcel_polygons_root: Path | None = None,
 ) -> dict[str, Any]:
     if not math.isfinite(review_radius_m) or not 0 <= review_radius_m <= 50:
         raise BusinessSemanticError("review radius must be between 0 and 50 metres")
@@ -642,13 +769,24 @@ def compile_business_semantics(
     anchor = source_info["anchor"]
     osm_features_by_source, osm_address_points = _load_osm_building_tags(source_root / "source" / "osm" / "features.geojsonl.gz")
     parcel_manifest = None
+    parcel_polygon_manifest = None
     parcel_by_base: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    parcel_by_handle: dict[str, list[dict[str, Any]]] = defaultdict(list)
     if parcel_uses_root is not None:
         parcel_rows, parcel_manifest = _load_parcel_uses(parcel_uses_root)
         for row in parcel_rows:
             base_hash = row.get("address_base_key_sha256")
             if base_hash:
                 parcel_by_base[base_hash].append(row)
+            handle = str(row.get("handle") or "").strip()
+            if handle:
+                parcel_by_handle[handle].append(row)
+    parcel_handles: list[str] = []
+    parcel_geometries: list[Any] = []
+    parcel_tree: STRtree | None = None
+    if parcel_polygons_root is not None:
+        parcel_handles, parcel_geometries, parcel_polygon_manifest = _load_parcel_polygons(parcel_polygons_root)
+        parcel_tree = STRtree(parcel_geometries)
 
     buildings: list[dict[str, Any]] = []
     geometries: list[Any] = []
@@ -733,6 +871,37 @@ def compile_business_semantics(
             for parcel_record in parcel_records:
                 parcel_record["_match_source"] = "osm_building_address_hash"
             building["parcel_use_records"].extend(parcel_records)
+
+    parcel_polygon_match_counts: Counter[str] = Counter()
+    if parcel_tree is not None:
+        for building_index, building in enumerate(buildings):
+            association = _associate_building_to_parcels(
+                geometries[building_index], parcel_tree, parcel_geometries,
+            )
+            if association["method"] == "parcel_polygon_intersection":
+                selected_handles = [parcel_handles[index] for index in association["parcel_indices"]]
+                building["parcel_polygon_association"] = {
+                    "method": association["method"],
+                    "confidence": association["confidence"],
+                    "coverage": round(association["coverage"], 4),
+                    "parcel_count": len(selected_handles),
+                }
+                parcel_polygon_match_counts["buildings_with_parcel_polygon"] += 1
+                if len(selected_handles) > 1:
+                    parcel_polygon_match_counts["buildings_with_multi_parcel_polygon"] += 1
+                for handle in selected_handles:
+                    for parcel_record in parcel_by_handle.get(handle, []):
+                        building["parcel_use_records"].append({
+                            **parcel_record,
+                            "_match_method": "parcel_polygon_coverage",
+                            "_match_source": "city_assessor_parcel_polygon",
+                            "_match_confidence": association["confidence"],
+                        })
+                        parcel_polygon_match_counts["spatially_associated_parcel_use_records"] += 1
+            elif association["method"].startswith("ambiguous") or association["method"].startswith("partial"):
+                parcel_polygon_match_counts["ambiguous_or_partial_building_parcel_matches"] += 1
+            else:
+                parcel_polygon_match_counts["buildings_without_parcel_polygon_match"] += 1
 
     tree = STRtree(geometries)
     osm_point_counts: Counter[str] = Counter()
@@ -905,8 +1074,7 @@ def compile_business_semantics(
     buildings_with_assessor_use = 0
     buildings_with_assessor_business_category = 0
     buildings_with_zoning = 0
-    buildings_with_commercial_zoning = 0
-    buildings_with_industrial_zoning = 0
+    zoning_building_counts: Counter[str] = Counter()
     city_feature_count = len(buildings)
     for building in buildings:
         places_for_building = sorted(building["places"], key=lambda row: row["place_id"])
@@ -920,10 +1088,13 @@ def compile_business_semantics(
                     buildings_with_assessor_business_category += 1
             if parcel_use.get("zoning_districts"):
                 buildings_with_zoning += 1
-            if "commercial_zoning" in parcel_use.get("zoning_categories", []):
-                buildings_with_commercial_zoning += 1
-            if "industrial_zoning" in parcel_use.get("zoning_categories", []):
-                buildings_with_industrial_zoning += 1
+            building_zoning_categories = set(parcel_use.get("zoning_categories", []))
+            for zoning_category in building_zoning_categories:
+                zoning_building_counts[zoning_category] += 1
+            if len(building_zoning_categories) > 1:
+                zoning_building_counts["mixed_zoning"] += 1
+            if len(parcel_use.get("zoning_districts", [])) > 1:
+                zoning_building_counts["multiple_zoning_districts"] += 1
             building["parcel_use"] = parcel_use
         summary = summarize_building(building["semantic_class"], places_for_building, building["osm_tags"], parcel_use)
         building.update(summary)
@@ -996,6 +1167,10 @@ def compile_business_semantics(
             "building_tile_index_sha256": source_info["index_sha256"],
             "osm_manifest_sha256": source_info["osm_manifest_sha256"],
             "assessor_parcel_manifest_sha256": sha256_file(parcel_uses_root / "manifest.json") if parcel_uses_root else None,
+            "assessor_parcel_polygon_manifest_sha256": sha256_file(parcel_polygons_root / "manifest.json") if parcel_polygons_root else None,
+            "assessor_parcel_polygon_dataset_url": parcel_polygon_manifest["source"]["dataset_url"] if parcel_polygon_manifest else None,
+            "assessor_parcel_polygon_service_url": parcel_polygon_manifest["source"]["service_url"] if parcel_polygon_manifest else None,
+            "assessor_parcel_polygon_transform": parcel_polygon_manifest["coordinate_reference"] if parcel_polygon_manifest else None,
             "assessor_dataset_url": parcel_manifest["source"]["dataset_url"] if parcel_manifest else None,
             "assessor_terms_url": parcel_manifest["source"]["terms_url"] if parcel_manifest else None,
             "osm_attribution": "© OpenStreetMap contributors",
@@ -1015,7 +1190,7 @@ def compile_business_semantics(
             "review_radius_m": review_radius_m,
             "nearby_policy": "Nearest footprints are review-only; no distance-only automatic assignments.",
             "multi_tenant": "Multiple distinct place records may be assigned to one building.",
-            "assessor_use": "Assessor parcel-use records join to a building only by an exact normalized address hash; raw addresses and owner fields are not retained.",
+            "assessor_use": "Assessor parcel-use and zoning records join to building footprints by verified parcel-polygon intersection (at least 85% footprint coverage, or a high-coverage multi-parcel union); exact normalized address hashes remain as an independent association and fallback. Raw addresses and owner fields are not retained.",
         },
         "summary": {
             "city_building_count": city_feature_count,
@@ -1026,8 +1201,21 @@ def compile_business_semantics(
             "buildings_with_assessor_use": buildings_with_assessor_use,
             "buildings_with_assessor_business_category": buildings_with_assessor_business_category,
             "buildings_with_zoning": buildings_with_zoning,
-            "buildings_with_commercial_zoning": buildings_with_commercial_zoning,
-            "buildings_with_industrial_zoning": buildings_with_industrial_zoning,
+            "buildings_with_residential_zoning": zoning_building_counts["residential_zoning"],
+            "buildings_with_commercial_zoning": zoning_building_counts["commercial_zoning"],
+            "buildings_with_industrial_zoning": zoning_building_counts["industrial_zoning"],
+            "buildings_with_unrestricted_zoning": zoning_building_counts["unrestricted_zoning"],
+            "buildings_with_special_district_zoning": zoning_building_counts["special_district_zoning"],
+            "buildings_with_not_zoned_designation": zoning_building_counts["not_zoned"],
+            "buildings_with_unknown_zoning_code": zoning_building_counts["unknown_zoning"],
+            "buildings_with_mixed_zoning_categories": zoning_building_counts["mixed_zoning"],
+            "buildings_with_multiple_zoning_districts": zoning_building_counts["multiple_zoning_districts"],
+            "buildings_without_zoning_record": city_feature_count - buildings_with_zoning,
+            "parcel_polygon_source_feature_count": parcel_polygon_manifest["summary"]["source_parcel_polygon_count"] if parcel_polygon_manifest else 0,
+            "parcel_polygon_count": len(parcel_handles),
+            "parcel_polygon_duplicate_handle_feature_count": parcel_polygon_manifest["summary"]["duplicate_handle_feature_count"] if parcel_polygon_manifest else 0,
+            "parcel_polygon_maximum_features_per_handle": parcel_polygon_manifest["summary"]["maximum_features_per_handle"] if parcel_polygon_manifest else 0,
+            **dict(parcel_polygon_match_counts),
             "ambiguous_building_address_hash_count": ambiguous_building_address_hash_count,
             "osm_address_point_count": osm_address_point_count,
             "osm_point_feature_count": len(osm_address_points),
@@ -1080,9 +1268,13 @@ def main() -> None:
     parser.add_argument("--places-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--parcel-uses-root", type=Path)
+    parser.add_argument("--parcel-polygons-root", type=Path)
     parser.add_argument("--review-radius-m", type=float, default=REVIEW_RADIUS_M)
     args = parser.parse_args()
-    manifest = compile_business_semantics(args.source_root, args.places_root, args.output, args.review_radius_m, args.parcel_uses_root)
+    manifest = compile_business_semantics(
+        args.source_root, args.places_root, args.output, args.review_radius_m,
+        args.parcel_uses_root, args.parcel_polygons_root,
+    )
     print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
 
 
