@@ -268,7 +268,7 @@ jobs:
             echo "No generated local map package committed yet; deployment is a scaffold only."
           fi
       - name: Test geographic transformation and asset packaging rules
-        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.world.test_citywide_osm_road_tiles tests.world.test_citywide_osm_bridge_inventory tests.world.test_citywide_residential_estimate_tiles tests.research.test_overture_roads -v
+        run: python -m unittest tests.world.test_preview_buildings tests.world.test_preview_roads tests.world.test_preview_terrain tests.world.test_map_asset_package tests.world.test_citywide_osm_road_tiles tests.world.test_citywide_osm_bridge_inventory tests.world.test_citywide_address_search_index tests.world.test_citywide_residential_estimate_tiles tests.research.test_overture_roads -v
       - name: Build static explorer
         run: npm run build
       - name: Run runtime unit tests
