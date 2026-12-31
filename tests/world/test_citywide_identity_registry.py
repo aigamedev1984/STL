@@ -16,6 +16,7 @@ from scripts.world.build_citywide_identity_registry import (
     merge_feature_bindings,
     safe_asset,
     verify_release,
+    write_json_atomic,
 )
 from scripts.world.semantic_identity import IdentityError
 
@@ -45,6 +46,12 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp.cleanup()
+
+    def test_json_output_is_written_as_complete_atomic_file(self) -> None:
+        target = self.root / "output" / "registry.json"
+        write_json_atomic(target, {"schema_version": "1.3.0", "entries": [1, 2, 3]})
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["entries"], [1, 2, 3])
+        self.assertEqual(list(target.parent.iterdir()), [target])
 
     def test_safe_asset_rejects_traversal_and_symlinks(self) -> None:
         with self.assertRaises(PackageError):
