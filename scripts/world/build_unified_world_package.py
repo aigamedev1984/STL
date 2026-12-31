@@ -63,7 +63,15 @@ def _refresh_base_release_manifest(root: Path) -> dict[str, Any]:
     if address_directory.exists():
         shutil.rmtree(address_directory)
 
+    for stale_name in ("citywide-identities.json", "citywide-identity-build-report.json", "downtown-detail.json", "world-package.json", "world-package.sha256"):
+        stale = root / stale_name
+        if stale.is_symlink():
+            raise WorldPackageManifestError(f"Generated package file cannot be a symlink: {stale_name}")
+        if stale.exists():
+            stale.unlink()
     layers = release.setdefault("layers", {})
+    layers.pop("persistent_identities", None)
+    layers.pop("downtown_detail", None)
     layers["address_search"] = {
         "status": "excluded_from_game_package",
         "reason": "Address lookup is not a gameplay or world-rendering requirement.",
