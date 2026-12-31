@@ -377,6 +377,9 @@ def _parcel_matches_for_address(
         exact = [row for row in candidates if row.get("address_unit_key_sha256") == unit_hash]
         if exact:
             return [{**row, "_match_method": "address_hash_unit"} for row in exact]
+        unit_specific = [row for row in candidates if row.get("address_unit_key_sha256")]
+        if unit_specific:
+            return []
     return [{**row, "_match_method": "address_hash_base"} for row in candidates]
 
 
