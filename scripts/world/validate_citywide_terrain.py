@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import math
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -48,7 +49,7 @@ def validate_citywide_terrain(root: Path) -> dict:
     try:
         with gzip.open(data_path, "rb") as stream:
             raw = stream.read(expected_raw_bytes + 1)
-    except (OSError, EOFError) as error:
+    except (OSError, EOFError, zlib.error) as error:
         raise CitywideTerrainValidationError(f"terrain payload is not valid gzip: {error}") from error
     if len(raw) != expected_raw_bytes:
         raise CitywideTerrainValidationError("decompressed terrain payload exceeds or does not match its declared dimensions")
