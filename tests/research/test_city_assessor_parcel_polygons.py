@@ -1,58 +1,48 @@
-import io
 import unittest
-import zipfile
 
 from scripts.research.export_city_assessor_parcel_polygons import (
+    DATUM_TRANSFORMATION,
+    DATUM_TRANSFORMATION_ACCURACY_M,
+    DATUM_TRANSFORMATION_WKID,
     ParcelPolygonExportError,
-    _safe_shapefile_members,
+    _validate_geojson_crs,
 )
 
 
 class CityAssessorParcelPolygonExportTests(unittest.TestCase):
-    def _archive(self, names):
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w") as archive:
-            for name in names:
-                archive.writestr(name, b"fixture")
-        buffer.seek(0)
-        return zipfile.ZipFile(buffer)
+    def test_geojson_requires_project_epsg_6344(self):
+        payload = {
+            "type": "FeatureCollection",
+            "crs": {
+                "type": "name",
+                "properties": {"name": "EPSG:6344"},
+            },
+            "features": [],
+        }
+        self.assertEqual(_validate_geojson_crs(payload), "EPSG:6344")
 
-    def test_shapefile_components_may_be_in_one_safe_subdirectory(self):
-        archive = self._archive([
-            "current/prcl.shp",
-            "current/prcl.shx",
-            "current/prcl.dbf",
-            "current/prcl.prj",
-        ])
-        with archive:
-            members = _safe_shapefile_members(archive)
-        self.assertEqual(set(members), {".shp", ".shx", ".dbf", ".prj"})
-        self.assertEqual(members[".prj"], b"fixture")
+    def test_geojson_accepts_urn_form_of_project_epsg(self):
+        payload = {
+            "crs": {
+                "type": "name",
+                "properties": {"name": "urn:ogc:def:crs:EPSG::6344"},
+            },
+        }
+        self.assertEqual(_validate_geojson_crs(payload), "URN:OGC:DEF:CRS:EPSG::6344")
 
-    def test_shapefile_components_must_share_directory_and_stem(self):
-        archive = self._archive([
-            "prcl.shp",
-            "prcl.shx",
-            "par.dbf",
-            "prcl.prj",
-        ])
-        with archive, self.assertRaises(ParcelPolygonExportError):
-            _safe_shapefile_members(archive)
+    def test_geojson_rejects_missing_or_wrong_coordinate_reference(self):
+        with self.assertRaises(ParcelPolygonExportError):
+            _validate_geojson_crs({"type": "FeatureCollection", "features": []})
+        with self.assertRaises(ParcelPolygonExportError):
+            _validate_geojson_crs({
+                "crs": {"type": "name", "properties": {"name": "EPSG:3857"}},
+            })
 
-    def test_shapefile_archive_rejects_path_traversal(self):
-        archive = self._archive([
-            "../prcl.shp",
-            "../prcl.shx",
-            "../prcl.dbf",
-            "../prcl.prj",
-        ])
-        with archive, self.assertRaises(ParcelPolygonExportError):
-            _safe_shapefile_members(archive)
-
-    def test_shapefile_archive_requires_projection_metadata(self):
-        archive = self._archive(["prcl.shp", "prcl.shx", "prcl.dbf"])
-        with archive, self.assertRaises(ParcelPolygonExportError):
-            _safe_shapefile_members(archive)
+    def test_datum_transformation_is_explicit_and_accurate(self):
+        self.assertEqual(DATUM_TRANSFORMATION_WKID, 108354)
+        self.assertEqual(DATUM_TRANSFORMATION["geoTransforms"][0]["wkid"], 108354)
+        self.assertTrue(DATUM_TRANSFORMATION["geoTransforms"][0]["transformForward"])
+        self.assertEqual(DATUM_TRANSFORMATION_ACCURACY_M, 0.1)
 
 
 if __name__ == "__main__":
