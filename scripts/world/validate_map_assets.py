@@ -53,7 +53,9 @@ def validate(root):
         column_step=t.get("column_step_east_m"); row_step=t.get("row_step_north_m")
         if isinstance(column_step,bool) or not isinstance(column_step,(int,float)) or not math.isfinite(column_step) or column_step<=0: raise ValidationError("Terrain eastward column step must be finite and positive")
         if isinstance(row_step,bool) or not isinstance(row_step,(int,float)) or not math.isfinite(row_step) or row_step>=0: raise ValidationError("Terrain northing row step must be finite and negative")
-        if not math.isclose(float(t.get("spacing_east",float("nan"))),column_step,rel_tol=0,abs_tol=1e-9) or not math.isclose(float(t.get("spacing_north",float("nan"))),abs(row_step),rel_tol=0,abs_tol=1e-9): raise ValidationError("Terrain spacing magnitudes do not match signed sample steps")
+        spacing_east=t.get("spacing_east"); spacing_north=t.get("spacing_north")
+        if any(isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value<=0 for value in (spacing_east,spacing_north)): raise ValidationError("Terrain spacing magnitudes must be finite and positive")
+        if not math.isclose(float(spacing_east),column_step,rel_tol=0,abs_tol=1e-9) or not math.isclose(float(spacing_north),abs(row_step),rel_tol=0,abs_tol=1e-9): raise ValidationError("Terrain spacing magnitudes do not match signed sample steps")
     identity_report={"entry_count":0}
     actual_bindings=set()
     if identities is not None:
