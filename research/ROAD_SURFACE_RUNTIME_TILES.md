@@ -1,6 +1,6 @@
 # Road Surface Runtime Tiles
 
-**Status:** Runtime loader and offline packager implemented in PR #274. Full-city package validation is running. No road-surface geometry has been published to the production asset directory, and the existing OSM road renderer remains the active fallback until all gates pass.
+**Status:** Runtime loader and offline packager are implemented. A full-city package has been built and independently audited; its mesh seams pass, but ground coverage is still incomplete because 0.221% of road area lies outside the current terrain grid. No road-surface geometry has been published to production, and the existing OSM road renderer remains active until coverage and separate-grade elevation gates pass.
 
 ## Purpose
 
@@ -33,6 +33,39 @@ The coordinate contract is EPSG:6344 projected metres, east/north axis order, wi
 - validates tile identity, frame, bounds, source ranges, finite coordinates, and aggregate counts.
 
 The existing terrain base offset is applied to conformed elevations at mesh creation. The compiler's 0.30 m ground-road clearance is preserved.
+
+## Full-city package audit (2026-12-31)
+
+**Build:** CI run [52885982975](https://github.com/aigamedev1984/STL/actions/runs/52885982975).  
+**Artifact:** stl-citywide-road-surface-runtime-package, ID 18298465212.
+
+| Metric | Result |
+|---|---:|
+| Occupied runtime tiles | 993 |
+| Ground mesh triangles | 4,242,181 |
+| Ground mesh vertices | 12,726,543 |
+| Maximum triangles in one tile | 17,882 |
+| Compressed tile geometry total | 152.10 MB |
+| Uncompressed tile geometry total | 722.39 MB |
+| Adjacent tile pairs audited | 1,877 |
+| Boundary coverage/height mismatches | 0 |
+| Maximum measured boundary height residual | 0.000 m |
+
+An independent full-artifact audit compared the cross-section of every shared boundary between adjacent tiles. It tolerates only 1 cm horizontal and vertical differences, and handles different triangulation subdivisions without requiring identical triangle layouts. All 1,877 adjacent tile pairs matched. The same audit is now integrated into the citywide build workflow through PR #287.
+
+The package is suitable for the existing streaming budget: the largest tile contains 17,882 triangles, while the runtime allows 16 resident tiles and 650,000 triangles, with at most two concurrent tile requests. The tile package remains offline and is not yet staged to the production site.
+
+**Coverage remains incomplete:**
+
+- Source ground-road area: 23,452,206.59 m².
+- Outside-terrain-grid omission: 51,831.36 m² (approximately 0.221%).
+- NoData omission: 0.00 m².
+- Fully omitted ground fragments: 16 surfaces across 8 source corridors; additional partially omitted area is included in the outside-grid total.
+- The ground_coverage_complete flag is therefore false, and the runtime loader correctly rejects the package.
+
+The separate-grade sidecar contains 1,268 surface parts: 914 bridge, 193 tunnel, and 161 layer-classified parts. These retain XY geometry and source identity but do not yet have renderable deck/tunnel elevations. They must not be draped onto the ground mesh.
+
+The terrain-extent correction is being implemented in PR #288. It expands the terrain request to the complete 500 m road-tile index plus a 100 m margin while maintaining a 20 m target pixel size. The expected grid from the current index is 885 × 1,661; the new USGS acquisition and subsequent full-city conformance run must confirm zero road area outside the terrain grid before activation.
 
 ## Fail-closed integration gates
 
