@@ -90,6 +90,9 @@ class WorldDatasetValidationTests(unittest.TestCase):
             "horizontal_crs": "EPSG:6344",
             "vertical_crs": "EPSG:5703",
             "anchor_transform_accuracy_m": 2.0,
+            "anchor_transform_operation": "approved NAD83(2011) to UTM zone 15N operation",
+            "anchor_transform_grid_manifest_sha256": "a" * 64,
+            "pyproj_version": "3.7.0",
             "evidence": ["https://www.loc.gov/item/mo1124/"],
         })
         self.assertEqual(validate_dataset(data)["feature_count"], 1)
@@ -109,6 +112,9 @@ class WorldDatasetValidationTests(unittest.TestCase):
             "horizontal_crs": "EPSG:6344",
             "vertical_crs": "EPSG:5703",
             "anchor_transform_accuracy_m": 6.0,
+            "anchor_transform_operation": "approved NAD83(2011) to UTM zone 15N operation",
+            "anchor_transform_grid_manifest_sha256": "a" * 64,
+            "pyproj_version": "3.7.0",
             "evidence": ["https://www.loc.gov/item/mo1124/"],
         })
         with self.assertRaisesRegex(ValueError, "transform accuracy"):
