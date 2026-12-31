@@ -18,9 +18,35 @@ The City of St. Louis business-license data is a useful independent cross-check,
 2. **OpenStreetMap POIs and building tags** — independent source for shop=*, amenity=*, office=*, craft=*, tourism=*, building=*, and building:use=*. OSM shop values describe the type of retail/service location; restaurants and other food/drink venues commonly use amenity=*. Preserve original tags and OSM IDs; keep ODbL attribution and derivative-database obligations.
 3. **Commercial occupancy permits and building permits** — potentially valuable independent evidence because the City exposes fields such as NewUse, NewUseGroup1–3, OldUse, OccupantName, address, unit, parcel, and issue/completion/cancellation dates. These can distinguish a permitted occupancy/use from a current business listing, and the dates matter because an old permit is not proof of current operation. The data is published by the Building Commissioner and updated daily/live depending on the distribution. Keep it research-only until the exact distribution terms permit persistent derived runtime use; exclude owner/contact information.
 4. **City business licenses** — potentially useful to validate trade names and fill category gaps. The official license search says current-year GBL records only; the October 2025 public snapshot is a historical annual snapshot. The City public-dataset terms provide access without charge but disclaim accuracy; separate City GIS terms prohibit redistribution of GIS information without written permission. Therefore this source is research-only until its exact data distribution terms and reuse rights are confirmed. Do not place its business names, license records, or derived records into the runtime package at this stage.
-5. **Building form / land use / zoning** — broad context only. It can support generic commercial, industrial, warehouse, or civic use where explicit mapped evidence exists, but never a named tenant or detailed business type by itself.
+5. **Assessor land-use and zoning records** — separate parcel-level evidence. Assessor land-use codes describe recorded property use; zoning codes describe the district designation and broad permitted-use context. Neither proves the current tenant or exact activity in a particular building on a multi-building parcel.
+6. **Building form / strategic land use** — broad context only. It can support generic use where explicit mapped evidence exists, but never a named tenant or detailed business type by itself.
 
 Google Maps is not an extraction source for this project. Google explicitly prohibits scraping, bulk exporting, indexing, storing, or redistributing business names/addresses and also prohibits using Places coordinates for point-in-polygon analysis or creating derivative content. It would also introduce a paid API dependency and conflict with the no-cost static-data architecture.
+
+## Zoning evidence and interpretation
+
+The City publishes a current Land Records DBF with parcel zoning fields and a separate zoning shapefile distribution. This pipeline reads only the tabular Land Records DBF (`par.dbf`) and joins `ZONING1`, `ZONING2`, and `ZONING3` to the Assessor parcel-joining records by exact parcel HANDLE. It does not use or redistribute parcel geometry from the zoning shapefile. The public dataset catalog lists the Land Records DBF as including parcel zoning, land use, and assessment, and the City lists the current dataset as updated 2026-08-27. The general public-dataset terms provide free access, disclaim accuracy/completeness warranties, and apply to derived data. No separate SPDX license is declared; the output retains City attribution and terms URL.
+
+Primary district codes are normalized to the City's official A–L descriptions:
+
+| Code | Official district | Game zoning context |
+|---|---|---|
+| A | Single-Family Dwelling | Residential zoning |
+| B | Two-Family Dwelling | Residential zoning |
+| C, D, E | Multiple-Family Dwelling | Residential zoning |
+| F | Neighborhood Commercial | Commercial zoning |
+| G | Local Commercial and Office | Commercial zoning |
+| H | Area Commercial | Commercial zoning |
+| I | Central Business | Commercial zoning |
+| J | Industrial | Industrial zoning |
+| K | Unrestricted | Unrestricted zoning |
+| L | Jefferson Memorial | Special-district zoning |
+
+The City also identifies three kinds of overlay districts: Community Unit Plans (CUP), Special Use Districts (SUD), and Form-Based Districts (FBD). The Assessor DBF's three zoning fields are preserved as separate records; they are not assumed to encode every overlay or conditional-use decision. Overlay boundaries and detailed permitted-use rules remain a separate future data task.
+
+Zoning is deliberately **not** used to name a tenant or overwrite actual-use evidence. A building in an F/G/H/I zone with no tenant evidence remains `unknown` or `generic_non_residential` for current use, with `commercial_zoning` attached separately. A shop mapped inside a J industrial zone remains a mapped shop, with the industrial zoning conflict visible. This handles nonconforming uses, mixed parcels, stale assessment records, and legal exceptions without silently rewriting observed occupancy. Multiple zoning codes remain multiple districts; conflicting zone classes are marked `mixed_zoning`.
+
+Association is exact through the parcel HANDLE carried by the Assessor address join. Buildings can still be unmatched if they lack a trustworthy address/parcel link, and one parcel may contain multiple buildings; the association is parcel-level, not proof that every building on the parcel has identical zoning. Such cases must retain the parcel-level scope and confidence rather than imply building-specific survey accuracy.
 
 ## Building association policy
 
