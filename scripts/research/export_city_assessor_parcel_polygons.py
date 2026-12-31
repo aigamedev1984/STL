@@ -1,43 +1,48 @@
 #!/usr/bin/env python3
-"""Export City of St. Louis parcel polygons in the verified STL local frame.
+"""Export City Assessor parcel polygons via the public ArcGIS service.
 
-Only parcel HANDLE and polygon geometry are retained. The source shapefile's
-owner, site-address, and assessment fields are intentionally discarded here;
-use attributes are joined separately from the privacy-preserving Assessor
-parcel-use snapshot by HANDLE.
+Only parcel HANDLE and polygon geometry are retained. The service query requests
+HANDLE alone (never owner/address attributes), returns geometry in EPSG:6344
+using the documented ArcGIS WGS84-to-NAD83(2011) operation, and is paginated
+for a deterministic citywide scan.
 """
 from __future__ import annotations
 
 import argparse
 import gzip
-import io
 import hashlib
 import json
 import math
-import os
-import shutil
 import time
 import urllib.error
 import urllib.request
-import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
-import shapefile
-from pyproj import CRS
 from shapely import make_valid
 from shapely.affinity import translate
 from shapely.geometry import box, mapping, shape
-from shapely.ops import transform as transform_geometry
 
-from scripts.world.coordinate_transform import build_transform
-
-PARCEL_POLYGON_URL = "https://dynamic.stlouis-mo.gov/citydata/downloads/prcl_shape.zip"
+SERVICE_LAYER_URL = (
+    "https://maps8.stlouis-mo.gov/arcgis/rest/services/"
+    "ASSESSOR/Assessor_Public_Parcels/MapServer/11"
+)
+SERVICE_QUERY_URL = SERVICE_LAYER_URL + "/query"
 DATASET_URL = "https://www.stlouis-mo.gov/data/datasets/distribution.cfm?id=84"
 TERMS_URL = "https://dynamic.stlouis-mo.gov/opendata/terms.cfm"
 TARGET_CRS = "EPSG:6344"
-MAX_TRANSFORM_ACCURACY_M = 5.0
+SOURCE_CRS = "EPSG:3857"
+DATUM_TRANSFORMATION = {
+    "geoTransforms": [
+        {"wkid": 108354, "transformForward": True},
+    ],
+}
+DATUM_TRANSFORMATION_NAME = "WGS_1984_(ITRF00)_To_NAD_1983_2011"
+DATUM_TRANSFORMATION_WKID = 108354
+DATUM_TRANSFORMATION_ACCURACY_M = 0.1
+PAGE_SIZE = 2000
 USER_AGENT = "STL-World-Research/1.0 (citywide parcel-to-building spatial association)"
 
 
@@ -57,64 +62,63 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download(url: str, path: Path, attempts: int = 3) -> dict[str, Any]:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def _request_json(params: dict[str, Any], attempts: int = 3) -> dict[str, Any]:
+    body = urlencode({
+        key: json.dumps(value, separators=(",", ":")) if isinstance(value, (dict, list)) else str(value)
+        for key, value in params.items()
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        SERVICE_QUERY_URL,
+        data=body,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
     retryable = {408, 425, 429, 500, 502, 503, 504}
     last_error: BaseException | None = None
     for attempt in range(1, attempts + 1):
-        partial.unlink(missing_ok=True)
         try:
-            with urllib.request.urlopen(request, timeout=90) as response, partial.open("wb") as output:
-                shutil.copyfileobj(response, output)
-                status = getattr(response, "status", 200)
-            if partial.stat().st_size <= 0:
-                raise OSError("City parcel polygon download was empty")
-            digest = sha256_file(partial)
-            partial.replace(path)
-            return {
-                "url": url,
-                "http_status": status,
-                "bytes": path.stat().st_size,
-                "sha256": digest,
-                "download_attempts": attempt,
-            }
+            with urllib.request.urlopen(request, timeout=60) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ParcelPolygonExportError("ArcGIS query response root must be an object")
+            if "error" in payload:
+                error = payload["error"]
+                raise ParcelPolygonExportError(
+                    f"ArcGIS parcel query returned an error: {error.get('code')} {error.get('message')}"
+                )
+            return payload
         except urllib.error.HTTPError as error:
             last_error = error
-            partial.unlink(missing_ok=True)
             if error.code not in retryable or attempt == attempts:
                 raise
-            retry_after = error.headers.get("Retry-After") if error.headers else None
-            try:
-                delay = min(60.0, max(1.0, float(retry_after))) if retry_after else min(30.0, 2 ** attempt)
-            except ValueError:
-                delay = min(30.0, 2 ** attempt)
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
+            delay = min(20.0, 2 ** attempt)
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, json.JSONDecodeError) as error:
             last_error = error
-            partial.unlink(missing_ok=True)
             if attempt == attempts:
                 raise
-            delay = min(30.0, 2 ** attempt)
-        print(f"Transient parcel polygon download error; retry {attempt + 1}/{attempts} in {delay:.1f}s: {last_error}")
+            delay = min(20.0, 2 ** attempt)
+        print(f"Transient ArcGIS parcel query error; retry {attempt + 1}/{attempts} in {delay:.1f}s: {last_error}", flush=True)
         time.sleep(delay)
-    raise ParcelPolygonExportError(f"Unable to download parcel polygons after {attempts} attempts") from last_error
+    raise ParcelPolygonExportError(f"ArcGIS parcel query failed after {attempts} attempts: {last_error}") from last_error
 
 
-def _safe_shapefile_members(archive: zipfile.ZipFile) -> dict[str, bytes]:
-    members = [name for name in archive.namelist() if Path(name).suffix.casefold() in {".shp", ".shx", ".dbf", ".prj"}]
-    by_suffix: dict[str, list[str]] = {}
-    for name in members:
-        member_path = Path(name)
-        if member_path.is_absolute() or ".." in member_path.parts or not member_path.name:
-            raise ParcelPolygonExportError("Parcel shapefile archive contains an unsafe member path")
-        by_suffix.setdefault(member_path.suffix.casefold(), []).append(name)
-    if any(len(by_suffix.get(suffix, [])) != 1 for suffix in (".shp", ".shx", ".dbf", ".prj")):
-        raise ParcelPolygonExportError("Expected exactly one SHP, SHX, DBF, and PRJ file in parcel archive")
-    component_paths = [Path(by_suffix[suffix][0]) for suffix in (".shp", ".shx", ".dbf", ".prj")]
-    if len({item.stem.casefold() for item in component_paths}) != 1 or len({str(item.parent) for item in component_paths}) != 1:
-        raise ParcelPolygonExportError("Parcel shapefile component names do not share one directory and stem")
-    return {suffix: archive.read(by_suffix[suffix][0]) for suffix in (".shp", ".shx", ".dbf", ".prj")}
+def _validate_geojson_crs(payload: dict[str, Any]) -> str:
+    crs = payload.get("crs")
+    if not isinstance(crs, dict):
+        raise ParcelPolygonExportError("ArcGIS GeoJSON page omitted its CRS declaration")
+    name = str((crs.get("properties") or {}).get("name") or "").strip().upper()
+    accepted = {
+        "EPSG:6344",
+        "URN:OGC:DEF:CRS:EPSG::6344",
+        "HTTP://WWW.OPENGIS.NET/DEF/CRS/EPSG/0/6344",
+    }
+    if name not in accepted:
+        raise ParcelPolygonExportError(f"ArcGIS parcel page CRS is not EPSG:6344: {name!r}")
+    return name
 
 
 def _building_frame(source_root: Path) -> tuple[tuple[float, float], Any, dict[str, Any]]:
@@ -149,151 +153,155 @@ def _building_frame(source_root: Path) -> tuple[tuple[float, float], Any, dict[s
     }
 
 
-def _write_jsonl_gzip(path: Path, rows: list[dict[str, Any]]) -> dict[str, Any]:
-    raw = b"".join(
-        (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
-        for row in rows
-    )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("wb") as handle:
-        with gzip.GzipFile(fileobj=handle, mode="wb", filename="", mtime=0, compresslevel=6) as stream:
-            stream.write(raw)
+def _write_stream_asset(path: Path, raw_bytes: int, raw_digest: str, feature_count: int) -> dict[str, Any]:
     compressed = path.read_bytes()
     return {
         "file": path.name,
         "compression": "gzip",
-        "feature_count": len(rows),
+        "feature_count": feature_count,
         "bytes": len(compressed),
-        "uncompressed_bytes": len(raw),
+        "uncompressed_bytes": raw_bytes,
         "sha256": sha256_bytes(compressed),
-        "uncompressed_sha256": sha256_bytes(raw),
+        "uncompressed_sha256": raw_digest,
     }
 
 
-def export_parcel_polygons(
-    output: Path,
-    source_root: Path,
-    download_dir: Path,
-    grid_dir: str,
-) -> dict[str, Any]:
+def export_parcel_polygons(output: Path, source_root: Path) -> dict[str, Any]:
     anchor, building_extent, building_frame = _building_frame(source_root)
-    source_zip = download(PARCEL_POLYGON_URL, download_dir / "current-parcel-polygons.zip")
-    with zipfile.ZipFile(download_dir / "current-parcel-polygons.zip") as archive:
-        members = _safe_shapefile_members(archive)
-    source_crs = CRS.from_wkt(members[".prj"].decode("utf-8-sig"))
-    transformer, source_crs = build_transform(source_crs.to_wkt(), grid_dir=grid_dir)
-    accuracy = float(transformer.accuracy)
-    if not math.isfinite(accuracy) or accuracy < 0 or accuracy > MAX_TRANSFORM_ACCURACY_M:
-        raise ParcelPolygonExportError(
-            f"Parcel-to-world transform accuracy is unknown or exceeds {MAX_TRANSFORM_ACCURACY_M:.1f}m: {accuracy}"
-        )
-    reader = shapefile.Reader(
-        shp=io.BytesIO(members[".shp"]),
-        shx=__import__("io").BytesIO(members[".shx"]),
-        dbf=__import__("io").BytesIO(members[".dbf"]),
-        encoding="latin1",
-    )
-    fields = [str(field[0]).strip().casefold() for field in reader.fields[1:]]
-    if "handle" not in fields:
-        reader.close()
-        raise ParcelPolygonExportError("Current parcel polygon shapefile is missing HANDLE")
-    handle_index = fields.index("handle")
+    count_payload = _request_json({
+        "where": "1=1",
+        "returnCountOnly": True,
+        "f": "json",
+    })
+    total_count = count_payload.get("count")
+    if isinstance(total_count, bool) or not isinstance(total_count, int) or total_count < 100_000:
+        raise ParcelPolygonExportError(f"Unexpected city parcel count from ArcGIS service: {total_count!r}")
+
     output.mkdir(parents=True, exist_ok=True)
     parcel_path = output / "parcel-polygons.jsonl.gz"
-    rejected: dict[str, int] = {"missing_handle": 0, "invalid_geometry": 0, "outside_building_extent": 0}
+    rejected = {"missing_handle": 0, "invalid_geometry": 0, "outside_building_extent": 0}
     seen_handles: set[str] = set()
     repaired_count = 0
-    source_count = 0
     retained_count = 0
+    scanned_count = 0
     uncompressed_bytes = 0
     uncompressed_digest = hashlib.sha256()
-    with parcel_path.open("wb") as handle_stream:
-        with gzip.GzipFile(fileobj=handle_stream, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
-            for geometry_record, attribute_record in zip(reader.iterShapes(), reader.iterRecords()):
-                source_count += 1
-                handle = str(attribute_record[handle_index] or "").strip()
-                if not handle:
-                    rejected["missing_handle"] += 1
-                    continue
-                geometry = shape(geometry_record.__geo_interface__)
-                if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon"):
-                    rejected["invalid_geometry"] += 1
-                    continue
-                if not geometry.is_valid:
-                    geometry = make_valid(geometry)
-                    repaired_count += 1
-                if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
-                    rejected["invalid_geometry"] += 1
-                    continue
-                projected = transform_geometry(transformer.transform, geometry)
-                local = translate(projected, xoff=-anchor[0], yoff=-anchor[1])
-                if local.is_empty or not local.is_valid:
-                    rejected["invalid_geometry"] += 1
-                    continue
-                if not local.intersects(building_extent):
-                    rejected["outside_building_extent"] += 1
-                    continue
-                if handle in seen_handles:
-                    raise ParcelPolygonExportError(f"Duplicate parcel HANDLE in current polygon layer: {handle}")
-                seen_handles.add(handle)
-                row = {"handle": handle, "geometry": mapping(local)}
-                raw_line = (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
-                stream.write(raw_line)
-                uncompressed_bytes += len(raw_line)
-                uncompressed_digest.update(raw_line)
-                retained_count += 1
-                if retained_count % 20_000 == 0:
-                    print(f"Transformed and retained {retained_count:,} parcel polygons.", flush=True)
+    page_count = math.ceil(total_count / PAGE_SIZE)
 
-    reader.close()
-    if source_count < 100_000 or retained_count < 100_000:
+    with parcel_path.open("wb") as handle_stream:
+        with gzip.GzipFile(fileobj=handle_stream, mode="wb", filename="", mtime=0, compresslevel=6) as stream:
+            for page_number, offset in enumerate(range(0, total_count, PAGE_SIZE), start=1):
+                payload = _request_json({
+                    "where": "1=1",
+                    "outFields": "Handle",
+                    "returnGeometry": True,
+                    "outSR": 6344,
+                    "datumTransformation": DATUM_TRANSFORMATION,
+                    "resultRecordCount": PAGE_SIZE,
+                    "resultOffset": offset,
+                    "orderByFields": "OBJECTID ASC",
+                    "f": "geojson",
+                })
+                _validate_geojson_crs(payload)
+                features = payload.get("features")
+                expected = min(PAGE_SIZE, total_count - offset)
+                if not isinstance(features, list) or len(features) != expected:
+                    raise ParcelPolygonExportError(
+                        f"ArcGIS parcel page {page_number}/{page_count} returned "
+                        f"{len(features) if isinstance(features, list) else 'no'} features; expected {expected}"
+                    )
+                for feature in features:
+                    scanned_count += 1
+                    properties = feature.get("properties") or {}
+                    handle = str(properties.get("Handle") or "").strip()
+                    if not handle:
+                        rejected["missing_handle"] += 1
+                        continue
+                    geometry_data = feature.get("geometry")
+                    if not isinstance(geometry_data, dict):
+                        rejected["invalid_geometry"] += 1
+                        continue
+                    geometry = shape(geometry_data)
+                    if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon"):
+                        rejected["invalid_geometry"] += 1
+                        continue
+                    if not geometry.is_valid:
+                        geometry = make_valid(geometry)
+                        repaired_count += 1
+                    if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
+                        rejected["invalid_geometry"] += 1
+                        continue
+                    local = translate(geometry, xoff=-anchor[0], yoff=-anchor[1])
+                    if local.is_empty or not local.is_valid:
+                        rejected["invalid_geometry"] += 1
+                        continue
+                    if not local.intersects(building_extent):
+                        rejected["outside_building_extent"] += 1
+                        continue
+                    if handle in seen_handles:
+                        raise ParcelPolygonExportError(f"Duplicate parcel HANDLE in current polygon layer: {handle}")
+                    seen_handles.add(handle)
+                    row = {"handle": handle, "geometry": mapping(local)}
+                    raw_line = (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+                    stream.write(raw_line)
+                    uncompressed_bytes += len(raw_line)
+                    uncompressed_digest.update(raw_line)
+                    retained_count += 1
+                if page_number % 5 == 0 or page_number == page_count:
+                    print(
+                        f"Scanned {scanned_count:,}/{total_count:,} parcel polygons; "
+                        f"retained {retained_count:,}.",
+                        flush=True,
+                    )
+
+    if scanned_count != total_count or retained_count < 100_000:
         raise ParcelPolygonExportError(
-            f"Current parcel polygon coverage is unexpectedly small: scanned={source_count}, retained={retained_count}"
+            f"Parcel polygon scan coverage is incomplete: scanned={scanned_count}/{total_count}, retained={retained_count}"
         )
-    compressed = parcel_path.read_bytes()
-    asset = {
-        "file": parcel_path.name,
-        "compression": "gzip",
-        "feature_count": retained_count,
-        "bytes": len(compressed),
-        "uncompressed_bytes": uncompressed_bytes,
-        "sha256": sha256_bytes(compressed),
-        "uncompressed_sha256": uncompressed_digest.hexdigest(),
-    }
+    asset = _write_stream_asset(parcel_path, uncompressed_bytes, uncompressed_digest.hexdigest(), retained_count)
     manifest = {
         "type": "STLCityAssessorParcelPolygonSnapshot",
         "schema_version": "1.0.0",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "source": {
             "dataset": "City of St. Louis Current Parcels",
-            "publisher": "City of St. Louis",
+            "publisher": "City of St. Louis Assessor's Office",
             "dataset_url": DATASET_URL,
-            "download_url": PARCEL_POLYGON_URL,
-            "terms_url": TERMS_URL,
+            "service_url": SERVICE_LAYER_URL,
+            "service_layer_id": 11,
             "catalog_updated": "2026-08-27",
+            "terms_url": TERMS_URL,
             "copyright": "City of St. Louis Assessor's Office",
-            "reuse_note": "Public City GIS dataset. Raw site addresses, owner names, owner addresses, and all parcel attributes other than HANDLE are discarded. Parcel geometry and HANDLE are retained only for spatial association with city building footprints.",
-            "download": source_zip,
+            "reuse_note": "Public City open-data distribution. The query requested only HANDLE and geometry; raw site addresses, owner names, owner addresses, and all other parcel attributes were not requested or retained. Parcel geometry is build-time only and is not included in the browser runtime package.",
+            "query": {
+                "where": "1=1",
+                "out_fields": ["Handle"],
+                "page_size": PAGE_SIZE,
+                "page_count": page_count,
+                "source_feature_count": total_count,
+            },
         },
         "coordinate_reference": {
-            "source": source_crs.to_string(),
+            "source": SOURCE_CRS,
             "target": TARGET_CRS,
             "axis_order": ["east", "north"],
             "units": "metres",
-            "transform_operation": transformer.description,
-            "transform_accuracy_m": accuracy,
-            "nadcon5_grid_directory": str(Path(grid_dir).resolve()),
+            "transform_operation": DATUM_TRANSFORMATION_NAME,
+            "transform_wkid": DATUM_TRANSFORMATION_WKID,
+            "transform_accuracy_m": DATUM_TRANSFORMATION_ACCURACY_M,
+            "output_crs_verified": True,
         },
         "preview_frame": building_frame,
         "summary": {
-            "source_parcel_polygon_count": source_count,
+            "source_parcel_polygon_count": total_count,
+            "scanned_parcel_polygon_count": scanned_count,
             "retained_parcel_polygon_count": retained_count,
             "unique_handle_count": len(seen_handles),
             "geometry_repaired_count": repaired_count,
             "rejected": rejected,
-            "raw_addresses_retained": False,
-            "owner_fields_retained": False,
-            "non_handle_attributes_retained": False,
+            "raw_addresses_requested": False,
+            "owner_fields_requested": False,
+            "non_handle_attributes_requested": False,
         },
         "assets": {"parcel_polygons": asset},
     }
@@ -306,12 +314,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, required=True, help="Citywide source artifact root")
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/city-assessor-parcel-polygons"))
-    parser.add_argument("--download-dir", type=Path, default=Path("artifacts/assessor-parcel-polygon-source"))
-    parser.add_argument("--grid-dir", default=os.environ.get("STL_NADCON5_GRID_DIR"))
     args = parser.parse_args()
-    if not args.grid_dir:
-        raise ParcelPolygonExportError("A verified NADCON5 grid directory is required")
-    export_parcel_polygons(args.output_dir, args.source_root, args.download_dir, args.grid_dir)
+    export_parcel_polygons(args.output_dir, args.source_root)
     return 0
 
 
