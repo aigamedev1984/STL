@@ -470,7 +470,7 @@ def _parcel_matches_for_address(
 
 
 
-def _load_parcel_polygons(parcel_root: Path) -> tuple[list[str], list[Any], dict[str, Any]]:
+def _load_parcel_polygons(parcel_root: Path, minimum_feature_count: int = 100_000) -> tuple[list[str], list[Any], dict[str, Any]]:
     manifest_path = parcel_root / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("type") != "STLCityAssessorParcelPolygonSnapshot" or manifest.get("schema_version") != "1.0.0":
@@ -502,7 +502,7 @@ def _load_parcel_polygons(parcel_root: Path) -> tuple[list[str], list[Any], dict
         raise BusinessSemanticError("Assessor parcel polygon asset failed decompressed integrity validation")
     if len(handles) != asset.get("feature_count"):
         raise BusinessSemanticError("Assessor parcel polygon feature count mismatch")
-    if len(handles) < 100_000:
+    if len(handles) < minimum_feature_count:
         raise BusinessSemanticError(f"Assessor parcel polygon coverage is unexpectedly small: {len(handles)}")
     if manifest.get("coordinate_reference", {}).get("target") != PROJECT_CRS:
         raise BusinessSemanticError("Assessor parcel polygons are not in EPSG:6344")
