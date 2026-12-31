@@ -800,7 +800,8 @@ The project priority is the playable city map, not road geometry in isolation. T
 - The index stores only SHA-256 base/unit keys, OSM source feature IDs, geometry role, boundary relation, and WGS84 coordinates. It contains no raw address strings or contact/owner fields.
 - Browser normalization matches the offline OSM address-key normalizer. Unit hashes disambiguate where mapped; nearby area/point duplicates are clustered and building areas preferred; distant ambiguity and missing matches are reported, never guessed.
 - The search query is hashed locally with Web Crypto. Only the same-origin static manifest/index is fetched. The feature is no longer dependent on Nominatim, and no remote fallback exists.
-- User browser verification of representative addresses remains pending. Some valid addresses may not be present in OSM; a no-match result is only a data-coverage limitation, not evidence that the address/building does not exist.
+- A source-level audit of every citywide data loader imported by src/main.ts found only relative same-origin ./data/... fetch targets; no hard-coded HTTP(S) provider endpoint remains in those loaders.
+- User browser verification of representative addresses and a browser-level third-party-network audit remain pending. Some valid addresses may not be present in OSM; a no-match result is only a data-coverage limitation, not evidence that the address/building does not exist.
 
 ### Static world candidate run 7
 - Candidate workflow run 53013555800 succeeded; artifact ID 18350022460.
