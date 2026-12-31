@@ -34,6 +34,7 @@ class StaticWorldReleaseTests(unittest.TestCase):
         self.business_open = self.root / "business-open"
         self.places = self.root / "places"
         self.residential_manifest = self.root / "residential.json"
+        self.residential_dir = self.root / "residential-package"
         self._build_fixture()
 
     def tearDown(self) -> None:
@@ -183,6 +184,22 @@ class StaticWorldReleaseTests(unittest.TestCase):
             "status": "research_only_not_measured_or_runtime_approved",
             "policy": {"automatic_runtime_approval": False},
         })
+        self.residential_dir.mkdir()
+        residential_index = {
+            "type": "STLResidentialEstimateTileIndex",
+            "schema_version": "1.0.0",
+            "tiles": [],
+            "summary": {"tile_count": 0, "feature_count": 0},
+        }
+        residential_index_bytes = (json.dumps(residential_index, sort_keys=True) + "\n").encode("utf-8")
+        (self.residential_dir / "residential-estimate-tile-index.json").write_bytes(residential_index_bytes)
+        write_json(self.residential_dir / "manifest.json", {
+            **residential_index,
+            "source": {"license": "ODbL-1.0"},
+            "package_status": "approximate_residential_layer_separate_from_observed_source_layers",
+            "runtime_height_policy": "estimated_residential heights are low-confidence rendering priors, not measured building heights",
+            "index_sha256": hashlib.sha256(residential_index_bytes).hexdigest(),
+        })
 
     def _package(self, suffix: str = "one") -> tuple[Path, Path, dict]:
         output = self.root / f"output-{suffix}"
@@ -194,6 +211,7 @@ class StaticWorldReleaseTests(unittest.TestCase):
             business_reference_dir=self.business,
             places_root=self.places,
             residential_estimates_manifest=self.residential_manifest,
+            residential_estimates_dir=self.residential_dir,
             output_dir=output,
             archive_path=archive,
             release_id="stl-world-2026-12-31-test",
@@ -212,13 +230,14 @@ class StaticWorldReleaseTests(unittest.TestCase):
         self.assertTrue((output / "citywide-terrain" / "terrain-citywide.json").is_file())
         self.assertFalse((output / "source").exists())
         self.assertTrue((output / "citywide-business-semantics" / "manifest.json").is_file())
-        self.assertFalse((output / "citywide-residential-estimates").exists())
+        self.assertTrue((output / "citywide-residential-estimates" / "manifest.json").is_file())
         self.assertTrue(archive.is_file())
         release = json.loads((output / "world-release.json").read_text(encoding="utf-8"))
         self.assertFalse(release["deployable"])
         self.assertIn("business_semantics", release["layers"])
         self.assertEqual(release["layers"]["business_semantics"]["status"], "included_partial_open_sources")
         self.assertEqual(release["layers"]["assessor_enrichment"]["status"], "withheld_pending_redistribution_review")
+        self.assertEqual(release["layers"]["residential_estimates"]["status"], "included_non_authoritative_estimate")
         with zipfile.ZipFile(archive) as package:
             names = set(package.namelist())
             self.assertNotIn("source/osm/missouri.osm.pbf", names)
