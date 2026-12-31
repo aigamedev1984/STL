@@ -1,6 +1,6 @@
 # Citywide commercial and business-building semantics
 
-**Status:** Source strategy established; first Overture Places extraction is being validated. No new business identities or categories are yet deployed to the runtime.  
+**Status:** Citywide place/Assessor/zoning compiler and nearby-tile runtime integration are implemented in PR #292; awaiting final CI and main-branch deployment.  
 **Area:** 2026 U.S. Census St. Louis city (GEOID 29510) plus a 1,500 m context margin.  
 **Goal:** Assign useful, evidence-backed game categories and optional tenant/business identities to every commercial/non-residential building that can be supported by public data, while retaining explicit unknown states for the remainder.
 
@@ -23,6 +23,13 @@ The City of St. Louis business-license data is a useful independent cross-check,
 
 Google Maps is not an extraction source for this project. Google explicitly prohibits scraping, bulk exporting, indexing, storing, or redistributing business names/addresses and also prohibits using Places coordinates for point-in-polygon analysis or creating derivative content. It would also introduce a paid API dependency and conflict with the no-cost static-data architecture.
 
+## First citywide preview-build coverage
+
+The first complete business-semantic preview build processed 27,405 accepted Overture place records against 113,594 citywide building footprints across 693 semantic tiles. It spatially assigned 13,672 places directly to building footprints and categorized 5,400 buildings with one or more places. Independent evidence categorized 3,700 buildings from OSM building tags and 2,698 buildings with Assessor business-use classifications. The building-level taxonomy includes detailed groups such as professional services, food and drink, retail, automotive, healthcare, education, industrial/logistics, lodging, civic/government, religious, and mixed-use. The remaining buildings are explicitly unknown or generic where evidence is insufficient.
+
+The first preview source snapshot linked 3,588 buildings to parcel zoning: 1,828 had a commercial zoning district and 420 had an industrial zoning district. These are not final coverage numbers: that preview consumed the previous main-branch OSM package, before the new hashed address-point export was available to the business compiler. The validated PR source build now exports 15,819 address-keyed building areas and 14,601 address-keyed point features. The business-semantic workflow will be rerun against that matching source package after merge; only then should the new citywide zoning/business coverage be treated as final.
+
+Runtime semantics are separate from geometry and are streamed only for the nearby 500m building tiles already selected by the building renderer. The runtime validates the semantic manifest, tile index, per-tile compressed/decompressed hashes, projected anchor, and exact building-tile-index hash. A mismatch disables semantic enrichment rather than attaching stale categories to a different building snapshot. Game systems can query the currently resident building record by its stable Microsoft footprint ID; semantic data is removed when its tile unloads.
 ## Zoning evidence and interpretation
 
 The City publishes a current Land Records DBF with parcel zoning fields and a separate zoning shapefile distribution. This pipeline reads only the tabular Land Records DBF (`par.dbf`) and joins `ZONING1`, `ZONING2`, and `ZONING3` to the Assessor parcel-joining records by exact parcel HANDLE. It does not use or redistribute parcel geometry from the zoning shapefile. The public dataset catalog lists the Land Records DBF as including parcel zoning, land use, and assessment, and the City lists the current dataset as updated 2026-08-27. The general public-dataset terms provide free access, disclaim accuracy/completeness warranties, and apply to derived data. No separate SPDX license is declared; the output retains City attribution and terms URL.
