@@ -13,7 +13,7 @@ The current repository audit, package baseline, known gaps, risks, and recommend
 
 ## Phase 1 progress checkpoint — 2026-12-31
 
-Second-pass review findings and remaining gates are tracked in [Phase 1 Architecture and Identity — Second-Pass Audit](PHASE_1_SECOND_PASS_AUDIT.md). Identity schema hardening was merged in [PR #312](https://github.com/aigamedev1984/STL/pull/312) after the world-pipeline and browser runtime checks passed. The citywide identity adapter and reconciliation are under review in [PR #313](https://github.com/aigamedev1984/STL/pull/313); its CI evidence is still pending.
+Second-pass review findings and remaining gates are tracked in [Phase 1 Architecture and Identity — Second-Pass Audit](PHASE_1_SECOND_PASS_AUDIT.md). Identity schema hardening was merged in [PR #312](https://github.com/aigamedev1984/STL/pull/312) after the world-pipeline and browser runtime checks passed. The citywide identity adapter and reconciliation were merged in [PR #313](https://github.com/aigamedev1984/STL/pull/313) after the world-pipeline tests and browser explorer build checks passed. The resulting registry remains a separate build product until the unified release envelope is implemented.
 
 **Status: In progress.** Architecture and identity foundations are now established; the Unity importer and production package have not yet been implemented.
 
@@ -23,13 +23,13 @@ Completed:
 - Independently downloaded the current candidate artifact and verified all 5,557 asset paths, byte counts and SHA-256 values, plus all 5,559 checksum-list entries.
 - Added persistent semantic Place identities in STLWorldIdentityRegistry schema 1.3.0 while preserving 1.1.0/1.2.0 compatibility and existing UUIDv5 identities.
 - Updated Python package/benchmark validators and the browser reference identity parser to support schema 1.3.0; merged after successful world-pipeline and browser runtime checks.
-- Implemented the reproducible citywide identity adapter in [PR #313](https://github.com/aigamedev1984/STL/pull/313), including all source layers, fragment deduplication, source provenance, bounded package reads, and preservation of previous downtown bindings.
+- Implemented and merged the reproducible citywide identity adapter in [PR #313](https://github.com/aigamedev1984/STL/pull/313), including all source layers, fragment deduplication, source provenance, bounded package reads, and preservation of previous downtown bindings.
 - Ran the adapter against the actual candidate: all 5,557 release assets verified; 272,455 current source features produced 277,365 persistent identities and 281,060 feature bindings.
 - Reconciled road continuity: 3,695 of 3,930 previous OSM road aliases match and preserve 2,637 existing road identities; 235 unmatched aliases and 349 unmatched prior road identities are retained.
 - Identified a one-record business-index discrepancy: 1,128 OSM POIs reported versus 1,127 materialized place records. The adapter surfaces this for correction.
 
 Still open:
-- Complete CI verification and merge of the citywide identity adapter; resolve the OSM POI summary discrepancy in the source compiler/index before accepting the package.
+- Resolve the OSM POI summary discrepancy in the source compiler/index before accepting the package, then embed the citywide registry in the unified release envelope.
 - Resolve the evidence and uniqueness rules for the 13,818 OSM-linked Microsoft building semantic records before treating them as persistent source aliases.
 - Regenerate the terrain candidate with preview schema 0.2.0 / citywide schema 1.1.0, explicitly declaring pixel-centre registration, north-to-south rows, west-to-east columns and C-order sample metadata; the existing artifact predates this contract.
 - Define and validate the release-level world package envelope and separate gameplay overlay schema with actual fixture files.
