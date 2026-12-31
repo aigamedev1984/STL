@@ -123,7 +123,7 @@ Suggested source layout (adapt names to Unity Assets conventions; keep generated
             Spatial/
             Presentation/
           Gameplay/
-            Player/ Survival/ Items/ Inventory/ Crafting/
+            Player/ Interaction/ Survival/ Items/ Inventory/ Crafting/
             Resources/ Buildings/ Construction/ TimeWeather/
             NPC/ Navigation/ AICombat/ Quests/ Economy/ WorldEvents/
           Persistence/
@@ -144,7 +144,7 @@ The pure domain/application source belongs in assemblies that reference no Unity
 - STL.World.Application: world catalog/streaming use cases.
 - STL.World.Unity: Unity rendering/physics/asset adapters.
 - STL.Gameplay.Contracts: only cross-capability public contracts; keep it deliberately small.
-- STL.Gameplay.<Capability>: cohesive gameplay assemblies as implementation begins (initially Player, Survival, ItemsInventory, Buildings, Persistence).
+- STL.Gameplay.<Capability>: cohesive gameplay assemblies as implementation begins (initially Player, Interaction, Survival, ItemsInventory, Buildings, Persistence).
 - STL.Bootstrap: composition roots and scene wiring.
 - STL.Editor.WorldImport: Editor-only importer and validators.
 - STL.Tests.*: tests referencing only the assemblies under test.
