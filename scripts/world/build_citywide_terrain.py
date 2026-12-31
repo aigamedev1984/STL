@@ -221,7 +221,7 @@ def build_citywide_terrain(
     header, compressed = build_products(tiff, bounds, float(anchor_e), float(anchor_n), width, height)
 
     header["type"] = "STLCitywideTerrainGrid"
-    header["schema_version"] = "1.0.0"
+    header["schema_version"] = "1.1.0"
     header["source"] = {
         "provider": "U.S. Geological Survey 3D Elevation Program",
         "service": "3DEPElevation ImageServer",
@@ -238,7 +238,7 @@ def build_citywide_terrain(
             "The dynamic service mosaics source DEMs at different native resolutions; the export is resampled to the requested citywide grid.",
             "Source rasters can have different acquisition dates and vertical-datum realizations; inventory metadata is retained for QA.",
             "The citywide grid is a broad terrain base. The existing downtown 2017 4 m DEM remains the high-detail overlay.",
-            "This grid is normalized to the provisional HAER site locator and is not a production vertical datum approval.",
+            "This grid is normalized to the adopted HAER site-level game datum for relative terrain; the retained source vertical-datum inventory remains subject to vertical harmonization QA and is not a survey-elevation claim.",
         ],
     }
     header["aoi"] = aoi
@@ -260,6 +260,7 @@ def build_citywide_terrain(
     output_dir.mkdir(parents=True, exist_ok=True)
     header_path = output_dir / "terrain-citywide.json"
     data_path = output_dir / "terrain-citywide.bin.gz"
+    header["data_file"] = data_path.name
     header_path.write_text(json.dumps(header, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
     data_path.write_bytes(compressed)
     return {

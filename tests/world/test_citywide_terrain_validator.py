@@ -24,6 +24,7 @@ def write_package(root: Path) -> None:
         "data_gzip_bytes": len(compressed),
         "data_sha256": hashlib.sha256(raw).hexdigest(),
         "data_gzip_sha256": hashlib.sha256(compressed).hexdigest(),
+        "coordinate_reference": {"horizontal": "EPSG:6344"},
         "no_data_count": 1,
         "valid_pixel_count": 3,
         "elevation_min_relative_metres": 0.0,

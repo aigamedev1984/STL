@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 import tempfile
+import struct
 import unittest
 import zipfile
 from pathlib import Path
@@ -65,7 +66,7 @@ class StaticWorldReleaseTests(unittest.TestCase):
                 else {"anchor_projected_m": ANCHOR, "status": "temporary-simulation-frame-not-production-world-origin"}
             )
             coordinate_reference = (
-                {"horizontal": "EPSG:6344", "vertical": "EPSG:5703"}
+                {"horizontal": "EPSG:6344", "vertical": "EPSG:5703", "horizontal_axis_order": ["east", "north"]}
                 if layer_id == "terrain"
                 else {"projected": "EPSG:6344", "units": "metres", "axis_order": ["east", "north"]}
             )
@@ -85,6 +86,48 @@ class StaticWorldReleaseTests(unittest.TestCase):
             if layer_id == "buildings":
                 manifest["index_sha256"] = BUILDING_INDEX_SHA
             layer_dir = self.source / directory
+            if layer_id == "terrain":
+                layer_dir.mkdir(parents=True, exist_ok=True)
+                raw = struct.pack("<4f", 0.0, 1.0, 2.0, 3.0)
+                compressed = gzip.compress(raw, mtime=0)
+                manifest.update({
+                    "schema_version": "1.1.0",
+                    "width": 2, "height": 2, "data_file": "terrain-citywide.bin.gz",
+                    "data_bytes": len(raw), "data_gzip_bytes": len(compressed),
+                    "data_sha256": hashlib.sha256(raw).hexdigest(),
+                    "data_gzip_sha256": hashlib.sha256(compressed).hexdigest(),
+                    "no_data_count": 0, "valid_pixel_count": 4,
+                    "elevation_min_relative_metres": 0.0, "elevation_max_relative_metres": 3.0,
+                    "source": {
+                        "provider": "U.S. Geological Survey 3D Elevation Program",
+                        "license": "US Government Public Domain",
+                        "catalog_intersection_candidates": [{"name": "MO_SaintLouis_2017"}],
+                        "vertical_datums": ["NAVD88"],
+                    },
+                    "preview_frame": {
+                        "status": "adopted_game_coordinate_datum",
+                        "anchor_precision_class": "site_level_locator",
+                        "anchor_source": "Library of Congress HAER MO-40",
+                        "survey_control": False,
+                        "anchor_transform_accuracy_m": 2.0,
+                        "anchor_transform_operation": "axis order change + approved NAD83(2011) to UTM zone 15N operation",
+                        "anchor_transform_grid_manifest_sha256": "a" * 64,
+                        "pyproj_version": "3.7.0",
+                        "anchor_easting": ANCHOR[0], "anchor_northing": ANCHOR[1],
+                    },
+                    "grid_registration": "pixel_center",
+                    "origin_reference": "centre_of_sample_at_row_0_column_0",
+                    "row_order": "north_to_south", "column_order": "west_to_east",
+                    "array_order": "C_row_major",
+                    "column_step_east_m": 1.0, "row_step_north_m": -1.0,
+                    "spacing_east": 1.0, "spacing_north": 1.0,
+                    "origin_east": 1.0, "origin_north": 1.0,
+                    "origin_east_absolute": ANCHOR[0] + 1.0,
+                    "origin_north_absolute": ANCHOR[1] + 1.0,
+                    "data_encoding": "gzip-compressed little-endian float32 C-order row-major; row 0 is northmost and columns increase eastward",
+                    "vertical_base": "relative_to_game_coordinate_datum_elevation",
+                })
+                (layer_dir / "terrain-citywide.bin.gz").write_bytes(compressed)
             write_json(layer_dir / manifest_name, manifest)
             (layer_dir / "one-tile.json.gz").write_bytes(b"fixture")
 

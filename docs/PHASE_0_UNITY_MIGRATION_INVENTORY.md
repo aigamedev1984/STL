@@ -19,15 +19,15 @@ The best currently identifiable baseline is static-world candidate run **5301355
 
 The release manifest records the exact source artifacts: citywide geometry workflow run `52967941266`, source head `616a7662344f000aa693e9996b0558f44542d429`; business-semantics workflow run `52992509787`, source head `7f649b4e53065d946eeae7d259484e10e585fb80`. It records application commit `46cac91fac623ef876addc4790b9a07b273d926d`, packager SHA-256 `a792b4035d3e5fb2835e0a9ab0aa7d74c2eda82bed2e6b8541a1a40b3c72d4a7`, and Python `3.12.16`.
 
-This candidate is **not an approved production release and has not been imported into Unity**. Its manifest deliberately says `deployable: false`, and its world origin remains provisional. Its internal asset integrity is now independently verified, but the archive has not yet been independently rebuilt from the two exact source artifacts and compared byte-for-byte. It remains a candidate rather than a permanent immutable release.
+This candidate is **not an approved production release and has not been imported into Unity**. Its manifest deliberately says `deployable: false`. Its internal asset integrity is independently verified, but the archive has not yet been independently rebuilt from the two exact source artifacts and compared byte-for-byte; its frame label and terrain header predate the adopted game datum and explicit raster-registration contract. It remains a candidate rather than a permanent immutable release.
 
 ### Readiness snapshot
 
 | Area | Finding |
 |---|---|
 | Engine-neutral world schema | Implemented and validated by Python code/tests |
-| Coordinate convention | Explicitly documented; production origin unresolved |
-| Persistent identity | Downtown preview has an 8,605-entry registry/resolver; the citywide candidate has no citywide persistent identity registry; gameplay save integration does not exist |
+| Coordinate convention | EPSG:6344 metre axes documented; HAER site-level game datum adopted; candidate metadata requires regeneration |
+| Persistent identity | Downtown preview has an 8,605-entry registry/resolver; a reproducible 277,365-entry citywide registry now exists as a separate build product but is not embedded in the candidate release; gameplay save integration does not exist |
 | Tile ownership and geometry fragments | Generic deterministic baker/validators exist; candidate per-layer indexes and provisional frame are verified, but they are a separate package family and Unity reconciliation is not demonstrated |
 | LOD | Generic normalized bake supports four declared levels and independent resources; current citywide candidate layer packages do not declare LOD resources |
 | Runtime streaming | Existing Three.js citywide streaming/cache/scheduler work exists; Unity equivalent is not implemented |
@@ -74,13 +74,13 @@ The current candidate release manifest and its per-layer manifests identify the 
 
 The production geography target remains the **City of St. Louis**. The terrain AOI manifest records a projected city area of **171.487643 km²** with a **1,500 m context margin**; its rectangular context bounds are 731,860.029–747,643.878 m east and 4,266,910.155–4,296,995.070 m north in EPSG:6344. The OSM road manifest separately classifies 59,009 ways inside the City boundary, 435 crossing the boundary, and 9,876 context ways. Context features are not permission to expand the playable geography to the metropolitan area.
 
-The candidate's layer indices use 500 m cells in a **temporary local preview frame** centred on the HAER Gateway Arch site-level locator `[745068.2996751404, 4278870.558401982]` EPSG:6344. This is not the production origin. The building tile index covers local bounds from −13,500 to +2,500 m east and −12,000 to +18,500 m north; the road index covers −15,000 to +2,000 m east and −12,000 to +21,000 m north. These are layer/tile coverage extents, not a replacement for the exact City polygon boundary.
+The candidate's layer indices use 500 m cells in a **temporary local preview frame** centred on the HAER Gateway Arch site-level locator `[745068.2996751404, 4278870.558401982]` EPSG:6344. This locator is now adopted as the stable gameplay coordinate datum; it is not survey control or a claim about the exact surveyed Arch midpoint. The candidate frame identifier still says temporary and must be regenerated/relabelled under the final package contract. The building tile index covers local bounds from −13,500 to +2,500 m east and −12,000 to +18,500 m north; the road index covers −15,000 to +2,000 m east and −12,000 to +21,000 m north. These are layer/tile coverage extents, not a replacement for the exact City polygon boundary.
 
 ### Deliberately withheld or unresolved layers
 
 - Assessor-derived parcel-use, parcel geometry, and zoning enrichment: withheld pending a documented redistribution basis.
 - Terrain-conformed road-surface replacement: withheld pending its coverage, vertical, bridge/tunnel, seam, performance, and runtime quality gates. Existing OSM road tiles remain in the candidate.
-- Production Gateway Arch origin: unresolved. The provisional HAER-based anchor is not survey control.
+- Gameplay coordinate datum: adopted as the HAER Gateway Arch site-level locator. The point is a stable simulation origin, not survey control; the coordinate operation accuracy and vertical reference must remain explicit.
 - Residential estimates and imagery-derived building heights: retain their estimate/uncertainty status.
 - A complete routable street/pedestrian graph: not present; directionality, legal access, turn restrictions, pedestrian connectivity, and grade-separated crossings remain unvalidated.
 
@@ -94,7 +94,7 @@ The candidate's layer indices use 500 m cells in a **temporary local preview fra
 - Supported feature kinds in the validator: building, road, terrain, water, vegetation, and landmark.
 - Geometry types include point, multipoint, line, multiline, polygon, and multipolygon.
 - Feature provenance is mandatory. Height method, confidence, and review state are enumerated; unknown and estimated states are first-class values.
-- The dataset contract permits an unresolved local origin for source/normalized data, but production tile baking requires a resolved, evidence-backed origin.
+- The dataset contract permits an unresolved local origin for source/normalized data, but production tile baking requires a resolved origin record identifying the HAER site-level locator, ‘site_level_locator’ precision class, ‘survey_control=false’, EPSG:6344 projected coordinates, EPSG:5703 vertical reference, source evidence, exact coordinate-operation description, transform-grid manifest SHA-256, pyproj version, and known transform accuracy no worse than 5 m.
 
 ### 4.2 Deterministic tile bake
 
@@ -127,7 +127,7 @@ The LOD generator requires valid 3D geometry, preserves geometry type and Z valu
 - Type/schema: `STLBakeManifest` / `1.0.0`.
 - Records pipeline version, world schema version, canonical input dataset hash, resolved origin, source snapshot hashes, coordinate operation details, tile-manifest and spatial-index references, and output file hashes/byte counts.
 - The validator can verify output files against recorded hashes.
-- The bake-manifest validator requires a resolved evidence-backed Gateway Arch origin. This is an intentional production gate, not an incidental Unity restriction.
+- The bake-manifest validator requires a resolved, evidence-backed gameplay datum and matching vertical reference. It does not require a surveyed Arch midpoint or survey-control monument.
 
 ### 4.4 Identity and semantic sidecars
 
@@ -156,9 +156,9 @@ The committed runtime geometry benchmark compares the 3,423-feature downtown sam
 - The current transform code performs **no vertical datum transformation**. It requires source and origin vertical CRS identifiers to match exactly.
 - Citywide terrain manifests declare EPSG:5703; the project records NAVD88/GEOID12B evidence for the relevant 2017 LiDAR source.
 
-### Unresolved production origin
+### Adopted gameplay origin and vertical datum
 
-The intended anchor is the **Gateway Arch ground-level midpoint**. Its EPSG:6344 easting/northing and elevation in the documented vertical reference remain unresolved. The current HAER site locator is only a provisional simulation anchor. The NGS benchmark/control research identifies useful nearby vertical and horizontal controls but does not establish the exact midpoint. The source pipeline deliberately rejects unresolved/guessed origins for production baking.
+The intended gameplay origin is the **Gateway Arch site-level locator** documented by Library of Congress HAER MO-40 (`38.624523, -90.184914`). It is a stable named game datum, not a surveyed Arch midpoint or survey-control monument. The candidate transformation places it at approximately `[745068.2996751404, 4278870.558401982]` in EPSG:6344 with a reported coordinate-operation accuracy of 2 m; the locator itself remains site-level rather than survey-grade. The terrain anchor elevation is a relative vertical normalization sample in EPSG:5703, not a surveyed Arch elevation. This is proportionate for a playable city map: preserve consistent topology, scale, and visual alignment, and do not spend time acquiring survey control solely to define the game origin. The source pipeline still rejects unresolved coordinates, unknown transforms, and mismatched vertical references.
 
 **Unity requirement:** keep source package coordinates unchanged. Implement one authoritative conversion adapter from package-local `[east, north, up]` metres to Unity coordinates. The adapter must explicitly document and test axis mapping, handedness, vertical direction, origin translation, scale, precision, and tile adjacency. Do not distribute axis swaps or offsets across importer/render/gameplay scripts.
 
@@ -274,7 +274,7 @@ The test fixtures cover schema rejection, provenance, coordinate axis policy, lo
 
 ### Not yet ready / not demonstrated
 
-- A production-resolved Gateway Arch origin and complete vertical-reference reconciliation.
+- The adopted HAER site-level game datum, recorded transform accuracy, and complete vertical-reference reconciliation.
 - A permanent immutable candidate release with deployment pinning.
 - Direct import of the current package into Unity.
 - A Unity coordinate adapter tested against known control points.
@@ -288,7 +288,7 @@ The test fixtures cover schema rejection, provenance, coordinate axis policy, lo
 
 ### Principal technical risks
 
-1. **Origin and vertical alignment:** the provisional origin cannot be mistaken for a survey-grade anchor; current vertical transform is intentionally absent and requires exact CRS match.
+1. **Origin and vertical alignment:** the adopted site-level game datum must not be misrepresented as survey control; the current vertical transform is intentionally absent and requires exact CRS match.
 2. **Package contract ambiguity:** multiple packages coexist (downtown preview, citywide tiled layers, candidate static release, and normalized tile-bake schema). Phase 1 must identify one import profile and explicitly map each package family/schema rather than assuming they are interchangeable.
 3. **Data completeness and hidden context:** candidate source counts and buffered context can be mistaken for City-only counts. Import reports must reconcile exact spatial coverage and separate context-only features.
 4. **Identity drift:** feature IDs and persistent IDs are distinct; source aliases/migrations must survive refreshes. Unity GameObject IDs and mesh indices must never enter saves.
@@ -303,7 +303,7 @@ The test fixtures cover schema rejection, provenance, coordinate axis policy, lo
 
 Do not start by importing the entire city. Use a small, contiguous, representative downtown fixture cut from one exact candidate release.
 
-**Recommended fixture:** a contiguous **5 × 5 group of adjacent 500 m cells** centred on the Gateway Arch site-level preview anchor (tile indices −2 through +2 on each axis), with a one-tile dependency halo only where fragment/neighbor resolution requires it. A 3 × 3 test around the anchor contains only 68 building tile records; the 5 × 5 selection is a more useful first dense-city sample. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, semantic sidecars, provenance, and every payload referenced by those manifests. Generate a district-scoped persistent identity registry from the citywide source provenance for this fixture; do not reuse the downtown preview's 8,605-entry registry as if it covered the citywide features. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads. The current citywide candidate manifests do not declare independent LOD resources; treat that as an explicit gap to resolve in the Unity consumption profile rather than inventing or silently assuming LOD assets.
+**Recommended fixture:** a contiguous **5 × 5 group of adjacent 500 m cells** centred on the Gateway Arch site-level preview anchor (tile indices −2 through +2 on each axis), with a one-tile dependency halo only where fragment/neighbor resolution requires it. A 3 × 3 test around the anchor contains only 68 building tile records; the 5 × 5 selection is a more useful first dense-city sample. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, semantic sidecars, provenance, and every payload referenced by those manifests. Use the generated citywide persistent identity registry and select its exact feature bindings for this fixture; do not mint fixture-only IDs or reuse the downtown preview's 8,605-entry registry as if it covered citywide features. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads. The current citywide candidate manifests do not declare independent LOD resources; treat that as an explicit gap to resolve in the Unity consumption profile rather than inventing or silently assuming LOD assets.
 
 The selected 5 × 5 cells currently contain the following tile-local records in the candidate manifests (these are fixture counts, not citywide totals):
 - Buildings: 318 building tile records in 22 of the 25 cells.
@@ -317,7 +317,7 @@ Why this is the smallest useful proof:
 - The one-tile halo prevents a fixture from silently truncating features or dependencies that cross the selected boundary.
 - The exact tile indices, geographic bounds, feature counts, and bytes must be selected from the candidate manifests, not guessed from the provisional origin or a screenshot.
 
-The Unity import proof must produce a machine-readable report reconciling source and imported feature counts by layer/type, persistent IDs, tile ownership, bounds, rejected records, checksums, and the presence or absence of declared LOD resources. It must then visually compare fixed camera positions against the existing Three.js reference. The origin remains marked provisional until separately resolved; the proof can test relative package consistency but cannot claim survey-level alignment.
+The Unity import proof must produce a machine-readable report reconciling source and imported feature counts by layer/type, persistent IDs, tile ownership, bounds, rejected records, checksums, and the presence or absence of declared LOD resources. It must then visually compare fixed camera positions against the existing Three.js reference. The candidate's frame metadata remains provisional until it is regenerated with the adopted game-datum identifier and explicit terrain sample semantics; the proof can test relative package consistency and visual alignment without claiming survey-level accuracy.
 
 ## 13. Phase 1 requirements
 
@@ -371,8 +371,8 @@ Completed in this audit:
 
 Still outstanding before Phase 0 can be called fully closed:
 - Independently rebuild the candidate from geometry run 52967941266 (head `616a7662344f000aa693e9996b0558f44542d429`) and business-semantics run 52992509787 (head `7f649b4e53065d946eeae7d259484e10e585fb80`), then compare the release manifest and archive byte-for-byte. The current artifact's internal hashes and source lineage are verified, but a fresh rebuild has not been run.
-- Build a citywide persistent identity registry from source provenance, retain source aliases, and reconcile it against the citywide feature catalog; the candidate's existing identity registry only covers the downtown preview.
-- Production-origin selection is explicitly deferred on the evidence recorded in Section 5; authoritative control acquisition remains a pre-production bake/release gate.
+- Integrate the generated citywide persistent identity registry into the unified release envelope, retain its source aliases, and reconcile it against the citywide feature catalog; the candidate's embedded identity registry still only covers the downtown preview.
+- The game coordinate datum is selected as the HAER site-level locator; no surveyed-midpoint or control-monument acquisition is required. Package regeneration, transform-accuracy recording, vertical-reference consistency and visual QA remain release gates.
 - Confirm Unity Personal eligibility before relying on the free license.
 - Benchmark the provisional minimum/recommended hardware budgets in the Phase 4 vertical slice and revise from measured results.
 - Verify the selected Unity Editor patch and URP/Input package set in a clean Windows project before Phase 2 implementation.

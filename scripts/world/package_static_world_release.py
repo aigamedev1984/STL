@@ -101,7 +101,8 @@ def _validate_layer(root: Path, spec: dict[str, str]) -> dict[str, Any]:
     directory = root / spec["directory"]
     manifest_path = directory / spec["manifest"]
     manifest = _read_json(manifest_path, spec["id"] + " manifest")
-    if manifest.get("type") != spec["type"] or manifest.get("schema_version") != "1.0.0":
+    supported_versions = {"1.0.0", "1.1.0"} if spec["anchor_kind"] == "terrain" else {"1.0.0"}
+    if manifest.get("type") != spec["type"] or manifest.get("schema_version") not in supported_versions:
         raise StaticWorldPackageError(
             f"{spec['id']} manifest has unsupported type/schema: "
             f"{manifest.get('type')} / {manifest.get('schema_version')}"
@@ -110,9 +111,18 @@ def _validate_layer(root: Path, spec: dict[str, str]) -> dict[str, Any]:
     projected = coordinate_reference.get("horizontal") if spec["anchor_kind"] == "terrain" else coordinate_reference.get("projected")
     if projected != "EPSG:6344":
         raise StaticWorldPackageError(f"{spec['id']} is not in EPSG:6344.")
+    terrain_validation = None
     if spec["anchor_kind"] == "terrain":
         if coordinate_reference.get("vertical") != "EPSG:5703":
             raise StaticWorldPackageError("Terrain vertical reference must remain EPSG:5703.")
+        try:
+            try:
+                from scripts.world.validate_citywide_terrain import validate_citywide_terrain
+            except ModuleNotFoundError:
+                from validate_citywide_terrain import validate_citywide_terrain
+            terrain_validation = validate_citywide_terrain(directory)
+        except (ImportError, ValueError, TypeError, KeyError, OSError) as error:
+            raise StaticWorldPackageError(f"Terrain raster contract validation failed: {error}") from error
     else:
         if coordinate_reference.get("units") != "metres" or coordinate_reference.get("axis_order") != ["east", "north"]:
             raise StaticWorldPackageError(f"{spec['id']} coordinate units/axis order are invalid.")
@@ -128,6 +138,7 @@ def _validate_layer(root: Path, spec: dict[str, str]) -> dict[str, Any]:
         "bytes": sum(path.stat().st_size for path in files),
         "source": manifest.get("source", {}),
         "summary": manifest.get("summary", {}),
+        "terrain_validation": terrain_validation,
     }
 
 

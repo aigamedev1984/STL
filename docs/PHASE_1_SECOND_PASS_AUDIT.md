@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-31  
 **Scope:** Unity survival architecture, world-package consumption profile, persistent identity contract, identity builder/validators, browser identity index, and the existing geometry benchmark boundary.  
-**Disposition:** Architecture is a sound foundation, but Phase 1 remains in progress. The concrete identity-validation defects found in this pass are being corrected in PR #312. The remaining items below are explicit gates, not permission to start the Unity importer.
+**Disposition:** Architecture is a sound foundation, but Phase 1 remains in progress. Identity hardening was merged in PR #312 and the citywide identity adapter was merged in PR #313. Terrain coordinate and raster-registration hardening is under review in PR #314. The remaining items below are explicit gates, not permission to start the Unity importer.
 
 ## 1. Findings corrected in PR #312
 
@@ -53,16 +53,16 @@ The geometry benchmark remains a packaging experiment, not a production importer
 
 ## 4. Phase 1 exit gates still open
 
-1. **Citywide persistent identity registry:** implement the reproducible adapter over the candidate tile packages; deduplicate fragments; reconcile source aliases; preserve the existing downtown identity history; and emit a complete report. Do not automatically merge the 13,818 OSM-linked Microsoft building semantic records until match method, confidence, and uniqueness evidence are available.
-2. **Identity reconciliation evidence:** verify that the 3,695 matching road source aliases preserve the 2,637 existing road identities, and document unmatched/historical identities. Keep green-space/water fragment deduplication separate from physical identity.
-3. **Coordinate proof:** resolve terrain row progression and pixel registration/cell-centre convention from the source compiler and known samples. Resolve the production Gateway Arch origin from authoritative evidence; the current preview frame remains provisional.
+1. **Citywide persistent identity registry:** the reproducible adapter is implemented and merged in PR #313. It verifies the 5,557 release assets, deduplicates tile fragments, preserves all 8,605 downtown feature bindings, and emits the citywide registry and reconciliation report. The registry is still a separate build product and must be integrated into the unified release envelope. Do not automatically merge the 13,818 OSM-linked Microsoft building semantic records until match method, confidence, and uniqueness evidence are available.
+2. **Identity reconciliation evidence:** verified: 3,695 of 3,930 previous OSM road aliases match and preserve 2,637 existing road identities. The remaining 235 aliases and 349 previous road identities are retained and reported, not silently retired. Green-space/water fragments are deduplicated separately from physical identity. The candidate business index still has a one-record OSM POI discrepancy (1,128 reported versus 1,127 materialized) to resolve upstream.
+3. **Coordinate proof:** source semantics are now established and tested: pixel-centre registration at sample [row 0, column 0], row 0 northmost with rows progressing south, columns west-to-east, C-order row-major little-endian Float32, and signed sample steps. The HAER Gateway Arch site-level locator is adopted as the stable game datum, not survey control. The implementation is tracked in [PR #314](https://github.com/aigamedev1984/STL/pull/314). The existing candidate artifact predates the explicit header metadata and must be regenerated and validated before Unity import.
 4. **Release envelope:** define and validate the release-level `STLWorldPackageManifest` against actual candidate/fixture artifacts, including component references, compatibility, provenance/attribution, and checksums.
 5. **Gameplay overlay contract:** define the independent, versioned overlay boundary for entrances, enterability, interiors, resource nodes, NPC homes, construction, ownership, and save-state references. Keep addresses out of the game runtime.
 6. **Fixtures and independent validation:** validate dense downtown, residential blocks, parks, riverfront, tile boundaries, negative local coordinates, missing elevation, unusual geometry, and unsupported cases. Reconcile source/import counts and fail on unexplained loss.
-7. **Security/resource validation:** make package size, decompression, geometry complexity, path, and allocation limits executable validator requirements, not documentation only.
+7. **Security/resource validation:** executable limits now cover the citywide identity adapter (compressed/decompressed asset sizes, aggregate decompression, tile feature count, JSONL record size, manifest count, total feature count, safe paths and symlinks), citywide terrain (bounded reads and decompression, dimensions, payload integrity), and browser preview assets (bounded compressed/decompressed totals and safe files). The unified release-envelope validator must apply equivalent limits to every component and add geometry/vertex complexity and allocation ceilings.
 8. **Performance baseline:** select minimum hardware and render pipeline in Phase 0, then define measurable CPU/GPU/memory/streaming/simulation budgets before Phase 2/4 acceptance.
 9. **Visual appearance contract:** footprints alone do not produce a convincing 3D Saint Louis. Define how available height/level evidence, building archetypes, roof/facade appearance, frontage and neighborhood context are represented or procedurally supplied. Preserve whether each value is source-derived, estimated, inferred, or authored; unknown values need controlled fallbacks. This is visual/gameplay data, not address lookup or survey-level reconstruction.
-10. **CI evidence:** PR #312 must pass the world-pipeline and browser runtime checks. No CI success is claimed by this audit until GitHub reports those checks for the PR head.
+10. **CI evidence:** PR #312 and PR #313 passed their required world-pipeline and browser/build checks. PR #314 must pass the latest world-pipeline, static-world package, and browser runtime checks before merge.
 
 ## 5. Decision
 

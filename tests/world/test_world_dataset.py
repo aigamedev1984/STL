@@ -9,7 +9,7 @@ from scripts.world.validate_world_dataset import validate_dataset
 def sample_dataset():
     return {
         "type": "STLWorldDataset",
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "coordinate_reference": {
             "horizontal": "EPSG:6344",
             "vertical": None,
@@ -17,7 +17,10 @@ def sample_dataset():
             "axis_order": ["east", "north", "up"],
         },
         "local_origin": {
-            "anchor": "Gateway Arch ground-level midpoint",
+            "anchor": "Gateway Arch site-level locator (game datum)",
+            "anchor_precision_class": "site_level_locator",
+            "anchor_source": "Library of Congress HAER MO-40",
+            "survey_control": False,
             "status": "unresolved",
             "projected_easting_northing_m": None,
             "elevation_m": None,
@@ -41,6 +44,15 @@ class WorldDatasetValidationTests(unittest.TestCase):
         self.assertEqual(report["feature_count"], 1)
         self.assertEqual(report["building_count"], 1)
 
+
+    def test_accepts_legacy_schema_1_0_origin_contract(self):
+        data = sample_dataset()
+        data["schema_version"] = "1.0.0"
+        origin = data["local_origin"]
+        origin["anchor"] = "Gateway Arch ground-level midpoint"
+        for key in ("anchor_precision_class", "anchor_source", "survey_control"):
+            origin.pop(key, None)
+        self.assertEqual(validate_dataset(data)["feature_count"], 1)
 
     def test_accepts_property_level_provenance_and_confidence(self):
         data = sample_dataset()
@@ -77,9 +89,36 @@ class WorldDatasetValidationTests(unittest.TestCase):
             "elevation_m": 125.0,
             "horizontal_crs": "EPSG:6344",
             "vertical_crs": "EPSG:5703",
-            "evidence": ["survey-report:arch-origin"],
+            "anchor_transform_accuracy_m": 2.0,
+            "anchor_transform_operation": "approved NAD83(2011) to UTM zone 15N operation",
+            "anchor_transform_grid_manifest_sha256": "a" * 64,
+            "pyproj_version": "3.7.0",
+            "evidence": ["https://www.loc.gov/item/mo1124/"],
         })
         self.assertEqual(validate_dataset(data)["feature_count"], 1)
+
+    def test_rejects_origin_that_claims_survey_control(self):
+        data = sample_dataset()
+        data["local_origin"]["survey_control"] = True
+        with self.assertRaisesRegex(ValueError, "not survey control"):
+            validate_dataset(data)
+
+    def test_rejects_unknown_or_weak_origin_transform(self):
+        data = sample_dataset()
+        data["local_origin"].update({
+            "status": "resolved",
+            "projected_easting_northing_m": [745068.3, 4278870.6],
+            "elevation_m": 136.37,
+            "horizontal_crs": "EPSG:6344",
+            "vertical_crs": "EPSG:5703",
+            "anchor_transform_accuracy_m": 6.0,
+            "anchor_transform_operation": "approved NAD83(2011) to UTM zone 15N operation",
+            "anchor_transform_grid_manifest_sha256": "a" * 64,
+            "pyproj_version": "3.7.0",
+            "evidence": ["https://www.loc.gov/item/mo1124/"],
+        })
+        with self.assertRaisesRegex(ValueError, "transform accuracy"):
+            validate_dataset(data)
 
     def test_rejects_duplicate_ids(self):
         data = sample_dataset()

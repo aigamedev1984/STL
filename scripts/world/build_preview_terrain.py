@@ -10,7 +10,7 @@ import numpy as np
 SERVICE_URL = "https://lidar.msdis.missouri.edu/arcgis/rest/services/MO_StLouis_2017_B17_DEM_UTM/ImageServer"
 AOI_PATH = Path("research/aois/arch-downtown-preflight.geojson")
 ANCHOR = {"longitude": -90.184914, "latitude": 38.624523,
-          "name": "Gateway Arch site-level locator", "source": "Library of Congress HAER MO-40",
+          "name": "Gateway Arch site-level locator (game datum)", "source": "Library of Congress HAER MO-40",
           "source_url": "https://www.loc.gov/item/mo1124/"}
 TARGET_EPSG = 6344
 VERTICAL_EPSG = 5703
@@ -130,14 +130,21 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                 raise TerrainPreviewError("valid relative terrain elevations are non-finite")
             relative[mask]=np.nan
             header={
-                "type":"STLPreviewTerrainGrid","schema_version":"0.1.0",
+                "type":"STLPreviewTerrainGrid","schema_version":"0.2.0",
                 "width":int(width),"height":int(height),
                 "origin_east":float(transform.c+transform.a*0.5-anchor_e),
                 "origin_north":float(transform.f+transform.e*0.5-anchor_n),
                 "origin_east_absolute":float(transform.c+transform.a*0.5),
                 "origin_north_absolute":float(transform.f+transform.e*0.5),
+                "origin_reference":"centre_of_sample_at_row_0_column_0",
+                "grid_registration":"pixel_center",
+                "row_order":"north_to_south",
+                "column_order":"west_to_east",
+                "array_order":"C_row_major",
+                "column_step_east_m":float(transform.a),
+                "row_step_north_m":float(transform.e),
                 "spacing_east":float(transform.a),"spacing_north":float(-transform.e),
-                "vertical_base":"relative_to_provisional_preview_anchor",
+                "vertical_base":"relative_to_game_coordinate_datum_elevation",
                 "anchor_elevation_metres":float(anchor_z),
                 "no_data_count":int(np.count_nonzero(mask)),
                 "valid_pixel_count":int(np.count_nonzero(valid)),
@@ -154,18 +161,19 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                     "project_qc":{"NVA_RMSEz_metres":0.037,"VVA_RMSEz_metres":0.044,
                         "scope":"project-wide checkpoint statistics; not a local terrain accuracy guarantee"},
                     "attribution":"U.S. Geological Survey 3D Elevation Program; hosted by MSDIS"},
-                "preview_frame":{"status":"provisional_not_production_world_origin",
+                "preview_frame":{"status":"adopted_game_coordinate_datum",
                     "anchor":ANCHOR,"anchor_easting":float(anchor_e),"anchor_northing":float(anchor_n),
-                    "anchor_elevation_is_vertical_normalization_only":True},
+                    "anchor_precision_class":"site_level_locator","anchor_source":ANCHOR["source"],
+                    "survey_control":False,"anchor_elevation_is_vertical_normalization_only":True},
                 "limitations":["AOI is a provisional rectangular preflight extent, not the final Ring 0 boundary.",
                     "The terrain represents the 2017 bare-earth DEM epoch, not current surface conditions.",
                     "DEM values are bilinearly resampled to the preview grid; the runtime mesh is not a survey surface.",
-                    "Vertical coordinates are normalized to a provisional HAER site locator, not the surveyed Arch midpoint.",
+                    "Vertical coordinates are normalized to the adopted HAER site-level game datum, not the surveyed Arch midpoint.",
                     "Project-wide accuracy statistics are not local per-pixel guarantees."]
             }
             raw=relative.tobytes(order="C")
     compressed=gzip.compress(raw,compresslevel=9,mtime=0)
-    header["data_encoding"]="gzip-compressed little-endian float32 row-major"
+    header["data_encoding"]="gzip-compressed little-endian float32 C-order row-major; row 0 is northmost and columns increase eastward"
     header["data_bytes"]=len(raw)
     header["data_gzip_bytes"]=len(compressed)
     header["data_sha256"]=hashlib.sha256(raw).hexdigest()
@@ -186,8 +194,12 @@ def main():
     anchor_e,anchor_n=transformer.transform(ANCHOR["longitude"],ANCHOR["latitude"],errcheck=True)
     tiff,request_info=export_dem(bounds,args.width,args.height)
     header,compressed=build_products(tiff,bounds,anchor_e,anchor_n,args.width,args.height)
+    raw_accuracy = transformer.accuracy
+    accuracy = float(raw_accuracy) if isinstance(raw_accuracy, (int, float)) and not isinstance(raw_accuracy, bool) else None
+    header["preview_frame"]["anchor_transform_accuracy_m"] = accuracy if accuracy is not None and math.isfinite(accuracy) and accuracy >= 0 else None
     header["acquisition_request"]=request_info
     header_path=Path(args.header_output); data_path=Path(args.data_output)
+    header["data_file"] = data_path.name
     header_path.parent.mkdir(parents=True,exist_ok=True); data_path.parent.mkdir(parents=True,exist_ok=True)
     header_path.write_text(json.dumps(header,sort_keys=True,indent=2,ensure_ascii=False,allow_nan=False)+"\n",encoding="utf-8")
     data_path.write_bytes(compressed)
