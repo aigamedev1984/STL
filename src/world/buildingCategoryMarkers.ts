@@ -85,6 +85,8 @@ export function classifyBuildingMarkerCategory(
   };
   if (business && actualUse[business]) return actualUse[business];
   if (business === "vacant_or_unknown" || business === "ancillary") return null;
+  if (semanticClass === "residential") return "residential";
+  if (semanticClass === "estimated_residential") return "estimated_residential";
 
   const zoning = new Set(zoningCategories.map(value => value.trim().toLowerCase()));
   if (zoningPrimaryCategory === "mixed_zoning"
@@ -92,8 +94,6 @@ export function classifyBuildingMarkerCategory(
   if (zoning.has("industrial_zoning")) return "industrial_zoned";
   if (zoning.has("commercial_zoning")) return "commercial_zoned";
 
-  if (semanticClass === "residential") return "residential";
-  if (semanticClass === "estimated_residential") return "estimated_residential";
   if (semanticClass !== "non_residential") return null;
   const tag = (buildingUse || building || "").trim().toLowerCase();
   if (COMMERCIAL_VALUES.has(tag)) return "commercial";
