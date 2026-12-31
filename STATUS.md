@@ -531,7 +531,7 @@ The first validated Microsoft + OSM package contained **152,283 Microsoft footpr
 ## Address navigation and Gateway Arch alignment QA (2026-12-29)
 
 - PR #238 adds a development-only address navigation control. A user enters a Saint Louis street address and explicitly submits it; the app geocodes one bounded result, moves the camera to the local EPSG:6344 preview position, and places a visible ground marker.
-- Uses OpenStreetMap Nominatim with no autocomplete, a one-second request interval, in-memory caching, OSM attribution, an explicit usage-policy link, and a runtime `?geocoder=https://.../search` endpoint override. Address queries are sent to the geocoding provider and are not persisted by the app. This is a low-volume QA aid, not a production geocoding service.
+- Address navigation now uses a same-origin static OSM hash index. The browser normalizes and SHA-256 hashes the submitted address locally; no raw address text is transmitted to a geocoder, and no Nominatim request or fallback remains. The index contains 14,630 records and only hashed keys, OSM feature IDs, geometry roles, boundary relation, and coordinates. Coverage is limited to addresses mapped in the pinned OSM snapshot.
 - Navigation-only WGS84-to-UTM15N projection is implemented in pure TypeScript with GRS80 Transverse Mercator equations. It is not used by offline source-data transforms or geometry compilation.
 - The HUD now indicates north and identifies the Mississippi River as east of downtown. NPS confirms the Arch legs align north-south and that the park is on the river's west bank.
 - The Gateway Arch design-reference geometry previously extended along the east-west world axis. It is now rotated to align north-south and vertically positioned from terrain samples at both feet, instead of remaining at world Y=0. The alignment logs sampled foot elevations and fails safely when terrain is unavailable.
@@ -785,12 +785,39 @@ The project priority is the playable city map, not road geometry in isolation. T
 - User browser verification of the current citywide deployment and new map overlays remains pending; automated CI success is not a substitute for visual confirmation.
 
 
-## Static world release transition — Stage 1 candidate packaging in progress (2026-12-31)
+## Static world release transition — candidate v1 and provider-independent address search (2026-12-31)
 
-- Added `scripts/world/package_static_world_release.py` and `tests/world/test_static_world_release.py`.
-- Added `.github/workflows/build-static-world-candidate.yml`. It downloads two exact prior successful workflow artifacts by run ID, validates the already-baked data, and creates a deterministic static package. It does not query OSM, Overture, USGS, or municipal data providers and does not deploy Pages.
-- The selected citywide geometry snapshot is source workflow run `52967941266` (artifact `18332255218`, 120 MiB compressed); the business semantic compatibility snapshot is run `52992509787` (artifact `18340744405`, 15 MiB compressed). The semantic package's `building_tile_index_sha256` exactly matches the selected building package's `index_sha256`.
-- The candidate includes the committed downtown preview plus the citywide terrain, Microsoft building, OSM road, green-space, water, and bridge packages. It copies no raw PBF, Microsoft source, or other source-download directories.
-- Candidate validation enforces EPSG:6344, terrain EPSG:5703, a common provisional preview anchor within 0.01 m, one matching OSM source snapshot across OSM layers, and exact business-to-building snapshot compatibility.
-- The candidate is explicitly `deployable: false`. Business semantics are withheld pending redistribution review of Assessor-derived parcel-use/zoning data; residential estimates are withheld because their manifest says research-only/not runtime-approved; terrain-conformed road surfaces are withheld pending production quality gates; address search is withheld because Nominatim remains a runtime dependency.
-- The package is a temporary CI candidate, not a permanent world release. Pages deployment still uses expiring Actions artifacts. No production assets, runtime behavior, or deployment were changed by this work.
+### Merged implementation
+- PR #301 merged the deterministic static-world candidate packager and pinned-artifact workflow.
+- PR #302 merged the Overture/OSM-only semantic package path and inclusion of the non-authoritative residential estimate tiles. Assessor parcel-use, parcel geometry, and zoning fields are excluded from this public candidate pending redistribution review.
+- PR #303 merged the static hashed-address index, browser-side query hashing, same-origin index loader, and removal of Nominatim/endpoint override.
+- The production Pages deployment after PR #303 completed successfully in run 53013556030. Pages artifact 18350041384 includes data/citywide-address-search/manifest.json and the local index asset (3,660,403 bytes).
+- Runtime and Python CI passed. The deployment staging step compiled and validated the address index from the already-baked OSM feature export; it made no geographic provider request.
+
+### Static address index
+- 14,630 address records: 14,101 unique base keys, 421 duplicate base keys, and 103 unit hashes.
+- Geometry roles: 13,356 building areas and 1,274 address points; boundary relation: 14,600 inside and 30 crossing the city boundary.
+- The index stores only SHA-256 base/unit keys, OSM source feature IDs, geometry role, boundary relation, and WGS84 coordinates. It contains no raw address strings or contact/owner fields.
+- Browser normalization matches the offline OSM address-key normalizer. Unit hashes disambiguate where mapped; nearby area/point duplicates are clustered and building areas preferred; distant ambiguity and missing matches are reported, never guessed.
+- The search query is hashed locally with Web Crypto. Only the same-origin static manifest/index is fetched. The feature is no longer dependent on Nominatim, and no remote fallback exists.
+- User browser verification of representative addresses remains pending. Some valid addresses may not be present in OSM; a no-match result is only a data-coverage limitation, not evidence that the address/building does not exist.
+
+### Static world candidate run 7
+- Candidate workflow run 53013555800 succeeded; artifact ID 18350022460.
+- Release ID: stl-world-2026-12-31-snapshot-a.
+- Candidate manifest SHA-256: 524dd4613b66cf9aeda7bab77f5e820036843d6fce12fdc7e89b5187980ad743.
+- Static release archive: 89,766,152 bytes; SHA-256 999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5.
+- 5,557 assets; 101,650,418 total uncompressed asset bytes. The archive is reproducible from the two pinned source artifacts and the committed residential-estimate file.
+- Included: terrain, 152,283 Microsoft building footprints, 69,320 OSM road ways, green space, water, bridge inventory, Overture/OSM-only business semantics, residential estimates, and the static address index.
+- Business semantics are deliberately partial: 113,594 city building records; 5,571 buildings with categorized place records; 3,700 buildings classifiable from explicit OSM tags. No Assessor-derived use or zoning data is included. This differs from the current production semantic layer and must not silently replace it.
+- Residential estimates: 3,508 features, retained as non-authoritative gameplay priors. Source tiers include 974 ORNL manual 2024 records and 2,534 legacy NGA 2012 unverified records; height methods remain explicitly marked as priors.
+- Excluded: Assessor enrichment pending redistribution review; the separate terrain-conformed road-surface replacement pending its quality gate. Existing OSM road tiles remain included.
+- Candidate status is deployable: false. It is a temporary Actions artifact, not yet a permanent immutable world release.
+
+### Remaining release work
+1. Complete a browser test of local address navigation and verify no third-party geocoding request occurs.
+2. Audit all runtime code/assets for other cross-origin geographic requests and implicit remote fallbacks.
+3. Resolve Assessor-derived semantic redistribution rights, or obtain an explicit decision to ship without that coverage.
+4. Publish the static world archive as a permanent, immutable, versioned asset and pin the exact release ID/digest in Pages deployment instead of downloading expiring workflow artifacts.
+5. Keep the provisional coordinate origin and the road-surface quality gate explicit; neither is to be disguised as resolved.
+
