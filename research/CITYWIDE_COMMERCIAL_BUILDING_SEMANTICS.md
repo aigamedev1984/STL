@@ -1,6 +1,6 @@
 # Citywide commercial and business-building semantics
 
-**Status:** Citywide place/Assessor/zoning compiler and nearby-tile runtime integration are deployed. A follow-up spatial Assessor parcel-to-building association pass is in PR validation; its full-city coverage metrics are pending.  
+**Status:** PR #295 has passed full citywide source export, spatial association, semantic-package validation, runtime build, and regression tests. Merge and production deployment are the remaining steps.  
 **Area:** 2026 U.S. Census St. Louis city (GEOID 29510) plus a 1,500 m context margin.  
 **Goal:** Assign useful, evidence-backed game categories and optional tenant/business identities to every commercial/non-residential building that can be supported by public data, while retaining explicit unknown states for the remainder.
 
@@ -25,7 +25,7 @@ Google Maps is not an extraction source for this project. Google explicitly proh
 
 ## First citywide preview-build coverage
 
-The latest complete pre-spatial-association build processed 27,405 accepted Overture place records against 113,594 citywide building footprints across 693 semantic tiles. It assigned 13,672 places directly to building footprints; 5,669 buildings had at least one place record, of which 5,571 had a categorized place. Independent evidence classified 3,700 buildings from OSM tags. The privacy-preserving Assessor address join reached 4,878 buildings with recorded use, including 3,047 with a non-residential business/use category; 4,970 buildings had parcel zoning, including 2,125 with commercial zoning and 505 with industrial zoning. The 15,346 OSM point features included 14,601 address points. These are a measured baseline, not the final spatial-parcel coverage.
+The validated citywide build processes 27,405 accepted Overture place records against 113,594 building footprints across 693 semantic tiles. It assigns 13,672 places directly to building footprints; 5,669 buildings have at least one place record, of which 5,571 have a categorized place. Independent OSM tags classify 3,700 buildings. The new parcel-polygon association links 110,581 buildings to 126,809 unique parcel polygons (134,297 source polygon features, including 7,488 additional features sharing parcel HANDLEs). Another 208 buildings have no parcel polygon match and 2,805 remain explicitly ambiguous or partially covered. Assessor use is available for 110,632 buildings; 9,482 have an Assessor business/use category. Zoning is available for 110,825 buildings: 8,818 have commercial zoning, 2,045 industrial zoning, 99,252 residential zoning, 1,864 unrestricted zoning, 1,223 mixed zoning categories, 1,375 multiple districts, and 66 special-district zoning. The 15,346 OSM point features include 14,601 address points. These figures are from the successful full-city validation artifact, not extrapolations.
 
 The first runtime taxonomy includes professional services, food and drink, retail, automotive, healthcare, education, industrial/logistics, lodging, civic/government, religious, recreation, and mixed-use. It does not pretend that every footprint is a commercial property: most city building footprints are residential, ancillary, or otherwise not individually classifiable as an active business.
 
@@ -127,19 +127,19 @@ Assessor use codes are mapped from the City's published descriptions into the sa
 
 ## Compiler and automatic association policy
 
-The first compiler writes a separate semantic tile package keyed to the existing 500 m Microsoft building tile IDs. It does not alter geometry or rendering. Each building receives its stable game category, all associated place records, OSM building tags where a mutual high-IoU match exists, source IDs, source licenses, operating status, and separate association confidence. The output currently leaves 104,759 footprints unknown rather than assuming that every unclassified footprint is residential or commercial.
+The first compiler writes a separate semantic tile package keyed to the existing 500 m Microsoft building tile IDs. It does not alter geometry or rendering. Each building receives its stable game category, all associated place records, OSM building tags where a mutual high-IoU match exists, source IDs, source licenses, operating status, and separate association confidence. The validated output assigns 100,060 footprints to residential, 10,829 to a non-residential or mixed-use game category, 38 to ancillary, 2,645 to unknown, and 22 to vacant/unknown. The 10,829 non-residential/mixed-use classifications include 3,712 mixed-use, 2,771 retail, 1,285 industrial/logistics, 973 professional services, 456 food and drink, 364 religious, 337 automotive, 196 education, 164 civic/government, 119 healthcare, 107 entertainment/culture, 78 personal services, 36 lodging, 33 recreation, 14 parking, 173 transportation, and 11 generic commercial/non-residential buildings. The primary category is evidence-based and retains the underlying place, Assessor, OSM, and zoning evidence separately.
 
 Automatic matching is intentionally strict: one Overture place point must be covered by exactly one city building footprint. A nearby point is recorded with its nearest candidate and distance for review, never assigned solely by nearest distance. Buildings can contain multiple businesses; multiple distinct game categories produce a mixed-use building category. A residential building with an independently mapped business occupant is also marked mixed-use. Source disagreement is flagged instead of silently overwritten.
 
 The first game-category rollups are: food and drink, retail, professional services, personal services, healthcare, automotive, industrial/logistics, lodging, education, civic/government, religious, entertainment/culture, recreation, transportation, parking, residential, mixed-use, generic commercial/non-residential, ancillary, and unknown. The exact Overture basic category and full taxonomy hierarchy remain attached for detailed gameplay. OSM tags are used only where explicit and source-matched; a generic building=yes is not treated as proof of commercial use.
 
-This first pass is a coverage baseline, not the final citywide completeness claim. The next refinement is to measure the Assessor address join on a fresh source build, then improve any remaining address gaps without nearest-distance guessing. OSM office and craft tags are now retained as explicit semantic evidence. City occupancy permits and business-license records remain research-only until their reuse terms are independently clear.
+This is a citywide coverage baseline, not a claim that every business occupant is known. The next refinement is targeted QA of mixed-use buildings, multi-parcel parcels, and the 2,805 ambiguous/partial parcel associations, followed by additional independently licensed business-place evidence where it can be linked without guessing. OSM office and craft tags are retained as explicit semantic evidence. City occupancy permits and business-license records remain research-only until their reuse terms are independently clear.
 
 ## Confidence and coverage reporting
 
-- **High:** exact footprint containment plus detailed source category; or exact address/unit join corroborated by geometry.
-- **Medium:** unique-nearest association within the accepted radius with no competing footprint, supported by source address or matching building entrance.
-- **Low / review:** category known but building association uncertain, multiple candidates, or weak source confidence. Do not automatically assign a named business to a building.
+- **High:** a place point is contained by exactly one building footprint, or a parcel covers at least 85% of the footprint (including an accepted multi-parcel union with each contributing parcel covering at least 15%).
+- **Medium:** exact normalized address/unit association without sufficient geometric corroboration.
+- **Low / review:** partial/overlapping parcel coverage, ambiguous address, multiple candidate buildings, or weak source confidence. Do not automatically assign a named business to a building.
 - **Generic only:** explicit building/use tag but no business-specific POI.
 - **Unknown:** no adequate evidence.
 
