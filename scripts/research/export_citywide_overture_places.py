@@ -30,6 +30,7 @@ ATTRIBUTION_URL = "https://docs.overturemaps.org/attribution/"
 GUIDE_URL = "https://docs.overturemaps.org/guides/places/"
 LICENSES = {
     "meta": "CDLA-Permissive-2.0",
+    "overture": "INHERITED_FROM_ORIGIN_SOURCE",
     "microsoft": "CDLA-Permissive-2.0",
     "pinmeto": "CDLA-Permissive-2.0",
     "krick": "CDLA-Permissive-2.0",
@@ -98,6 +99,8 @@ def _clean_sources(value: Any) -> tuple[list[dict[str, str]], list[str]]:
         if key not in seen:
             sources.append(item)
             seen.add(key)
+    if sources and all(item["license"] == "INHERITED_FROM_ORIGIN_SOURCE" for item in sources):
+        unknown.append("Overture (no origin provider license)")
     return sources, sorted(set(unknown))
 
 
@@ -205,9 +208,15 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
     basic_categories: Counter[str] = Counter()
     licenses: Counter[str] = Counter()
     unknown_source_datasets: Counter[str] = Counter()
+    source_dataset_counts: Counter[str] = Counter()
     for batch in reader:
         for record in batch.to_pylist():
             raw_count += 1
+            raw_sources = record.get("sources") if isinstance(record.get("sources"), list) else []
+            source_dataset_counts.update(
+                str(source.get("dataset") or "<missing-provider>")
+                for source in raw_sources if isinstance(source, dict)
+            )
             clean, reason = _clean_place(record, aoi)
             if reason:
                 rejected[reason] += 1
@@ -258,6 +267,7 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
             "basic_category_counts": dict(sorted(basic_categories.items())),
             "source_license_reference_counts": dict(sorted(licenses.items())),
             "unverified_source_dataset_counts": dict(sorted(unknown_source_datasets.items())),
+            "source_dataset_record_counts": dict(sorted(source_dataset_counts.items())),
             "rejection_reasons": dict(sorted(rejected.items())),
         },
         "assets": {"places": asset},
