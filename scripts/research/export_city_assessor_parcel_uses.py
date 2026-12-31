@@ -16,6 +16,9 @@ import json
 import re
 import shutil
 import urllib.request
+import zipfile
+
+import shapefile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +28,7 @@ from scripts.world.address_matching import address_match_keys, parse_site_addres
 
 
 PARCEL_JOIN_URL = "https://static.stlouis-mo.gov/open-data/PLANNING/parcels/parcels-basic-info.csv"
+PARCEL_LAND_RECORDS_URL = "https://www.stlouis-mo.gov/data/upload/data-files/par.zip"
 LANDUSE_VOCAB_URL = "https://www.stlouis-mo.gov/customcf/endpoints/metadata/vocabulary-elements-download.cfm?format=json&id=24"
 DATASET_URL = "https://www.stlouis-mo.gov/data/datasets/dataset.cfm?id=195"
 TERMS_URL = "https://dynamic.stlouis-mo.gov/opendata/terms.cfm"
@@ -94,6 +98,77 @@ def normalize_code(value: Any) -> str | None:
     if re.fullmatch(r"\d+\.0+", raw):
         raw = raw.split(".", 1)[0]
     return raw.upper()
+
+
+ZONING_DISTRICTS = {
+    "A": {"name": "Single-Family Dwelling District", "category": "residential_zoning"},
+    "B": {"name": "Two-Family Dwelling District", "category": "residential_zoning"},
+    "C": {"name": "Multiple-Family Dwelling District", "category": "residential_zoning"},
+    "D": {"name": "Multiple-Family Dwelling District", "category": "residential_zoning"},
+    "E": {"name": "Multiple-Family Dwelling District", "category": "residential_zoning"},
+    "F": {"name": "Neighborhood Commercial District", "category": "commercial_zoning"},
+    "G": {"name": "Local Commercial and Office District", "category": "commercial_zoning"},
+    "H": {"name": "Area Commercial District", "category": "commercial_zoning"},
+    "I": {"name": "Central Business District", "category": "commercial_zoning"},
+    "J": {"name": "Industrial District", "category": "industrial_zoning"},
+    "K": {"name": "Unrestricted District", "category": "unrestricted_zoning"},
+    "L": {"name": "Jefferson Memorial District", "category": "special_district_zoning"},
+}
+
+
+def load_parcel_zoning(dbf_path: Path) -> tuple[dict[str, list[dict[str, str]]], dict[str, int]]:
+    reader = shapefile.Reader(dbf=str(dbf_path), encoding="latin1")
+    fields = [str(item[0]).strip().casefold() for item in reader.fields[1:]]
+    if "handle" not in fields or not any(name in fields for name in ("zoning1", "zoning2", "zoning3")):
+        raise ValueError("City Land Records DBF is missing HANDLE or ZONING1-3 fields")
+    handle_index = fields.index("handle")
+    zoning_indices = [(name, fields.index(name)) for name in ("zoning1", "zoning2", "zoning3") if name in fields]
+    result: dict[str, list[dict[str, str]]] = {}
+    unknown: Counter[str] = Counter()
+    row_count = 0
+    for record in reader.iterRecords():
+        row_count += 1
+        handle = str(record[handle_index] or "").strip()
+        if not handle:
+            continue
+        zones = result.setdefault(handle, [])
+        for field, index in zoning_indices:
+            code = str(record[index] or "").strip().upper()
+            if not code or code in {"0", "00", "N/A", "NONE", "NULL"}:
+                continue
+            district = ZONING_DISTRICTS.get(code)
+            if not district:
+                unknown[code] += 1
+                item = {"field": field.upper(), "code": code, "district_name": "Unknown zoning code", "zoning_category": "unknown_zoning"}
+            else:
+                item = {
+                    "field": field.upper(),
+                    "code": code,
+                    "district_name": district["name"],
+                    "zoning_category": district["category"],
+                }
+            if item not in zones:
+                zones.append(item)
+    reader.close()
+    for zones in result.values():
+        zones.sort(key=lambda item: (item["field"], item["code"]))
+    return result, {
+        "raw_parcel_row_count": row_count,
+        "parcel_handle_count": len(result),
+        "unknown_zoning_code_occurrence_count": sum(unknown.values()),
+        "unknown_zoning_code_counts": dict(sorted(unknown.items())),
+    }
+
+
+def extract_land_records_dbf(zip_path: Path, output_path: Path) -> Path:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as archive:
+        candidates = [name for name in archive.namelist() if Path(name).name.casefold() == "par.dbf"]
+        if len(candidates) != 1:
+            raise ValueError(f"Expected exactly one par.dbf in City Land Records archive, found {len(candidates)}")
+        payload = archive.read(candidates[0])
+    output_path.write_bytes(payload)
+    return output_path
 
 
 def classify_assessor_landuse(code: str | None, description: str) -> str | None:
@@ -207,8 +282,13 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
     working = download_dir or (output.parent / "assessor-source")
     parcel_csv_path = working / "parcels-basic-info.csv"
     vocabulary_path = working / "assessor-landuse-vocabulary.json"
+    land_records_zip = working / "parcels-land-records.zip"
+    land_records_dbf = working / "par.dbf"
     parcel_source = _download(PARCEL_JOIN_URL, parcel_csv_path)
     vocabulary_source = _download(LANDUSE_VOCAB_URL, vocabulary_path)
+    zoning_source = _download(PARCEL_LAND_RECORDS_URL, land_records_zip)
+    extract_land_records_dbf(land_records_zip, land_records_dbf)
+    zoning_by_handle, zoning_summary = load_parcel_zoning(land_records_dbf)
     vocabulary = load_landuse_vocabulary(vocabulary_path)
 
     rows: dict[tuple[str, str], dict[str, Any]] = {}
@@ -216,6 +296,8 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
     category_counts: Counter[str] = Counter()
     code_counts: Counter[str] = Counter()
     unknown_code_counts: Counter[str] = Counter()
+    zoning_matched_parcel_count = 0
+    zoning_code_counts: Counter[str] = Counter()
     raw_count = 0
     with parcel_csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
@@ -253,8 +335,13 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
             handle = _field(row, "HANDLE", "Handle")
             parcel_id = _field(row, "ParcelId", "Parcel_ID")
             zip_code = _field(row, "ZIP", "ZipCode", "PostalCode")
+            zoning_codes = zoning_by_handle.get(handle, []) if handle else []
+            if zoning_codes:
+                zoning_matched_parcel_count += 1
+                zoning_code_counts.update(item["code"] for item in zoning_codes)
             record = {
                 "handle": handle or None,
+                "zoning_codes": zoning_codes,
                 "parcel_id": parcel_id or None,
                 "address_base_key_sha256": keys["base"],
                 "address_unit_key_sha256": keys.get("unit"),
@@ -282,6 +369,7 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
             "data_terms": "City public-dataset terms disclaim warranties; use of derived data remains subject to those terms.",
             "parcel_csv": parcel_source,
             "landuse_vocabulary": vocabulary_source,
+            "parcel_land_records_zoning": zoning_source,
         },
         "license": {
             "statement": "City of St. Louis public-dataset terms; no separate SPDX license is declared by the publisher.",
@@ -298,6 +386,12 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
             "rejected_row_reasons": dict(sorted(rejected.items())),
             "unknown_landuse_code_occurrence_count": sum(unknown_code_counts.values()),
             "unknown_landuse_code_counts_top_50": dict(unknown_code_counts.most_common(50)),
+            "zoning_source_parcel_row_count": zoning_summary["raw_parcel_row_count"],
+            "zoning_source_parcel_handle_count": zoning_summary["parcel_handle_count"],
+            "zoning_matched_parcel_count": zoning_matched_parcel_count,
+            "zoning_code_record_counts": dict(sorted(zoning_code_counts.items())),
+            "unknown_zoning_code_occurrence_count": zoning_summary["unknown_zoning_code_occurrence_count"],
+            "unknown_zoning_code_counts": zoning_summary["unknown_zoning_code_counts"],
             "raw_addresses_retained": False,
             "owner_fields_retained": False,
         },
