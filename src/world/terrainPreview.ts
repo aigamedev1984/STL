@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Camera, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Uint32BufferAttribute,
+  BufferGeometry, type Camera, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Uint32BufferAttribute,
 } from "three";
 
 export interface PreviewTerrainHeader {
