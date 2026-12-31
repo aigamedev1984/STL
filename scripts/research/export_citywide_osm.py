@@ -38,6 +38,7 @@ from shapely.errors import GEOSException
 from shapely.validation import explain_validity
 
 from scripts.research.export_citywide_overture import prepare_extract_aoi
+from scripts.world.address_matching import address_match_keys_from_osm_tags
 from scripts.research.inspect_citywide_osm_pbf import run as run_osm_preflight
 
 PROVIDER = "OpenStreetMap contributors"
@@ -49,7 +50,7 @@ OSM_TAG_WHITELIST = {
     "name", "name:en", "official_name", "short_name", "alt_name", "ref",
     "operator", "brand", "network", "route", "type", "restriction", "except",
     "highway", "railway", "waterway", "landuse", "leisure", "natural", "water",
-    "wetland", "wood", "amenity", "tourism", "historic", "shop", "place",
+    "wetland", "wood", "amenity", "tourism", "historic", "shop", "office", "craft", "place",
     "public_transport", "man_made", "barrier", "power", "aeroway", "sport",
     "building", "building:part", "building:levels", "building:levels:underground",
     "height", "min_height", "roof:height", "roof:shape", "roof:levels",
@@ -132,6 +133,10 @@ def classify_osm_layers(geometry_type: str, tags: dict[str, str]) -> list[str]:
         layers.append("aeroway")
     if tags.get("shop"):
         layers.append("shops")
+    if tags.get("office"):
+        layers.append("offices")
+    if tags.get("craft"):
+        layers.append("crafts")
     return sorted(set(layers))
 
 
@@ -204,6 +209,7 @@ def build_osm_feature(
     relation: str,
     uncertainty_m: float,
     clipped: bool,
+    address_keys: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     geometry_type = geometry.geom_type
     role = _geometry_role(geometry_type)
@@ -243,6 +249,8 @@ def build_osm_feature(
             "way_node_ids": node_ids,
             "way_node_alignment": alignment,
             "tags": tags,
+            "address_base_key_sha256": address_keys.get("base") if address_keys and ((role == "area" and "buildings" in layers) or (role == "point" and "address_points" in layers)) else None,
+            "address_unit_key_sha256": address_keys.get("unit") if address_keys and ((role == "area" and "buildings" in layers) or (role == "point" and "address_points" in layers)) else None,
         },
         "geometry": mapping(geometry),
     }
@@ -454,6 +462,8 @@ def export_citywide_osm(
         exported_rows = 0
         network_way_count = 0
         network_way_alignment_errors = 0
+        address_keyed_building_area_count = 0
+        address_keyed_point_count = 0
         source_transformer = aoi["source_transformer"]
         inverse_transformer = aoi["inverse_transformer"]
 
@@ -470,10 +480,11 @@ def export_citywide_osm(
                     object_id = str(props.get("@id") or "")
                     if object_type not in ("node", "way", "relation") or not object_id:
                         raise OSMExportError("osmium feature is missing @type/@id source attributes")
-                    tags = sanitize_tags({
+                    raw_tags = {
                         key: value for key, value in props.items()
                         if not str(key).startswith("@")
-                    })
+                    }
+                    tags = sanitize_tags(raw_tags)
                     geometry_data = source.get("geometry")
                     if not isinstance(geometry_data, dict):
                         raise OSMExportError("osmium feature has no GeoJSON geometry")
@@ -481,6 +492,9 @@ def export_citywide_osm(
                     if source_geometry.is_empty or not source_geometry.is_valid:
                         raise OSMExportError("invalid source geometry: " + explain_validity(source_geometry))
                     layers = classify_osm_layers(source_geometry.geom_type, tags)
+                    role = "area" if source_geometry.geom_type in ("Polygon", "MultiPolygon") else "line" if source_geometry.geom_type in ("LineString", "MultiLineString") else "point"
+                    if role == "point" and raw_tags.get("addr:housenumber") and raw_tags.get("addr:street"):
+                        layers = sorted(set(layers) | {"address_points"})
                     if not layers:
                         continue
 
@@ -517,11 +531,21 @@ def export_citywide_osm(
                         )
                         clipped = True
 
+                    address_keys = (
+                        address_match_keys_from_osm_tags(raw_tags)
+                        if (role == "area" and "buildings" in layers)
+                        or (role == "point" and "address_points" in layers) else None
+                    )
                     record = build_osm_feature(
                         source, output_geometry, object_type, object_id, tags, layers,
-                        relation, uncertainty_m, clipped,
+                        relation, uncertainty_m, clipped, address_keys,
                     )
                     feature_id = record["id"]
+                    if record["properties"].get("address_base_key_sha256"):
+                        if role == "area":
+                            address_keyed_building_area_count += 1
+                        elif role == "point":
+                            address_keyed_point_count += 1
                     connection.execute(
                         "INSERT INTO features VALUES (?, ?)",
                         (feature_id, _canonical_json(record).decode("utf-8")),
@@ -568,7 +592,7 @@ def export_citywide_osm(
         export_stderr = export_result.stderr or ""
         export_warning_lines = [line for line in export_stderr.splitlines() if line.strip()]
         manifest = {
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "dataset": "stl-citywide-osm-semantic-geometry",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "provider": PROVIDER,
@@ -576,6 +600,11 @@ def export_citywide_osm(
             "license": LICENSE,
             "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
             "attribution": ATTRIBUTION,
+            "derived_address_fields": {
+                "normalization_version": "1.0.0",
+                "fields": ["address_base_key_sha256", "address_unit_key_sha256"],
+                "policy": "For building area features and address point features, SHA-256 hashes are computed from normalized OSM addr:housenumber/addr:street/addr:unit values. Raw address tags are excluded from the export.",
+            },
             "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
             "source": preflight["source"],
             "extract": preflight["extract"],
@@ -612,6 +641,8 @@ def export_citywide_osm(
                 "boundary_relation_counts": dict(sorted(boundary_relation_counts.items())),
                 "layer_counts": dict(sorted(layer_counts.items())),
                 "network_way_count": network_way_count,
+                "address_keyed_building_area_count": address_keyed_building_area_count,
+                "address_keyed_point_count": address_keyed_point_count,
                 "network_way_node_alignment_errors": network_way_alignment_errors,
                 "relations": relation_quality,
             },
@@ -627,7 +658,7 @@ def export_citywide_osm(
             },
             "limitations": [
                 "OSM tags are community-contributed; height and floor values are not surveyed truth by default.",
-                "Address, contact, phone, email, username, user ID, and changeset metadata are excluded from the exported tag allowlist.",
+                "Raw address, contact, phone, email, username, user ID, and changeset tags are excluded; building areas and address points may carry deterministic SHA-256 address join keys in this short-lived research source package.",
                 "Road and railway ways retain their full source geometry and node IDs for graph construction; they are not clipped at the context boundary.",
                 "Non-network line and non-building polygon features are clipped to the 1,500 m context polygon.",
                 "The OSM smart extract is reference-complete for ways and multipolygon relations; route and turn-restriction relation member completeness is measured separately.",

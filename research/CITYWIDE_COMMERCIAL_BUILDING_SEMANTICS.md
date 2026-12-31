@@ -1,6 +1,6 @@
 # Citywide commercial and business-building semantics
 
-**Status:** Source strategy established; first Overture Places extraction is being validated. No new business identities or categories are yet deployed to the runtime.  
+**Status:** Citywide place/Assessor/zoning compiler and nearby-tile runtime integration are implemented in PR #292; awaiting final CI and main-branch deployment.  
 **Area:** 2026 U.S. Census St. Louis city (GEOID 29510) plus a 1,500 m context margin.  
 **Goal:** Assign useful, evidence-backed game categories and optional tenant/business identities to every commercial/non-residential building that can be supported by public data, while retaining explicit unknown states for the remainder.
 
@@ -18,9 +18,45 @@ The City of St. Louis business-license data is a useful independent cross-check,
 2. **OpenStreetMap POIs and building tags** — independent source for shop=*, amenity=*, office=*, craft=*, tourism=*, building=*, and building:use=*. OSM shop values describe the type of retail/service location; restaurants and other food/drink venues commonly use amenity=*. Preserve original tags and OSM IDs; keep ODbL attribution and derivative-database obligations.
 3. **Commercial occupancy permits and building permits** — potentially valuable independent evidence because the City exposes fields such as NewUse, NewUseGroup1–3, OldUse, OccupantName, address, unit, parcel, and issue/completion/cancellation dates. These can distinguish a permitted occupancy/use from a current business listing, and the dates matter because an old permit is not proof of current operation. The data is published by the Building Commissioner and updated daily/live depending on the distribution. Keep it research-only until the exact distribution terms permit persistent derived runtime use; exclude owner/contact information.
 4. **City business licenses** — potentially useful to validate trade names and fill category gaps. The official license search says current-year GBL records only; the October 2025 public snapshot is a historical annual snapshot. The City public-dataset terms provide access without charge but disclaim accuracy; separate City GIS terms prohibit redistribution of GIS information without written permission. Therefore this source is research-only until its exact data distribution terms and reuse rights are confirmed. Do not place its business names, license records, or derived records into the runtime package at this stage.
-5. **Building form / land use / zoning** — broad context only. It can support generic commercial, industrial, warehouse, or civic use where explicit mapped evidence exists, but never a named tenant or detailed business type by itself.
+5. **Assessor land-use and zoning records** — separate parcel-level evidence. Assessor land-use codes describe recorded property use; zoning codes describe the district designation and broad permitted-use context. Neither proves the current tenant or exact activity in a particular building on a multi-building parcel.
+6. **Building form / strategic land use** — broad context only. It can support generic use where explicit mapped evidence exists, but never a named tenant or detailed business type by itself.
 
 Google Maps is not an extraction source for this project. Google explicitly prohibits scraping, bulk exporting, indexing, storing, or redistributing business names/addresses and also prohibits using Places coordinates for point-in-polygon analysis or creating derivative content. It would also introduce a paid API dependency and conflict with the no-cost static-data architecture.
+
+## First citywide preview-build coverage
+
+The first complete business-semantic preview build processed 27,405 accepted Overture place records against 113,594 citywide building footprints across 693 semantic tiles. It spatially assigned 13,672 places directly to building footprints and categorized 5,400 buildings with one or more places. Independent evidence categorized 3,700 buildings from OSM building tags and 2,698 buildings with Assessor business-use classifications. The building-level taxonomy includes detailed groups such as professional services, food and drink, retail, automotive, healthcare, education, industrial/logistics, lodging, civic/government, religious, and mixed-use. The remaining buildings are explicitly unknown or generic where evidence is insufficient.
+
+The first preview source snapshot linked 3,588 buildings to parcel zoning: 1,828 had a commercial zoning district and 420 had an industrial zoning district. These are not final coverage numbers: that preview consumed the previous main-branch OSM package, before the new hashed address-point export was available to the business compiler. The validated PR source build now exports 15,819 address-keyed building areas and 14,601 address-keyed point features. The business-semantic workflow will be rerun against that matching source package after merge; only then should the new citywide zoning/business coverage be treated as final.
+
+Runtime semantics are separate from geometry and are streamed only for the nearby 500m building tiles already selected by the building renderer. The runtime validates the semantic manifest, tile index, per-tile compressed/decompressed hashes, projected anchor, and exact building-tile-index hash. A mismatch disables semantic enrichment rather than attaching stale categories to a different building snapshot. Game systems can query the currently resident building record by its stable Microsoft footprint ID; semantic data is removed when its tile unloads.
+## Zoning evidence and interpretation
+
+The City publishes a current Land Records DBF with parcel zoning fields and a separate zoning shapefile distribution. This pipeline reads only the tabular Land Records DBF (`par.dbf`) and joins `ZONING1`, `ZONING2`, and `ZONING3` to the Assessor parcel-joining records by exact parcel HANDLE. It does not use or redistribute parcel geometry from the zoning shapefile. The public dataset catalog lists the Land Records DBF as including parcel zoning, land use, and assessment, and the City lists the current dataset as updated 2026-08-27. The general public-dataset terms provide free access, disclaim accuracy/completeness warranties, and apply to derived data. No separate SPDX license is declared; the output retains City attribution and terms URL.
+
+Primary district codes are normalized to the City's official A–L descriptions:
+
+| Code | Official district | Game zoning context |
+|---|---|---|
+| A | Single-Family Dwelling | Residential zoning |
+| B | Two-Family Dwelling | Residential zoning |
+| C, D, E | Multiple-Family Dwelling | Residential zoning |
+| F | Neighborhood Commercial | Commercial zoning |
+| G | Local Commercial and Office | Commercial zoning |
+| H | Area Commercial | Commercial zoning |
+| I | Central Business | Commercial zoning |
+| J | Industrial | Industrial zoning |
+| K | Unrestricted | Unrestricted zoning |
+| L | Jefferson Memorial | Special-district zoning |
+| X | Not Zoned (not a primary district) | Not-zoned parcel |
+
+The City also identifies the explicit `X` code as Not Zoned; it is preserved separately from the twelve A–L primary districts. The City also identifies three kinds of overlay districts: Community Unit Plans (CUP), Special Use Districts (SUD), and Form-Based Districts (FBD). The Assessor DBF's three zoning fields are preserved as separate records; they are not assumed to encode every overlay or conditional-use decision. Overlay boundaries and detailed permitted-use rules remain a separate future data task.
+
+These district families are not exclusive statements of current occupancy. The City's zoning FAQ says residential uses are allowed in commercial districts, with district-specific rules and exceptions; a zoning label therefore describes regulatory context, not what is currently operating in a building. The runtime stores exact district codes and does not infer a tenant or business type from zoning alone.
+
+Zoning is deliberately **not** used to name a tenant or overwrite actual-use evidence. A building in an F/G/H/I zone with no tenant evidence remains `unknown` or `generic_non_residential` for current use, with `commercial_zoning` attached separately. A shop mapped inside a J industrial zone remains a mapped shop, with the industrial zoning conflict visible. This handles nonconforming uses, mixed parcels, stale assessment records, and legal exceptions without silently rewriting observed occupancy. Multiple zoning codes remain multiple districts; conflicting zone classes are marked `mixed_zoning`.
+
+Association is exact through the parcel HANDLE carried by the Assessor address join. Buildings can still be unmatched if they lack a trustworthy address/parcel link, and one parcel may contain multiple buildings; the association is parcel-level, not proof that every building on the parcel has identical zoning. Such cases must retain the parcel-level scope and confidence rather than imply building-specific survey accuracy.
 
 ## Building association policy
 
@@ -69,6 +105,14 @@ The initial point-in-footprint audit used the exact EPSG:6344 preview-frame tran
 
 The same building snapshot has 649 explicitly non-residential semantic matches, 2,564 residential matches, 9,920 unclassified matches, 99,776 unknown matches, and 685 ancillary matches. The current OSM-to-building semantic join exposes 715 buildings with explicit shop/amenity/tourism tags. The compiler can map 3,700 buildings from all explicit OSM tags, including residential, civic, industrial, and ancillary building types. The full first-pass output assigns a non-unknown primary game category to 8,835 buildings: 2,514 residential, 1,650 mixed-use, and the remainder across retail, food, professional services, health, education, industrial, civic, religious, and other categories. Of those, 5,274 buildings have at least one directly contained place with a mapped game category. This confirms that Overture Places materially improves detailed business coverage, while also showing why no single point dataset can safely classify every footprint.
 
+## Assessor parcel-use enrichment
+
+A second source supplies property-use classifications at the parcel address level: the City of St. Louis Assessor's Parcel Joining Data and its 922-entry Assessor Land Use vocabulary. The exporter downloads the tabular CSV and vocabulary directly from the City's public dataset distribution, retains only parcel identifiers, address hashes, Assessor use codes/descriptions, and class codes in the temporary build workspace, and discards raw site addresses, owner names, owner addresses, and contact fields. The hashed join table is not included in the published business-semantic artifact. The City dataset terms are recorded in each output manifest; the dataset is tabular only, and no City parcel geometry is redistributed.
+
+OSM building address components and OSM address-point components are normalized and SHA-256 hashed during the OSM source export. Raw addr:* values are not added to the exported OSM tags. These deterministic hashes are join keys, not anonymization; they are retained only in the short-lived source research artifact and removed from the final building-semantic output. The compiler also loads OSM business POI points (shop, amenity, office, craft, tourism, and related tags) and associates them only when the point falls inside exactly one building footprint. It joins OSM building/address-point hashes to parcel address hashes and uses the address on a directly contained Overture place as a second join path. Unit-specific addresses must match the same unit; if a parcel dataset has unit-level rows and the building address does not match one of them, the compiler does not guess. If multiple building footprints share the same OSM building address hash, that parcel join is quarantined. Parcel-level classifications are retained as evidence with their own association confidence and never overwrite a more detailed Overture tenant category silently.
+
+Assessor use codes are mapped from the City's published descriptions into the same stable game categories. This adds building-level property-use evidence for buildings that have no mapped Overture tenant, while retaining the exact Assessor code and description for audit. Multiple distinct use categories on one matched parcel are classified as mixed-use. The Assessor data is a property-use classification, not a current business directory: it can identify uses such as restaurant, retail, office, industrial, lodging, school, church, and apartment, but it does not establish the current occupant or whether a business is open.
+
 ## Compiler and automatic association policy
 
 The first compiler writes a separate semantic tile package keyed to the existing 500 m Microsoft building tile IDs. It does not alter geometry or rendering. Each building receives its stable game category, all associated place records, OSM building tags where a mutual high-IoU match exists, source IDs, source licenses, operating status, and separate association confidence. The output currently leaves 104,759 footprints unknown rather than assuming that every unclassified footprint is residential or commercial.
@@ -77,7 +121,7 @@ Automatic matching is intentionally strict: one Overture place point must be cov
 
 The first game-category rollups are: food and drink, retail, professional services, personal services, healthcare, automotive, industrial/logistics, lodging, education, civic/government, religious, entertainment/culture, recreation, transportation, parking, residential, mixed-use, generic commercial/non-residential, ancillary, and unknown. The exact Overture basic category and full taxonomy hierarchy remain attached for detailed gameplay. OSM tags are used only where explicit and source-matched; a generic building=yes is not treated as proof of commercial use.
 
-This first pass is a coverage baseline, not the final citywide completeness claim. The next refinement is to improve unmatched-place association with corroborating addresses and expand OSM business tags (office and craft) while retaining the strict no-cross-street/ambiguity rules. City permit and license data remain research-only until reuse rights are clear.
+This first pass is a coverage baseline, not the final citywide completeness claim. The next refinement is to measure the Assessor address join on a fresh source build, then improve any remaining address gaps without nearest-distance guessing. OSM office and craft tags are now retained as explicit semantic evidence. City occupancy permits and business-license records remain research-only until their reuse terms are independently clear.
 
 ## Confidence and coverage reporting
 

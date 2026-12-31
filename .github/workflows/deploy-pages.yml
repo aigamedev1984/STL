@@ -55,6 +55,7 @@ on:
     workflows:
       - "Refresh local map datasets"
       - "Microsoft residential semantic context (research)"
+      - "Citywide commercial business semantics research"
     types: [completed]
     branches: [main]
 permissions:
@@ -122,6 +123,43 @@ jobs:
           run-id: ${{ steps.citywide-source.outputs.run_id }}
           path: artifacts/citywide-source
 
+      - name: Resolve successful citywide business semantic run
+        id: business-semantics
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_WORKFLOW_NAME: ${{ github.event.workflow_run.name || '' }}
+          SOURCE_WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id || '' }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_run" && "$SOURCE_WORKFLOW_NAME" == "Citywide commercial business semantics research" ]]; then
+            RUN_ID="$SOURCE_WORKFLOW_RUN_ID"
+          else
+            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/citywide-commercial-business-semantics.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty' || true)"
+          fi
+          if [[ -z "$RUN_ID" ]]; then
+            echo "::warning::No successful main-branch business semantic artifact is available yet; this build will retain generic building classifications."
+            exit 0
+          fi
+          ARTIFACT_COUNT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "stl-citywide-commercial-business-semantics" and .expired == false)] | length' || echo 0)"
+          if [[ "$ARTIFACT_COUNT" -lt 1 ]]; then
+            if [[ "$EVENT_NAME" == "workflow_run" && "$SOURCE_WORKFLOW_NAME" == "Citywide commercial business semantics research" ]]; then
+              echo "::error::The successful business semantic workflow did not retain its expected artifact."
+              exit 1
+            fi
+            echo "::warning::The latest business semantic artifact is unavailable; this build will retain generic building classifications."
+            exit 0
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+      - name: Download citywide business semantic package
+        if: steps.business-semantics.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stl-citywide-commercial-business-semantics
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.business-semantics.outputs.run_id }}
+          path: artifacts/business-semantics
+
       - name: Generate dependency lock
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install dependencies
@@ -138,6 +176,28 @@ jobs:
           mkdir -p public/data/citywide-terrain public/data/citywide-building-tiles
           cp -a artifacts/citywide-source/citywide-terrain/. public/data/citywide-terrain/
           cp -a artifacts/citywide-source/citywide-building-tiles/. public/data/citywide-building-tiles/
+          if [ -d artifacts/business-semantics/citywide-business-semantics ]; then
+            mkdir -p public/data/citywide-business-semantics
+            cp -a artifacts/business-semantics/citywide-business-semantics/. public/data/citywide-business-semantics/
+            python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("public/data/citywide-business-semantics")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest["type"] == "STLCitywideBusinessSemanticIndex"
+          assert manifest["schema_version"] == "1.0.0"
+          assert manifest["coordinate_reference"]["projected"] == "EPSG:6344"
+          assert manifest["summary"]["tile_count"] == len(manifest["assets"]["tiles"])
+          for tile in manifest["assets"]["tiles"]:
+              path = root / tile["asset"]["file"]
+              assert path.is_file()
+              assert path.stat().st_size == tile["asset"]["bytes"]
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == tile["asset"]["sha256"]
+          print("Validated", len(manifest["assets"]["tiles"]), "citywide business semantic tiles")
+          PY
+          else
+            echo "::warning::No citywide business semantic artifact was available; runtime will use existing building semantics."
+          fi
           if [ -d artifacts/citywide-source/citywide-road-tiles ]; then
             mkdir -p public/data/citywide-road-tiles
             cp -a artifacts/citywide-source/citywide-road-tiles/. public/data/citywide-road-tiles/

@@ -1,3 +1,5 @@
+import gzip
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,11 +7,16 @@ from pathlib import Path
 from shapely.geometry import Point, box
 from shapely.strtree import STRtree
 
+from scripts.world.address_matching import address_match_keys
 from scripts.world.compile_citywide_business_building_semantics import (
     _associate_point,
+    _load_osm_building_tags,
+    _resolve_address_building,
+    _resolve_place_address,
     classify_osm_tags,
     game_category_for_place,
     summarize_building,
+    summarize_parcel_use,
 )
 
 
@@ -68,6 +75,159 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(summary["game_categories"], ["food_and_drink", "generic_commercial", "retail"])
         self.assertEqual(summary["occupant_count"], 2)
         self.assertTrue(summary["multi_place"])
+
+    def test_assessor_parcel_use_fills_building_category_without_a_place(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-1",
+            "address_base_key_sha256": "a" * 64,
+            "_match_method": "address_hash_unit",
+            "_match_source": "osm_building_address_hash",
+            "landuse_codes": [
+                {"code": "5810", "description": "Eating Places", "game_category": "food_and_drink"}
+            ],
+        }])
+        self.assertEqual(parcel_use["primary_game_category"], "food_and_drink")
+        self.assertEqual(parcel_use["association_confidence"], "high")
+        summary = summarize_building("unknown", [], {}, parcel_use)
+        self.assertEqual(summary["primary_game_category"], "food_and_drink")
+
+    def test_zoning_is_separate_from_actual_use_and_does_not_override_it(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-zoned-industrial",
+            "landuse_codes": [
+                {"code": "5810", "description": "Eating Places", "game_category": "food_and_drink"}
+            ],
+            "zoning_codes": [
+                {
+                    "field": "ZONING1",
+                    "code": "J",
+                    "district_name": "Industrial District",
+                    "zoning_category": "industrial_zoning",
+                }
+            ],
+        }])
+        self.assertEqual(parcel_use["primary_game_category"], "food_and_drink")
+        self.assertEqual(parcel_use["zoning_primary_category"], "industrial_zoning")
+        summary = summarize_building("unknown", [], {}, parcel_use)
+        self.assertEqual(summary["primary_game_category"], "food_and_drink")
+        self.assertEqual(summary["zoning_primary_category"], "industrial_zoning")
+
+    def test_zoning_only_parcel_keeps_unknown_current_use(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-zoned-commercial",
+            "landuse_codes": [],
+            "zoning_codes": [
+                {
+                    "field": "ZONING1",
+                    "code": "F",
+                    "district_name": "Neighborhood Commercial District",
+                    "zoning_category": "commercial_zoning",
+                }
+            ],
+        }])
+        self.assertEqual(parcel_use["primary_game_category"], "unknown")
+        self.assertEqual(parcel_use["zoning_primary_category"], "commercial_zoning")
+        summary = summarize_building("non_residential", [], {}, parcel_use)
+        self.assertEqual(summary["primary_game_category"], "generic_non_residential")
+        self.assertEqual(summary["zoning_primary_category"], "commercial_zoning")
+
+    def test_multiple_assessor_use_categories_mark_parcel_mixed_use(self):
+        parcel_use = summarize_parcel_use([{
+            "handle": "parcel-2",
+            "landuse_codes": [
+                {"code": "5810", "description": "Eating Places", "game_category": "food_and_drink"},
+                {"code": "6110", "description": "Banking", "game_category": "professional_services"},
+            ],
+        }])
+        self.assertEqual(parcel_use["primary_game_category"], "mixed_use")
+
+    def test_osm_loader_reads_building_and_address_point_hashes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "features.geojsonl.gz"
+            features = [
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]},
+                    "properties": {
+                        "source_license": "ODbL-1.0",
+                        "source_feature_id": "osm:way:1",
+                        "geometry_role": "area",
+                        "layers": ["buildings"],
+                        "tags": {"building": "commercial"},
+                        "address_base_key_sha256": "a" * 64,
+                    },
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [-90.2, 38.6]},
+                    "properties": {
+                        "source_license": "ODbL-1.0",
+                        "source_feature_id": "osm:node:2",
+                        "geometry_role": "point",
+                        "layers": ["address_points"],
+                        "tags": {},
+                        "address_base_key_sha256": "b" * 64,
+                    },
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [-90.21, 38.61]},
+                    "properties": {
+                        "source_license": "ODbL-1.0",
+                        "source_feature_id": "osm:node:3",
+                        "geometry_role": "point",
+                        "layers": ["shops"],
+                        "tags": {"shop": "supermarket", "name": "Market"},
+                    },
+                },
+            ]
+            with gzip.open(path, "wt", encoding="utf-8") as stream:
+                for feature in features:
+                    stream.write(json.dumps(feature) + "\n")
+            buildings, points = _load_osm_building_tags(path)
+            self.assertIn("osm:way:1", buildings)
+            self.assertEqual(len(points), 2)
+            self.assertEqual(points[0]["address_base_key_sha256"], "b" * 64)
+            self.assertEqual(points[1]["game_category"], "retail")
+
+    def test_address_match_requires_a_unique_building_and_exact_unit_when_present(self):
+        candidates = {
+            "base": [
+                {"building_index": 2, "unit_hash": "unit-a", "source": "osm_address_point_hash"},
+                {"building_index": 2, "unit_hash": "unit-b", "source": "osm_address_point_hash"},
+            ]
+        }
+        exact = _resolve_address_building(candidates["base"], "unit-a")
+        self.assertEqual(exact["building_index"], 2)
+        self.assertEqual(exact["confidence"], "high")
+        no_match = _resolve_address_building(candidates["base"], "unit-c")
+        self.assertNotIn("building_index", no_match)
+
+    def test_place_can_be_associated_by_exact_normalized_address(self):
+        keys = address_match_keys("1000", "S Grand Blvd", "2")
+        address_candidates = {
+            keys["base"]: [
+                {"building_index": 4, "unit_hash": keys["unit"], "source": "osm_address_point_hash"}
+            ]
+        }
+        place = {"addresses": [{"freeform": "1000 S Grand Blvd #2, St. Louis, MO 63104"}]}
+        result = _resolve_place_address(place, address_candidates)
+        self.assertEqual(result["building_index"], 4)
+        self.assertEqual(result["confidence"], "high")
+        self.assertEqual(result["method"], "address_match_osm_building_or_point")
+
+    def test_place_address_with_multiple_candidate_buildings_is_ambiguous(self):
+        keys = address_match_keys("1000", "S Grand Blvd")
+        address_candidates = {
+            keys["base"]: [
+                {"building_index": 4, "unit_hash": None, "source": "osm_building_address_hash"},
+                {"building_index": 5, "unit_hash": None, "source": "osm_address_point_hash"},
+            ]
+        }
+        place = {"addresses": [{"freeform": "1000 S Grand Blvd, St. Louis, MO 63104"}]}
+        result = _resolve_place_address(place, address_candidates)
+        self.assertEqual(result["method"], "ambiguous_address_building_match")
+        self.assertEqual(result["building_indices"], [4, 5])
 
     def test_residential_building_with_business_place_becomes_mixed_use(self):
         summary = summarize_building("residential", [{"game_category": "professional_services"}], {"building": "house"})

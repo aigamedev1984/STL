@@ -1,5 +1,7 @@
+import { Group } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadCitywideBuildingTileIndex } from "../../src/world/citywideBuildingTiles";
+import { CitywideBuildingTileStreamer, loadCitywideBuildingTileIndex } from "../../src/world/citywideBuildingTiles";
+import { type CitywideBusinessSemanticIndex } from "../../src/world/citywideBusinessSemantics";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -67,6 +69,47 @@ describe("citywide building tile index loader", () => {
     const result = await loadCitywideBuildingTileIndex();
     expect(result.tiles).toHaveLength(1);
     expect(result.tiles[0].tile_id).toBe("preview-buildings/0/0");
+  });
+
+  it("exposes resident business semantics and zoning data through the building streamer", async () => {
+    const index = makeIndex();
+    const bytes = new TextEncoder().encode(JSON.stringify(index));
+    const manifest = { ...index, index_sha256: await sha256(bytes) };
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      return String(input).endsWith("manifest.json")
+        ? new Response(JSON.stringify(manifest), { status: 200 })
+        : new Response(bytes.buffer as ArrayBuffer, { status: 200 });
+    }) as typeof fetch;
+
+    const buildingIndex = await loadCitywideBuildingTileIndex();
+    const businessIndex = {
+      type: "STLCitywideBusinessSemanticIndex",
+      schema_version: "1.0.0",
+      coordinate_reference: {
+        projected: "EPSG:6344",
+        units: "metres",
+        axis_order: ["east", "north"],
+        preview_anchor_projected_m: [745068, 4278870],
+      },
+      index_sha256: "a".repeat(64),
+      source: { building_tile_index_sha256: "b".repeat(64) },
+      assets: { tiles: [] },
+      summary: {
+        city_building_count: 1,
+        tile_count: 0,
+        building_primary_category_counts: {},
+        buildings_with_zoning: 0,
+        buildings_with_commercial_zoning: 0,
+        buildings_with_industrial_zoning: 0,
+      },
+    } as CitywideBusinessSemanticIndex;
+    const streamer = new CitywideBuildingTileStreamer(
+      new Group(), buildingIndex, () => 0, -8.5, -120, 80, businessIndex,
+    );
+    expect(streamer.getBuildingBusinessSemantic("microsoft:global:missing")).toBeNull();
+    expect(streamer.getStats().businessSemanticBuildings).toBe(0);
+    expect(streamer.getStats().businessZonedBuildings).toBe(0);
+    streamer.dispose();
   });
 
   it("rejects an index whose bytes do not match the manifest checksum", async () => {

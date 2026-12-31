@@ -27,6 +27,7 @@ import { createCompositeTerrainSampler, getTerrainOverlayBaseY } from "./world/t
 import { loadLocalMapAssets } from "./world/mapAssets";
 import { loadCitywideTerrain } from "./world/citywideAssets";
 import { CitywideBuildingTileStreamer, loadCitywideBuildingTileIndex } from "./world/citywideBuildingTiles";
+import { loadCitywideBusinessSemanticIndex } from "./world/citywideBusinessSemantics";
 import { CitywideRoadTileStreamer, loadCitywideRoadTileIndex } from "./world/citywideRoadTiles";
 import { CitywideRoadSurfaceTileStreamer, loadCitywideRoadSurfaceTileIndex } from "./world/citywideRoadSurfaceTiles";
 import { CitywideResidentialEstimateTileStreamer, loadCitywideResidentialEstimateTileIndex } from "./world/citywideResidentialEstimateTiles";
@@ -130,9 +131,10 @@ const disposeBuildingGroup = (group: Group):void => {
 };
 const loadLocalWorld = async ():Promise<void> => {
  const assets=await loadLocalMapAssets();
- const [citywideTerrain,indexResult,roadIndexResult,roadSurfaceIndexResult,residentialEstimateIndexResult,greenSpaceIndexResult,waterIndexResult,bridgeInventoryResult]=await Promise.all([
+ const [citywideTerrain,indexResult,businessSemanticIndexResult,roadIndexResult,roadSurfaceIndexResult,residentialEstimateIndexResult,greenSpaceIndexResult,waterIndexResult,bridgeInventoryResult]=await Promise.all([
   loadCitywideTerrain().catch((error:unknown)=>{console.warn("Citywide terrain unavailable; retaining downtown terrain.",error);return null;}),
   loadCitywideBuildingTileIndex().catch((error:unknown)=>{console.warn("Citywide building tiles unavailable; retaining downtown buildings.",error);return null;}),
+  loadCitywideBusinessSemanticIndex().catch((error:unknown)=>{console.info("Citywide building business/zoning semantics unavailable; buildings will retain their existing rendering.",error);return null;}),
   loadCitywideRoadTileIndex().catch((error:unknown)=>{console.warn("Citywide OSM road tiles unavailable; retaining downtown roads.",error);return null;}),
   loadCitywideRoadSurfaceTileIndex().catch((error:unknown)=>{console.info("Terrain-conformed road surface tiles are unavailable or fail coverage/frame validation; using the existing OSM road layer.",error);return null;}),
   loadCitywideResidentialEstimateTileIndex().catch((error:unknown)=>{console.warn("Citywide residential estimate tiles unavailable; using observed source buildings only.",error);return null;}),
@@ -141,6 +143,7 @@ const loadLocalWorld = async ():Promise<void> => {
   loadCitywideBridgeInventory().catch((error:unknown)=>{console.warn("Citywide bridge inventory unavailable; roads will remain at terrain level.",error);return null;}),
  ]);
  let citywideIndex=indexResult;
+ let businessSemanticIndex=businessSemanticIndexResult;
  let citywideRoadIndex=roadIndexResult;
  let citywideRoadSurfaceIndex=roadSurfaceIndexResult;
  let residentialEstimateIndex=residentialEstimateIndexResult;
@@ -160,6 +163,22 @@ const loadLocalWorld = async ():Promise<void> => {
  }else if(citywideIndex){
   console.warn("Citywide building tiles require the matching citywide terrain; retaining downtown buildings.");
   citywideIndex=null;
+ }
+ if(businessSemanticIndex&&citywideIndex&&citywideTerrain){
+  const [businessAnchorEast,businessAnchorNorth]=businessSemanticIndex.coordinate_reference.preview_anchor_projected_m;
+  const [buildingAnchorEast,buildingAnchorNorth]=citywideIndex.preview_frame.anchor_projected_m;
+  const buildingTileIds=new Set(citywideIndex.tiles.map(tile=>tile.tile_id));
+  if(!Number.isFinite(businessAnchorEast)||!Number.isFinite(businessAnchorNorth)
+      ||Math.abs(businessAnchorEast-buildingAnchorEast)>0.01
+      ||Math.abs(businessAnchorNorth-buildingAnchorNorth)>0.01
+      ||businessSemanticIndex.source.building_tile_index_sha256!==citywideIndex.index_sha256
+      ||businessSemanticIndex.assets.tiles.some(tile=>!buildingTileIds.has(tile.tile_id))){
+    console.error("Citywide business semantics and building tiles use different source frames or tile identities; disabling business semantics.");
+    businessSemanticIndex=null;
+  }
+ }else if(businessSemanticIndex){
+  console.info("Citywide business semantics require the matching citywide building and terrain packages; disabling semantic streaming.");
+  businessSemanticIndex=null;
  }
  if(greenSpaceIndex&&citywideTerrain){
   const [greenAnchorEast,greenAnchorNorth]=greenSpaceIndex.preview_frame.anchor_projected_m;
@@ -284,8 +303,9 @@ const loadLocalWorld = async ():Promise<void> => {
  previewStatus.roads=roads.roadCount+" downtown fallback centerlines / "+roads.skippedEdgeCount+" edges over NoData";
  previewStatus.residential="waiting for estimate tiles";
  if(citywideIndex&&citywideTerrain){
-  citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
-  previewStatus.citywide=citywideIndex.tiles.length+" building tiles indexed; streaming near camera";
+  citywideStreamer=new CitywideBuildingTileStreamer(world,citywideIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation,businessSemanticIndex);
+  const zoningSummary=businessSemanticIndex?" / "+businessSemanticIndex.summary.buildings_with_commercial_zoning+" building records linked to commercial zoning + "+businessSemanticIndex.summary.buildings_with_industrial_zoning+" linked to industrial zoning":"";
+  previewStatus.citywide=citywideIndex.tiles.length+" building tiles indexed; "+(businessSemanticIndex?businessSemanticIndex.summary.city_building_count+" building records in the use index"+zoningSummary:"business/zoning semantics unavailable")+"; streaming near camera";
  }else previewStatus.citywide="citywide building package unavailable";
  if(residentialEstimateIndex&&citywideTerrain){
   citywideResidentialEstimateStreamer=new CitywideResidentialEstimateTileStreamer(world,residentialEstimateIndex,terrainSampler,-8.5,citywideTerrain.minElevation,citywideTerrain.maxElevation);
@@ -539,12 +559,12 @@ const renderFrame = (now: number): void => {
       citywideBuildingsActivated=true;
       if(legacyBuildingGroup){world.remove(legacyBuildingGroup);disposeBuildingGroup(legacyBuildingGroup);legacyBuildingGroup=null;}
       const markerCounts=stats.categoryMarkerCounts;
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers";
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" loaded classifications ("+stats.businessZonedBuildings+" with parcel zoning)";
       previewStatus.citywide="active / "+stats.residentTiles+" resident tiles / "+stats.inFlight+" loading";
       refreshPreviewStatus();
     }else if(citywideBuildingsActivated){
       const markerCounts=stats.categoryMarkerCounts;
-      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers";
+      previewStatus.buildings=stats.residentFeatures+" citywide footprints / "+stats.residentTiles+" streamed tiles / "+markerCounts.residential+" residential + "+markerCounts.commercial+" commercial markers / "+stats.businessSemanticBuildings+" loaded classifications ("+stats.businessZonedBuildings+" zoned)";
       previewStatus.citywide=stats.residentTiles+" resident / "+stats.inFlight+" loading / "+stats.failedTiles+" failed";
     }
   }
