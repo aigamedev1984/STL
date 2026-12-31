@@ -49,7 +49,7 @@ OSM_TAG_WHITELIST = {
     "name", "name:en", "official_name", "short_name", "alt_name", "ref",
     "operator", "brand", "network", "route", "type", "restriction", "except",
     "highway", "railway", "waterway", "landuse", "leisure", "natural", "water",
-    "wetland", "wood", "amenity", "tourism", "historic", "shop", "place",
+    "wetland", "wood", "amenity", "tourism", "historic", "shop", "office", "craft", "place",
     "public_transport", "man_made", "barrier", "power", "aeroway", "sport",
     "building", "building:part", "building:levels", "building:levels:underground",
     "height", "min_height", "roof:height", "roof:shape", "roof:levels",
