@@ -159,10 +159,11 @@ jobs:
           polygon_asset = polygon_manifest["assets"]["parcel_polygons"]
           polygon_path = polygon_root / polygon_asset["file"]
           assert polygon_path.is_file() and hashlib.sha256(polygon_path.read_bytes()).hexdigest() == polygon_asset["sha256"]
-          assert polygon_manifest["summary"]["raw_addresses_retained"] is False
-          assert polygon_manifest["summary"]["owner_fields_retained"] is False
-          assert polygon_manifest["summary"]["non_handle_attributes_retained"] is False
-          assert polygon_manifest["summary"]["retained_parcel_polygon_count"] > 100000
+          assert polygon_manifest["summary"]["raw_addresses_requested"] is False
+          assert polygon_manifest["summary"]["owner_fields_requested"] is False
+          assert polygon_manifest["summary"]["non_handle_attributes_requested"] is False
+          assert polygon_manifest["summary"]["retained_parcel_polygon_count"] > 120000
+          assert polygon_manifest["summary"]["source_parcel_polygon_count"] > 130000
 
           places_root = Path("artifacts/citywide-overture-places")
           places_manifest = json.loads((places_root / "manifest.json").read_text())
@@ -180,12 +181,15 @@ jobs:
           assert manifest["license"]["database"].startswith("ODbL-1.0")
           assert manifest["summary"]["city_building_count"] > 0
           assert manifest["summary"]["directly_assigned_places"] > 0
-          assert manifest["summary"]["buildings_with_assessor_use"] > 1000
-          assert manifest["summary"]["buildings_with_assessor_business_category"] > 1000
-          assert manifest["summary"]["buildings_with_zoning"] > 1000
-          assert manifest["summary"]["buildings_with_commercial_zoning"] > 1000
-          assert manifest["summary"]["parcel_polygon_count"] > 100000
-          assert manifest["summary"]["buildings_with_parcel_polygon"] > 10000
+          assert manifest["summary"]["buildings_with_assessor_use"] > 100000
+          assert manifest["summary"]["buildings_with_assessor_business_category"] > 8000
+          assert manifest["summary"]["buildings_with_zoning"] > 100000
+          assert manifest["summary"]["buildings_with_commercial_zoning"] > 7000
+          assert manifest["summary"]["buildings_with_industrial_zoning"] > 1500
+          assert manifest["summary"]["parcel_polygon_count"] > 120000
+          assert manifest["summary"]["buildings_with_parcel_polygon"] > 100000
+          assert manifest["summary"]["buildings_without_parcel_polygon_match"] < 1000
+          assert manifest["summary"]["building_primary_category_counts"]["unknown"] < 5000
           assert manifest["summary"]["ambiguous_spatial_place_count"] == 0
           assert manifest["summary"]["ambiguous_address_place_count"] < manifest["summary"]["place_count"]
           if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run":
