@@ -84,24 +84,29 @@ def verify_release(root: Path, allow_incomplete: bool) -> dict[str, Any]:
     return manifest
 
 
-def read_gzip_json(path: Path) -> Any:
+def read_gzip_json(path: Path, budget: DecompressionBudget | None = None) -> Any:
+    budget = budget or DecompressionBudget()
     try:
-        with gzip.open(path, "rt", encoding="utf-8") as stream:
-            return json.load(stream)
+        return json.loads(budget.read(path).decode("utf-8"))
+    except PackageError:
+        raise
     except Exception as exc:
         raise PackageError(f"Invalid gzip JSON at {path}: {exc}") from exc
 
 
-def read_jsonl_gzip(path: Path) -> Iterable[dict[str, Any]]:
+def read_jsonl_gzip(path: Path, budget: DecompressionBudget | None = None) -> Iterable[dict[str, Any]]:
+    budget = budget or DecompressionBudget()
     try:
-        with gzip.open(path, "rt", encoding="utf-8") as stream:
-            for number, line in enumerate(stream, 1):
-                if not line.strip():
-                    continue
-                item = json.loads(line)
-                if not isinstance(item, dict):
-                    raise PackageError(f"Expected object at {path}:{number}")
-                yield item
+        raw = budget.read(path)
+        for number, line in enumerate(raw.decode("utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            if len(line.encode("utf-8")) > 1024 * 1024:
+                raise PackageError(f"JSONL record exceeds 1 MiB at {path}:{number}")
+            item = json.loads(line)
+            if not isinstance(item, dict):
+                raise PackageError(f"Expected object at {path}:{number}")
+            yield item
     except PackageError:
         raise
     except Exception as exc:
