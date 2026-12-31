@@ -101,17 +101,21 @@ def classify_assessor_landuse(code: str | None, description: str) -> str | None:
     text = " ".join(text.split())
     if not text:
         return None
+    if "MIXED USE" in text or "COMMERCIAL RESIDENTIAL" in text:
+        return "mixed_use"
+    if "COMMERCIAL CONDOMINIUM" in text:
+        return "generic_commercial"
     if any(token in text for token in ("SINGLE FAMILY", "TWO FAMILY", "THREE FAMILY", "FOUR FAMILY", "APARTMENT", "CONDOMINIUM", "RESIDENTIAL", "DWELLING", "DORMITORY")):
         return "residential"
     if any(token in text for token in ("CHURCH", "SYNAGOGUE", "MOSQUE", "TEMPLE", "CONVENT", "RELIGIOUS")):
         return "religious"
-    if any(token in text for token in ("HOSPITAL", "CLINIC", "MEDICAL", "DENTAL", "DOCTOR", "PHARMACY", "HEALTH CARE", "HEALTH SERVICES", "NURSING HOME")):
+    if any(token in text for token in ("HOSPITAL", "CLINIC", "MEDICAL", "DENTAL", "DOCTOR", "PHARMACY", "HEALTH CARE", "HEALTH SERVICES", "NURSING HOME", "ADULT DAYCARE", "ASSISTED LIVING")):
         return "healthcare"
     if any(token in text for token in ("SCHOOL", "COLLEGE", "UNIVERSITY", "EDUCATION", "DAY CARE", "KINDERGARTEN")):
         return "education"
-    if any(token in text for token in ("RESTAURANT", "EATING PLACE", "FAST FOOD", "CAFE", "COFFEE SHOP", "BAKERY", "TAVERN", "BAR AND GRILL", "DRINKING PLACE")):
+    if any(token in text for token in ("RESTAURANT", "EATING PLACE", "FAST FOOD", "CAFE", "COFFEE SHOP", "BAKERY", "TAVERN", "BAR AND GRILL", "DRINKING PLACE", "NIGHTCLUB", "LOUNGE", "CATERING")):
         return "food_and_drink"
-    if any(token in text for token in ("HOTEL", "MOTEL", "LODGING", "BED AND BREAKFAST")):
+    if any(token in text for token in ("HOTEL", "MOTEL", "LODGING", "BED AND BREAKFAST", "AIRBNB")):
         return "lodging"
     if any(token in text for token in ("PARKING LOT", "PARKING GARAGE", "PARKING STRUCTURE")):
         return "parking"
@@ -125,7 +129,7 @@ def classify_assessor_landuse(code: str | None, description: str) -> str | None:
         return "professional_services"
     if any(token in text for token in ("BARBER", "BEAUTY", "HAIRDRESS", "LAUNDRY", "DRY CLEAN", "PERSONAL SERVICE", "REPAIR SERVICE")):
         return "personal_services"
-    if any(token in text for token in ("GROCERY", "SUPERMARKET", "DEPARTMENT STORE", "RETAIL", "WHOLESALE", "STORE", "SHOPPING CENTER", "SHOPPING MALL")):
+    if any(token in text for token in ("GROCERY", "FOOD MARKET", "SUPERMARKET", "DEPARTMENT STORE", "RETAIL", "WHOLESALE", "STORE", "SHOPPING CENTER", "SHOPPING MALL")):
         return "retail"
     if any(token in text for token in ("MUSEUM", "THEATER", "THEATRE", "CINEMA", "ART GALLERY", "ENTERTAINMENT", "CULTURAL", "ARENA", "AMUSEMENT")):
         return "entertainment_culture"
