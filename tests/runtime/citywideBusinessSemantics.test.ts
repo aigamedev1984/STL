@@ -61,7 +61,20 @@ function makeManifest(tileFile = "tiles/business_0_0.json.gz"): CitywideBusiness
 describe("citywide business semantic index loader", () => {
   it("validates the city frame, source building index hash, and tile index", async () => {
     const manifest = makeManifest();
-    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(manifest), { status: 200 })) as typeof fetch;
+    const index = {
+      type: manifest.type,
+      schema_version: manifest.schema_version,
+      coordinate_reference: manifest.coordinate_reference,
+      summary: manifest.summary,
+      tiles: manifest.assets.tiles,
+    };
+    const indexBytes = new TextEncoder().encode(JSON.stringify(index));
+    manifest.index_sha256 = await sha256(indexBytes);
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      return String(input).endsWith("manifest.json")
+        ? new Response(JSON.stringify(manifest), { status: 200 })
+        : new Response(indexBytes.buffer as ArrayBuffer, { status: 200 });
+    }) as typeof fetch;
 
     const result = await loadCitywideBusinessSemanticIndex();
     expect(result.assets.tiles).toHaveLength(1);
@@ -70,7 +83,20 @@ describe("citywide business semantic index loader", () => {
 
   it("rejects a business tile index that uses an unsafe asset path", async () => {
     const manifest = makeManifest("../outside.json.gz");
-    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(manifest), { status: 200 })) as typeof fetch;
+    const index = {
+      type: manifest.type,
+      schema_version: manifest.schema_version,
+      coordinate_reference: manifest.coordinate_reference,
+      summary: manifest.summary,
+      tiles: manifest.assets.tiles,
+    };
+    const indexBytes = new TextEncoder().encode(JSON.stringify(index));
+    manifest.index_sha256 = await sha256(indexBytes);
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      return String(input).endsWith("manifest.json")
+        ? new Response(JSON.stringify(manifest), { status: 200 })
+        : new Response(indexBytes.buffer as ArrayBuffer, { status: 200 });
+    }) as typeof fetch;
 
     await expect(loadCitywideBusinessSemanticIndex()).rejects.toThrow(/unsafe asset/);
   });
