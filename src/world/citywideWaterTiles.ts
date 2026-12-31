@@ -223,6 +223,7 @@ export function createWaterTilePreview(
     widthSource: string | null;
   }>>();
   const categoryCounts: Record<string, number> = {};
+  const waterSurfaces: Array<{ rings: number[][][]; elevation: number }> = [];
   let renderedPolygonCount = 0;
   let skippedTerrainPolygonCount = 0;
   for (const feature of features) {
@@ -252,21 +253,23 @@ export function createWaterTilePreview(
           throw error;
         }
       }
-      const validElevations = elevations.filter((value): value is number => value !== null).sort((a, b) => a - b);
+      const validElevations = elevations.filter((value): value is number => value !== null);
       const taggedElevation = Number.parseFloat(feature.tags?.ele ?? "");
-      const fallbackElevation = Number.isFinite(taggedElevation)
-        ? taggedElevation
-        : validElevations.length > 0
-          ? validElevations[Math.floor(validElevations.length / 2)]
-          : null;
+      // Keep the water plane below the lowest sampled point on its mapped shoreline.
+      const lowestShoreline = validElevations.length > 0 ? Math.min(...validElevations) : null;
+      const fallbackElevation = lowestShoreline === null ? null
+        : Number.isFinite(taggedElevation) ? Math.min(taggedElevation, lowestShoreline - 0.35)
+        : lowestShoreline - 0.35;
       if (fallbackElevation === null || elevations.length !== positions.count) valid = false;
       const waterElevation = fallbackElevation ?? 0;
       if (valid) {
+        const surfaceY = baseY + waterElevation + 0.26;
         for (let index = 0; index < positions.count; index += 1) {
           const east = positions.getX(index);
           const north = positions.getY(index);
-          positions.setXYZ(index, east, baseY + waterElevation + 0.26, -north);
+          positions.setXYZ(index, east, surfaceY, -north);
         }
+        waterSurfaces.push({ rings: polygon, elevation: surfaceY });
       }
       if (!valid) {
         geometry.dispose();
@@ -329,6 +332,7 @@ export function createWaterTilePreview(
     mesh.userData.sourceFeatureRanges = sourceFeatureRanges;
     group.add(mesh);
   }
+  group.userData.waterSurfaces = waterSurfaces;
   return { group, renderedPolygonCount, skippedTerrainPolygonCount, categoryCounts };
 }
 
@@ -352,6 +356,7 @@ export class CitywideWaterTileStreamer {
   private desired = new Set<string>();
   private lastError: string | null = null;
   private disposed = false;
+  private surfaceRevision = 0;
 
   constructor(
     private readonly scene: Group,
@@ -394,6 +399,7 @@ export class CitywideWaterTileStreamer {
         this.scene.remove(resident.group);
         disposeGroup(resident.group);
         this.resident.delete(tileId);
+        this.surfaceRevision += 1;
       }
     }
     for (const [tileId, controller] of this.inFlight) {
@@ -454,6 +460,7 @@ export class CitywideWaterTileStreamer {
         featureCount: payload.features.length,
         skippedTerrainPolygonCount: preview.skippedTerrainPolygonCount,
       });
+      this.surfaceRevision += 1;
       this.failed.delete(tile.tile_id);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -462,6 +469,30 @@ export class CitywideWaterTileStreamer {
         console.warn("Unable to load citywide water tile.", tile.tile_id, error);
       }
     }
+  }
+
+  getSurfaceRevision(): number { return this.surfaceRevision; }
+
+  sampleWaterSurfaceHeightAt(east: number, north: number): number | null {
+    const insideRing = (x: number, y: number, ring: number[][]): boolean => {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi) inside = !inside;
+      }
+      return inside;
+    };
+    let highest: number | null = null;
+    for (const resident of this.resident.values()) {
+      const surfaces = resident.group.userData.waterSurfaces as Array<{ rings: number[][][]; elevation: number }> | undefined;
+      if (!surfaces) continue;
+      for (const surface of surfaces) {
+        if (!surface.rings.length || !insideRing(east, north, surface.rings[0])) continue;
+        if (surface.rings.slice(1).some(hole => insideRing(east, north, hole))) continue;
+        if (highest === null || surface.elevation > highest) highest = surface.elevation;
+      }
+    }
+    return highest;
   }
 
   getStats(): CitywideWaterStreamerStats {
