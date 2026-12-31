@@ -87,6 +87,7 @@ class StaticWorldReleaseTests(unittest.TestCase):
                 manifest["index_sha256"] = BUILDING_INDEX_SHA
             layer_dir = self.source / directory
             if layer_id == "terrain":
+                layer_dir.mkdir(parents=True, exist_ok=True)
                 raw = struct.pack("<4f", 0.0, 1.0, 2.0, 3.0)
                 compressed = gzip.compress(raw, mtime=0)
                 manifest.update({
