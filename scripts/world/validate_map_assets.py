@@ -50,7 +50,7 @@ def validate(root):
     identity_report={"entry_count":0}
     actual_bindings=set()
     if identities is not None:
-        if identities.get("schema_version") not in {"1.1.0","1.2.0"} or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
+        if identities.get("schema_version") not in {"1.1.0","1.2.0","1.3.0"} or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
         legacy_identity_schema=identities.get("schema_version")=="1.1.0"
         if legacy_identity_schema: identities["schema_version"]="1.2.0"
         try: identity_report=validate_identity_registry(identities)
