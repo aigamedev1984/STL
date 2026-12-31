@@ -10,7 +10,7 @@ import math
 import zlib
 from pathlib import Path
 
-import numpy as np
+import struct
 
 
 class CitywideTerrainValidationError(ValueError):
@@ -55,17 +55,27 @@ def validate_citywide_terrain(root: Path) -> dict:
         raise CitywideTerrainValidationError("decompressed terrain payload exceeds or does not match its declared dimensions")
     if len(raw) != header.get("data_bytes") or hashlib.sha256(raw).hexdigest() != header.get("data_sha256"):
         raise CitywideTerrainValidationError("uncompressed terrain payload integrity mismatch")
-    if len(raw) != width * height * np.dtype("<f4").itemsize:
+    if len(raw) != width * height * 4:
         raise CitywideTerrainValidationError("terrain binary length does not match dimensions")
-    elevations = np.frombuffer(raw, dtype="<f4")
-    finite = np.isfinite(elevations)
-    if np.isinf(elevations).any() or not finite.any():
-        raise CitywideTerrainValidationError("terrain contains infinite values or no valid samples")
-    no_data_count = int(np.isnan(elevations).sum())
-    if no_data_count != header.get("no_data_count") or int(finite.sum()) != header.get("valid_pixel_count"):
+    valid_count = 0
+    no_data_count = 0
+    minimum = math.inf
+    maximum = -math.inf
+    for (value,) in struct.iter_unpack("<f", raw):
+        if math.isnan(value):
+            no_data_count += 1
+            continue
+        if not math.isfinite(value):
+            raise CitywideTerrainValidationError("terrain contains infinite values")
+        valid_count += 1
+        minimum = min(minimum, value)
+        maximum = max(maximum, value)
+    if not valid_count:
+        raise CitywideTerrainValidationError("terrain contains no valid samples")
+    if no_data_count != header.get("no_data_count") or valid_count != header.get("valid_pixel_count"):
         raise CitywideTerrainValidationError("terrain NoData/valid counts disagree with header")
-    minimum = float(elevations[finite].min())
-    maximum = float(elevations[finite].max())
+    minimum = float(minimum)
+    maximum = float(maximum)
     if not math.isclose(minimum, header.get("elevation_min_relative_metres"), abs_tol=1e-4):
         raise CitywideTerrainValidationError("terrain minimum elevation disagrees with header")
     if not math.isclose(maximum, header.get("elevation_max_relative_metres"), abs_tol=1e-4):
