@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.world import build_unified_world_package as unified_builder
+import scripts.world.build_unified_world_package as unified_builder
 
 from scripts.world.semantic_identity import build_identity_registry
 from scripts.world.world_package_manifest import (
