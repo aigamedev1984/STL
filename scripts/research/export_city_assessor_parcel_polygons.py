@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import io
 import hashlib
 import json
 import math
@@ -187,7 +188,7 @@ def export_parcel_polygons(
             f"Parcel-to-world transform accuracy is unknown or exceeds {MAX_TRANSFORM_ACCURACY_M:.1f}m: {accuracy}"
         )
     reader = shapefile.Reader(
-        shp=__import__("io").BytesIO(members[".shp"]),
+        shp=io.BytesIO(members[".shp"]),
         shx=__import__("io").BytesIO(members[".shx"]),
         dbf=__import__("io").BytesIO(members[".dbf"]),
         encoding="latin1",
@@ -204,6 +205,8 @@ def export_parcel_polygons(
     repaired_count = 0
     source_count = 0
     retained_count = 0
+    uncompressed_bytes = 0
+    uncompressed_digest = hashlib.sha256()
     with parcel_path.open("wb") as handle_stream:
         with gzip.GzipFile(fileobj=handle_stream, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
             for geometry_record, attribute_record in zip(reader.iterShapes(), reader.iterRecords()):
@@ -234,7 +237,10 @@ def export_parcel_polygons(
                     raise ParcelPolygonExportError(f"Duplicate parcel HANDLE in current polygon layer: {handle}")
                 seen_handles.add(handle)
                 row = {"handle": handle, "geometry": mapping(local)}
-                stream.write((json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8"))
+                raw_line = (json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+                stream.write(raw_line)
+                uncompressed_bytes += len(raw_line)
+                uncompressed_digest.update(raw_line)
                 retained_count += 1
 
     reader.close()
@@ -248,8 +254,9 @@ def export_parcel_polygons(
         "compression": "gzip",
         "feature_count": retained_count,
         "bytes": len(compressed),
-        "uncompressed_bytes": None,
+        "uncompressed_bytes": uncompressed_bytes,
         "sha256": sha256_bytes(compressed),
+        "uncompressed_sha256": uncompressed_digest.hexdigest(),
     }
     manifest = {
         "type": "STLCityAssessorParcelPolygonSnapshot",
