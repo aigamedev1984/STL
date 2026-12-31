@@ -1,6 +1,6 @@
 # Static World Release and Runtime Independence Programme
 
-**Status:** Stage 0 baseline audit complete; implementation stages not yet started  
+**Status:** Stage 0 baseline audit complete; Stage 1 candidate packager and pinned-snapshot workflow implemented; candidate CI validation pending  
 **Target repository:** `aigamedev1984/STL`  
 **Production objective:** A complete, immutable Saint Louis world dataset that the browser can render and query without contacting external geographic-data providers or generating the city's population at runtime.
 
@@ -106,12 +106,22 @@ The authoritative city model is immutable during play. Local gameplay may add tr
 
 ### Stage 1 — permanent release packaging
 
-- Define the world-release manifest schema and validator.
-- Inventory every runtime layer and classify it as required, optional, or preview-only.
-- Build a deterministic packager that assembles all approved runtime tiles and metadata into one release directory/archive.
-- Validate cross-layer release IDs, coordinate anchors, tile coverage, checksums, schema versions, provenance, and license records.
-- Publish a candidate immutable release asset and retain its exact digest.
-- Do not change production deployment until a complete candidate passes the release gate.
+**Implementation in progress:** `scripts/world/package_static_world_release.py` now builds a deterministic candidate from the committed downtown preview plus the exact six citywide core packages (terrain, buildings, roads, green space, water, bridges). The candidate workflow downloads explicitly pinned successful workflow artifacts and does not run source acquisition. It validates source-snapshot consistency, the shared projected anchor, EPSG:6344/EPSG:5703 contracts, the business-to-building index relationship, and checksums/provenance before packaging.
+
+The candidate is intentionally marked `deployable: false`. It excludes raw source extracts and withholds layers that have not passed publication gates:
+
+- Business semantics: the current package contains Assessor-derived parcel-use/zoning associations and records City dataset terms without a clear redistribution license. Under `DATA_GOVERNANCE.md`, this remains quarantined from a new public release pending a documented rights decision. A future Overture/OSM-only semantic package can be compiled separately.
+- Residential estimates: the committed source manifest explicitly states `automatic_runtime_approval: false` and `research_only_not_measured_or_runtime_approved`.
+- Terrain-conformed road surfaces: the complete production coverage/rendering acceptance gate is not yet passed.
+- Address search: runtime still calls Nominatim; a local baked index is not yet available.
+
+The candidate is retained as a temporary CI artifact for validation only. It is not a permanent world release and is not used by production deployment.
+
+**Remaining work:**
+- Complete candidate CI and inspect the resulting package inventory, size, deterministic archive hash, and layer manifests.
+- Resolve or permanently exclude the withheld layers without silently reducing the current production experience.
+- Publish an approved immutable versioned dataset asset and pin its exact ID/digest in application deployment.
+- Keep production deployment unchanged until a complete, approved candidate passes the release gate.
 
 **Exit gate:** A clean checkout plus an explicitly pinned world release can reproduce the exact same static `public/data` package without contacting geographic source providers or depending on expiring Actions artifacts.
 
@@ -167,10 +177,12 @@ The authoritative city model is immutable during play. Local gameplay may add tr
 
 ## 6. Current blockers and next action
 
-1. The citywide geometry/semantic packages need to be assembled into one durable, release-level static package.
-2. The current deployment workflow must stop using expiring workflow artifacts as its production source of truth.
-3. Nominatim address lookup must be replaced with a baked local index before the runtime can pass a strict no-provider-call test.
-4. The current project coordinate origin is still marked provisional in several citywide data contracts. Static packaging must preserve that status and must not imply the production Gateway Arch origin is resolved.
-5. The terrain-conformed road-surface replacement remains subject to its own coverage/conformance gates; packaging must not promote it prematurely.
+1. The candidate packager is implemented, but its CI build and full package validation are pending.
+2. The candidate is not yet a permanent release asset; Pages deployment still assembles citywide data from expiring workflow artifacts.
+3. The business-semantic layer is withheld from a new public release until Assessor-derived parcel attributes have a documented redistribution basis or are replaced with a separately approved Overture/OSM-only layer.
+4. Residential estimates remain explicitly research-only and are not included in the candidate.
+5. Nominatim address lookup must be replaced with a baked local index before the runtime can pass a strict no-provider-call test.
+6. The current project coordinate origin remains provisional; static packaging must preserve that status.
+7. Terrain-conformed road surfaces remain subject to their own coverage/conformance gates.
 
-**Next implementation:** Stage 1 — inspect the latest successful full citywide and business-semantic bake artifacts, assemble a complete release candidate from those exact matching snapshots, and validate it before changing deployment behavior.
+**Next implementation:** Complete CI validation of the pinned static-world candidate, inspect its exact file inventory/size/hash, then implement the durable immutable release publication and deployment pinning only after all withheld-layer gates are resolved.

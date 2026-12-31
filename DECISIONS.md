@@ -264,3 +264,14 @@ A technical choice is not locked merely because it appears in this register. Mar
 **Decision:** do not infer units or height reference from the CityWorks field names/types. Retain the service as an optional candidate enrichment source only.
 **Evidence:** the public layer description and copyrightText are empty; BLDGHEIGHT/EAVEHEIGHT/BASEELEV are Double fields with no domain or unit metadata; the service exposes no height measurement definition or vertical reference in the layer schema.
 **Consequence:** candidate heights remain unconverted and unapproved until independent technical documentation and validation establish units, measurement reference, vertical datum, method, accuracy, and lineage.
+
+
+### T-034 — Immutable static world releases; no provider-driven runtime population
+
+**Decision:** treat the city model as a prebuilt, immutable, versioned static dataset. Source acquisition and baking are isolated from the browser runtime. The browser may load only same-origin static manifests/tiles from the pinned world release; it must not query geographic providers or populate city features from remote responses. App-only deployment must not select the latest source workflow artifact or trigger a new city bake. A release must have a single root manifest, stable IDs, checksums, source/version/license provenance, coordinate-frame contracts, and cross-layer compatibility checks. Keep the existing JSON/gzip and Float32 payloads until a representative benchmark justifies a format change.
+
+**Rationale:** temporary Actions artifacts are not durable world data, and a live geocoder remains a runtime provider dependency. Baking the city once into a permanent immutable package makes the application reproducible, auditable, rollback-capable, and independent of provider availability. It also prevents source changes from silently changing the world between application deployments.
+
+**Safeguards:** raw source downloads and intermediates remain outside the release. Unclear/restricted data is withheld rather than bundled by default. In the first candidate, Assessor-derived business/zoning semantics, research-only residential estimates, unapproved road surfaces, and provider-backed address search are explicitly withheld. The candidate remains non-deployable until all required coverage, quality, and license gates pass.
+
+**Status:** Stage 0 audit documented; Stage 1 deterministic candidate packager/workflow implemented and awaiting CI validation. Permanent release publication, deployment pinning, and provider-independent address search remain open.
