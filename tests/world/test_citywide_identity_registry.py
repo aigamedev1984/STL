@@ -84,6 +84,26 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(PackageError, "integrity mismatch"):
             verify_release(self.root, True)
 
+    def test_release_manifest_rejects_duplicate_asset_paths_and_wrong_total_bytes(self) -> None:
+        asset = self.root / "data.json"
+        asset.write_text("{}", encoding="utf-8")
+        raw = asset.read_bytes()
+        descriptor = {"path": "data.json", "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+        write_json(self.root / "world-release.json", {
+            "type": "STLStaticWorldRelease", "schema_version": "1.0.0",
+            "deployable": True, "asset_count": 2, "total_asset_bytes": len(raw) * 2,
+            "assets": [descriptor, descriptor],
+        })
+        with self.assertRaisesRegex(PackageError, "Duplicate release asset path"):
+            verify_release(self.root, False)
+        write_json(self.root / "world-release.json", {
+            "type": "STLStaticWorldRelease", "schema_version": "1.0.0",
+            "deployable": True, "asset_count": 1, "total_asset_bytes": len(raw) + 1,
+            "assets": [descriptor],
+        })
+        with self.assertRaisesRegex(PackageError, "total asset byte count"):
+            verify_release(self.root, False)
+
     def test_building_geometry_and_semantics_must_match_exactly(self) -> None:
         folder = self.root / "citywide-building-tiles"
         fid = "microsoft:global:2026-11-12:" + "a" * 64
