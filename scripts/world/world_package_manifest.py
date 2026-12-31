@@ -21,7 +21,7 @@ from scripts.world.semantic_identity import IdentityError, validate_identity_reg
 PACKAGE_TYPE = "STLWorldPackageManifest"
 PACKAGE_SCHEMA = "1.0.0"
 MAX_MANIFEST_BYTES = 16 * 1024 * 1024
-MAX_IDENTITY_BYTES = 256 * 1024 * 1024
+MAX_IDENTITY_BYTES = 512 * 1024 * 1024
 MAX_ASSET_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_ASSET_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ASSET_COUNT = 10_000
