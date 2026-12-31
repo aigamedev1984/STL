@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from scripts.world.build_citywide_identity_registry import (
+    DecompressionBudget,
     PackageError,
     load_buildings,
     load_fragment_layer,
@@ -54,6 +55,17 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
         link.symlink_to(target)
         with self.assertRaisesRegex(PackageError, "Symlink"):
             safe_asset(self.root, "link.json")
+
+    def test_decompression_budget_rejects_oversized_assets(self) -> None:
+        path = self.root / "large.json.gz"
+        write_gzip_json(path, {"payload": "x" * 100})
+        with self.assertRaisesRegex(PackageError, "per-file limit"):
+            DecompressionBudget(max_asset_bytes=32, max_total_bytes=128).read(path)
+        small = self.root / "small.json.gz"
+        write_gzip_json(small, {"payload": "x" * 20})
+        budget = DecompressionBudget(max_asset_bytes=128, max_total_bytes=16)
+        with self.assertRaisesRegex(PackageError, "aggregate decompression budget"):
+            budget.read(small)
 
     def test_release_integrity_and_incomplete_candidate_gate(self) -> None:
         asset = self.root / "data.json"
