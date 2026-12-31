@@ -292,6 +292,9 @@ def main() -> int:
         if a.get("provider", "").casefold() == "openstreetmap" and a.get("dataset", "").casefold() == "upstream:road"}
     matched_road_aliases = prior_road_aliases & candidate_road_aliases
     matched_osm_road_aliases = prior_osm_road_aliases & candidate_road_aliases
+    business_index = read_json(root / "citywide-business-semantics/business-tile-index.json")
+    reported_osm_poi_count = business_index.get("summary", {}).get("osm_poi_categorized_inside_building_count")
+    actual_osm_poi_count = sum(1 for feature in groups["places"] if feature["provenance"][0]["dataset"] == "upstream:place")
     matched_road_identities = {e["identity_id"] for e in prior_roads if any(
         alias_key(a) in candidate_road_aliases for a in [e["canonical_source"], *e["source_aliases"]])}
     prior_binding_counts = Counter(b["feature_id"].split(":", 1)[0] for b in previous["feature_bindings"])
@@ -308,6 +311,7 @@ def main() -> int:
             "previous_road_source_alias_count_all_providers": len(prior_road_aliases),
             "previous_osm_road_source_alias_count": len(prior_osm_road_aliases),
             "matched_source_alias_count": len(matched_road_aliases), "matched_osm_road_source_alias_count": len(matched_osm_road_aliases),
+            "unmatched_osm_road_source_alias_count": len(prior_osm_road_aliases) - len(matched_osm_road_aliases),
             "matched_previous_road_identity_count": len(matched_road_identities),
             "unmatched_previous_road_identity_count": len(prior_roads) - len(matched_road_identities),
             "candidate_road_count": len(groups["roads"])},
@@ -316,6 +320,10 @@ def main() -> int:
             "green_space_and_water": "fragment records deduplicated by source_feature_id",
             "bridges": "not separate physical identities; road-linked inventory remains metadata",
             "addresses": "excluded from identity and runtime output"},
+        "summary_reconciliation": {"reported_osm_poi_categorized_inside_building_count": reported_osm_poi_count,
+            "materialized_osm_poi_place_identity_count": actual_osm_poi_count,
+            "osm_poi_count_difference": None if reported_osm_poi_count is None else actual_osm_poi_count - reported_osm_poi_count,
+            "osm_poi_summary_status": "matches" if reported_osm_poi_count == actual_osm_poi_count else "unresolved_candidate_summary_discrepancy"},
         "validation": {"identity_registry_valid": True, "release_assets_verified": len(release["assets"]),
             "previous_bindings_preserved": len(previous["feature_bindings"])},
     }
