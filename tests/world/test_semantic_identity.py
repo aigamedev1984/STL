@@ -89,7 +89,18 @@ class PersistentIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(IdentityError,"changes entity type"):
             build_identity_registry([place],release_id="snapshot-b",previous_registry=previous)
 
-    def test_merged_requires_successor(self):
+
+    def test_legacy_schema_1_2_accepts_connectors_but_not_places(self):
+        previous=build_identity_registry([feature()],release_id="snapshot-a")
+        previous["schema_version"]="1.2.0"
+        connector={"id":"connector:c1","kind":"connector","provenance":[{"provider":"Overture Maps Foundation","dataset":"transportation_connectors","source_id":"c1","license":"ODbL-1.0"}]}
+        previous=build_identity_registry([feature(),connector],release_id="snapshot-b",previous_registry=previous)
+        previous["schema_version"]="1.2.0"
+        self.assertEqual(validate_identity_registry(previous)["connector_count"],1)
+        previous["entries"].append({"identity_id":"stl:place:123e4567-e89b-52d3-a456-426614174003","entity_type":"place","canonical_source":{"provider":"test","dataset":"places","source_id":"p1","license":"CC0"},"source_aliases":[{"provider":"test","dataset":"places","source_id":"p1","license":"CC0"}],"status":"active","successor_identity_ids":[],"created_in":"snapshot-b","last_seen_in":"snapshot-b"})
+        with self.assertRaisesRegex(IdentityError,"unsupported for registry schema 1.2.0"):
+            validate_identity_registry(previous)
+\n    def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"
         with self.assertRaisesRegex(IdentityError,"requires explicit"): validate_identity_registry(a)
 if __name__=="__main__": unittest.main()
