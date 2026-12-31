@@ -123,6 +123,24 @@ export function bridgeRoadWidth(highway: string | null): number {
     default: return 5.5;
   }
 }
+export function requiredBridgeRise(
+  startY: number,
+  endY: number,
+  totalLength: number,
+  waterSamples: Array<{ distance: number; elevation: number }>,
+  clearance = 0.75,
+): number {
+  let rise = Math.max(1.35, totalLength * 0.018);
+  if (totalLength <= 0) return rise;
+  for (const sample of waterSamples) {
+    const t = Math.max(0, Math.min(1, sample.distance / totalLength));
+    const envelope = 4 * t * (1 - t);
+    const linearY = startY + (endY - startY) * t;
+    if (envelope > 1e-5) rise = Math.max(rise, (sample.elevation + clearance - linearY) / envelope);
+    else if (sample.elevation + clearance > linearY) rise = Math.max(rise, sample.elevation + clearance - linearY + 1.35);
+  }
+  return rise;
+}
 function lineParts(record: BridgeRecord): number[][][] {
   return record.geometry.type === "LineString"
     ? [record.geometry.coordinates as number[][]]
@@ -166,16 +184,12 @@ function buildBridge(
     const endY = baseY + endTerrain + 0.34;
     // Size the parabolic camber against every sampled water surface crossed by
     // the span. Endpoint terrain alone is not sufficient to establish clearance.
-    let rise = Math.max(1.35, total * 0.018);
+    const waterSamples: Array<{ distance: number; elevation: number }> = [];
     for (let i = 0; i < points.length; i += 1) {
       const waterY = waterHeightAt(points[i].x, -points[i].z);
-      if (waterY === null || !Number.isFinite(waterY)) continue;
-      const t = lengths[i] / total;
-      const envelope = 4 * t * (1 - t);
-      const linearY = startY + (endY - startY) * t;
-      if (envelope > 1e-5) rise = Math.max(rise, (waterY + 0.75 - linearY) / envelope);
-      else if (waterY + 0.75 > linearY) rise = Math.max(rise, waterY + 0.75 - linearY + 1.35);
+      if (waterY !== null && Number.isFinite(waterY)) waterSamples.push({ distance: lengths[i], elevation: waterY });
     }
+    const rise = requiredBridgeRise(startY, endY, total, waterSamples, 0.75);
     const sampleY = (distance: number): number => {
       const t = distance / total;
       return startY + (endY - startY) * t + rise * 4 * t * (1 - t);
