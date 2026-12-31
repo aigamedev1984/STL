@@ -89,6 +89,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"source_head_sha={source['head_sha']}\n")
               output.write(f"business_head_sha={business['head_sha']}\n")
+              output.write(f"business_created_at={business['created_at']}\n")
           PY
 
       - name: Download exact successful citywide geometry snapshot
@@ -117,7 +118,8 @@ jobs:
           python -m scripts.world.compile_citywide_business_building_semantics \
             --source-root artifacts/citywide-source \
             --places-root artifacts/business-semantics/citywide-overture-places \
-            --output artifacts/citywide-business-semantics-open
+            --output artifacts/citywide-business-semantics-open \
+            --generated-at-utc "${{ steps.source-provenance.outputs.business_created_at }}"
 
       - name: Compile and validate the approved gameplay-scale residential estimate layer
         run: |
