@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import platform
 import re
 import shutil
 import zipfile
@@ -198,11 +200,15 @@ def package_static_world_release(
     release_id: str,
     source_run_id: str,
     business_run_id: str,
+    source_run_sha: str,
+    business_run_sha: str,
 ) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,79}", release_id):
         raise StaticWorldPackageError("release_id must be 3–80 safe filename characters.")
     if not source_run_id.isdigit() or not business_run_id.isdigit():
         raise StaticWorldPackageError("Source workflow run IDs must be numeric.")
+    if not re.fullmatch(r"[0-9a-f]{40}", source_run_sha) or not re.fullmatch(r"[0-9a-f]{40}", business_run_sha):
+        raise StaticWorldPackageError("Source workflow head commits must be full 40-character SHA-1 values.")
     if output_dir.exists() and any(output_dir.iterdir()):
         raise StaticWorldPackageError(f"Output directory must be empty: {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -254,8 +260,16 @@ def package_static_world_release(
         "deployable": False,
         "source_artifacts": {
             "citywide_geometry_run_id": source_run_id,
+            "citywide_geometry_head_sha": source_run_sha,
             "business_semantics_run_id": business_run_id,
+            "business_semantics_head_sha": business_run_sha,
             "business_semantics_building_index_match": True,
+        },
+        "pipeline": {
+            "repository": "aigamedev1984/STL",
+            "application_commit": os.environ.get("GITHUB_SHA", "unknown"),
+            "packager_sha256": _sha256(Path(__file__)),
+            "python_version": platform.python_version(),
         },
         "coordinate_reference": {
             "horizontal": "EPSG:6344",
@@ -331,6 +345,8 @@ def main() -> None:
     parser.add_argument("--release-id", required=True)
     parser.add_argument("--source-run-id", required=True)
     parser.add_argument("--business-run-id", required=True)
+    parser.add_argument("--source-run-sha", required=True)
+    parser.add_argument("--business-run-sha", required=True)
     args = parser.parse_args()
     result = package_static_world_release(
         preview_data_dir=args.preview_data_dir,
@@ -342,6 +358,8 @@ def main() -> None:
         release_id=args.release_id,
         source_run_id=args.source_run_id,
         business_run_id=args.business_run_id,
+        source_run_sha=args.source_run_sha,
+        business_run_sha=args.business_run_sha,
     )
     print(json.dumps(result, indent=2, sort_keys=True))
 
