@@ -71,7 +71,10 @@ def validate_identity_registry(registry:Any)->dict[str,int]:
         if identity_id not in ids:
             raise IdentityError(f"feature binding references unknown identity: {identity_id}")
         feature_type = feature_id.split(":", 1)[0]
-        if feature_type != entries_by_id[identity_id]["entity_type"]:
+        # Some legacy normalized feature IDs are provider-prefixed (for example
+        # osm:way/123); only enforce a type prefix when the prefix is a known
+        # entity type. New typed bindings use building:..., place:..., etc.
+        if feature_type in ENTITY_TYPES and feature_type != entries_by_id[identity_id]["entity_type"]:
             raise IdentityError(f"feature binding entity type mismatch: {feature_id}")
         bound_features.add(feature_id)
     for e in entries:
@@ -99,7 +102,6 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
         if feature_id in seen_feature_ids: raise IdentityError(f"duplicate current feature id: {feature_id}")
         seen_feature_ids.add(feature_id); kind=f.get("kind")
         if kind not in ENTITY_TYPES: raise IdentityError(f"features[{i}].kind is unsupported for persistent identity")
-        if feature_id.split(":",1)[0] != kind: raise IdentityError(f"features[{i}].id prefix must match entity type {kind}")
         provenance=f.get("provenance")
         if not isinstance(provenance,list) or not provenance: raise IdentityError(f"features[{i}].provenance must contain source records")
         alias_details={alias_key(s):source_alias(s) for s in provenance}; aliases=sorted(alias_details)
