@@ -147,6 +147,27 @@ export async function loadCitywideBusinessSemanticIndex(): Promise<CitywideBusin
       || manifest.summary.city_building_count <= 0) {
     throw new Error("Citywide business semantic manifest has an unsupported schema or coordinate frame.");
   }
+  const indexResponse = await fetch(BASE_URL + "business-tile-index.json", { cache: "no-cache" });
+  if (!indexResponse.ok) {
+    throw new Error("Citywide business semantic tile index request failed: HTTP " + indexResponse.status);
+  }
+  const indexBytes = new Uint8Array(await indexResponse.arrayBuffer());
+  if (await sha256(indexBytes) !== manifest.index_sha256) {
+    throw new Error("Citywide business semantic tile index checksum mismatch.");
+  }
+  const index = JSON.parse(new TextDecoder().decode(indexBytes)) as {
+    type: string;
+    schema_version: string;
+    coordinate_reference: CitywideBusinessSemanticIndex["coordinate_reference"];
+    summary: CitywideBusinessSemanticIndex["summary"];
+    tiles: CitywideBusinessSemanticTileEntry[];
+  };
+  if (index.type !== manifest.type || index.schema_version !== manifest.schema_version
+      || JSON.stringify(index.coordinate_reference) !== JSON.stringify(manifest.coordinate_reference)
+      || JSON.stringify(index.summary) !== JSON.stringify(manifest.summary)
+      || JSON.stringify(index.tiles) !== JSON.stringify(manifest.assets.tiles)) {
+    throw new Error("Citywide business semantic manifest and tile index disagree.");
+  }
   const tileIds = new Set<string>();
   for (const tile of manifest.assets.tiles) {
     if (!tile || typeof tile.tile_id !== "string" || !/^preview-buildings\/-?\d+\/-?\d+$/.test(tile.tile_id)
