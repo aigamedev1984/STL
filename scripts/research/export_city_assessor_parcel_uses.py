@@ -15,6 +15,8 @@ import io
 import json
 import re
 import shutil
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -39,22 +41,52 @@ def sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
-def _download(url: str, path: Path) -> dict[str, Any]:
+def _download(url: str, path: Path, max_attempts: int = 5) -> dict[str, Any]:
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "STL-World-Research/1.0 (citywide building-use classification)"},
     )
     path.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(request, timeout=180) as response, path.open("wb") as output:
-        shutil.copyfileobj(response, output)
-        status = getattr(response, "status", 200)
-    content = path.read_bytes()
-    return {
-        "url": url,
-        "http_status": status,
-        "bytes": len(content),
-        "sha256": sha256_bytes(content),
-    }
+    partial_path = path.with_name(path.name + ".part")
+    transient_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+    last_error: BaseException | None = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response, partial_path.open("wb") as output:
+                shutil.copyfileobj(response, output)
+                status = getattr(response, "status", 200)
+            content = partial_path.read_bytes()
+            if not content:
+                raise OSError(f"Downloaded an empty public-data response from {url}")
+            partial_path.replace(path)
+            return {
+                "url": url,
+                "http_status": status,
+                "bytes": len(content),
+                "sha256": sha256_bytes(content),
+                "download_attempts": attempt,
+            }
+        except urllib.error.HTTPError as error:
+            last_error = error
+            partial_path.unlink(missing_ok=True)
+            if error.code not in transient_http_statuses or attempt >= max_attempts:
+                raise
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            try:
+                delay = min(60.0, max(1.0, float(retry_after))) if retry_after else min(30.0, 2.0 ** attempt)
+            except ValueError:
+                delay = min(30.0, 2.0 ** attempt)
+            print(f"Transient HTTP {error.code} downloading {url}; retry {attempt + 1}/{max_attempts} in {delay:.1f}s.")
+            time.sleep(delay)
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
+            last_error = error
+            partial_path.unlink(missing_ok=True)
+            if attempt >= max_attempts:
+                raise
+            delay = min(30.0, 2.0 ** attempt)
+            print(f"Transient network error downloading {url}; retry {attempt + 1}/{max_attempts} in {delay:.1f}s: {error}")
+            time.sleep(delay)
+    raise RuntimeError(f"Unable to download {url} after {max_attempts} attempts") from last_error
 
 
 def _walk_vocabulary(value: Any):
