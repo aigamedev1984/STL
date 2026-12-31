@@ -1,0 +1,33 @@
+name: Road surface tile seam validation
+
+on:
+  pull_request:
+    paths:
+      - "scripts/research/validate_road_surface_tile_seams.py"
+      - "tests/research/test_validate_road_surface_tile_seams.py"
+      - ".github/workflows/road-surface-seam-validation.yml"
+      - ".github/workflows/citywide-osm-geometry-export.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/research/validate_road_surface_tile_seams.py"
+      - "tests/research/test_validate_road_surface_tile_seams.py"
+      - ".github/workflows/road-surface-seam-validation.yml"
+      - ".github/workflows/citywide-osm-geometry-export.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  seam-contract-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Run road surface seam tests
+        run: python -m unittest tests.research.test_validate_road_surface_tile_seams -v
