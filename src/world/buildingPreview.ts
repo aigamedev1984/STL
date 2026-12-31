@@ -22,6 +22,8 @@ export interface PreviewBuildingFeature {
   geometry: PreviewPolygon;
   height_m: number | null;
   height_status: "source_tagged_unvalidated" | "estimated_residential" | "unknown" | "quarantined_outlier";
+  game_category?: string | null;
+  semantic_class?: string;
 }
 export interface PreviewBuildingLayer {
   type: "STLPreviewBuildingLayer";
@@ -88,6 +90,35 @@ function polygonsOf(feature: PreviewBuildingFeature): number[][][][] {
   throw new Error(`Building ${feature.id} has unsupported geometry.`);
 }
 
+
+function polygonArea(ring: number[][]): number {
+  let twiceArea = 0;
+  for (let index = 0; index < ring.length - 1; index += 1) {
+    const first = ring[index], second = ring[index + 1];
+    twiceArea += first[0] * second[1] - second[0] * first[1];
+  }
+  return Math.abs(twiceArea) * 0.5;
+}
+
+function buildingArchetype(feature: PreviewBuildingFeature): "residential" | "commercial" | "industrial" | "civic" | "generic" {
+  const category = (feature.game_category ?? "").toLowerCase();
+  if (category === "mixed_use" || /retail|food|drink|professional|automotive|health|lodging|entertainment|recreation|personal|commercial/.test(category)) return "commercial";
+  if (/industrial|logistics|warehouse|manufactur/.test(category)) return "industrial";
+  if (/education|civic|government|religious|community/.test(category)) return "civic";
+  if (feature.semantic_class === "residential") return "residential";
+  if (feature.semantic_class === "non_residential") return "commercial";
+  return "generic";
+}
+
+function gameplayHeight(area: number, archetype: ReturnType<typeof buildingArchetype>): number {
+  const scale = Math.sqrt(Math.max(1, area));
+  if (archetype === "residential") return Math.max(4.5, Math.min(12, 4.5 + scale * 0.18));
+  if (archetype === "commercial") return Math.max(5.5, Math.min(18, 5.5 + scale * 0.20));
+  if (archetype === "industrial") return Math.max(5, Math.min(14, 5 + scale * 0.12));
+  if (archetype === "civic") return Math.max(7, Math.min(24, 7 + scale * 0.22));
+  return Math.max(4, Math.min(10, 4 + scale * 0.12));
+}
+
 export function createBuildingPreview(
   layer: PreviewBuildingLayer,
   baseY = -8.5,
@@ -100,7 +131,7 @@ export function createBuildingPreview(
 
   const group = new Group();
   group.name = "overture-downtown-building-preview";
-  const extrusionGeometries: BufferGeometry[] = [];
+  const extrusionGeometries = new Map<string, BufferGeometry[]>();
   const outlinePositions: number[] = [];
   const seen = new Set<string>();
   let footprintCount = 0;
@@ -169,31 +200,45 @@ export function createBuildingPreview(
       footprintCount += 1;
       outlinePositions.push(...localOutline);
       const polygonBaseY = baseY + (centerHeight ?? 0);
-      if (validHeight) {
+      const archetype = buildingArchetype(feature);
+      const area = polygonArea(outer);
+      const displayHeight = validHeight ? feature.height_m as number
+        : feature.height_status === "unknown" ? gameplayHeight(area, archetype) : null;
+      if (displayHeight !== null) {
         const geometry = new ExtrudeGeometry(shape, {
-          depth: feature.height_m as number,
+          depth: displayHeight,
           bevelEnabled: false,
           curveSegments: 1,
         });
         geometry.rotateX(-Math.PI / 2);
         geometry.translate(0, polygonBaseY, 0);
         geometry.computeBoundingBox();
-        extrusionGeometries.push(geometry);
+        const bucket = extrusionGeometries.get(archetype) ?? [];
+        bucket.push(geometry);
+        extrusionGeometries.set(archetype, bucket);
         extrudedBuildingCount += 1;
       }
     }
   }
 
-  if (extrusionGeometries.length > 0) {
-    const merged = mergeGeometries(extrusionGeometries, false);
-    for (const geometry of extrusionGeometries) geometry.dispose();
-    if (!merged) throw new Error("Unable to merge downtown building geometry.");
+  const archetypeStyles: Record<string, { color: number; name: string }> = {
+    residential: { color: 0x9a8b76, name: "residential" },
+    commercial: { color: 0x899995, name: "commercial" },
+    industrial: { color: 0x777f86, name: "industrial" },
+    civic: { color: 0x9a9aa8, name: "civic" },
+    generic: { color: 0x898b85, name: "generic" },
+  };
+  for (const [archetype, geometries] of extrusionGeometries) {
+    const merged = mergeGeometries(geometries, false);
+    for (const geometry of geometries) geometry.dispose();
+    if (!merged) throw new Error("Unable to merge " + archetype + " building geometry.");
     merged.computeVertexNormals();
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
-    const material = new MeshStandardMaterial({ color: layer.source?.kind === "estimated_residential_legacy" ? 0xb3a58f : layer.source?.kind === "estimated_residential" ? 0x9a8b76 : 0x899995, roughness: 0.9, metalness: 0.02 });
+    const style = archetypeStyles[archetype] ?? archetypeStyles.generic;
+    const material = new MeshStandardMaterial({ color: style.color, roughness: 0.9, metalness: 0.02 });
     const buildings = new Mesh(merged, material);
-    buildings.name = layer.source?.kind === "estimated_residential_legacy" ? "legacy-estimated-residential-building-massing" : layer.source?.kind === "estimated_residential" ? "estimated-residential-building-massing" : "overture-source-tagged-building-massing";
+    buildings.name = "citywide-" + style.name + "-building-massing";
     group.add(buildings);
   }
   if (outlinePositions.length > 0) {
