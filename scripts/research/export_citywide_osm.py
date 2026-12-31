@@ -132,6 +132,10 @@ def classify_osm_layers(geometry_type: str, tags: dict[str, str]) -> list[str]:
         layers.append("aeroway")
     if tags.get("shop"):
         layers.append("shops")
+    if tags.get("office"):
+        layers.append("offices")
+    if tags.get("craft"):
+        layers.append("crafts")
     return sorted(set(layers))
 
 
@@ -204,6 +208,7 @@ def build_osm_feature(
     relation: str,
     uncertainty_m: float,
     clipped: bool,
+    address_keys: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     geometry_type = geometry.geom_type
     role = _geometry_role(geometry_type)
@@ -243,6 +248,8 @@ def build_osm_feature(
             "way_node_ids": node_ids,
             "way_node_alignment": alignment,
             "tags": tags,
+            "address_base_key_sha256": address_keys.get("base") if role == "area" and "buildings" in layers and address_keys else None,
+            "address_unit_key_sha256": address_keys.get("unit") if role == "area" and "buildings" in layers and address_keys else None,
         },
         "geometry": mapping(geometry),
     }
@@ -470,10 +477,11 @@ def export_citywide_osm(
                     object_id = str(props.get("@id") or "")
                     if object_type not in ("node", "way", "relation") or not object_id:
                         raise OSMExportError("osmium feature is missing @type/@id source attributes")
-                    tags = sanitize_tags({
+                    raw_tags = {
                         key: value for key, value in props.items()
                         if not str(key).startswith("@")
-                    })
+                    }
+                    tags = sanitize_tags(raw_tags)
                     geometry_data = source.get("geometry")
                     if not isinstance(geometry_data, dict):
                         raise OSMExportError("osmium feature has no GeoJSON geometry")
@@ -517,9 +525,13 @@ def export_citywide_osm(
                         )
                         clipped = True
 
+                    address_keys = (
+                        address_match_keys_from_osm_tags(raw_tags)
+                        if role == "area" and "buildings" in layers else None
+                    )
                     record = build_osm_feature(
                         source, output_geometry, object_type, object_id, tags, layers,
-                        relation, uncertainty_m, clipped,
+                        relation, uncertainty_m, clipped, address_keys,
                     )
                     feature_id = record["id"]
                     connection.execute(
