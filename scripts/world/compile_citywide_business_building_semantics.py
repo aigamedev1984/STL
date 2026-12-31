@@ -450,14 +450,28 @@ def _associate_point(point: Point, tree: STRtree, geometries: list[Any], review_
     return {"method": "no_footprint_match", "confidence": "unassigned"}
 
 
-def compile_business_semantics(source_root: Path, places_root: Path, output: Path, review_radius_m: float = REVIEW_RADIUS_M) -> dict[str, Any]:
+def compile_business_semantics(
+    source_root: Path,
+    places_root: Path,
+    output: Path,
+    review_radius_m: float = REVIEW_RADIUS_M,
+    parcel_uses_root: Path | None = None,
+) -> dict[str, Any]:
     if not math.isfinite(review_radius_m) or not 0 <= review_radius_m <= 50:
         raise BusinessSemanticError("review radius must be between 0 and 50 metres")
     places, places_manifest = _load_places(places_root)
     tiles, index, source_info = _load_buildings(source_root)
     transformer: Transformer = source_info["transformer"]
     anchor = source_info["anchor"]
-    osm_tags_by_source = _load_osm_building_tags(source_root / "source" / "osm" / "features.geojsonl.gz")
+    osm_features_by_source = _load_osm_building_tags(source_root / "source" / "osm" / "features.geojsonl.gz")
+    parcel_manifest = None
+    parcel_by_base: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    if parcel_uses_root is not None:
+        parcel_rows, parcel_manifest = _load_parcel_uses(parcel_uses_root)
+        for row in parcel_rows:
+            base_hash = row.get("address_base_key_sha256")
+            if base_hash:
+                parcel_by_base[base_hash].append(row)
 
     buildings: list[dict[str, Any]] = []
     geometries: list[Any] = []
