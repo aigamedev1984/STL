@@ -244,6 +244,17 @@ def load_residential_estimates(root: Path) -> list[dict[str, Any]]:
     return list(result.values())
 
 
+def merge_feature_bindings(previous: dict[str, Any], generated: dict[str, Any]) -> list[dict[str, str]]:
+    """Preserve preview bindings while adding current citywide bindings without reassignment."""
+    bindings = {b["feature_id"]: b["identity_id"] for b in previous["feature_bindings"]}
+    for binding in generated["feature_bindings"]:
+        old = bindings.get(binding["feature_id"])
+        if old is not None and old != binding["identity_id"]:
+            raise IdentityError(f"Feature binding would be reassigned: {binding['feature_id']}")
+        bindings[binding["feature_id"]] = binding["identity_id"]
+    return [{"feature_id": key, "identity_id": bindings[key]} for key in sorted(bindings)]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("release_root", type=Path)
@@ -271,13 +282,7 @@ def main() -> int:
     features = [feature for group in groups.values() for feature in group]
     registry = build_identity_registry(features, release_id=release["release_id"], previous_registry=previous)
 
-    bindings = {b["feature_id"]: b["identity_id"] for b in previous["feature_bindings"]}
-    for binding in registry["feature_bindings"]:
-        old = bindings.get(binding["feature_id"])
-        if old is not None and old != binding["identity_id"]:
-            raise IdentityError(f"Feature binding would be reassigned: {binding['feature_id']}")
-        bindings[binding["feature_id"]] = binding["identity_id"]
-    registry["feature_bindings"] = [{"feature_id": k, "identity_id": bindings[k]} for k in sorted(bindings)]
+    registry["feature_bindings"] = merge_feature_bindings(previous, registry)
     validate_identity_registry(registry)
 
     prior_roads = [e for e in previous["entries"] if e["entity_type"] == "road"]
