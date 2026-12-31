@@ -26,7 +26,7 @@ This candidate is **not an approved production release and has not been imported
 |---|---|
 | Engine-neutral world schema | Implemented and validated by Python code/tests |
 | Coordinate convention | Explicitly documented; production origin unresolved |
-| Persistent identity | Registry builder/validator and browser resolver exist; gameplay save integration does not |
+| Persistent identity | Downtown preview has an 8,605-entry registry/resolver; the citywide candidate has no citywide persistent identity registry; gameplay save integration does not exist |
 | Tile ownership and geometry fragments | Deterministic baker and validators exist; exact current citywide package reconciliation still needs artifact-level audit |
 | LOD | Generic normalized bake supports four declared levels and independent resources; current citywide candidate layer packages do not declare LOD resources |
 | Runtime streaming | Existing Three.js citywide streaming/cache/scheduler work exists; Unity equivalent is not implemented |
@@ -173,9 +173,11 @@ The identity contract is implemented in `scripts/world/semantic_identity.py` and
 - Merge/split lifecycle transitions require explicit successor identity IDs.
 - Feature bindings connect current normalized feature IDs to persistent IDs for package-local joins.
 
-The downtown registry currently records 8,605 identities (437 buildings, 2,986 roads, 5,182 connectors) in the repository status/identity documentation. The separate semantic graph records 10,280 evidence-backed `road_uses_connector` edges. These connector nodes are not automatically physical intersections and do not establish a routable graph.
+The downtown registry currently records 8,605 identities (437 buildings, 2,986 roads, 5,182 connectors). Its separate semantic graph records 10,280 evidence-backed `road_uses_connector` edges. These connector nodes are not automatically physical intersections and do not establish a routable graph. These identity and semantic assets belong to the **downtown preview**, not the complete citywide dataset.
 
-The browser runtime has a validated feature-to-identity resolver and lazy semantic/topology index. **Gameplay save data does not yet consume persistent IDs**; this is a future integration requirement, not a completed capability.
+The candidate archive contains the downtown `world-identities`, semantic-graph, and connector sidecars, but it does **not** contain a citywide `STLWorldIdentityRegistry` covering all 152,283 Microsoft building footprints and 69,320 OSM road ways. Citywide building records currently use Microsoft source-feature IDs such as `microsoft:global:2026-11-12:<source-hash>`; these are source identifiers, not `stl:<entity-type>:<UUIDv5>` persistent gameplay identities. Citywide semantic sidecars are snapshot-bound to their source feature/index IDs; they do not replace the persistent identity contract.
+
+The browser runtime has a validated feature-to-identity resolver for the downtown preview and a lazy semantic/topology index. **Gameplay save data does not yet consume persistent IDs**, and the citywide package still needs a persistent identity build/reconciliation step before loot, interiors, NPCs, quests, or saves can safely bind to citywide buildings/roads.
 
 ## 7. Provenance, uncertainty, and source rights
 
@@ -298,7 +300,7 @@ The test fixtures cover schema rejection, provenance, coordinate axis policy, lo
 
 Do not start by importing the entire city. Use a small, contiguous, representative downtown fixture cut from one exact candidate release.
 
-**Recommended fixture:** a contiguous **5 × 5 group of adjacent 500 m cells** centred on the Gateway Arch site-level preview anchor (tile indices −2 through +2 on each axis), with a one-tile dependency halo only where fragment/neighbor resolution requires it. A 3 × 3 test around the anchor contains only 68 building tile records; the 5 × 5 selection is a more useful first dense-city sample. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, feature identity registry, semantic sidecars, provenance, and every payload referenced by those manifests. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads. The current citywide candidate manifests do not declare independent LOD resources; treat that as an explicit gap to resolve in the Unity consumption profile rather than inventing or silently assuming LOD assets.
+**Recommended fixture:** a contiguous **5 × 5 group of adjacent 500 m cells** centred on the Gateway Arch site-level preview anchor (tile indices −2 through +2 on each axis), with a one-tile dependency halo only where fragment/neighbor resolution requires it. A 3 × 3 test around the anchor contains only 68 building tile records; the 5 × 5 selection is a more useful first dense-city sample. Include the matching terrain window, road/building/green-space/water/bridge layers, tile and spatial manifests, semantic sidecars, provenance, and every payload referenced by those manifests. Generate a district-scoped persistent identity registry from the citywide source provenance for this fixture; do not reuse the downtown preview's 8,605-entry registry as if it covered the citywide features. Include the downtown preview assets as a visual comparison/reference, not as a replacement for the citywide tile payloads. The current citywide candidate manifests do not declare independent LOD resources; treat that as an explicit gap to resolve in the Unity consumption profile rather than inventing or silently assuming LOD assets.
 
 The selected 5 × 5 cells currently contain the following tile-local records in the candidate manifests (these are fixture counts, not citywide totals):
 - Buildings: 318 building tile records in 22 of the 25 cells.
@@ -322,10 +324,10 @@ Phase 1 should establish and version a Unity consumption profile for the existin
 2. Pin package/schema versions and explicitly define required versus optional layers.
 3. Define geometry handling for points, lines, polygons, holes, multipolygons, Z, NoData, fragments, and cross-tile ownership.
 4. Define coordinate/vertical/origin fields and fail-closed behavior for unsupported or unresolved values.
-5. Define persistent identity, source alias, provenance, uncertainty, and semantic sidecar mappings.
+5. Define persistent identity, source alias, provenance, uncertainty, and semantic sidecar mappings; build and validate citywide identities because the current candidate's registry only covers the downtown preview.
 6. Specify deterministic tile lookup, neighbor/dependency resolution, LOD resource lookup, and content-hash verification.
 7. Define a fixture manifest and exact downtown fixture selection from the candidate's actual manifests.
-8. Build an independent package validator/fixture test that does not depend on Three.js.
+8. Build an independent package validator/fixture test that does not depend on Three.js, including reconciliation of citywide source feature IDs to the generated persistent identity registry.
 9. Define Unity import reports and source/import reconciliation requirements before writing the production importer.
 10. Preserve current package data and source pipeline; no broad rewrite or premature binary-format conversion.
 
