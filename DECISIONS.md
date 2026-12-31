@@ -270,8 +270,19 @@ A technical choice is not locked merely because it appears in this register. Mar
 
 **Decision:** treat the city model as a prebuilt, immutable, versioned static dataset. Source acquisition and baking are isolated from the browser runtime. The browser may load only same-origin static manifests/tiles from the pinned world release; it must not query geographic providers or populate city features from remote responses. App-only deployment must not select the latest source workflow artifact or trigger a new city bake. A release must have a single root manifest, stable IDs, checksums, source/version/license provenance, coordinate-frame contracts, and cross-layer compatibility checks. Keep the existing JSON/gzip and Float32 payloads until a representative benchmark justifies a format change.
 
-**Rationale:** temporary Actions artifacts are not durable world data, and a live geocoder remains a runtime provider dependency. Baking the city once into a permanent immutable package makes the application reproducible, auditable, rollback-capable, and independent of provider availability. It also prevents source changes from silently changing the world between application deployments.
+**Rationale:** temporary Actions artifacts are not durable world data. Baking the city into a permanent immutable package makes the application reproducible, auditable, rollback-capable, and independent of geographic provider availability. It also prevents source changes from silently changing the world between application deployments.
 
-**Safeguards:** raw source downloads and intermediates remain outside the release. Unclear/restricted data is withheld rather than bundled by default. In the first candidate, Assessor-derived business/zoning semantics, research-only residential estimates, unapproved road surfaces, and provider-backed address search are explicitly withheld. The candidate remains non-deployable until all required coverage, quality, and license gates pass.
+**Safeguards:** raw source downloads and intermediates remain outside the release. Unclear/restricted data is withheld rather than bundled by default. The current candidate includes residential estimates only as non-authoritative gameplay priors and includes a privacy-preserving static address index. Assessor-derived business/zoning enrichment and the separate terrain-conformed road-surface replacement remain withheld. The candidate remains non-deployable until the remaining coverage, quality, and license gates pass.
 
-**Status:** Stage 0 audit documented; Stage 1 deterministic candidate packager/workflow implemented and awaiting CI validation. Permanent release publication, deployment pinning, and provider-independent address search remain open.
+**Status:** Stage 0 audit documented; deterministic candidate run 7 succeeded; local address search is merged and deployed. Permanent release publication, deployment pinning, and the Assessor-enrichment decision remain open.
+
+
+### T-035 — Privacy-preserving provider-independent address search
+
+**Decision:** remove runtime Nominatim/geocoder requests. Build the local address index from the existing OSM SHA-256 base/unit address keys, source feature IDs, geometry roles, boundary relation, and coordinates. Do not publish raw address tags or contact/owner fields. The browser normalizes and hashes the submitted address locally with Web Crypto and queries only same-origin static assets. No remote fallback is permitted.
+
+**Rationale:** address navigation is useful for map QA and gameplay navigation, but sending submitted address text to a third-party geocoder violates the provider-independent runtime goal. The source export already contains deterministic hashes, so local matching can preserve the raw-address exclusion while removing the runtime provider dependency.
+
+**Safeguards:** the index is ODbL-attributed and bound to the exact OSM source snapshot. It validates source/index SHA-256 hashes and excludes raw address strings. Missing addresses are reported as absent from the pinned OSM snapshot, not as proof that the real-world address does not exist. Duplicate base keys are spatially clustered; unit hashes disambiguate where mapped; distant ambiguous candidates are rejected rather than guessed.
+
+**Status:** implemented in PR #303 and deployed. The index contains 14,630 records (14,101 unique base keys, 421 duplicate base keys, 103 unit hashes). Browser verification and full runtime network audit remain open.
