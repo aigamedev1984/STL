@@ -215,6 +215,7 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
     rejected: Counter[str] = Counter()
     category_counts: Counter[str] = Counter()
     code_counts: Counter[str] = Counter()
+    unknown_code_counts: Counter[str] = Counter()
     raw_count = 0
     with parcel_csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
@@ -231,11 +232,11 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
             landuse_codes = []
             for field in ("AsrLandUse1", "AsrLandUse2"):
                 code = normalize_code(_field(row, field))
-                if not code:
+                if not code or code in {"0", "00", "000", "0000", "-1", "N/A", "NONE", "NULL"}:
                     continue
                 description = vocabulary.get(code)
                 if not description:
-                    rejected["unknown_landuse_code"] += 1
+                    unknown_code_counts[code] += 1
                     continue
                 category = classify_assessor_landuse(code, description)
                 landuse_codes.append({
@@ -295,6 +296,8 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
             "landuse_code_record_counts": dict(sorted(code_counts.items())),
             "game_category_record_counts": dict(sorted(category_counts.items())),
             "rejected_row_reasons": dict(sorted(rejected.items())),
+            "unknown_landuse_code_occurrence_count": sum(unknown_code_counts.values()),
+            "unknown_landuse_code_counts_top_50": dict(unknown_code_counts.most_common(50)),
             "raw_addresses_retained": False,
             "owner_fields_retained": False,
         },
