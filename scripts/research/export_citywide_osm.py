@@ -580,7 +580,7 @@ def export_citywide_osm(
         export_stderr = export_result.stderr or ""
         export_warning_lines = [line for line in export_stderr.splitlines() if line.strip()]
         manifest = {
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "dataset": "stl-citywide-osm-semantic-geometry",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "provider": PROVIDER,
@@ -588,6 +588,11 @@ def export_citywide_osm(
             "license": LICENSE,
             "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
             "attribution": ATTRIBUTION,
+            "derived_address_fields": {
+                "normalization_version": "1.0.0",
+                "fields": ["address_base_key_sha256", "address_unit_key_sha256"],
+                "policy": "For building area features only, SHA-256 hashes are computed from normalized OSM addr:housenumber/addr:street/addr:unit values. Raw address tags are excluded from the export.",
+            },
             "coordinate_reference_system": "OGC:CRS84 (longitude, latitude)",
             "source": preflight["source"],
             "extract": preflight["extract"],
