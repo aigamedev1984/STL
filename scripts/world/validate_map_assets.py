@@ -36,6 +36,8 @@ def validate_terrain_header(t, expected_data_file):
     encoding = t.get("data_encoding")
     if not isinstance(encoding, str) or "little-endian float32 C-order row-major" not in encoding:
         raise ValidationError("Terrain sample encoding must declare little-endian Float32 C-order row-major")
+    if t.get("vertical_base") != "relative_to_game_coordinate_datum_elevation":
+        raise ValidationError("Terrain elevation normalization must reference the adopted game datum")
     frame = t.get("preview_frame", {})
     if frame.get("status") != "adopted_game_coordinate_datum" or frame.get("anchor_precision_class") != "site_level_locator" or frame.get("survey_control") is not False:
         raise ValidationError("Terrain preview frame must use the adopted site-level game datum, not survey control")
