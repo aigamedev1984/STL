@@ -19,7 +19,7 @@ The best currently identifiable baseline is static-world candidate run **5301355
 
 The release manifest records the exact source artifacts: citywide geometry workflow run `52967941266`, source head `616a7662344f000aa693e9996b0558f44542d429`; business-semantics workflow run `52992509787`, source head `7f649b4e53065d946eeae7d259484e10e585fb80`. It records application commit `46cac91fac623ef876addc4790b9a07b273d926d`, packager SHA-256 `a792b4035d3e5fb2835e0a9ab0aa7d74c2eda82bed2e6b8541a1a40b3c72d4a7`, and Python `3.12.16`.
 
-This candidate is **not an approved production release and has not been imported into Unity**. Its manifest deliberately says `deployable: false`, and its world origin remains provisional. Its internal asset integrity is now independently verified, but the archive has not yet been independently rebuilt from the two exact source artifacts and compared byte-for-byte. Its coordinate frame still carries a provisional preview label and its terrain header predates the explicit raster-registration contract. It remains a candidate rather than a permanent immutable release.
+This candidate is **not an approved production release and has not been imported into Unity**. Its manifest deliberately says `deployable: false`, and its coordinate frame metadata remains provisional pending regeneration under the adopted game datum. Its internal asset integrity is now independently verified, but the archive has not yet been independently rebuilt from the two exact source artifacts and compared byte-for-byte. Its coordinate frame still carries a provisional preview label and its terrain header predates the explicit raster-registration contract. It remains a candidate rather than a permanent immutable release.
 
 ### Readiness snapshot
 
@@ -156,7 +156,7 @@ The committed runtime geometry benchmark compares the 3,423-feature downtown sam
 - The current transform code performs **no vertical datum transformation**. It requires source and origin vertical CRS identifiers to match exactly.
 - Citywide terrain manifests declare EPSG:5703; the project records NAVD88/GEOID12B evidence for the relevant 2017 LiDAR source.
 
-### Unresolved production origin
+### Adopted gameplay origin and vertical datum
 
 The intended gameplay origin is the **Gateway Arch site-level locator** documented by Library of Congress HAER MO-40 (`38.624523, -90.184914`). It is a stable named game datum, not a surveyed Arch midpoint or survey-control monument. The candidate transformation places it at approximately `[745068.2996751404, 4278870.558401982]` in EPSG:6344 with a reported coordinate-operation accuracy of 2 m; the locator itself remains site-level rather than survey-grade. The terrain anchor elevation is a relative vertical normalization sample in EPSG:5703, not a surveyed Arch elevation. This is proportionate for a playable city map: preserve consistent topology, scale, and visual alignment, and do not spend time acquiring survey control solely to define the game origin. The source pipeline still rejects unresolved coordinates, unknown transforms, and mismatched vertical references.
 
