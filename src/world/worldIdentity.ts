@@ -32,12 +32,13 @@ function requiredText(value: unknown, label: string): string {
   return value.trim();
 }
 function aliasKey(value: Record<string, string>): string {
-  return [
+  const key = [
     requiredText(value.provider, "source provider").toLowerCase(),
     requiredText(value.dataset, "source dataset").toLowerCase(),
     requiredText(value.source_id, "source ID"),
   ].join("|");
   requiredText(value.license, "source license");
+  return key;
 }
 
 export function createWorldIdentityIndex(registry: WorldIdentityRegistry): WorldIdentityIndex {
