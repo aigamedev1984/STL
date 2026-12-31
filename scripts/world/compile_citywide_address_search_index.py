@@ -40,22 +40,18 @@ def _sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
-def _write_gzip_json(path: Path, value: dict[str, Any]) -> dict[str, Any]:
-    raw = (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+def _write_json(path: Path, value: dict[str, Any]) -> dict[str, Any]:
+    raw = (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\\n").encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("wb") as handle:
-        with gzip.GzipFile(fileobj=handle, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
-            stream.write(raw)
-    compressed = path.read_bytes()
+    path.write_bytes(raw)
     return {
         "file": path.name,
-        "bytes": len(compressed),
-        "sha256": _sha256_bytes(compressed),
+        "bytes": len(raw),
+        "sha256": _sha256_bytes(raw),
         "uncompressed_bytes": len(raw),
         "uncompressed_sha256": _sha256_bytes(raw),
-        "compression": "gzip",
+        "compression": "none",
     }
-
 
 def _is_sha256(value: Any) -> bool:
     if not isinstance(value, str) or len(value) != 64:
