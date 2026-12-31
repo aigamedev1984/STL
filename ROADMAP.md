@@ -3,7 +3,11 @@
 Each stage is delivered in a focused pull request. The assistant owns technical review, corrections, merging, and deployment. The promoter only performs browser/real-world verification that the assistant cannot reliably perform. A stage is not complete merely because it builds: its acceptance evidence and promoter-facing tests must pass.
 
 
-## Playable Saint Louis survival-map completion — active priority
+## Approved Unity production migration
+
+Unity is the approved production engine for the Windows PC Saint Louis survival RPG. The existing Python geographic preparation pipeline and engine-neutral world data remain the foundation; Three.js is retained as a reference and geographic QA environment, not the final gameplay runtime. The staged migration plan is in [docs/UNITY_MIGRATION_ROADMAP.md](docs/UNITY_MIGRATION_ROADMAP.md), and the current repository baseline is in [docs/PHASE_0_UNITY_MIGRATION_INVENTORY.md](docs/PHASE_0_UNITY_MIGRATION_INVENTORY.md). The Phase 0 inventory is substantially complete but records evidence gaps that must be closed before its exit gate is claimed.
+
+## Playable Saint Louis survival-map completion — existing browser-reference workstream
 
 The next release objective is a complete, usable city map for a future survival game. Work is prioritized by visible world coverage and gameplay usefulness, not by perfecting one geometry subsystem in isolation.
 

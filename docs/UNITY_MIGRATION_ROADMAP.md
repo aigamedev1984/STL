@@ -1,9 +1,13 @@
 # Unity migration roadmap
 
-**Status:** Proposed execution plan  
+**Status:** Approved migration roadmap; Phase 0 inventory recorded in [docs/PHASE_0_UNITY_MIGRATION_INVENTORY.md](PHASE_0_UNITY_MIGRATION_INVENTORY.md)  
 **Product direction:** Downloadable Windows PC, open-world survival RPG set in a recognizable Saint Louis  
 **Migration principle:** Preserve the engine-independent geographic investment; replace the Three.js presentation/runtime with Unity-native systems in validated stages.  
 **Scope note:** The first production geography target is the existing City of St. Louis coverage. Expansion into the wider metropolitan area is a separate scope decision and must not be assumed by the importer or runtime.
+
+## Phase 0 inventory
+
+The current repository audit, package baseline, known gaps, risks, and recommended Phase 1 requirements are recorded in [Phase 0 — Unity Migration Inventory and Baseline](PHASE_0_UNITY_MIGRATION_INVENTORY.md). The inventory distinguishes candidate/status evidence from independently verified package contents. Phase 0 remains open for the specific evidence gaps listed in that document; do not treat the candidate archive as a deployable release or as Unity-import verified.
 
 ## 1. Product and technical direction
 
