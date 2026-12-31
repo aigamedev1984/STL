@@ -113,6 +113,7 @@ ZONING_DISTRICTS = {
     "J": {"name": "Industrial District", "category": "industrial_zoning"},
     "K": {"name": "Unrestricted District", "category": "unrestricted_zoning"},
     "L": {"name": "Jefferson Memorial District", "category": "special_district_zoning"},
+    "X": {"name": "Not Zoned", "category": "not_zoned"},
 }
 
 
