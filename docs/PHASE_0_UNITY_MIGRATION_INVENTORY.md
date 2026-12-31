@@ -94,7 +94,7 @@ The candidate's layer indices use 500 m cells in a **temporary local preview fra
 - Supported feature kinds in the validator: building, road, terrain, water, vegetation, and landmark.
 - Geometry types include point, multipoint, line, multiline, polygon, and multipolygon.
 - Feature provenance is mandatory. Height method, confidence, and review state are enumerated; unknown and estimated states are first-class values.
-- The dataset contract permits an unresolved local origin for source/normalized data, but production tile baking requires a resolved origin record identifying the HAER site-level locator, ‘site_level_locator’ precision class, ‘survey_control=false’, EPSG:6344 projected coordinates, EPSG:5703 vertical reference, source evidence and a known transform accuracy no worse than 5 m.
+- The dataset contract permits an unresolved local origin for source/normalized data, but production tile baking requires a resolved origin record identifying the HAER site-level locator, ‘site_level_locator’ precision class, ‘survey_control=false’, EPSG:6344 projected coordinates, EPSG:5703 vertical reference, source evidence, exact coordinate-operation description, transform-grid manifest SHA-256, pyproj version, and known transform accuracy no worse than 5 m.
 
 ### 4.2 Deterministic tile bake
 
