@@ -209,8 +209,9 @@ jobs:
             --output-dir artifacts/citywide-terrain \
             --boundary-year 2026 \
             --context-margin-m 1500 \
-            --width 768 \
-            --height 1536
+            --road-tile-index artifacts/citywide-road-tiles/road-tile-index.json \
+            --road-coverage-margin-m 100 \
+            --target-pixel-size-m 20
           python -m scripts.world.validate_citywide_terrain artifacts/citywide-terrain
           python -m scripts.world.compare_citywide_downtown_terrain \
             --citywide-dir artifacts/citywide-terrain \
