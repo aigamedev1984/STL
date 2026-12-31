@@ -69,7 +69,7 @@ class PersistentIdentityTests(unittest.TestCase):
 
 
     def test_place_entity_has_deterministic_persistent_identity(self):
-        place={"id":"overture-place:abc","kind":"place","provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"abc","license":"CDLA-Permissive-2.0"}]}
+        place={"id":"place:overture:abc","kind":"place","provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"abc","license":"CDLA-Permissive-2.0"}]}
         registry=build_identity_registry([place],release_id="snapshot-a")
         self.assertEqual(registry["entries"][0]["entity_type"],"place")
         self.assertEqual(registry["feature_bindings"][0]["feature_id"],"overture-place:abc")
