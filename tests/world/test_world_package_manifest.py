@@ -1,0 +1,211 @@
+import gzip
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.world.semantic_identity import build_identity_registry
+from scripts.world.world_package_manifest import (
+    WorldPackageManifestError,
+    build_world_package_manifest,
+    validate_world_package,
+)
+
+
+def write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, sort_keys=True), encoding="utf-8")
+
+
+def write_bytes(path: Path, value: bytes) -> dict:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(value)
+    return {"file": path.name, "bytes": len(value), "sha256": hashlib.sha256(value).hexdigest()}
+
+
+def make_package(root: Path) -> None:
+    release_id = "stl-test-release"
+    terrain_anchor = {
+        "name": "Gateway Arch site-level locator (game datum)",
+        "source": "Library of Congress HAER MO-40",
+        "source_url": "https://www.loc.gov/item/mo1124/",
+        "latitude": 38.6247,
+        "longitude": -90.1848,
+    }
+    terrain_frame = {
+        "status": "adopted_game_coordinate_datum",
+        "anchor": terrain_anchor,
+        "anchor_source": "Library of Congress HAER MO-40",
+        "anchor_precision_class": "site_level_locator",
+        "survey_control": False,
+        "anchor_easting": 731870.3,
+        "anchor_northing": 4296985.3,
+        "anchor_transform_accuracy_m": 2.0,
+        "anchor_transform_operation": "approved NAD83(2011) to UTM zone 15N operation",
+        "anchor_transform_grid_manifest_sha256": "a" * 64,
+        "anchor_transform_pyproj_version": "3.7.0",
+        "anchor_transform_proj_version": "9.4.1",
+    }
+    terrain = {
+        "type": "STLCitywideTerrainGrid",
+        "schema_version": "1.1.0",
+        "coordinate_reference": {
+            "horizontal": "EPSG:6344",
+            "vertical": "EPSG:5703",
+            "horizontal_axis_order": ["east", "north"],
+        },
+        "preview_frame": terrain_frame,
+        "vertical_base": "relative_to_game_coordinate_datum_elevation",
+        "anchor_elevation_metres": 136.374,
+        "data_file": "terrain-citywide.bin.gz",
+    }
+    write_json(root / "citywide-terrain" / "terrain-citywide.json", terrain)
+    (root / "citywide-terrain" / "terrain-citywide.bin.gz").write_bytes(gzip.compress(b"terrain-fixture", mtime=0))
+
+    layer_specs = {
+        "buildings": ("citywide-building-tiles", "manifest.json", "STLCitywideBuildingTilePackage"),
+        "roads": ("citywide-road-tiles", "manifest.json", "STLCitywideRoadTilePackage"),
+        "green_space": ("citywide-green-space-tiles", "manifest.json", "STLCitywideGreenSpaceTilePackage"),
+        "water": ("citywide-water-tiles", "manifest.json", "STLCitywideWaterTilePackage"),
+        "bridges": ("citywide-bridge-inventory", "manifest.json", "STLCitywideBridgeInventory"),
+        "business_semantics": ("citywide-business-semantics", "manifest.json", "STLCitywideBusinessSemanticIndex"),
+        "residential_estimates": ("citywide-residential-estimates", "manifest.json", "STLCitywideResidentialEstimatePackage"),
+    }
+    layers = {
+        "terrain": {"directory": "citywide-terrain", "manifest": "terrain-citywide.json", "source": {}, "summary": {}},
+    }
+    for layer_id, (directory, manifest_name, manifest_type) in layer_specs.items():
+        write_json(root / directory / manifest_name, {"type": manifest_type, "schema_version": "1.0.0", "source": {}, "summary": {}})
+        (root / directory / "tile-index.json").write_text('{"tiles":[]}', encoding="utf-8")
+        layers[layer_id] = {"directory": directory, "manifest": manifest_name, "source": {}, "summary": {}}
+    layers["address_search"] = {"status": "excluded_from_game_package"}
+
+    preview_assets = {}
+    preview_payloads = {
+        "buildings": ("buildings-preview.json", b'{"features":[]}', "0.1.0", "application/json"),
+        "roads": ("roads-preview.json", b'{"features":[]}', "0.1.0", "application/json"),
+        "connectors": ("connectors-preview.json.gz", gzip.compress(b'{"features":[]}', mtime=0), "0.1.0", "application/gzip"),
+        "semantic_graph": ("semantic-graph.json.gz", gzip.compress(b'{"nodes":[],"edges":[]}', mtime=0), "1.1.0", "application/gzip"),
+        "identities": ("world-identities.json.gz", gzip.compress(b'{"schema_version":"1.2.0"}', mtime=0), "1.2.0", "application/gzip"),
+        "terrain_header": ("terrain-preview.json", b'{"schema_version":"0.1.0"}', "0.1.0", "application/json"),
+        "terrain_data": ("terrain-preview.bin.gz", gzip.compress(b"preview-terrain", mtime=0), "0.1.0", "application/gzip"),
+    }
+    for key, (filename, payload, schema_version, media_type) in preview_payloads.items():
+        record = write_bytes(root / filename, payload)
+        preview_assets[key] = {
+            **record,
+            "schema_version": schema_version,
+            "media_type": media_type,
+            "compression": "gzip" if filename.endswith(".gz") else "none",
+        }
+    preview = {
+        "type": "STLMapAssetManifest",
+        "schema_version": "1.0.0",
+        "coordinate_reference": {"horizontal": "EPSG:6344", "axis_order": ["east", "north"]},
+        "preview_frame": {
+            "status": "temporary-display-frame-not-production-world-origin",
+            "anchor": {
+                "name": "Gateway Arch site-level locator",
+                "source": "Library of Congress HAER MO-40",
+                "latitude": 38.6247,
+                "longitude": -90.1848,
+            },
+        },
+        "assets": preview_assets,
+        "summary": {"building_count": 1, "road_count": 1},
+    }
+    write_json(root / "map-manifest.json", preview)
+
+    identity_registry = build_identity_registry([{
+        "id": "building:microsoft:test-building-1",
+        "kind": "building",
+        "provenance": [{
+            "provider": "Microsoft Global ML Building Footprints",
+            "dataset": "building_footprints",
+            "source_id": "test-building-1",
+            "license": "CDLA-Permissive-2.0",
+        }],
+    }], release_id=release_id)
+    write_json(root / "citywide-identities.json", identity_registry)
+    write_json(root / "citywide-identity-build-report.json", {
+        "type": "STLCitywideIdentityBuildReport",
+        "release_id": release_id,
+        "validation": {"identity_registry_valid": True},
+        "summary_reconciliation": {"osm_poi_summary_status": "fixture_only"},
+    })
+    write_json(root / "world-release.json", {
+        "type": "STLStaticWorldRelease",
+        "schema_version": "1.0.0",
+        "release_id": release_id,
+        "status": "candidate_incomplete",
+        "deployable": False,
+        "layers": layers,
+        "source_artifacts": {"source_run_id": "1", "business_run_id": "2"},
+        "pipeline": {"commit": "test"},
+        "coordinate_reference": {"horizontal": "EPSG:6344", "vertical": "EPSG:5703", "world_origin_status": "provisional"},
+        "assets": [],
+        "asset_count": 0,
+        "total_asset_bytes": 0,
+        "exclusions": [],
+    })
+
+
+class WorldPackageManifestTests(unittest.TestCase):
+    def test_builds_canonical_manifest_and_excludes_address_and_preview_identity_terrain(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root)
+            manifest = build_world_package_manifest(root)
+            result = validate_world_package(root)
+            self.assertEqual(manifest["type"], "STLWorldPackageManifest")
+            self.assertFalse(manifest["features"]["address_lookup"])
+            self.assertFalse(manifest["features"]["gameplay_overlay_included"])
+            self.assertIn("persistent_identities", {item["id"] for item in manifest["components"]})
+            self.assertIn("downtown_detail", {item["id"] for item in manifest["components"]})
+            runtime_paths = {item["path"] for item in manifest["assets"]}
+            self.assertNotIn("world-identities.json.gz", runtime_paths)
+            self.assertNotIn("terrain-preview.bin.gz", runtime_paths)
+            self.assertFalse(any(path.startswith("citywide-address-search/") for path in runtime_paths))
+            self.assertTrue(result["valid"])
+
+    def test_rejects_address_search_runtime_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root)
+            manifest = build_world_package_manifest(root)
+            manifest["assets"].append({
+                "path": "citywide-address-search/addresses.json",
+                "bytes": 1,
+                "sha256": "a" * 64,
+            })
+            manifest["asset_count"] = len(manifest["assets"])
+            manifest["total_asset_bytes"] += 1
+            write_json(root / "world-package.json", manifest)
+            with self.assertRaisesRegex(WorldPackageManifestError, "address-search"):
+                validate_world_package(root)
+
+    def test_rejects_component_dependency_cycles(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root)
+            manifest = build_world_package_manifest(root)
+            components = {item["id"]: item for item in manifest["components"]}
+            components["buildings"]["depends_on"] = ["roads", "persistent_identities"]
+            components["roads"]["depends_on"] = ["buildings", "persistent_identities"]
+            write_json(root / "world-package.json", manifest)
+            with self.assertRaisesRegex(WorldPackageManifestError, "cycle"):
+                validate_world_package(root)
+
+    def test_rejects_runtime_asset_checksum_mismatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root)
+            build_world_package_manifest(root)
+            (root / "citywide-building-tiles" / "tile-index.json").write_text('{"tiles":[{"id":"tampered"}]}', encoding="utf-8")
+            with self.assertRaisesRegex(WorldPackageManifestError, "integrity mismatch"):
+                validate_world_package(root)
+
+
+if __name__ == "__main__":
+    unittest.main()
