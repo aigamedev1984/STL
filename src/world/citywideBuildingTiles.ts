@@ -392,14 +392,22 @@ export class CitywideBuildingTileStreamer {
         }
       }
 
-      const features: PreviewBuildingFeature[] = geometry.features.map(feature => ({
-        id: feature.id,
-        geometry: feature.geometry,
-        height_m: feature.height?.method === "imagery_ml_estimate" ? feature.height.metres : null,
-        height_status: feature.height_status === "imagery_ml_estimate"
-          ? "source_tagged_unvalidated"
-          : feature.height_status === "quarantined_outlier" ? "quarantined_outlier" : "unknown",
-      }));
+      const semanticById = new Map(semantic.features.map(row => [row.microsoft_feature_id, row]));
+      const businessById = new Map((businessTile?.features ?? []).map(row => [row.id, row]));
+      const features: PreviewBuildingFeature[] = geometry.features.map(feature => {
+        const semanticRow = semanticById.get(feature.id);
+        const businessRow = businessById.get(feature.id);
+        return {
+          id: feature.id,
+          geometry: feature.geometry,
+          height_m: feature.height?.method === "imagery_ml_estimate" ? feature.height.metres : null,
+          height_status: feature.height_status === "imagery_ml_estimate"
+            ? "source_tagged_unvalidated"
+            : feature.height_status === "quarantined_outlier" ? "quarantined_outlier" : "unknown",
+          game_category: businessRow?.primary_game_category ?? null,
+          semantic_class: semanticRow?.semantic_class ?? "unknown",
+        };
+      });
       const layer: PreviewBuildingLayer = {
         type: "STLPreviewBuildingLayer",
         schema_version: "1.0.0",
@@ -409,8 +417,6 @@ export class CitywideBuildingTileStreamer {
         preview_frame: { status: "temporary-simulation-frame-not-production-world-origin" },
       };
       const preview = createBuildingPreview(layer, this.baseY, this.terrainHeightAt);
-      const semanticById = new Map(semantic.features.map(row => [row.microsoft_feature_id, row]));
-      const businessById = new Map((businessTile?.features ?? []).map(row => [row.id, row]));
       const markerFeatures = geometry.features.map(feature => {
         const row = semanticById.get(feature.id);
         const business = businessById.get(feature.id);
