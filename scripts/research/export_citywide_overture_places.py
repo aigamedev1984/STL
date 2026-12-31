@@ -41,6 +41,7 @@ LICENSES = {
     "open travel alliance": "CDLA-Permissive-2.0",
     "opentravel alliance": "CDLA-Permissive-2.0",
     "opentravel": "CDLA-Permissive-2.0",
+    "opentravel": "CDLA-Permissive-2.0",
     "foursquare": "Apache-2.0",
     "alltheplaces": "CC0-1.0",
     "all the places": "CC0-1.0",
