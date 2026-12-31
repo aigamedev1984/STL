@@ -308,8 +308,15 @@ def _validate_address_search_package(
         raise StaticWorldPackageError("Static address-search provenance does not match the pinned OSM snapshot.")
     if manifest.get("privacy_policy", {}).get("raw_addresses_included") is not False:
         raise StaticWorldPackageError("Static address-search package does not satisfy the raw-address exclusion policy.")
-    if index.get("type") != "STLCitywideAddressSearchIndex" or index.get("source") != source:
-        raise StaticWorldPackageError("Static address-search payload provenance is inconsistent.")
+    if (
+        index.get("type") != "STLCitywideAddressSearchIndex"
+        or index.get("source") != source
+        or index.get("summary") != manifest.get("summary")
+        or manifest.get("coordinate_reference", {}).get("coordinates") != "OGC:CRS84"
+        or manifest.get("coordinate_reference", {}).get("axis_order") != ["longitude", "latitude"]
+        or index.get("coordinate_reference") != manifest.get("coordinate_reference")
+    ):
+        raise StaticWorldPackageError("Static address-search payload provenance or coordinate contract is inconsistent.")
     records = index.get("records")
     if not isinstance(records, list) or len(records) != manifest.get("summary", {}).get("record_count"):
         raise StaticWorldPackageError("Static address-search record count mismatch.")
