@@ -55,6 +55,30 @@ Keep the raw source taxonomy and add a project-owned stable category, so source 
 
 The game category is a roll-up for mechanics, not a replacement for source taxonomy. Multiple tenant categories remain attached to a mixed-use building. Vacancy is only assigned where a reliable explicit vacancy/closure source supports it; absence of a POI does not mean vacant.
 
+## First citywide data audit (December 31, 2026)
+
+The pinned Overture Places release 2026-12-16.0 returned 36,377 records for the St. Louis city boundary plus a 1,500 m context margin. After exact boundary filtering and per-source license validation, 27,405 records were retained; 8,972 fell outside the city/context polygon. The retained snapshot contains 248 distinct basic categories: 18,968 places marked open, 582 permanently closed, and 7,855 with unknown operating status. All 27,405 retained records have a name, a category field (663 are explicitly unknown), an address, and a confidence value. Overture confidence is an existence signal, not a calibrated measure of category correctness.
+
+The initial point-in-footprint audit used the exact EPSG:6344 preview-frame transformation recorded in the building tile index. It compared the Overture point against 113,594 city-interior/crossing Microsoft building footprints. Exactly one containing footprint was required for automatic association:
+
+- 13,672 place points were directly contained by a unique building footprint.
+- Those direct associations touch 5,369 distinct buildings.
+- 2,165 buildings contain more than one Overture place point; the compiler therefore preserves multiple occupants.
+- No point in this first sample was contained by multiple building polygons.
+- 13,733 place points had no containing city building. Of those, 6,327 had a nearest footprint within 15 m. These remain review candidates and are not automatically assigned because distance alone can cross streets, courtyards, and parcel boundaries.
+
+The same building snapshot has 649 explicitly non-residential semantic matches, 2,564 residential matches, 9,920 unclassified matches, 99,776 unknown matches, and 685 ancillary matches. The current OSM-to-building semantic join exposes 715 buildings with explicit shop/amenity/tourism tags. The compiler can map 3,700 buildings from all explicit OSM tags, including residential, civic, industrial, and ancillary building types. The full first-pass output assigns a non-unknown primary game category to 8,835 buildings: 2,514 residential, 1,650 mixed-use, and the remainder across retail, food, professional services, health, education, industrial, civic, religious, and other categories. Of those, 5,274 buildings have at least one directly contained place with a mapped game category. This confirms that Overture Places materially improves detailed business coverage, while also showing why no single point dataset can safely classify every footprint.
+
+## Compiler and automatic association policy
+
+The first compiler writes a separate semantic tile package keyed to the existing 500 m Microsoft building tile IDs. It does not alter geometry or rendering. Each building receives its stable game category, all associated place records, OSM building tags where a mutual high-IoU match exists, source IDs, source licenses, operating status, and separate association confidence. The output currently leaves 104,759 footprints unknown rather than assuming that every unclassified footprint is residential or commercial.
+
+Automatic matching is intentionally strict: one Overture place point must be covered by exactly one city building footprint. A nearby point is recorded with its nearest candidate and distance for review, never assigned solely by nearest distance. Buildings can contain multiple businesses; multiple distinct game categories produce a mixed-use building category. A residential building with an independently mapped business occupant is also marked mixed-use. Source disagreement is flagged instead of silently overwritten.
+
+The first game-category rollups are: food and drink, retail, professional services, personal services, healthcare, automotive, industrial/logistics, lodging, education, civic/government, religious, entertainment/culture, recreation, transportation, parking, residential, mixed-use, generic commercial/non-residential, ancillary, and unknown. The exact Overture basic category and full taxonomy hierarchy remain attached for detailed gameplay. OSM tags are used only where explicit and source-matched; a generic building=yes is not treated as proof of commercial use.
+
+This first pass is a coverage baseline, not the final citywide completeness claim. The next refinement is to improve unmatched-place association with corroborating addresses and expand OSM business tags (office and craft) while retaining the strict no-cross-street/ambiguity rules. City permit and license data remain research-only until reuse rights are clear.
+
 ## Confidence and coverage reporting
 
 - **High:** exact footprint containment plus detailed source category; or exact address/unit join corroborated by geometry.
