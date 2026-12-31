@@ -797,9 +797,18 @@ def compile_business_semantics(
     review_radius_m: float = REVIEW_RADIUS_M,
     parcel_uses_root: Path | None = None,
     parcel_polygons_root: Path | None = None,
+    generated_at_utc: str | None = None,
 ) -> dict[str, Any]:
     if not math.isfinite(review_radius_m) or not 0 <= review_radius_m <= 50:
         raise BusinessSemanticError("review radius must be between 0 and 50 metres")
+    if generated_at_utc is not None:
+        try:
+            parsed_generated_at = datetime.fromisoformat(generated_at_utc.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise BusinessSemanticError("generated_at_utc must be an ISO-8601 timestamp") from error
+        if parsed_generated_at.tzinfo is None:
+            raise BusinessSemanticError("generated_at_utc must include a timezone")
+        generated_at_utc = parsed_generated_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
     places, places_manifest = _load_places(places_root)
     tiles, index, source_info = _load_buildings(source_root)
     transformer: Transformer = source_info["transformer"]
@@ -1187,7 +1196,7 @@ def compile_business_semantics(
     manifest = {
         "type": "STLCitywideBusinessSemanticIndex",
         "schema_version": SCHEMA_VERSION,
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_at_utc": generated_at_utc or datetime.now(timezone.utc).isoformat(),
         "coordinate_reference": {
             "projected": PROJECT_CRS,
             "units": "metres",
@@ -1307,11 +1316,12 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--parcel-uses-root", type=Path)
     parser.add_argument("--parcel-polygons-root", type=Path)
+    parser.add_argument("--generated-at-utc")
     parser.add_argument("--review-radius-m", type=float, default=REVIEW_RADIUS_M)
     args = parser.parse_args()
     manifest = compile_business_semantics(
         args.source_root, args.places_root, args.output, args.review_radius_m,
-        args.parcel_uses_root, args.parcel_polygons_root,
+        args.parcel_uses_root, args.parcel_polygons_root, args.generated_at_utc,
     )
     print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
 
