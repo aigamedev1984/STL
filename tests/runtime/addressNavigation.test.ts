@@ -99,6 +99,7 @@ describe("provider-independent Saint Louis address lookup", () => {
     expect(parsed.houseNumber).toBe("2185");
     expect(parsed.street).toBe("CLIFTON AVE");
     expect(parsed.baseKey).toBe("2185|CLIFTON AVE");
+    expect(await sha256(parsed.baseKey)).toBe("3a591d74b9bb2afa4dd483da691543eb442ec6083997e91f556f416805ee687e");
     expect(parsed.unit).toBeNull();
     expect(parsed.unitKey).toBeNull();
   });
@@ -113,6 +114,7 @@ describe("provider-independent Saint Louis address lookup", () => {
     expect(parsed.baseKey).toBe("100|MARKET ST");
     expect(parsed.unit).toBe("2B");
     expect(parsed.unitKey).toBe("100|MARKET ST|2B");
+    expect(await sha256(parsed.unitKey!)).toBe("42aedba5d3806ebe65ff120e7ca4c8864dad6264375862c2242fc683b5bb8743");
   });
 
   it("uses only same-origin static files and prefers a building footprint over a nearby address point", async () => {
