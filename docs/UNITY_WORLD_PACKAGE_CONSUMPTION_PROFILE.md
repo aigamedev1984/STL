@@ -74,7 +74,45 @@ The tile payload contains:
 
 The current default geometry LOD declarations are lod0=0.0 m, lod1=0.1 m, lod2=0.25 m, lod3=0.5 m. These are geometric simplification error bounds, not distance thresholds or claims about source positional accuracy. The importer must validate that each resource belongs to the same tile/snapshot/feature and preserve the source feature identity across all LODs.
 
-### 2.3 Identity contract
+### 2.3 Current citywide candidate artifact (independently inspected)
+
+The retained candidate archive was downloaded and its inner release archive independently opened. The outer GitHub Actions artifact is 179,048,447 bytes (SHA-256 `999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5`). The inner release archive is 89,766,152 bytes (SHA-256 `c640e0cd5a6719bf18e85b1c772eeb9c95ab7be5c2bb7ccaa5cda1e81a198472`). Its world-release.json identifies type STLStaticWorldRelease, schema 1.0.0, release stl-world-2026-12-31-snapshot-a, status candidate_incomplete, deployable false, and 5,557 assets. All 5,557 release-manifest paths, byte counts and SHA-256 values were independently checked with zero mismatches; all 5,559 SHA256SUMS entries also matched.
+
+Verified layer inventory from the inner release manifests:
+
+| Candidate layer | Manifest type | Source features/ways | Occupied tiles | Geometry fragments |
+|---|---|---:|---:|---:|
+| Buildings | STLPreviewBuildingTileIndex 1.0.0 | 152,283 | 1,025 | Per-source footprint records, tile-clipped |
+| Roads | STLPreviewRoadTileIndex 1.0.0 | 69,320 source ways | 1,027 | 86,877 |
+| Green space | STLCitywideGreenSpaceTileIndex 1.0.0 | 17,722 | 917 | 21,527 |
+| Water | STLCitywideWaterTileIndex 1.0.0 | 1,090 | 532 | 1,741 |
+| Bridges | STLCitywideBridgeInventory 1.0.0 | 1,244 candidates | Inventory, not a separate geometry tile set | 781 renderable ways |
+| Terrain | STLCitywideTerrainGrid 1.0.0 | Raster | One citywide grid | 768 × 1,536 samples |
+
+The candidate release manifest also lists a citywide business-semantics index and 3,508 non-authoritative residential height estimates. The address-search index is present in the candidate archive for browser use but is explicitly excluded from the Unity game package contract.
+
+The citywide business semantic index records 113,594 city building records and 27,405 places. It reports 5,571 buildings with categorized places and 3,700 classifiable from explicit OSM tags. It does not contain Assessor use or zoning enrichment. These are partial gameplay-relevant semantic hints, not a complete building occupancy or use census.
+
+Road tile fragments carry a source way ID and canonical source-way reference, with source topology node/way and feature-catalog sidecars. Road source IDs and fragment IDs must remain distinct: the same source way may have many tile fragments, but gameplay identity belongs to the source road entity, not each fragment.
+
+Green-space and water tile payloads carry source feature IDs plus clipped fragment IDs; they do not currently include the full generic owner-tile feature catalog/LOD contract. Bridge candidates are a separate semantic/inventory layer: inferred water crossings are candidates, not verified bridge structures. The 3,508 residential height estimates are explicitly non-authoritative and must not become measured heights or new physical buildings by default.
+
+### 2.4 Citywide terrain header and unresolved raster details
+
+The actual terrain header records:
+- dimensions 768 columns × 1,536 rows;
+- spacing_east 20.55188671875006 m and spacing_north 19.586533203125025 m;
+- local preview origin_east −13,197.994731781073 m and origin_north +18,114.718331416138 m;
+- absolute projected sample origin easting 731,870.3049433593 m and northing 4,296,985.276733398 m;
+- horizontal EPSG:6344, vertical EPSG:5703, units metres;
+- gzip-compressed little-endian Float32 row-major samples;
+- 4,718,592 raw bytes, 4,068,558 compressed bytes, two NaN NoData samples;
+- vertical_base relative_to_provisional_preview_anchor and anchor elevation 136.37397346304624 m;
+- explicit provisional HAER site-level preview frame, not the production origin.
+
+The header records row-major storage and positive spacing magnitudes but does not, by itself, clearly state the geographic direction of row progression, whether the origin refers to a cell centre or corner, or the exact pixel registration convention. The current terrain validator checks dimensions, byte counts, hashes, finite/NaN counts, elevation extrema, source/license metadata and provisional-frame status; it does not enforce those raster orientation/registration semantics. Those must be resolved from the acquisition/compiler implementation and known sample checks before Unity Terrain/mesh conversion.
+
+### 2.5 Identity contract
 
 The persistent identity registry uses stl:<entity-type>:<UUIDv5>. Its UUID namespace and source tuple rules are implemented in semantic_identity.py. Geometry, position, tile ID, LOD, mesh index and runtime instance ID are not identity inputs.
 
@@ -220,7 +258,7 @@ The current citywide terrain validator confirms a STLCitywideTerrainGrid schema 
 - source release, acquisition/processing provenance, checksums and byte counts;
 - edge sample continuity and alignment with vector tiles.
 
-Do not guess terrain sample spacing or raster registration from image dimensions. The candidate terrain validator currently checks binary integrity and sample statistics but does not enforce sample spacing/registration/orientation. The exact header fields and source artifact must be inspected, and explicit tests added, before freezing those fields in the release envelope. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
+Do not guess terrain sample spacing or raster registration from image dimensions. The candidate terrain validator currently checks binary integrity and sample statistics but does not enforce sample spacing/registration/orientation. The exact header fields and source artifact have now been inspected. Explicit tests for row progression, pixel registration, corner/centre convention and sample-to-world alignment must be added before freezing those fields in the release envelope. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
 
 ## 8. Import validation and reconciliation report
 
@@ -277,7 +315,7 @@ Test layers:
 
 These are deliberately open until the actual source artifacts and schema code prove them:
 
-1. Inspect the actual terrain header and manifest; record sample spacing, registration, dimensions, row/column orientation, NoData and source lineage.
+1. Resolve the terrain raster row progression, pixel registration and corner/centre convention from the acquisition/compiler implementation and known sample checks; the current header and validator do not fully enforce these.
 2. Inspect current candidate layer manifests and payload examples for exact property schemas, feature IDs, fragment representation, layer-specific index rules and coordinate frame metadata.
 3. Inspect current citywide identity/semantic sidecar production paths; design and run citywide identity generation/reconciliation from the exact source provenance.
 4. Inspect the current world dataset schema's full attribute model and determine how business/place semantics, landuse context, bridge candidates and estimated residential structures map without conflating authority.
