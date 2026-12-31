@@ -202,7 +202,7 @@ def compile_address_search_index(input_dir: Path, output_dir: Path) -> dict[str,
         "records": records,
     }
     output_dir.mkdir(parents=True, exist_ok=True)
-    index_asset = _write_gzip_json(output_dir / "address-search-index.json.gz", index)
+    index_asset = _write_json(output_dir / "address-search-index.json", index)
     package_manifest = {
         "type": "STLCitywideAddressSearchPackage",
         "schema_version": SCHEMA_VERSION,
@@ -235,17 +235,16 @@ def validate_address_search_index(package_dir: Path) -> dict[str, Any]:
         manifest = json.loads((package_dir / "manifest.json").read_text(encoding="utf-8"))
         asset = manifest.get("assets", {}).get("index", {})
         index_path = package_dir / asset.get("file", "")
-        compressed = index_path.read_bytes()
-        raw = gzip.decompress(compressed)
+        raw = index_path.read_bytes()
         index = json.loads(raw)
-    except (OSError, json.JSONDecodeError, gzip.BadGzipFile, EOFError) as error:
+    except (OSError, json.JSONDecodeError) as error:
         raise AddressSearchIndexError(f"Unable to read compiled address index: {error}") from error
     if manifest.get("type") != "STLCitywideAddressSearchPackage" or manifest.get("schema_version") != SCHEMA_VERSION:
         raise AddressSearchIndexError("Compiled address package type/schema is invalid.")
     if manifest.get("source", {}).get("license") != LICENSE or index.get("source", {}).get("license") != LICENSE:
         raise AddressSearchIndexError("Compiled address index license is invalid.")
-    if len(compressed) != asset.get("bytes") or _sha256_bytes(compressed) != asset.get("sha256"):
-        raise AddressSearchIndexError("Compiled address index compressed checksum mismatch.")
+    if len(raw) != asset.get("bytes") or _sha256_bytes(raw) != asset.get("sha256"):
+        raise AddressSearchIndexError("Compiled address index checksum mismatch.")
     if len(raw) != asset.get("uncompressed_bytes") or _sha256_bytes(raw) != asset.get("uncompressed_sha256"):
         raise AddressSearchIndexError("Compiled address index uncompressed checksum mismatch.")
     if index.get("type") != "STLCitywideAddressSearchIndex" or index.get("schema_version") != SCHEMA_VERSION:
