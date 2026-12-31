@@ -13,6 +13,7 @@ import gzip
 import hashlib
 import json
 import math
+import shutil
 from collections import Counter
 import warnings
 from datetime import datetime, timezone
@@ -186,6 +187,34 @@ def _write_jsonl_gzip(path: Path, records: list[dict[str, Any]]) -> dict[str, An
     }
 
 
+def _copy_required_licenses(output: Path, records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    used_licenses = {
+        source["license"]
+        for record in records
+        for source in record["sources"]
+    }
+    if "Apache-2.0" not in used_licenses:
+        return {}
+    repository_root = Path(__file__).resolve().parents[2]
+    names = ("APACHE-2.0.txt", "Foursquare-OS-Places-NOTICE.txt")
+    license_dir = output / "licenses"
+    license_dir.mkdir(parents=True, exist_ok=True)
+    assets: dict[str, dict[str, Any]] = {}
+    for name in names:
+        source_path = repository_root / "licenses" / name
+        if not source_path.is_file():
+            raise PlacesExportError(f"Required third-party license file is missing: {source_path}")
+        destination = license_dir / name
+        shutil.copyfile(source_path, destination)
+        content = destination.read_bytes()
+        assets[name] = {
+            "file": f"licenses/{name}",
+            "bytes": len(content),
+            "sha256": hashlib.sha256(content).hexdigest(),
+        }
+    return assets
+
+
 def export_places(release: str, output: Path, context_margin_m: float = 1500.0) -> dict[str, Any]:
     try:
         from overturemaps.core import StacIndexWarning, record_batch_reader
@@ -243,6 +272,7 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
     records = [accepted[key] for key in sorted(accepted)]
     output.mkdir(parents=True, exist_ok=True)
     asset = _write_jsonl_gzip(output / "overture-places.jsonl.gz", records)
+    license_assets = _copy_required_licenses(output, records)
     manifest = {
         "type": "STLCitywideOverturePlacesSnapshot",
         "schema_version": "1.0.0",
@@ -256,7 +286,7 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
             "license_policy": "Use each sources[].license declaration when present; otherwise use the official provider attribution table. Only CDLA-Permissive-2.0, Apache-2.0, and CC0-1.0 are accepted. Unknown or undeclared sources are excluded.",
             "required_notices": [
                 "© Overture Maps Foundation; see the source attribution records.",
-                "Copyright 2024 Foursquare Labs, Inc. All rights reserved. (required when Foursquare records are present)",
+                "Foursquare OS Places NOTICE is included verbatim with a project change notice when Apache-2.0 source records are present.",
             ],
         },
         "area": {
@@ -276,7 +306,7 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
             "source_dataset_record_counts": dict(sorted(source_dataset_counts.items())),
             "rejection_reasons": dict(sorted(rejected.items())),
         },
-        "assets": {"places": asset},
+        "assets": {"places": asset, "licenses": license_assets},
     }
     manifest_path = output / "manifest.json"
     manifest_path.write_text(
