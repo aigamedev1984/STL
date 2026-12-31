@@ -305,7 +305,14 @@ const loadLocalWorld = async ():Promise<void> => {
   previewStatus.roads+=" / "+citywideRoadIndex.summary.source_way_count+" OSM ways indexed";
  }
  if(bridgeInventory&&citywideTerrain){
-  citywideBridgeStreamer=new CitywideBridgeStreamer(world,bridgeInventory.records,terrainSampler,-8.5);
+  citywideBridgeStreamer=new CitywideBridgeStreamer(
+   world,
+   bridgeInventory.records,
+   terrainSampler,
+   -8.5,
+   (east,north)=>citywideWaterStreamer?.sampleWaterSurfaceHeightAt(east,north)??null,
+   ()=>citywideWaterStreamer?.getSurfaceRevision()??0,
+  );
   previewStatus.roads+=" / "+bridgeInventory.records.length+" bridge spans indexed";
  }
  refreshPreviewStatus();
