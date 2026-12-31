@@ -1,7 +1,7 @@
 # Production Road Surface Engineering Programme
 
-**Status:** Stages 1 and 2 complete and merged; Stage 3 unified surface construction is in progress  
-**Current road programme stage:** Stage 3 — Unified road-surface construction\n**Target repository:** `aigamedev1984/STL`  
+**Status:** Stages 1–4 have working offline implementations. Stage 5 has produced and seam-validated the first full-city runtime package, but terrain coverage remains incomplete until the expanded terrain source is run through conformance and packaging. No replacement road mesh is deployed.  
+**Current road programme stage:** Stage 5 — Citywide offline compilation, tiling, and validation\n**Target repository:** `aigamedev1984/STL`  
 **Production baseline:** Existing citywide OSM road network, 500 m road tiles, topology sidecars, citywide terrain package, and independent road-tile streaming  
 **Primary objective:** Replace overlapping road ribbons and unreliable junction overlays with a geographically faithful, terrain-conforming road-surface system suitable for citywide production use.
 
@@ -109,7 +109,7 @@ Work:
 
 ### Stage 3 — Unified road-surface construction
 
-**Status:** Initial 8-tile implementation merged in PR #258 (merge commit `80076d14f958d8714537d60d6f800fc2153cc41c`). Expanded 64-tile sample and localized overlap quarantine passed CI run `52660228648`: 941 valid surfaces, 199,598 triangles, 10,096 preserved holes, 10 localized overlap regions across 19 surfaces, zero fully quarantined surfaces, 47.860 s build, and 1,257.21 MiB peak RSS. The expanded compiler/test/documentation changes are in branch `engineering/road-surface-scale-benchmark` pending PR review/merge. Stage 3 remains in progress pending largest-component stress, comprehensive seams, and terrain conformance. See `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md` and `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md`.
+**Status:** The citywide corridor/union/constrained-triangulation compiler is integrated into the offline export workflow. The full-city build generated 5,283 ground surfaces and 1,268 separate-grade parts; 10 ambiguous same-grade overlap regions are locally quarantined rather than filled or allowed to overlap. The full runtime package contains 4,242,181 ground triangles. Stage 3 geometry is complete for the current source snapshot, subject to the terrain-coverage omissions recorded under Stages 4 and 5. See `research/ROAD_SURFACE_STAGE_3_UNIFIED_SURFACES.md` and `research/ROAD_SURFACE_STAGE_3_CITYWIDE_SAMPLE.md`.
 
 **Purpose:** Remove the ribbon-under-junction architecture.
 
@@ -137,6 +137,8 @@ Work:
 
 **Purpose:** Restore and guarantee road-to-terrain anchoring.
 
+**Status:** Exact terrain-facet clipping, area accounting, NoData handling, and EPSG:6344 anchor validation are implemented. On the first full-city build, maximum vertical residual was 0.000 m and NoData road omission was 0.00 m²; 51,831.36 m² (0.221%) was omitted because the old terrain grid did not extend far enough. PR #288 successfully acquired a larger 885 × 1,661 terrain grid covering all 1,027 road tiles plus 100 m, at approximately 20 m spacing. A full-city conformance rebuild against that new grid is still required to close the stage.
+
 Work:
 - Establish a single shared terrain sampling/conformance contract with the terrain renderer.
 - Prefer exact intersection/subdivision against the actual terrain triangle mesh. If a sampled approach is retained, prove that all generated road triangles are sufficiently subdivided and that interpolation matches the terrain renderer exactly.
@@ -159,6 +161,8 @@ Work:
 
 **Purpose:** Produce a complete, reproducible citywide asset package.
 
+**Status:** First full-city package built successfully in CI run [52888225877](https://github.com/aigamedev1984/STL/actions/runs/52888225877): 993 tiles, 4,242,181 triangles, 12,726,543 vertices. Automated seam validation passed all 1,877 adjacent tile pairs with zero mismatches and 0.000 m maximum boundary residual. The package correctly remains fail-closed because it was built against the old terrain extent. PR #288 now makes the geometry workflow consume the exact source-workflow artifact (OSM and terrain from the same run); the next full-city build must demonstrate complete ground coverage before Stage 5 exits.
+
 Work:
 - Compile all road surfaces from one pinned OSM snapshot and pinned configuration.
 - Use deterministic tile ownership and sufficient neighbor context for corridor unions and junctions crossing tile boundaries.
@@ -180,6 +184,8 @@ Work:
 ### Stage 6 — Runtime integration and performance hardening
 
 **Purpose:** Integrate the new assets without regressing streaming or browser performance.
+
+**Status:** A versioned runtime tile loader/streamer exists, but the new road-surface package is not yet activated. Activation is blocked on Stage 5 coverage completion and separate-grade bridge/tunnel elevation handling. The earlier user-reported loading slowdown is being addressed separately through streamed citywide terrain chunks; see the runtime performance work in PR #289.
 
 Work:
 - Add versioned asset loading with manifest/schema/hash checks.
