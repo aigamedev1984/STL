@@ -11,7 +11,7 @@
 3. **The normalized owner-tile contract is the engine-neutral reference format.** It defines a global EPSG:6344 metre grid, canonical feature ownership, cross-tile fragments, independently checksummed LOD resources, and a spatial index. It is a contract reference, not proof that a production citywide package already exists in this exact form.
 4. **A new release-level world-package manifest must bind the existing layer contracts together.** It should reference existing versioned manifests and sidecars rather than duplicate their data or force a speculative monolithic binary format.
 5. **Persistent identity is mandatory before gameplay persistence is bound to citywide features.** Citywide source feature IDs are package-local identifiers. The citywide identity registry must be generated/reconciled from source provenance and include explicit feature bindings.
-6. **Production package coordinates require the evidence-backed resolved Gateway Arch origin.** No provisional preview anchor may be promoted to production. A separate preview fixture may use an explicitly named provisional frame solely for relative geometry/renderer tests.
+6. **Production coordinates use a stable gameplay datum, not survey control.** Adopt the Library of Congress HAER Gateway Arch site-level locator as the named game coordinate origin. Record its source, EPSG:6344 transform operation and operation accuracy, and EPSG:5703 vertical reference. It is not a surveyed Arch midpoint and must never be described as survey control. The same consistent frame is sufficient for city-scale navigation and visual alignment; landmark placement is verified visually rather than by demanding survey-grade control.
 7. **Geography, gameplay overlays, and Unity presentation remain separate packages/layers.** The address-search index is not a gameplay dependency and is excluded from the Unity world contract.
 
 ## 2. Existing source contracts (verified in repository)
@@ -45,14 +45,14 @@ STLWorldDataset schema 1.0.0 requires:
 - horizontal CRS EPSG:6344;
 - linear unit metre;
 - axis order [east, north, up];
-- explicit Gateway Arch ground-level midpoint origin record;
+- explicit Gateway Arch site-level locator game-datum record (not a surveyed midpoint);
 - origin state unresolved or resolved;
 - stable package-local feature ID and supported feature kind;
 - 3D GeoJSON-style geometry (Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon);
 - at least one provenance source record with provider, dataset, source ID and license;
 - typed/validated height method, confidence and review state where applicable.
 
-An unresolved origin is valid normalized source data, but it is not valid input to a production tile bake. The production bake validator requires resolved, evidence-backed origin coordinates and matching vertical reference. The Unity importer must preserve this distinction.
+An unresolved origin is valid normalized source data, but it is not valid input to a production tile bake. A resolved origin must record the HAER locator source, anchor precision class `site_level_locator`, `survey_control=false`, projected EPSG:6344 coordinates, EPSG:5703 elevation reference, evidence references, and a known coordinate-operation accuracy no worse than 5 m. This is a stable gameplay datum, not a claim that the locator is the Arch's surveyed midpoint. The Unity importer must preserve the distinction between the origin datum and local landmark geometry.
 
 ### 2.2 Generic owner-tile contract
 
@@ -125,7 +125,7 @@ The actual terrain header records:
 - vertical_base relative_to_provisional_preview_anchor and anchor elevation 136.37397346304624 m;
 - an explicitly provisional HAER site-level preview frame, not the production origin.
 
-The header records row-major storage and positive spacing magnitudes but does not clearly state geographic row progression, whether the origin refers to a cell centre or corner, or exact pixel registration. The current terrain validator checks dimensions, byte counts, hashes, finite/NaN counts, elevation extrema, source/license metadata and provisional-frame status; it does not enforce raster orientation/registration semantics. Resolve these from the acquisition/compiler implementation and known sample checks before Unity Terrain/mesh conversion.
+The source compiler establishes a north-up raster: row 0 is the northernmost row and row indices increase southward; columns increase west-to-east. The local and absolute origin coordinates refer to the centre of sample [row 0, column 0], not the outer raster corner. The raw array is C-order row-major little-endian Float32. Schema 0.2.0 now declares `grid_registration=pixel_center`, `row_order=north_to_south`, `column_order=west_to_east`, and signed sample steps; the map-asset validator enforces these declarations. The existing candidate artifact predates this metadata and must be regenerated before Unity import.
 
 ## 3. Package families and current gaps
 
@@ -257,7 +257,7 @@ Overlay records are not embedded into source building geometry or the tile paylo
 
 Terrain must be represented as a distinct geospatial resource family because the current normalized feature schema is vector geometry while the citywide terrain is a Float32 raster with a header and separate manifest.
 
-The current citywide terrain validator confirms a STLCitywideTerrainGrid schema 1.0.0 header, width/height (2–2048 each), little-endian Float32 sample encoding, gzip and raw byte counts/SHA-256, NaN NoData count, valid sample count, relative elevation min/max, USGS 3DEP public-domain provenance, vertical-datum metadata and an explicitly provisional preview frame. The actual 768 × 1,536 grid uses 20.55188671875006 m east spacing and 19.586533203125025 m north spacing, with local preview origin (−13,197.994731781073 m, +18,114.718331416138 m), absolute EPSG:6344 origin (731,870.3049433593 m, 4,296,985.276733398 m), and 136.37397346304624 m anchor elevation normalization. The validator does not establish geographic row progression or cell-centre/corner registration. The Unity profile must preserve and independently validate:
+The current candidate citywide terrain grid is schema 1.0.0 and has width/height 768 × 1,536, east spacing 20.55188671875006 m and north spacing 19.586533203125025 m, local preview origin (−13,197.994731781073 m, +18,114.718331416138 m), absolute EPSG:6344 first-sample origin (731,870.3049433593 m, 4,296,985.276733398 m), and 136.37397346304624 m anchor elevation normalization. The source compiler's row/column and pixel-centre semantics are now established and emitted explicitly by terrain header schema 0.2.0 (and inherited by future citywide builds). The existing candidate artifact was generated before that metadata change, so it must be rebuilt and revalidated before Unity import. The Unity profile must preserve and independently validate:
 - raster dimensions, sample spacing, sample origin/registration, row/column orientation and sample encoding;
 - horizontal EPSG:6344 and vertical EPSG:5703/NAVD88 declaration;
 - NoData mask/value and interpolation policy;
@@ -322,13 +322,13 @@ Test layers:
 
 These are deliberately open until the actual source artifacts and schema code prove them:
 
-1. Resolve terrain row progression and cell-centre/corner registration from the acquisition/compiler implementation and known sample checks; the actual header and validator do not fully enforce these.
+1. Rebuild the terrain candidate with explicit schema 0.2.0 sample-centre, north-to-south row, west-to-east column, signed-step and C-order declarations; validate it with the updated compiler tests and map-asset validator.
 2. Inspect current candidate layer manifests and payload examples for exact property schemas, feature IDs, fragment representation, layer-specific index rules and coordinate frame metadata.
 3. Inspect current citywide identity/semantic sidecar production paths; design and run citywide identity generation/reconciliation from the exact source provenance.
 4. Inspect the current world dataset schema's full attribute model and determine how business/place semantics, landuse context, bridge candidates and estimated residential structures map without conflating authority.
 5. Define the release-level STLWorldPackageManifest and its validator after the component descriptors are grounded in actual artifacts.
 6. Define the gameplay overlay schema separately; do not force entrances/interiors/loot into the geographic schema.
-7. Determine whether the generic owner-tile baker can be fed the full intended citywide normalized dataset once the production origin is resolved, or whether a deterministic adapter is required. Do not assume either outcome.
+7. Determine whether the generic owner-tile baker can be fed the full intended citywide normalized dataset in the adopted HAER game-datum frame, or whether a deterministic adapter is required. Do not assume either outcome.
 8. Build a small independent package fixture and validator report before Unity project bootstrap.
 9. Generate a citywide persistent identity registry schema 1.3.0 and reconcile eligible building/road/place/landmark/location features, with explicit handling for non-gameplay terrain/connector types and preserving the downtown 1.2.0 identity history.
 10. Keep address search/index out of the Unity game package unless a later gameplay feature demonstrates a real need.
