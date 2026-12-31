@@ -4,6 +4,13 @@ import {
 import { createBuildingPreview, type PreviewBuildingFeature, type PreviewBuildingLayer } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 import { createBuildingCategoryMarkers, type BuildingMarkerCategory } from "./buildingCategoryMarkers";
+import {
+  fetchCitywideBusinessSemanticTile,
+  type CitywideBusinessSemanticFeature,
+  type CitywideBusinessSemanticIndex,
+  type CitywideBusinessSemanticTile,
+  type CitywideBusinessSemanticTileEntry,
+} from "./citywideBusinessSemantics";
 
 interface TileAsset {
   file: string;
@@ -184,6 +191,10 @@ export interface CitywideTileStreamerStats {
   failedTiles: number;
   lastError: string | null;
   categoryMarkerCounts: Record<BuildingMarkerCategory, number>;
+  businessSemanticBuildings: number;
+  businessFailedTiles: number;
+  lastBusinessError: string | null;
+  businessPrimaryCategoryCounts: Record<string, number>;
 }
 
 export class CitywideBuildingTileStreamer {
@@ -191,7 +202,13 @@ export class CitywideBuildingTileStreamer {
     group: Group;
     featureCount: number;
     markerCounts: Record<BuildingMarkerCategory, number>;
+    businessFeatureIds: string[];
+    businessCategoryCounts: Record<string, number>;
   }>();
+  private readonly businessSemanticsByBuildingId = new Map<string, CitywideBusinessSemanticFeature>();
+  private readonly businessTilesById = new Map<string, CitywideBusinessSemanticTileEntry>();
+  private readonly businessFailed = new Set<string>();
+  private lastBusinessError: string | null = null;
   private readonly inFlight = new Map<string, AbortController>();
   private readonly failed = new Set<string>();
   private readonly frustum = new Frustum();
@@ -207,7 +224,12 @@ export class CitywideBuildingTileStreamer {
     private readonly baseY = -8.5,
     private readonly terrainMinElevation = -120,
     private readonly terrainMaxElevation = 80,
-  ) {}
+    private readonly businessIndex: CitywideBusinessSemanticIndex | null = null,
+  ) {
+    for (const tile of businessIndex?.assets.tiles ?? []) {
+      this.businessTilesById.set(tile.tile_id, tile);
+    }
+  }
 
   update(camera: Camera, now = performance.now()): void {
     if (now - this.lastUpdate < UPDATE_INTERVAL_MS) return;
@@ -241,6 +263,8 @@ export class CitywideBuildingTileStreamer {
       if (!this.desired.has(tileId)) {
         this.scene.remove(resident.group);
         disposeGroup(resident.group);
+        for (const featureId of resident.businessFeatureIds) this.businessSemanticsByBuildingId.delete(featureId);
+        this.businessFailed.delete(tileId);
         this.resident.delete(tileId);
       }
     }
@@ -268,9 +292,21 @@ export class CitywideBuildingTileStreamer {
 
   private async loadTile(tile: CitywideTileEntry, controller: AbortController): Promise<void> {
     try {
-      const [geometry, semantic] = await Promise.all([
+      const businessEntry = this.businessTilesById.get(tile.tile_id);
+      const businessPromise = businessEntry
+        ? fetchCitywideBusinessSemanticTile(businessEntry, controller.signal).catch(error => {
+            if (!controller.signal.aborted) {
+              this.businessFailed.add(tile.tile_id);
+              this.lastBusinessError = error instanceof Error ? error.message : String(error);
+              console.warn("Unable to load citywide building business semantics.", tile.tile_id, error);
+            }
+            return null;
+          })
+        : Promise.resolve(null);
+      const [geometry, semantic, businessTile] = await Promise.all([
         fetchPayload<GeometryTile>(tile.geometry_asset, tile.tile_id + " geometry", controller.signal),
         fetchPayload<SemanticTile>(tile.semantic_asset, tile.tile_id + " semantic sidecar", controller.signal),
+        businessPromise,
       ]);
       if (controller.signal.aborted || !this.desired.has(tile.tile_id)) return;
       if (geometry.type !== "STLPreviewBuildingTile" || geometry.schema_version !== "1.0.0"
@@ -308,6 +344,43 @@ export class CitywideBuildingTileStreamer {
         semanticIds.add(row.microsoft_feature_id);
       }
       if (semanticIds.size !== featureIds.size) throw new Error(tile.tile_id + " semantic sidecar is incomplete.");
+
+      const businessFeatureIds: string[] = [];
+      const businessCategoryCounts: Record<string, number> = {};
+      if (businessTile) {
+        const businessEntry = this.businessTilesById.get(tile.tile_id);
+        if (!businessEntry || businessTile.type !== "STLCitywideBusinessSemanticTile"
+            || businessTile.schema_version !== "1.0.0" || businessTile.tile_id !== tile.tile_id
+            || businessTile.feature_count !== businessEntry.feature_count
+            || !Array.isArray(businessTile.features) || businessTile.features.length !== businessEntry.feature_count) {
+          this.businessFailed.add(tile.tile_id);
+          this.lastBusinessError = tile.tile_id + " business semantic payload identity or feature count is invalid.";
+          console.warn(this.lastBusinessError);
+          businessTile = null;
+        } else {
+          const businessIds = new Set<string>();
+          for (const row of businessTile.features) {
+            if (!row || typeof row.id !== "string" || !featureIds.has(row.id) || businessIds.has(row.id)
+                || typeof row.primary_game_category !== "string"
+                || !Array.isArray(row.game_categories) || !Array.isArray(row.places)
+                || !Array.isArray(row.zoning_categories) || !Array.isArray(row.zoning_districts)
+                || !(row.zoning_primary_category === null || typeof row.zoning_primary_category === "string")) {
+              this.businessFailed.add(tile.tile_id);
+              this.lastBusinessError = tile.tile_id + " business semantic feature is invalid or not aligned to building geometry.";
+              console.warn(this.lastBusinessError);
+              businessTile = null;
+              break;
+            }
+            businessIds.add(row.id);
+          }
+          if (businessTile) {
+            for (const row of businessTile.features) {
+              businessFeatureIds.push(row.id);
+              businessCategoryCounts[row.primary_game_category] = (businessCategoryCounts[row.primary_game_category] ?? 0) + 1;
+            }
+          }
+        }
+      }
 
       const features: PreviewBuildingFeature[] = geometry.features.map(feature => ({
         id: feature.id,
@@ -351,7 +424,13 @@ export class CitywideBuildingTileStreamer {
         group: preview.group,
         featureCount: features.length,
         markerCounts: markers.counts,
+        businessFeatureIds,
+        businessCategoryCounts,
       });
+      if (businessTile) {
+        for (const row of businessTile.features) this.businessSemanticsByBuildingId.set(row.id, row);
+        this.businessFailed.delete(tile.tile_id);
+      }
       this.failed.delete(tile.tile_id);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -362,7 +441,17 @@ export class CitywideBuildingTileStreamer {
     }
   }
 
+  getBuildingBusinessSemantic(buildingId: string): CitywideBusinessSemanticFeature | null {
+    return this.businessSemanticsByBuildingId.get(buildingId) ?? null;
+  }
+
   getStats(): CitywideTileStreamerStats {
+    const businessPrimaryCategoryCounts: Record<string, number> = {};
+    for (const resident of this.resident.values()) {
+      for (const [category, count] of Object.entries(resident.businessCategoryCounts)) {
+        businessPrimaryCategoryCounts[category] = (businessPrimaryCategoryCounts[category] ?? 0) + count;
+      }
+    }
     return {
       residentTiles: this.resident.size,
       residentFeatures: [...this.resident.values()].reduce((sum, item) => sum + item.featureCount, 0),
@@ -376,6 +465,10 @@ export class CitywideBuildingTileStreamer {
         civic: total.civic + item.markerCounts.civic,
         industrial: total.industrial + item.markerCounts.industrial,
       }), { residential: 0, estimated_residential: 0, commercial: 0, civic: 0, industrial: 0 }),
+      businessSemanticBuildings: this.businessSemanticsByBuildingId.size,
+      businessFailedTiles: this.businessFailed.size,
+      lastBusinessError: this.lastBusinessError,
+      businessPrimaryCategoryCounts,
     };
   }
 
@@ -387,6 +480,8 @@ export class CitywideBuildingTileStreamer {
       disposeGroup(resident.group);
     }
     this.resident.clear();
+    this.businessSemanticsByBuildingId.clear();
+    this.businessFailed.clear();
     this.desired.clear();
   }
 }
