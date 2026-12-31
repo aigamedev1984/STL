@@ -42,9 +42,10 @@ function aliasKey(value: Record<string, string>): string {
 }
 
 export function createWorldIdentityIndex(registry: WorldIdentityRegistry): WorldIdentityIndex {
-  if (!registry || registry.type !== "STLWorldIdentityRegistry" || !["1.1.0","1.2.0","1.3.0"].includes(registry.schema_version)) {
+  if (!registry || registry.type !== "STLWorldIdentityRegistry" || registry.registry_id !== "stl:saint-louis" || !["1.1.0","1.2.0","1.3.0"].includes(registry.schema_version)) {
     throw new Error("Unsupported persistent world identity registry.");
   }
+  requiredText(registry.release_id, "release ID");
   if (!Array.isArray(registry.entries) || !Array.isArray(registry.feature_bindings)) {
     throw new Error("Persistent world identity registry is missing entries or feature bindings.");
   }
@@ -58,6 +59,12 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
     }
     if (!STATUSES.has(entry.status as WorldIdentityStatus)) {
       throw new Error("Persistent identity has an unsupported lifecycle status.");
+    }
+    const successors = entry.successor_identity_ids ?? [];
+    if (!Array.isArray(successors) || successors.some(id => typeof id !== "string" || !id.trim()) ||
+        ((entry.status === "merged" || entry.status === "split") && successors.length === 0) ||
+        successors.includes(entry.identity_id) || new Set(successors).size !== successors.length) {
+      throw new Error("Persistent identity has invalid lifecycle successors.");
     }
     if (entries.has(entry.identity_id)) throw new Error("Persistent identity registry contains duplicate IDs.");
     if (!entry.canonical_source || !Array.isArray(entry.source_aliases) || entry.source_aliases.length === 0) {
@@ -81,6 +88,11 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
       successor_identity_ids: entry.successor_identity_ids ? Object.freeze([...entry.successor_identity_ids]) : undefined,
     }) as Readonly<WorldIdentityEntry>;
     entries.set(entry.identity_id, immutableEntry);
+  }
+  for (const entry of entries.values()) {
+    for (const successor of entry.successor_identity_ids ?? []) {
+      if (!entries.has(successor)) throw new Error("Persistent identity references an unknown lifecycle successor.");
+    }
   }
   const bindings = new Map<string, PersistentIdentityId>();
   for (const binding of registry.feature_bindings) {
