@@ -79,7 +79,8 @@ def load_landuse_vocabulary(path: Path) -> dict[str, str]:
         if code and title:
             result[code] = title
     if len(result) < 100:
-        raise ValueError(f"Assessor Land Use vocabulary unexpectedly small: {len(result)} entries")
+        preview = json.dumps(payload, ensure_ascii=False)[:2500]
+        raise ValueError(f"Assessor Land Use vocabulary unexpectedly small: {len(result)} entries; top-level type={type(payload).__name__}; keys={list(payload)[:20] if isinstance(payload, dict) else None}; preview={preview}")
     return result
 
 
