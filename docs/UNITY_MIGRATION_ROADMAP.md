@@ -3,6 +3,7 @@
 **Status:** Approved migration roadmap; Phase 0 inventory recorded in [docs/PHASE_0_UNITY_MIGRATION_INVENTORY.md](PHASE_0_UNITY_MIGRATION_INVENTORY.md)  
 **Product direction:** Downloadable Windows PC, open-world survival RPG set in a recognizable Saint Louis  
 **Migration principle:** Preserve the engine-independent geographic investment; replace the Three.js presentation/runtime with Unity-native systems in validated stages.  
+**Game architecture:** [Unity Survival Game Architecture — Foundation and Contracts](UNITY_SURVIVAL_GAME_ARCHITECTURE.md) defines the modular, data-driven architecture that all Unity work must follow.  
 **Scope note:** The first production geography target is the existing City of St. Louis coverage. Expansion into the wider metropolitan area is a separate scope decision and must not be assumed by the importer or runtime.
 
 ## Phase 0 inventory
@@ -96,19 +97,36 @@ Work:
 - Unity version/render pipeline and Windows hardware targets are documented.
 - No source-data or identity contract is weakened to make import easier.
 
-### Phase 1 — Prove the engine-neutral package contract
+### Phase 1 — Establish the game architecture and prove the engine-neutral package contract
 
-**Purpose:** make sure the existing world package is a durable interchange format, not a hidden Three.js serialization.
+**Purpose:** define the extensible survival-game foundation before implementing a map importer, then prove that the existing world package is a durable interchange format rather than a hidden Three.js serialization.
 
-Work:
+**Architecture-first work (required before importer implementation):**
+- Adopt and maintain [Unity Survival Game Architecture](UNITY_SURVIVAL_GAME_ARCHITECTURE.md) as the governing Unity design contract.
+- Define bounded contexts, state ownership, public module contracts, dependency direction, and an acyclic assembly dependency plan.
+- Define stable IDs for world features, gameplay entities, buildings, interiors, item definitions/instances, locations, and content; document source aliases and identity migration.
+- Define the three separate world layers: canonical geography, gameplay overlays, and rebuildable presentation.
+- Define world streaming versus persistent gameplay simulation ownership; tile unload must never destroy durable gameplay state.
+- Define authoritative simulation time, deterministic random streams, transaction boundaries, and module-owned versioned save snapshots.
+- Define content authoring/compilation rules and prohibit mutable save state in shared ScriptableObject definitions.
+- Define module quality gates: unit/integration tests, schema/version policy, diagnostics, profiling budgets, and forbidden dependency rules.
+- Do not implement every future gameplay module now. Validate the seams and contracts needed by the first vertical slice, then add capabilities incrementally.
+
+**World package contract work:**
 - Audit the current tile payloads, manifest, geometry encoding, fragment references, LOD metadata, semantic sidecars, and identity registry.
 - Identify Three.js-only assumptions, implicit axis conventions, material fields, renderer-specific LOD state, and unsupported geometry types.
+- Separate canonical geographic feature data from game-authored overlays (entrances, interiors, loot, NPC homes, construction, ownership) and Unity presentation assets (meshes, colliders, materials).
 - Define a versioned Unity consumption profile for the existing engine-neutral schema. Prefer consuming current payloads directly; add a deterministic conversion/bake step only where measurements show it is necessary.
 - Specify handling for terrain grids, polygon/line/point features, holes, multipolygons, Z values, NoData, feature attributes, provenance, and cross-tile fragments.
 - Define stable package APIs for tile lookup, neighbor/dependency resolution, and feature-to-persistent-identity binding.
+- Define a versioned world-feature identity contract that gameplay saves can reference without depending on tile residency, mesh indices, or Unity object instances.
+- Define building/entrance/interior linkage without assuming every footprint is enterable or has a known floor plan.
+- Define import/runtime resource ownership, cancellation, tile eviction, and separate render/collision LOD responsibilities.
 - Add fixture packages covering dense downtown, residential blocks, parks, riverfront, tile boundaries, negative local coordinates, missing elevation, and unusual geometry.
 
 **Exit gate:**
+- The game architecture, module/state ownership rules, dependency direction, and initial assembly boundaries are documented and reviewed.
+- Stable world/gameplay/content ID contracts and the geography/overlay/presentation separation are documented.
 - The package schema and Unity consumption profile are documented and versioned.
 - An independent validator can inspect every required feature and dependency without importing Three.js.
 - Test fixtures prove geometry, coordinates, IDs, and provenance survive serialization.
@@ -120,9 +138,12 @@ Work:
 
 Work:
 - Create the Unity project in `UnityProject/` using the selected supported Unity LTS release.
-- Establish assembly definitions and clear boundaries: Core/WorldData, WorldRuntime, Rendering, Gameplay, Editor, and Tests.
+- Establish assembly definitions and enforce acyclic boundaries: Core.Contracts, World.Contracts, World.Application, World.Unity, small Gameplay.Contracts, capability-specific gameplay assemblies as implemented, Bootstrap, Editor.WorldImport, and Tests.
+- Keep domain/application gameplay logic free of UnityEngine references; Unity MonoBehaviours remain thin adapters/composition components.
+- Establish explicit composition roots and dependency injection/wiring without a universal service locator or mega-manager.
 - Set up source control hygiene for Unity-generated folders, asset metadata, large assets, and deterministic editor tooling.
 - Implement a single authoritative coordinate adapter from local `[east,north,up]` metres into Unity world coordinates.
+- Add empty but validated module seams only where needed; do not implement speculative systems. First gameplay modules after the world proof are Player, Interaction, Survival, Items/Inventory, and SavePersistence.
 - Test axis orientation, handedness, vertical direction, metre scale, origin translation, floating-origin strategy, and large-distance precision.
 - Implement a minimal debug scene with coordinate axes, known control points, terrain sample markers, and feature-ID inspection.
 - Add automated EditMode tests for coordinate transforms and package parsing.
@@ -144,6 +165,7 @@ Work:
 - Preserve feature IDs, persistent identity bindings, source tags, height methods, confidence/review state, and attribution metadata.
 - Handle tile fragments and canonical ownership without duplicate geometry or gaps.
 - Generate shared materials and mesh assets; batch/instance repeated geometry where appropriate.
+- Keep generated presentation assets rebuildable and separate from canonical geographic data and gameplay overlay/save state.
 - Generate collider data separately from visual meshes. Use simplified collision proxies rather than automatically colliding every render triangle.
 - Generate import reports with input/output checksums, feature counts by type, rejected features, warnings, bounds, mesh counts, vertex/index counts, and memory estimates.
 - Make imports deterministic and incremental: unchanged package/tile checksums should not trigger unnecessary rebuilds.
@@ -162,8 +184,9 @@ Work:
 Work:
 - Select a contiguous, visually varied district containing streets, buildings, intersections, and at least one meaningful landmark.
 - Import terrain, roads, buildings, water/green-space context where present, and the selected landmark.
-- Implement a basic third-person controller, camera, collision, and terrain/road traversal.
-- Add a developer overlay for tile state, feature identity, coordinate readout, frame time, memory, draw calls, triangles, and active colliders.
+- Implement a basic third-person controller, camera, collision, and terrain/road traversal through the Player and World adapter contracts.
+- Keep movement rules, input interpretation, camera presentation, collision queries, and animation responsibilities separated; do not place all controller behavior in one MonoBehaviour.
+- Add a developer overlay for tile state, feature identity, coordinate readout, frame time, memory, draw calls, triangles, active colliders, simulation tick, and module diagnostics.
 - Compare fixed camera locations against the Three.js reference and source QA views.
 - Test walking across tile boundaries, fast traversal, repeated tile load/unload, missing/corrupt tiles, and long sessions.
 - Establish measured performance budgets on the agreed minimum Windows hardware.
@@ -221,13 +244,15 @@ Work:
 **Purpose:** build reusable gameplay systems on top of the stable city.
 
 Work:
-- Implement player state, health, stamina, hunger/thirst or other selected survival needs, inventory, equipment, resources, crafting, and interaction interfaces.
+- Implement player state, health, stamina, hunger/thirst or other selected survival needs, inventory, equipment, resources, crafting, and interaction interfaces as independent capability modules using the Phase 1 contracts; never bundle these into the world streamer or player controller.
 - Define item/resource data as data-driven definitions rather than hard-coded building-specific logic.
+- Use immutable compiled content definitions with stable IDs; keep mutable runtime state in domain-owned records.
+- Drive time-based survival through the authoritative simulation clock/tick scheduler, not frame-rate-dependent Update loops.
 - Create deterministic loot placement and respawn policies tied to persistent building identities and interior locations.
 - Implement time-of-day and weather simulation as authoritative simulation systems, not renderer-only effects.
-- Implement save/load with versioned schemas, persistent IDs, migration support, and corruption recovery.
+- Implement save/load with versioned module-owned snapshots, persistent IDs, migration support, atomic writes, checksums, backups, and corruption recovery.
 - Add difficulty/configuration and accessibility settings.
-- Add automated gameplay tests for inventory, item transfer, crafting, resource depletion, death/recovery, save/load, and world persistence.
+- Add automated gameplay tests for inventory, item transfer, crafting, resource depletion, death/recovery, save/load, world persistence, deterministic random streams, and cross-module transaction failure paths.
 
 **Exit gate:**
 - A player can complete a repeatable survival loop: explore, enter, scavenge, manage needs, craft/use resources, save, quit, reload, and continue.
@@ -285,7 +310,7 @@ The workstreams should proceed in this order, with limited parallelism:
 6. **NPCs and combat:** begin after player movement, navigation, interior transitions, and persistence are reliable.
 7. **Production content and optimization:** continuous, with explicit acceptance gates at each phase.
 
-Avoid building a full NPC/quest system while the city importer, world streaming, and building-interior contracts are still unstable.
+Avoid building a full NPC/quest system while the city importer, world streaming, and building-interior contracts are still unstable. The architecture must reserve clean extension points for these capabilities, but their implementations should wait for their dependencies and acceptance criteria.
 
 ## 6. Explicitly not part of the migration
 
@@ -303,11 +328,12 @@ Avoid building a full NPC/quest system while the city importer, world streaming,
 
 The first implementation sequence should be:
 
-1. Complete the repository migration inventory and freeze a reproducible world-package baseline.
-2. Audit the current world package format against the Unity consumption requirements.
-3. Select the Unity LTS release, render pipeline, input approach, and minimum Windows hardware target.
-4. Create the Unity project skeleton and coordinate-proof test scene.
-5. Implement the first importer for terrain, buildings, and roads using one contiguous downtown test area.
-6. Validate feature counts, coordinates, visual alignment, and performance before expanding importer coverage.
+1. Adopt the modular survival-game architecture and define stable IDs, state ownership, dependency rules, persistence boundaries, and world-layer separation.
+2. Audit the current world package format against both map-rendering and future gameplay/persistence requirements.
+3. Pin the Unity LTS release, render pipeline, input approach, package set, and minimum Windows hardware target.
+4. Define the versioned world consumption profile and machine-readable package/identity validation report.
+5. Create the Unity project skeleton, assembly boundaries, CI/test assemblies, and coordinate-proof scene.
+6. Implement the first importer for terrain, buildings, and roads using one contiguous downtown test area.
+7. Validate feature counts, persistent identity mapping, coordinates, visual alignment, deterministic reimport, and performance before expanding importer coverage.
 
 No broad rewrite of the current Three.js runtime should be undertaken while these steps are in progress. The existing browser build remains a reference until the Unity vertical slice passes its acceptance gate.
