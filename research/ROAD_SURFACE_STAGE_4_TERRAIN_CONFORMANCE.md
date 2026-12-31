@@ -277,3 +277,14 @@ The workflow's independent output validator re-opened both compressed assets, ve
 - **Passed:** full-city ground-road facet conformance, zero vertical residual, exact source/terrain frame match, area accounting, NoData accounting, asset checksums, and per-surface validation.
 - **Still required:** recover or reconcile the 0.221% outside-grid boundary area; establish deck elevations for separate-grade surfaces; validate adjacent 500 m tile seams; package the resulting assets in runtime-loadable tile files; compare with the current renderer and browser-test before replacing legacy road ribbons/junctions.
 - **Not required to block the broader city map:** the small boundary remainder can be handled alongside citywide terrain extent reconciliation while work proceeds on tile packaging and the rest of the city.
+
+## Stage 5 full-city runtime package and seam audit (2026-12-31)
+
+- CI run [52885982975](https://github.com/aigamedev1984/STL/actions/runs/52885982975) built the full 500 m runtime package as artifact 18298465212.
+- 993 occupied tiles contain 4,242,181 ground triangles and 12,726,543 vertices. The largest tile contains 17,882 triangles, comfortably below the runtime's per-residency triangle budget.
+- Total tile geometry is 152.10 MB compressed and 722.39 MB uncompressed. The browser still loads only nearby tiles; the package is not staged to production.
+- Independent artifact audit compared 1,877 adjacent tile pairs. There were zero unmatched boundary intervals and zero vertical discontinuities at a 1 cm tolerance. PR #287 adds this audit to the citywide build pipeline; the first mainline run with the automated check is being validated separately.
+- Coverage remains fail-closed: 51,831.36 m² (approximately 0.221%) of ground-road area lies outside the current terrain grid, with 0.00 m² omitted due to NoData. Sixteen complete surface fragments across eight source corridors are omitted; partial outside-grid loss is included in the total. The package manifest correctly reports ground coverage as incomplete.
+- The separate-grade sidecar contains 1,268 parts (914 bridge, 193 tunnel, 161 layer-classified). They retain XY geometry and source identity but no deck/tunnel elevation; they are not rendered as ground roads.
+- PR #288 expands the USGS terrain request to cover the full citywide 500 m road-tile index plus 100 m, maintaining a 20 m target pixel size. Expected grid dimensions are 885 × 1,661 from the current index. The new acquisition and a subsequent full-city conformance build must prove zero outside-grid road area before production activation.
+
