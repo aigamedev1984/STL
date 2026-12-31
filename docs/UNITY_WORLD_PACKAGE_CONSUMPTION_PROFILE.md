@@ -80,7 +80,7 @@ The persistent identity registry uses stl:<entity-type>:<UUIDv5>. Its UUID names
 
 The registry's feature_bindings map current normalized feature IDs to persistent identity IDs. This mapping is a package-local join; gameplay saves store persistent identity IDs only. Source aliases, lifecycle status, merge/split successors and license lineage must remain available.
 
-The existing downtown registry does not cover all citywide features. The citywide registry is a required data-build deliverable, not an importer-side ID-generation workaround. Citywide Microsoft building source IDs are stable provider/source IDs but are not the persistent stl UUIDv5 identities. The candidate package build includes separate building, road, green-space, water, bridge, and terrain layer manifests; the candidate release packager does not currently assemble them into the generic STLTileManifest/STLTilePayload contract.
+The existing downtown registry does not cover all citywide features. The citywide registry is a required data-build deliverable, not an importer-side ID-generation workaround. Schema 1.3.0 now reserves persistent place identities separately from physical building identities. Citywide Microsoft building source IDs are stable provider/source IDs but are not the persistent stl UUIDv5 identities. The candidate package build includes separate building, road, green-space, water, bridge, and terrain layer manifests; the candidate release packager does not currently assemble them into the generic STLTileManifest/STLTilePayload contract.
 
 ## 3. Package families and current gaps
 
