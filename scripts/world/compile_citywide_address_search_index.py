@@ -41,7 +41,7 @@ def _sha256_bytes(value: bytes) -> str:
 
 
 def _write_json(path: Path, value: dict[str, Any]) -> dict[str, Any]:
-    raw = (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\\n").encode("utf-8")
+    raw = (json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(raw)
     return {
