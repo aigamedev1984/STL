@@ -179,7 +179,45 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
                     renderable, reason = False, "parallel_path_component_of_nearby_road_bridge"
                     break
         record["renderable"], record["render_reason"] = renderable, reason
-        counts["renderable" if renderable else "suppressed"] += 1
+        if renderable:
+            record["render_width_m"] = {
+                "footway": 2.0, "path": 2.0, "cycleway": 2.5,
+                "pedestrian": 3.0, "bridleway": 2.5,
+            }.get(highway, 4.0)
+    # Several OSM ways can describe the edges or access components of one
+    # named greenway/footbridge. Keep the longest centreline and widen its deck
+    # to span the nearby parallel components instead of rendering each as a
+    # separate bridge.
+    minor = [r for r in records if r.get("renderable") and r.get("highway") in MINOR_HIGHWAYS]
+    minor.sort(key=lambda r: (-float(r.get("length_m", 0)), r["source_way_id"]))
+    representatives: list[tuple[dict[str, Any], Any]] = []
+    for record in minor:
+        geometry = shape(record["geometry"])
+        name = record.get("name")
+        duplicate_of = None
+        duplicate_distance = 0.0
+        for representative, representative_geometry in representatives:
+            if not name or name != representative.get("name"):
+                continue
+            distance = geometry.distance(representative_geometry)
+            if distance > 4.0:
+                continue
+            coverage_a = geometry.intersection(representative_geometry.buffer(3.0)).length / max(geometry.length, 1e-6)
+            coverage_b = representative_geometry.intersection(geometry.buffer(3.0)).length / max(representative_geometry.length, 1e-6)
+            if max(coverage_a, coverage_b) >= 0.8:
+                duplicate_of, duplicate_distance = representative, distance
+                break
+        if duplicate_of is None:
+            representatives.append((record, geometry))
+        else:
+            duplicate_of["render_width_m"] = max(
+                duplicate_of.get("render_width_m", 2.0),
+                duplicate_of.get("render_width_m", 2.0) + 2.0 * duplicate_distance,
+            )
+            record["renderable"] = False
+            record["render_reason"] = "parallel_component_of_same_named_pedestrian_bridge"
+    for record in records:
+        counts["renderable" if record.get("renderable") else "suppressed"] += 1
     return dict(counts)
 
 def compile_bridge_inventory(source_dir: Path, output_dir: Path, tile_size_m: float = DEFAULT_TILE_SIZE_M) -> dict[str, Any]:
