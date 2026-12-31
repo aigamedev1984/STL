@@ -51,9 +51,12 @@ The existing terrain base offset is applied to conformed elevations at mesh crea
 | Boundary coverage/height mismatches | 0 |
 | Maximum measured boundary height residual | 0.000 m |
 
-An independent full-artifact audit compared the cross-section of every shared boundary between adjacent tiles. It tolerates only 1 cm horizontal and vertical differences, and handles different triangulation subdivisions without requiring identical triangle layouts. All 1,877 adjacent tile pairs matched. The same audit is now integrated into the citywide build workflow through PR #287.
+The automated mainline build [52888225877](https://github.com/aigamedev1984/STL/actions/runs/52888225877) passed the integrated full-artifact seam validator. It compared every shared boundary with 1 cm horizontal and vertical tolerances, handles different triangulation subdivisions without requiring identical triangle layouts, and reported 1,877 adjacent tile pairs, 3,636 boundary sides, 50,518 unique boundary edges, zero mismatches, zero unmatched boundary length, and 0.000 m maximum vertical residual.
 
 The package is suitable for the existing streaming budget: the largest tile contains 17,882 triangles, while the runtime allows 16 resident tiles and 650,000 triangles, with at most two concurrent tile requests. The tile package remains offline and is not yet staged to the production site.
+
+
+**Expanded terrain source validation (PR #288):** source workflow run [52888942724](https://github.com/aigamedev1984/STL/actions/runs/52888942724) successfully acquired a 885 × 1,661 terrain grid at approximately 19.97 × 19.99 m spacing. Its metadata records all 1,027 road tiles, the exact matching EPSG:6344 anchor (0.000 m delta), and a 100 m margin around the full road-tile extent. The grid contains two NoData vertices. This proves the expanded acquisition and coordinate-frame contract; the full-city road conformance/package must still be rebuilt against this terrain to verify zero omitted road area.
 
 **Coverage remains incomplete:**
 
