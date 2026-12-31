@@ -58,6 +58,8 @@ The existing downtown registry contains 2,986 road identities and 3,930 unique O
 
 The road adapter uses `openstreetmap / upstream:road / w<OSM-way-id> / ODbL-1.0`, which matches the existing registry's source-alias convention.
 
+The candidate's business index also contains a one-record summary discrepancy: `osm_poi_categorized_inside_building_count` reports **1,128**, while the materialized OSM place records in business tiles total **1,127**. The adapter uses the actual unique place records (1,127) and reports the mismatch explicitly rather than inventing an identity for a missing record. The upstream summary needs reconciliation before the release envelope is accepted.
+
 ## Explicit exclusions and safeguards
 
 1. **No automatic Microsoft-to-OSM building identity merge.** The candidate contains 13,818 Microsoft building semantic records with an `osm_source_feature_id`, but the emitted sidecar does not retain the match method, confidence, and uniqueness evidence needed to safely merge physical building identities. Those links remain semantic evidence only.
