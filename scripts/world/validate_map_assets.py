@@ -116,7 +116,8 @@ def validate(root):
         b=json.loads(payload["buildings"])
         r=json.loads(payload["roads"])
         t=json.loads(payload["terrain_header"])
-        identities=json.loads(decode_payload("identities"))
+        identities_bytes=decode_payload("identities")
+        identities=json.loads(identities_bytes)
         semantic_bytes=decode_payload("semantic_graph") if has_semantic_graph else None
         semantic_graph=json.loads(semantic_bytes) if semantic_bytes is not None else None
         connector_bytes=decode_payload("connectors") if has_connectors else None
