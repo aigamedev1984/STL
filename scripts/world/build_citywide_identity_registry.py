@@ -37,6 +37,10 @@ class DecompressionBudget:
 
 
 MAX_TILE_FEATURES = 10000
+MAX_RELEASE_ASSETS = 10000
+MAX_SINGLE_COMPRESSED_ASSET_BYTES = 128 * 1024 * 1024
+MAX_TOTAL_COMPRESSED_ASSET_BYTES = 512 * 1024 * 1024
+MAX_TOTAL_SOURCE_FEATURES = 500000
 
 
 def read_json(path: Path) -> Any:
@@ -72,12 +76,25 @@ def verify_release(root: Path, allow_incomplete: bool) -> dict[str, Any]:
     if manifest.get("deployable") is not True and not allow_incomplete:
         raise PackageError("Candidate is not deployable; pass --allow-incomplete-candidate for audit/reconciliation only.")
     assets = manifest.get("assets")
-    if not isinstance(assets, list) or len(assets) != manifest.get("asset_count"):
-        raise PackageError("Release asset count does not match manifest.")
+    if not isinstance(assets, list) or len(assets) != manifest.get("asset_count") or len(assets) > MAX_RELEASE_ASSETS:
+        raise PackageError("Release asset count is invalid or exceeds the configured limit.")
+    if sum(asset.get("bytes", 0) for asset in assets if isinstance(asset, dict)) != manifest.get("total_asset_bytes"):
+        raise PackageError("Release total asset byte count does not reconcile.")
+    if manifest.get("total_asset_bytes", 0) > MAX_TOTAL_COMPRESSED_ASSET_BYTES:
+        raise PackageError("Release exceeds total compressed asset byte limit.")
+    seen_paths = set()
     for i, asset in enumerate(assets):
         if not isinstance(asset, dict):
             raise PackageError(f"Invalid release asset record {i}.")
-        path = safe_asset(root, asset.get("path"))
+        relative = asset.get("path")
+        if relative in seen_paths:
+            raise PackageError(f"Duplicate release asset path: {relative}")
+        seen_paths.add(relative)
+        if not isinstance(asset.get("bytes"), int) or asset["bytes"] < 0 or asset["bytes"] > MAX_SINGLE_COMPRESSED_ASSET_BYTES:
+            raise PackageError(f"Release asset exceeds compressed byte limits: {relative}")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(asset.get("sha256", ""))):
+            raise PackageError(f"Invalid release asset SHA-256: {relative}")
+        path = safe_asset(root, relative)
         raw = path.read_bytes()
         if len(raw) != asset.get("bytes") or hashlib.sha256(raw).hexdigest() != asset.get("sha256"):
             raise PackageError(f"Release asset integrity mismatch: {asset.get('path')}")
@@ -323,6 +340,8 @@ def main() -> int:
         "residential_estimates": load_residential_estimates(root, budget),
     }
     features = [feature for group in groups.values() for feature in group]
+    if len(features) > MAX_TOTAL_SOURCE_FEATURES:
+        raise PackageError("Candidate exceeds total source-feature count limit.")
     registry = build_identity_registry(features, release_id=release["release_id"], previous_registry=previous)
 
     registry["feature_bindings"] = merge_feature_bindings(previous, registry)
@@ -370,6 +389,11 @@ def main() -> int:
         "validation": {"identity_registry_valid": True, "release_assets_verified": len(release["assets"]),
             "decompressed_bytes": budget.total_bytes, "max_single_asset_decompressed_bytes": budget.max_asset_bytes,
             "max_total_decompressed_bytes": budget.max_total_bytes,
+            "max_release_assets": MAX_RELEASE_ASSETS,
+            "max_single_compressed_asset_bytes": MAX_SINGLE_COMPRESSED_ASSET_BYTES,
+            "max_total_compressed_asset_bytes": MAX_TOTAL_COMPRESSED_ASSET_BYTES,
+            "max_tile_features": MAX_TILE_FEATURES,
+            "max_total_source_features": MAX_TOTAL_SOURCE_FEATURES,
             "previous_bindings_preserved": len(previous["feature_bindings"])},
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
