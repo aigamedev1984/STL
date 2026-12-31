@@ -83,6 +83,12 @@ class PersistentIdentityTests(unittest.TestCase):
         self.assertEqual(updated["schema_version"],"1.3.0")
         self.assertIn(original_id,{entry["identity_id"] for entry in updated["entries"]})
 
+    def test_place_cannot_reuse_a_building_source_alias(self):
+        previous=build_identity_registry([feature("building","shared-source")],release_id="snapshot-a")
+        place={"id":"place:shared-source","kind":"place","provenance":[{"provider":"OpenStreetMap","dataset":"buildings","source_id":"shared-source","license":"ODbL-1.0"}]}
+        with self.assertRaisesRegex(IdentityError,"changes entity type"):
+            build_identity_registry([place],release_id="snapshot-b",previous_registry=previous)
+
     def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"
         with self.assertRaisesRegex(IdentityError,"requires explicit"): validate_identity_registry(a)
