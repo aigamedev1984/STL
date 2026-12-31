@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import tempfile
 import unittest
@@ -28,7 +30,9 @@ class StaticWorldReleaseTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.preview = self.root / "preview"
         self.source = self.root / "source"
-        self.business = self.root / "business"
+        self.business = self.root / "business-reference"
+        self.business_open = self.root / "business-open"
+        self.places = self.root / "places"
         self.residential_manifest = self.root / "residential.json"
         self._build_fixture()
 
@@ -88,12 +92,90 @@ class StaticWorldReleaseTests(unittest.TestCase):
         (raw_source / "missouri.osm.pbf").write_bytes(b"raw source data")
 
         self.business.mkdir()
+        self.business_open.mkdir()
+        self.places.mkdir()
+        places_manifest = {"type": "STLCitywideOverturePlacesSnapshot", "schema_version": "1.0.0"}
+        write_json(self.places / "manifest.json", places_manifest)
+        places_manifest_sha = hashlib.sha256((self.places / "manifest.json").read_bytes()).hexdigest()
         write_json(self.business / "manifest.json", {
             "type": "STLCitywideBusinessSemanticIndex",
             "schema_version": "1.0.0",
-            "source": {"building_tile_index_sha256": BUILDING_INDEX_SHA},
-            "license": {"additional_terms": ["City Assessor dataset terms"]},
+            "source": {
+                "building_tile_index_sha256": BUILDING_INDEX_SHA,
+                "places_manifest_sha256": places_manifest_sha,
+            },
         })
+
+        feature = {
+            "id": "microsoft:fixture:building-1",
+            "places": [],
+            "assessor_game_categories": [],
+            "zoning_primary_category": None,
+            "zoning_categories": [],
+            "zoning_districts": [],
+        }
+        raw_tile = (json.dumps({
+            "type": "STLCitywideBusinessSemanticTile",
+            "schema_version": "1.0.0",
+            "tile_id": "business/0/0",
+            "feature_count": 1,
+            "features": [feature],
+        }, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+        compressed_tile = gzip.compress(raw_tile, mtime=0)
+        tile_path = self.business_open / "tiles" / "business_0_0.json.gz"
+        tile_path.parent.mkdir(parents=True)
+        tile_path.write_bytes(compressed_tile)
+        tile_entry = {
+            "tile_id": "business/0/0",
+            "tile_x": 0,
+            "tile_y": 0,
+            "bounds_local_m": [0.0, 0.0, 500.0, 500.0],
+            "feature_count": 1,
+            "asset": {
+                "file": "tiles/business_0_0.json.gz",
+                "bytes": len(compressed_tile),
+                "sha256": hashlib.sha256(compressed_tile).hexdigest(),
+                "uncompressed_bytes": len(raw_tile),
+                "uncompressed_sha256": hashlib.sha256(raw_tile).hexdigest(),
+                "compression": "gzip",
+            },
+        }
+        coordinate_reference = {
+            "projected": "EPSG:6344",
+            "units": "metres",
+            "axis_order": ["east", "north"],
+            "preview_anchor_projected_m": ANCHOR,
+        }
+        license_metadata = {
+            "additional_terms": [],
+            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"],
+        }
+        summary = {
+            "city_building_count": 1,
+            "tile_count": 1,
+            "buildings_with_assessor_use": 0,
+            "buildings_with_zoning": 0,
+        }
+        index = {
+            "type": "STLCitywideBusinessSemanticIndex",
+            "schema_version": "1.0.0",
+            "coordinate_reference": coordinate_reference,
+            "license": license_metadata,
+            "summary": summary,
+            "tiles": [tile_entry],
+        }
+        index_bytes = (json.dumps(index, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+        (self.business_open / "business-tile-index.json").write_bytes(index_bytes)
+        manifest = {
+            **index,
+            "source": {
+                "building_tile_index_sha256": BUILDING_INDEX_SHA,
+                "places_manifest_sha256": places_manifest_sha,
+            },
+            "assets": {"tiles": [tile_entry]},
+            "index_sha256": hashlib.sha256(index_bytes).hexdigest(),
+        }
+        write_json(self.business_open / "manifest.json", manifest)
         write_json(self.residential_manifest, {
             "status": "research_only_not_measured_or_runtime_approved",
             "policy": {"automatic_runtime_approval": False},
@@ -105,7 +187,9 @@ class StaticWorldReleaseTests(unittest.TestCase):
         result = package_static_world_release(
             preview_data_dir=self.preview,
             source_package_dir=self.source,
-            business_semantics_dir=self.business,
+            business_semantics_dir=self.business_open,
+            business_reference_dir=self.business,
+            places_root=self.places,
             residential_estimates_manifest=self.residential_manifest,
             output_dir=output,
             archive_path=archive,
@@ -124,13 +208,14 @@ class StaticWorldReleaseTests(unittest.TestCase):
         self.assertTrue((output / "citywide-building-tiles" / "manifest.json").is_file())
         self.assertTrue((output / "citywide-terrain" / "terrain-citywide.json").is_file())
         self.assertFalse((output / "source").exists())
-        self.assertFalse((output / "citywide-business-semantics").exists())
+        self.assertTrue((output / "citywide-business-semantics" / "manifest.json").is_file())
         self.assertFalse((output / "citywide-residential-estimates").exists())
         self.assertTrue(archive.is_file())
         release = json.loads((output / "world-release.json").read_text(encoding="utf-8"))
         self.assertFalse(release["deployable"])
         self.assertIn("business_semantics", release["layers"])
-        self.assertEqual(release["layers"]["business_semantics"]["status"], "withheld_pending_redistribution_review")
+        self.assertEqual(release["layers"]["business_semantics"]["status"], "included_partial_open_sources")
+        self.assertEqual(release["layers"]["assessor_enrichment"]["status"], "withheld_pending_redistribution_review")
         with zipfile.ZipFile(archive) as package:
             names = set(package.namelist())
             self.assertNotIn("source/osm/missouri.osm.pbf", names)
@@ -141,9 +226,12 @@ class StaticWorldReleaseTests(unittest.TestCase):
         write_json(self.business / "manifest.json", {
             "type": "STLCitywideBusinessSemanticIndex",
             "schema_version": "1.0.0",
-            "source": {"building_tile_index_sha256": "c" * 64},
+            "source": {
+                "building_tile_index_sha256": "c" * 64,
+                "places_manifest_sha256": hashlib.sha256((self.places / "manifest.json").read_bytes()).hexdigest(),
+            },
         })
-        with self.assertRaisesRegex(StaticWorldPackageError, "does not match"):
+        with self.assertRaisesRegex(StaticWorldPackageError, "Reference business semantics do not match"):
             self._package()
 
     def test_rejects_misaligned_layer_anchor(self) -> None:
