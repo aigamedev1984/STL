@@ -125,7 +125,7 @@ jobs:
       - name: Validate citywide business semantic package
         run: |
           python - <<'PY'
-          import gzip, hashlib, json
+          import gzip, hashlib, json, os
           from pathlib import Path
           parcel_root = Path("artifacts/city-assessor-parcel-uses")
           parcel_manifest = json.loads((parcel_root / "manifest.json").read_text())
@@ -157,6 +157,9 @@ jobs:
           assert manifest["summary"]["buildings_with_assessor_use"] > 1000
           assert manifest["summary"]["buildings_with_assessor_business_category"] > 1000
           assert manifest["summary"]["ambiguous_place_count"] == 0
+          if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run":
+              assert manifest["summary"]["osm_address_point_count"] > 0
+              assert manifest["summary"]["osm_point_inside_building_count"] > 0
           for tile in manifest["assets"]["tiles"]:
               path = root / tile["asset"]["file"]
               assert path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == tile["asset"]["sha256"]
