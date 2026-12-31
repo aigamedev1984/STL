@@ -30,7 +30,6 @@ ATTRIBUTION_URL = "https://docs.overturemaps.org/attribution/"
 GUIDE_URL = "https://docs.overturemaps.org/guides/places/"
 LICENSES = {
     "meta": "CDLA-Permissive-2.0",
-    "overture": "INHERITED_FROM_ORIGIN_SOURCE",
     "microsoft": "CDLA-Permissive-2.0",
     "pinmeto": "CDLA-Permissive-2.0",
     "krick": "CDLA-Permissive-2.0",
@@ -41,6 +40,7 @@ LICENSES = {
     "uberall": "CDLA-Permissive-2.0",
     "open travel alliance": "CDLA-Permissive-2.0",
     "opentravel alliance": "CDLA-Permissive-2.0",
+    "opentravel": "CDLA-Permissive-2.0",
     "foursquare": "Apache-2.0",
     "alltheplaces": "CC0-1.0",
     "all the places": "CC0-1.0",
@@ -85,7 +85,14 @@ def _clean_sources(value: Any) -> tuple[list[dict[str, str]], list[str]]:
         dataset = source.get("dataset")
         record_id = source.get("record_id")
         property_name = source.get("property")
-        license_name = _source_license(dataset)
+        declared_license = source.get("license")
+        license_name = (
+            str(declared_license).strip()
+            if isinstance(declared_license, str) and declared_license.strip()
+            else _source_license(dataset)
+        )
+        if license_name not in {"CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"}:
+            license_name = None
         if license_name is None:
             unknown.append(str(dataset or "<missing-provider>"))
             continue
@@ -99,8 +106,6 @@ def _clean_sources(value: Any) -> tuple[list[dict[str, str]], list[str]]:
         if key not in seen:
             sources.append(item)
             seen.add(key)
-    if sources and all(item["license"] == "INHERITED_FROM_ORIGIN_SOURCE" for item in sources):
-        unknown.append("Overture (no origin provider license)")
     return sources, sorted(set(unknown))
 
 
@@ -247,7 +252,7 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
             "collection_url": collection_url,
             "guide_url": GUIDE_URL,
             "attribution_url": ATTRIBUTION_URL,
-            "license_policy": "Per-record source licenses are retained; unknown providers are excluded.",
+            "license_policy": "Use each sources[].license declaration when present; otherwise use the official provider attribution table. Only CDLA-Permissive-2.0, Apache-2.0, and CC0-1.0 are accepted. Unknown or undeclared sources are excluded.",
             "required_notices": [
                 "© Overture Maps Foundation; see the source attribution records.",
                 "Copyright 2024 Foursquare Labs, Inc. All rights reserved. (required when Foursquare records are present)",
