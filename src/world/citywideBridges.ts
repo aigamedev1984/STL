@@ -290,6 +290,8 @@ export class CitywideBridgeStreamer {
   private readonly resident = new Map<string, Group>();
   private lastUpdate = -Infinity;
   private lastWaterRevision = -1;
+  private appliedWaterRevision = -1;
+  private lastWaterChangeAt = 0;
   private skippedTerrain = 0;
   private readonly indexedRecords: Array<{record:BridgeRecord;east:number;north:number}>;
   constructor(
@@ -307,8 +309,12 @@ export class CitywideBridgeStreamer {
     this.lastUpdate = now;
     camera.updateMatrixWorld();
     const waterRevision = this.getWaterRevision();
-    const waterChanged = waterRevision !== this.lastWaterRevision;
-    this.lastWaterRevision = waterRevision;
+    if (waterRevision !== this.lastWaterRevision) {
+      this.lastWaterRevision = waterRevision;
+      this.lastWaterChangeAt = now;
+    }
+    const waterSettled = now - this.lastWaterChangeAt >= 1000;
+    const waterChanged = waterSettled && this.appliedWaterRevision !== this.lastWaterRevision;
     const maxDistanceSq = MAX_STREAM_DISTANCE_M * MAX_STREAM_DISTANCE_M;
     const selected = this.indexedRecords.map(item => {
       const dx=item.east-camera.position.x, dz=-item.north-camera.position.z;
@@ -326,13 +332,20 @@ export class CitywideBridgeStreamer {
         disposeGroup(group);
         this.resident.delete(id);
       }
+      this.appliedWaterRevision = this.lastWaterRevision;
+      this.skippedTerrain = 0;
     }
-    this.skippedTerrain = 0;
+    // Limit expensive bridge construction to four structures per update so a
+    // dense cluster cannot monopolize a browser frame.
+    if (!waterSettled) return;
+    let buildBudget = 4;
     for (const item of selected) {
+      if (buildBudget <= 0) break;
       if (this.resident.has(item.record.id)) continue;
       const group = buildBridge(item.record, this.baseY, this.terrain, this.waterHeightAt);
       if (group) { this.scene.add(group); this.resident.set(item.record.id, group); }
       else this.skippedTerrain += 1;
+      buildBudget -= 1;
     }
   }
   getStats(): CitywideBridgeStats {
