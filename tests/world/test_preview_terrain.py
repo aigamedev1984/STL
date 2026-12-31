@@ -8,7 +8,7 @@ try:
     from rasterio.io import MemoryFile
     from rasterio.transform import from_origin
     from scripts.world.build_preview_terrain import build_products, bilinear_sample, TerrainPreviewError
-    from scripts.world.validate_map_assets import validate_terrain_header, ValidationError as MapValidationError
+    from scripts.world.validate_map_assets import bounded_gzip_decompress, validate_terrain_header, ValidationError as MapValidationError
     TERRAIN_DEPENDENCIES_AVAILABLE = True
 except ImportError:
     TERRAIN_DEPENDENCIES_AVAILABLE = False
@@ -65,6 +65,11 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(MapValidationError,"not survey control"):
             validate_terrain_header(invalid,"terrain-preview.bin.gz")
         self.assertEqual(header["data_gzip_sha256"],__import__("hashlib").sha256(compressed).hexdigest())
+    def test_map_asset_validator_bounds_gzip_decompression(self):
+        compressed=gzip.compress(b"x"*1024,compresslevel=9,mtime=0)
+        with self.assertRaisesRegex(MapValidationError,"decompression limit"):
+            bounded_gzip_decompress(compressed,32,"fixture")
+
     def test_rejects_nodata_and_wrong_crs(self):
         array=np.array([[1,2],[3,-9999]],dtype=np.float32)
         def tiff(crs,nodata):
