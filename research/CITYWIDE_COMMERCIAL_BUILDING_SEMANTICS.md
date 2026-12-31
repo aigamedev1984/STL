@@ -78,7 +78,7 @@ Coverage must be measured against all non-residential buildings, not just POI co
 
 ## Licensing and privacy controls
 
-- Overture Places is multi-license. The exporter retains each source provider and its documented license; unknown providers are excluded from the runtime-eligible snapshot and counted for review. Current documented provider licenses include CDLA-Permissive-2.0, Apache-2.0 (Foursquare), and CC0-1.0 (AllThePlaces). Preserve required attribution/notices.
+- Overture Places is multi-license. The exporter retains each source provider and its per-source license. It uses the published sources[].license value when present, otherwise only the official attribution table for named providers; accepted licenses are CDLA-Permissive-2.0, Apache-2.0 (Foursquare), and CC0-1.0 (AllThePlaces). Unknown or undeclared source labels are quarantined rather than assigned a guessed license. This is especially important for Overture-generated source labels that are not separately enumerated in the attribution table. Preserve required attribution/notices, including the Foursquare NOTICE when those records are present.
 - OSM-derived semantics remain ODbL-1.0 and are kept separate from Microsoft building geometry.
 - City business-license data remains research-only pending exact redistribution permission.
 - Google Maps business names, addresses, coordinates, and review content are not scraped or stored.
