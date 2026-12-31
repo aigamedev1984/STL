@@ -65,6 +65,7 @@ def make_package(root: Path, schema_version: str = "1.1.0") -> dict:
         "origin_east_absolute": 11.0,
         "origin_north_absolute": 21.0,
         "data_encoding": "gzip-compressed little-endian float32 C-order row-major; row 0 is northmost and columns increase eastward",
+        "vertical_base": "relative_to_game_coordinate_datum_elevation",
     }
     if schema_version == "1.0.0":
         header["preview_frame"] = {"status": "provisional_not_production_world_origin"}
