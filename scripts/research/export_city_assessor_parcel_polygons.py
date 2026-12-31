@@ -57,7 +57,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download(url: str, path: Path, attempts: int = 5) -> dict[str, Any]:
+def download(url: str, path: Path, attempts: int = 3) -> dict[str, Any]:
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -66,7 +66,7 @@ def download(url: str, path: Path, attempts: int = 5) -> dict[str, Any]:
     for attempt in range(1, attempts + 1):
         partial.unlink(missing_ok=True)
         try:
-            with urllib.request.urlopen(request, timeout=180) as response, partial.open("wb") as output:
+            with urllib.request.urlopen(request, timeout=90) as response, partial.open("wb") as output:
                 shutil.copyfileobj(response, output)
                 status = getattr(response, "status", 200)
             if partial.stat().st_size <= 0:
@@ -156,7 +156,7 @@ def _write_jsonl_gzip(path: Path, rows: list[dict[str, Any]]) -> dict[str, Any]:
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("wb") as handle:
-        with gzip.GzipFile(fileobj=handle, mode="wb", filename="", mtime=0, compresslevel=9) as stream:
+        with gzip.GzipFile(fileobj=handle, mode="wb", filename="", mtime=0, compresslevel=6) as stream:
             stream.write(raw)
     compressed = path.read_bytes()
     return {
@@ -242,6 +242,8 @@ def export_parcel_polygons(
                 uncompressed_bytes += len(raw_line)
                 uncompressed_digest.update(raw_line)
                 retained_count += 1
+                if retained_count % 20_000 == 0:
+                    print(f"Transformed and retained {retained_count:,} parcel polygons.", flush=True)
 
     reader.close()
     if source_count < 100_000 or retained_count < 100_000:
