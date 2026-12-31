@@ -144,7 +144,7 @@ The candidate is a temporary CI artifact, not yet a permanent world release. Pag
 
 **Address-search implementation merged and deployed.** The Nominatim request, endpoint override, and remote fallback were removed. Runtime tests cover address normalization, unit hashes, same-origin requests, checksum failures, duplicate/ambiguous addresses, and no-match behavior. Pages build validation staged the 3.66 MB local index successfully; the production deployment completed.
 
-Source-level loader audit: all data loaders imported by src/main.ts were inspected. Their fetch targets are relative same-origin ./data/... assets; no hard-coded HTTP(S) provider endpoint remains in those loaders.
+Source-level loader audit: all data loaders imported by src/main.ts were inspected. Their fetch targets are relative same-origin ./data/... assets. A scan of the deployed JavaScript bundle found no Nominatim, HTTPS provider URL, OSM API URL, or ArcGIS endpoint; the only http:// occurrence is the standard XHTML namespace.
 
 Remaining work:
 - Complete a repository-wide audit of any non-loader runtime modules and generated assets for provider SDKs or implicit remote fallbacks.
