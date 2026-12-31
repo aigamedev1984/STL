@@ -701,7 +701,9 @@ def compile_business_semantics(
             building["parcel_use_records"].extend(parcel_records)
 
     tree = STRtree(geometries)
-    osm_address_point_counts: Counter[str] = Counter()
+    osm_point_counts: Counter[str] = Counter()
+    osm_poi_point_counts: Counter[str] = Counter()
+    osm_address_point_count = sum(1 for row in osm_address_points if row.get("address_base_key_sha256"))
     for address_feature in osm_address_points:
         geometry = shape(address_feature["geometry"])
         points = list(geometry.geoms) if geometry.geom_type == "MultiPoint" else [geometry]
@@ -713,22 +715,56 @@ def compile_business_semantics(
             association = _associate_point(local_point, tree, geometries, 0.0)
             if association["method"] == "point_inside_footprint":
                 building_index = association["building_index"]
-                base_hash = address_feature["address_base_key_sha256"]
+                base_hash = address_feature.get("address_base_key_sha256")
                 unit_hash = address_feature.get("address_unit_key_sha256")
-                address_candidates[base_hash].append({
-                    "building_index": building_index,
-                    "unit_hash": unit_hash,
-                    "source": "osm_address_point_hash",
-                })
-                osm_address_point_counts["points_inside_buildings"] += 1
-                parcel_records = _parcel_matches_for_address(parcel_by_base, base_hash, unit_hash)
-                for parcel_record in parcel_records:
-                    parcel_record["_match_source"] = "osm_address_point_hash"
-                buildings[building_index]["parcel_use_records"].extend(parcel_records)
+                if base_hash:
+                    address_candidates[base_hash].append({
+                        "building_index": building_index,
+                        "unit_hash": unit_hash,
+                        "source": "osm_address_point_hash",
+                    })
+                    parcel_records = _parcel_matches_for_address(parcel_by_base, base_hash, unit_hash)
+                    for parcel_record in parcel_records:
+                        parcel_record["_match_source"] = "osm_address_point_hash"
+                    buildings[building_index]["parcel_use_records"].extend(parcel_records)
+                osm_point_counts["points_inside_buildings"] += 1
+                category = address_feature.get("game_category")
+                if category:
+                    tags = address_feature.get("tags", {})
+                    name = tags.get("name") or tags.get("brand")
+                    basic_category = next((
+                        tags.get(key) for key in ("shop", "amenity", "office", "craft", "tourism", "leisure", "historic")
+                        if tags.get(key)
+                    ), None)
+                    duplicate = bool(name) and any(
+                        str(existing.get("name") or "").casefold() == str(name).casefold()
+                        and existing.get("game_category") == category
+                        for existing in buildings[building_index]["places"]
+                    )
+                    if not duplicate:
+                        buildings[building_index]["places"].append({
+                            "place_id": address_feature["source_feature_id"],
+                            "name": name,
+                            "brand": tags.get("brand"),
+                            "basic_category": basic_category,
+                            "taxonomy": None,
+                            "game_category": category,
+                            "operating_status": "unknown",
+                            "confidence": "explicit_osm_tag",
+                            "sources": [{
+                                "source": "OpenStreetMap",
+                                "source_feature_id": address_feature["source_feature_id"],
+                                "license": "ODbL-1.0",
+                            }],
+                            "source_type": "osm",
+                            "association_method": "osm_point_inside_footprint",
+                            "association_confidence": "high",
+                        })
+                    osm_poi_point_counts["categorized_points_inside_buildings"] += 1
             elif association["method"] == "ambiguous_multiple_footprints":
-                osm_address_point_counts["ambiguous_points"] += 1
+                osm_point_counts["ambiguous_points"] += 1
             else:
-                osm_address_point_counts["points_outside_buildings"] += 1
+                osm_point_counts["points_outside_buildings"] += 1
 
     unassigned: list[dict[str, Any]] = []
     ambiguous: list[dict[str, Any]] = []
@@ -943,8 +979,10 @@ def compile_business_semantics(
             "buildings_with_assessor_use": buildings_with_assessor_use,
             "buildings_with_assessor_business_category": buildings_with_assessor_business_category,
             "ambiguous_building_address_hash_count": ambiguous_building_address_hash_count,
-            "osm_address_point_count": len(osm_address_points),
-            **{f"osm_address_{key}": value for key, value in sorted(osm_address_point_counts.items())},
+            "osm_address_point_count": osm_address_point_count,
+            "osm_point_feature_count": len(osm_address_points),
+            **{f"osm_point_{key}": value for key, value in sorted(osm_point_counts.items())},
+            **{f"osm_poi_{key}": value for key, value in sorted(osm_poi_point_counts.items())},
             "invalid_building_geometry_count": invalid_geometry_count,
             "place_count": len(places),
             **dict(assignment_counts),
