@@ -130,7 +130,7 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                 raise TerrainPreviewError("valid relative terrain elevations are non-finite")
             relative[mask]=np.nan
             header={
-                "type":"STLPreviewTerrainGrid","schema_version":"0.1.0",
+                "type":"STLPreviewTerrainGrid","schema_version":"0.2.0",
                 "width":int(width),"height":int(height),
                 "origin_east":float(transform.c+transform.a*0.5-anchor_e),
                 "origin_north":float(transform.f+transform.e*0.5-anchor_n),
