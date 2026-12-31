@@ -14,11 +14,12 @@ import hashlib
 import json
 import math
 from collections import Counter
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from shapely.geometry import Point, shape
+from shapely.geometry import shape
 from shapely import wkb
 
 from scripts.research.inspect_citywide_overture import build_city_aoi, fetch_json
@@ -189,10 +190,13 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
     collection = fetch_json(collection_url)
     if collection.get("id") not in ("place", "places", None):
         raise PlacesExportError(f"Unexpected Overture Places collection ID: {collection.get('id')}")
-    reader = record_batch_reader(
-        "place", bbox=(west, south, east, north), release=release, stac=True,
-        connect_timeout=30, request_timeout=180,
-    )
+    from overturemaps.core import StacIndexWarning
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", StacIndexWarning)
+        reader = record_batch_reader(
+            "place", bbox=(west, south, east, north), release=release, stac=True,
+            connect_timeout=30, request_timeout=180,
+        )
     if reader is None:
         raise PlacesExportError("Overture Places query returned no reader")
     accepted: dict[str, dict[str, Any]] = {}
@@ -231,6 +235,10 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
             "guide_url": GUIDE_URL,
             "attribution_url": ATTRIBUTION_URL,
             "license_policy": "Per-record source licenses are retained; unknown providers are excluded.",
+            "required_notices": [
+                "© Overture Maps Foundation; see the source attribution records.",
+                "Copyright 2024 Foursquare Labs, Inc. All rights reserved. (required when Foursquare records are present)",
+            ],
         },
         "area": {
             "census_geoid": "29510",
