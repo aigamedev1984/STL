@@ -27,10 +27,10 @@ This candidate is **not an approved production release and has not been imported
 | Engine-neutral world schema | Implemented and validated by Python code/tests |
 | Coordinate convention | Explicitly documented; production origin unresolved |
 | Persistent identity | Downtown preview has an 8,605-entry registry/resolver; the citywide candidate has no citywide persistent identity registry; gameplay save integration does not exist |
-| Tile ownership and geometry fragments | Deterministic baker and validators exist; exact current citywide package reconciliation still needs artifact-level audit |
+| Tile ownership and geometry fragments | Generic deterministic baker/validators exist; candidate per-layer indexes and provisional frame are verified, but they are a separate package family and Unity reconciliation is not demonstrated |
 | LOD | Generic normalized bake supports four declared levels and independent resources; current citywide candidate layer packages do not declare LOD resources |
 | Runtime streaming | Existing Three.js citywide streaming/cache/scheduler work exists; Unity equivalent is not implemented |
-| Candidate world package | Reproducible candidate run recorded; not permanent and not deployable |
+| Candidate world package | All 5,557 asset hashes/byte counts verified; independent rebuild not repeated; temporary and not deployable |
 | Unity importer/runtime | Not demonstrated |
 | Unity vertical slice | Not demonstrated |
 | Full-city package parity in Unity | Not demonstrated |
@@ -342,7 +342,7 @@ The current official Unity release information identifies **Unity 6.7 LTS (Edito
 - Platform: Windows x64 PC.
 - Packages: built-in/official packages only when required; pin versions, avoid cloud services, avoid paid Asset Store assets, and do not add packages merely for convenience.
 - Scripting: do not opt into experimental CoreCLR player support for the first vertical slice; use the supported production backend and revisit only after a documented compatibility/performance review.
-- Hardware: minimum and recommended Windows specifications remain **unresolved** because no authoritative hardware target is recorded in the repository. Set and document them before the Phase 2 foundation is considered complete; measure the Phase 4 slice on the minimum target rather than inferring Unity performance from the browser viewer.
+- Hardware (provisional engineering budgets; not yet benchmarked): **minimum** 6-core desktop CPU, 16 GB RAM, SSD, DirectX 12 GPU in the GTX 1660 6 GB class, targeting 1080p/30 fps on low-to-medium settings; **recommended** 8-core CPU, 32 GB RAM, SSD, RTX 3060 12 GB class or equivalent, targeting 1080p/60 fps on medium-to-high settings. These are planning floors, not performance guarantees. Measure the Phase 4 slice on the minimum profile and revise only from benchmark evidence.
 
 Unity Personal is advertised as free for eligible individuals/small organizations. The current official threshold is total finances no greater than US$200,000 over the most recent 12 months; eligibility is the licensee's responsibility and must be verified before relying on Personal. Do not assume that free eligibility applies without checking the current terms. No paid license, service, hosting, or asset is authorized.
 
@@ -364,13 +364,14 @@ Completed in this audit:
 - Existing browser/runtime capabilities separated from Unity capabilities.
 - Major data, licensing, origin, packaging, identity, LOD, streaming, and performance risks documented.
 - A practical representative package strategy and Phase 1 requirements established.
-- Recommended no-cost Unity toolchain recorded, with unresolved hardware target explicitly identified.
+- Recommended no-cost Unity toolchain and provisional minimum/recommended hardware budgets recorded; Unity Personal eligibility and actual target-hardware benchmarking remain unverified.
 
 Still outstanding before Phase 0 can be called fully closed:
 - Independently rebuild the candidate from geometry run 52967941266 (head `616a7662344f000aa693e9996b0558f44542d429`) and business-semantics run 52992509787 (head `7f649b4e53065d946eeae7d259484e10e585fb80`), then compare the release manifest and archive byte-for-byte. The current artifact's internal hashes and source lineage are verified, but a fresh rebuild has not been run.
 - Build a citywide persistent identity registry from source provenance, retain source aliases, and reconcile it against the citywide feature catalog; the candidate's existing identity registry only covers the downtown preview.
-- Resolve or explicitly defer the production world-origin decision with documented evidence; do not bypass the bake gate.
-- Confirm Unity Personal eligibility and freeze the minimum/recommended Windows hardware target.
+- Production-origin selection is explicitly deferred on the evidence recorded in Section 5; authoritative control acquisition remains a pre-production bake/release gate.
+- Confirm Unity Personal eligibility before relying on the free license.
+- Benchmark the provisional minimum/recommended hardware budgets in the Phase 4 vertical slice and revise from measured results.
 - Verify the selected Unity Editor patch and URP/Input package set in a clean Windows project before Phase 2 implementation.
 
 No production code, source dataset, browser runtime, deployment, or canonical data was changed as part of this inventory. Phase 1 should not begin by rewriting the pipeline; it should close the package-contract ambiguities and baseline evidence gaps above.
