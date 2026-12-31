@@ -54,7 +54,7 @@ STLWorldDataset schema 1.0.0 requires:
 - at least one provenance source record with provider, dataset, source ID and license;
 - typed/validated height method, confidence and review state where applicable.
 
-An unresolved origin is valid normalized source data, but it is not valid input to a production tile bake. A resolved origin must record the HAER locator source, anchor precision class `site_level_locator`, `survey_control=false`, projected EPSG:6344 coordinates, EPSG:5703 elevation reference, evidence references, and a known coordinate-operation accuracy no worse than 5 m. This is a stable gameplay datum, not a claim that the locator is the Arch's surveyed midpoint. The Unity importer must preserve the distinction between the origin datum and local landmark geometry.
+An unresolved origin is valid normalized source data, but it is not valid input to a production tile bake. A resolved origin must record the HAER locator source, anchor precision class `site_level_locator`, `survey_control=false`, projected EPSG:6344 coordinates, EPSG:5703 elevation reference, evidence references, and a known coordinate-operation accuracy no worse than 5 m, the exact operation description, transform-grid manifest SHA-256, and pyproj version. This is a stable gameplay datum, not a claim that the locator is the Arch's surveyed midpoint. The Unity importer must preserve the distinction between the origin datum and local landmark geometry.
 
 ### 2.2 Generic owner-tile contract
 
