@@ -47,7 +47,8 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         near = _associate_point(Point(12, 5), tree, geometries, 15)
         self.assertEqual(near["method"], "nearby_review_only")
         self.assertEqual(near["confidence"], "review")
-        self.assertEqual(near["building_index"], None) if "building_index" in near else None
+        self.assertEqual(near["nearest_building_index"], 0)
+        self.assertEqual(near["distance_m"], 2.0)
 
     def test_overlapping_building_footprints_are_quarantined(self):
         geometries = [box(0, 0, 10, 10), box(5, 0, 15, 10)]
@@ -64,7 +65,7 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         ]
         summary = summarize_building("unknown", places, {"building": "commercial"})
         self.assertEqual(summary["primary_game_category"], "mixed_use")
-        self.assertEqual(summary["game_categories"], ["food_and_drink", "generic_commercial"])
+        self.assertEqual(summary["game_categories"], ["food_and_drink", "generic_commercial", "retail"])
         self.assertEqual(summary["occupant_count"], 2)
         self.assertTrue(summary["multi_place"])
 
