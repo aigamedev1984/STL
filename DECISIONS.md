@@ -285,4 +285,4 @@ A technical choice is not locked merely because it appears in this register. Mar
 
 **Safeguards:** the index is ODbL-attributed and bound to the exact OSM source snapshot. It validates source/index SHA-256 hashes and excludes raw address strings. Missing addresses are reported as absent from the pinned OSM snapshot, not as proof that the real-world address does not exist. Duplicate base keys are spatially clustered; unit hashes disambiguate where mapped; distant ambiguous candidates are rejected rather than guessed.
 
-**Status:** implemented in PR #303 and deployed. The index contains 14,630 records (14,101 unique base keys, 421 duplicate base keys, 103 unit hashes). Browser verification and full runtime network audit remain open.
+**Status:** implemented in PR #303 and deployed. The index contains 14,630 records (14,101 unique base keys, 421 duplicate base keys, 103 unit hashes). A source-level audit of the citywide data loaders imported by src/main.ts found only same-origin relative data URLs. Browser verification and a browser-level third-party-network audit remain open.
