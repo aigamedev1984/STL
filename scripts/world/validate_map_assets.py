@@ -37,8 +37,12 @@ def validate_terrain_header(t, expected_data_file):
     if not isinstance(encoding, str) or "little-endian float32 C-order row-major" not in encoding:
         raise ValidationError("Terrain sample encoding must declare little-endian Float32 C-order row-major")
     frame = t.get("preview_frame", {})
+    if frame.get("status") != "adopted_game_coordinate_datum" or frame.get("anchor_precision_class") != "site_level_locator" or frame.get("survey_control") is not False:
+        raise ValidationError("Terrain preview frame must use the adopted site-level game datum, not survey control")
+    if not isinstance(frame.get("anchor_source"), str) or not frame["anchor_source"].strip():
+        raise ValidationError("Terrain preview frame must identify its game-datum source")
     anchor_e, anchor_n = frame.get("anchor_easting"), frame.get("anchor_northing")
-    if (anchor_e is None) != (anchor_n is None):
+    if anchor_e is None or anchor_n is None:
         raise ValidationError("Terrain preview frame must provide both anchor easting and northing")
     if anchor_e is not None:
         if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in (anchor_e, anchor_n)):
