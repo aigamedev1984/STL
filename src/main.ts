@@ -119,7 +119,6 @@ let addressNavigationFrame: {
   terrainSampler: TerrainHeightSampler;
   baseY: number;
 } | null = null;
-const geocoderEndpointOverride = new URLSearchParams(window.location.search).get("geocoder") ?? undefined;
 const disposeBuildingGroup = (group: Group):void => {
  group.traverse(object => {
   if (object instanceof Mesh || object instanceof LineSegments) {
@@ -416,7 +415,7 @@ addressForm.addEventListener("submit", async (event: SubmitEvent) => {
   addressSubmit.disabled = true;
   addressStatus.textContent = "Looking up address…";
   try {
-    const result = await geocodeStLouisAddress(query, geocoderEndpointOverride ?? undefined);
+    const result = await geocodeStLouisAddress(query);
     const frame = addressNavigationFrame;
     if (!frame) throw new Error("The citywide navigation frame is not ready.");
     const local = projectWgs84ToLocalFrame(
@@ -437,7 +436,9 @@ addressForm.addEventListener("submit", async (event: SubmitEvent) => {
     pitch = -Math.atan2(cameraHeight, cameraOffset);
     addressMarker.position.set(local.east, groundY + 2.2, -local.north);
     addressMarker.visible = true;
-    addressStatus.textContent = "Located: " + result.displayName
+    addressStatus.textContent = (result.unitMatched ? "Located locally: " : "Located building locally: ")
+      + result.displayName
+      + (result.unitMatched ? "" : " (unit not separately mapped)")
       + (terrainHeight === null ? " · terrain sample unavailable" : " · camera moved");
   } catch (error) {
     addressStatus.textContent = error instanceof Error ? error.message : "Address lookup failed.";
