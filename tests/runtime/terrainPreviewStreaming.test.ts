@@ -1,4 +1,4 @@
-import { PerspectiveCamera } from "three";
+import { Mesh, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 import { createStreamedTerrainPreview, createTerrainPreview, type PreviewTerrainHeader } from "../../src/world/terrainPreview";
 
@@ -117,12 +117,12 @@ describe("streamed citywide terrain", () => {
       updateIntervalMs: 0,
     });
     streamed.update(cameraAt(8, 4), 0);
-    const left = streamed.group.children.find(child => child.name.endsWith("-0-0"));
-    const right = streamed.group.children.find(child => child.name.endsWith("-1-0"));
+    const left = streamed.group.children.find(child => child.name.endsWith("-0-0")) as Mesh | undefined;
+    const right = streamed.group.children.find(child => child.name.endsWith("-1-0")) as Mesh | undefined;
     expect(left).toBeDefined();
     expect(right).toBeDefined();
 
-    const findVertex = (object: typeof left) => {
+    const findVertex = (object: Mesh | undefined) => {
       const position = object!.geometry.getAttribute("position");
       const normal = object!.geometry.getAttribute("normal");
       for (let index = 0; index < position.count; index += 1) {
