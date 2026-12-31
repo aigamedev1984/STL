@@ -160,6 +160,17 @@ describe("provider-independent Saint Louis address lookup", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects raw address strings in the static index", async () => {
+    const baseHash = await sha256("100|MARKET ST");
+    const unsafeRecord = {
+      ...addressRecord(baseHash, "osm:way:unsafe", -90.2, 38.6),
+      street: "Market St",
+    } as AddressSearchIndexRecord;
+    const fetcher = await makeStaticAddressFetcher([unsafeRecord]);
+    await expect(geocodeStLouisAddress("100 Market St, St Louis, MO", fetcher))
+      .rejects.toThrow("bundled address index payload is invalid");
+  });
+
   it("rejects an address index whose checksum does not match its manifest", async () => {
     const source = {
       provider: "OpenStreetMap",
