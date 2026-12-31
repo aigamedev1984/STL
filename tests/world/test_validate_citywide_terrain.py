@@ -117,6 +117,15 @@ class CitywideTerrainValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(CitywideTerrainValidationError, "decompressed terrain payload exceeds"):
                 validate_citywide_terrain(root)
 
+    def test_rejects_missing_transform_grid_manifest_provenance(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            header = make_package(root)
+            header["preview_frame"]["anchor_transform_grid_manifest_sha256"] = "not-a-sha256"
+            (root / "terrain-citywide.json").write_text(json.dumps(header), encoding="utf-8")
+            with self.assertRaisesRegex(CitywideTerrainValidationError, "grid manifest SHA-256"):
+                validate_citywide_terrain(root)
+
     def test_rejects_survey_control_claim(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
