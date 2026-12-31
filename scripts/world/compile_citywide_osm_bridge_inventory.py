@@ -204,7 +204,7 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
                 continue
             coverage_a = geometry.intersection(representative_geometry.buffer(3.0)).length / max(geometry.length, 1e-6)
             coverage_b = representative_geometry.intersection(geometry.buffer(3.0)).length / max(representative_geometry.length, 1e-6)
-            if max(coverage_a, coverage_b) >= 0.8:
+            if max(coverage_a, coverage_b) >= 0.1:
                 duplicate_of, duplicate_distance = representative, distance
                 break
         if duplicate_of is None:
