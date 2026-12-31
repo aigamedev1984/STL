@@ -527,13 +527,6 @@ def compile_business_semantics(
             osm_source_id = osm_match.get("osm_source_feature_id")
             osm_feature = osm_features_by_source.get(osm_source_id, {}) if osm_source_id else {}
             tags = osm_feature.get("tags", {})
-            parcel_records = _parcel_matches_for_address(
-                parcel_by_base,
-                osm_feature.get("address_base_key_sha256"),
-                osm_feature.get("address_unit_key_sha256"),
-            ) if parcel_by_base else []
-            for parcel_record in parcel_records:
-                parcel_record["_match_source"] = "osm_building_address_hash"
             record = {
                 "id": feature_id,
                 "tile_id": tile["tile_id"],
@@ -543,13 +536,35 @@ def compile_business_semantics(
                 "height_m": feature.get("height", {}).get("metres"),
                 "osm_source_feature_id": osm_source_id,
                 "osm_tags": tags,
+                "_osm_address_base_key_sha256": osm_feature.get("address_base_key_sha256"),
+                "_osm_address_unit_key_sha256": osm_feature.get("address_unit_key_sha256"),
                 "places": [],
-                "parcel_use_records": parcel_records,
+                "parcel_use_records": [],
             }
             buildings.append(record)
             geometries.append(geometry)
     if not buildings:
         raise BusinessSemanticError("No city building footprints were loaded")
+    address_hash_buildings: dict[str, list[int]] = defaultdict(list)
+    for building_index, building in enumerate(buildings):
+        base_hash = building.get("_osm_address_base_key_sha256")
+        if base_hash:
+            address_hash_buildings[base_hash].append(building_index)
+    ambiguous_building_address_hash_count = 0
+    if parcel_by_base:
+        for base_hash, building_indices in address_hash_buildings.items():
+            if len(building_indices) != 1:
+                ambiguous_building_address_hash_count += 1
+                continue
+            building = buildings[building_indices[0]]
+            parcel_records = _parcel_matches_for_address(
+                parcel_by_base,
+                base_hash,
+                building.get("_osm_address_unit_key_sha256"),
+            )
+            for parcel_record in parcel_records:
+                parcel_record["_match_source"] = "osm_building_address_hash"
+            building["parcel_use_records"].extend(parcel_records)
     tree = STRtree(geometries)
     unassigned: list[dict[str, Any]] = []
     ambiguous: list[dict[str, Any]] = []
@@ -631,6 +646,8 @@ def compile_business_semantics(
     for building in buildings:
         places_for_building = sorted(building["places"], key=lambda row: row["place_id"])
         parcel_use = summarize_parcel_use(building.pop("parcel_use_records", []))
+        building.pop("_osm_address_base_key_sha256", None)
+        building.pop("_osm_address_unit_key_sha256", None)
         if parcel_use:
             buildings_with_assessor_use += 1
             if any(category != "residential" for category in parcel_use["game_categories"]):
@@ -732,6 +749,7 @@ def compile_business_semantics(
             "buildings_with_osm_classifiable_tags": buildings_with_osm_classifiable_tags,
             "buildings_with_assessor_use": buildings_with_assessor_use,
             "buildings_with_assessor_business_category": buildings_with_assessor_business_category,
+            "ambiguous_building_address_hash_count": ambiguous_building_address_hash_count,
             "invalid_building_geometry_count": invalid_geometry_count,
             "place_count": len(places),
             **dict(assignment_counts),
