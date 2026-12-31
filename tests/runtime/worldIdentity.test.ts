@@ -53,9 +53,9 @@ describe("persistent world identity index", () => {
       canonical_source: {provider:"overture maps foundation",dataset:"places",source_id:"p1",license:"CDLA-Permissive-2.0"},
       source_aliases: [{provider:"overture maps foundation",dataset:"places",source_id:"p1",license:"CDLA-Permissive-2.0"}],
     });
-    value.feature_bindings.push({feature_id:"place:p1",identity_id:placeId});
+    value.feature_bindings.push({feature_id:"place:overture:p1",identity_id:placeId});
     const index = createWorldIdentityIndex(value);
-    expect(index.resolveFeature("place:p1")).toBe(placeId);
+    expect(index.resolveFeature("place:overture:p1")).toBe(placeId);
     expect(index.resolveFeature("building:b1")).toBe(buildingId);
     expect(placeId).not.toBe(buildingId);
   });
