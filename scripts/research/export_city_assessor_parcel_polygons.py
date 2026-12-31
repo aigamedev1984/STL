@@ -218,58 +218,56 @@ def export_parcel_polygons(output: Path, source_root: Path) -> dict[str, Any]:
     scanned_count = 0
     page_count = math.ceil(total_count / PAGE_SIZE)
 
-    with parcel_path.open("wb") as handle_stream:
-        with gzip.GzipFile(fileobj=handle_stream, mode="wb", filename="", mtime=0, compresslevel=6) as stream:
-            for page_number, offset in enumerate(range(0, total_count, PAGE_SIZE), start=1):
-                payload = _request_json(_parcel_page_query_params(offset))
-                _validate_geojson_crs(payload)
-                features = payload.get("features")
-                expected = min(PAGE_SIZE, total_count - offset)
-                if not isinstance(features, list) or len(features) != expected:
-                    raise ParcelPolygonExportError(
-                        f"ArcGIS parcel page {page_number}/{page_count} returned "
-                        f"{len(features) if isinstance(features, list) else 'no'} features; expected {expected}"
-                    )
-                for feature in features:
-                    scanned_count += 1
-                    properties = feature.get("properties") or {}
-                    handle = str(properties.get("Handle") or "").strip()
-                    if not handle:
-                        rejected["missing_handle"] += 1
-                        continue
-                    geometry_data = feature.get("geometry")
-                    if not isinstance(geometry_data, dict):
-                        rejected["invalid_geometry"] += 1
-                        continue
-                    geometry = shape(geometry_data)
-                    if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon"):
-                        rejected["invalid_geometry"] += 1
-                        continue
-                    if not geometry.is_valid:
-                        geometry = make_valid(geometry)
-                        repaired_count += 1
-                    if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
-                        rejected["invalid_geometry"] += 1
-                        continue
-                    local = translate(geometry, xoff=-anchor[0], yoff=-anchor[1])
-                    if local.is_empty or not local.is_valid:
-                        rejected["invalid_geometry"] += 1
-                        continue
-                    if not local.intersects(building_extent):
-                        rejected["outside_building_extent"] += 1
-                        continue
-                    previous = geometry_by_handle.get(handle)
-                    merged, was_duplicate = _merge_parcel_geometry(previous, local)
-                    geometry_by_handle[handle] = merged
-                    handle_feature_counts[handle] = handle_feature_counts.get(handle, 0) + 1
-                    if was_duplicate:
-                        duplicate_handle_feature_count += 1
-                if page_number % 5 == 0 or page_number == page_count:
-                    print(
-                        f"Scanned {scanned_count:,}/{total_count:,} parcel polygons; "
-                        f"retained {len(geometry_by_handle):,} unique parcel handles.",
-                        flush=True,
-                    )
+    for page_number, offset in enumerate(range(0, total_count, PAGE_SIZE), start=1):
+        payload = _request_json(_parcel_page_query_params(offset))
+        _validate_geojson_crs(payload)
+        features = payload.get("features")
+        expected = min(PAGE_SIZE, total_count - offset)
+        if not isinstance(features, list) or len(features) != expected:
+            raise ParcelPolygonExportError(
+                f"ArcGIS parcel page {page_number}/{page_count} returned "
+                f"{len(features) if isinstance(features, list) else 'no'} features; expected {expected}"
+            )
+        for feature in features:
+            scanned_count += 1
+            properties = feature.get("properties") or {}
+            handle = str(properties.get("Handle") or "").strip()
+            if not handle:
+                rejected["missing_handle"] += 1
+                continue
+            geometry_data = feature.get("geometry")
+            if not isinstance(geometry_data, dict):
+                rejected["invalid_geometry"] += 1
+                continue
+            geometry = shape(geometry_data)
+            if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon"):
+                rejected["invalid_geometry"] += 1
+                continue
+            if not geometry.is_valid:
+                geometry = make_valid(geometry)
+                repaired_count += 1
+            if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
+                rejected["invalid_geometry"] += 1
+                continue
+            local = translate(geometry, xoff=-anchor[0], yoff=-anchor[1])
+            if local.is_empty or not local.is_valid:
+                rejected["invalid_geometry"] += 1
+                continue
+            if not local.intersects(building_extent):
+                rejected["outside_building_extent"] += 1
+                continue
+            previous = geometry_by_handle.get(handle)
+            merged, was_duplicate = _merge_parcel_geometry(previous, local)
+            geometry_by_handle[handle] = merged
+            handle_feature_counts[handle] = handle_feature_counts.get(handle, 0) + 1
+            if was_duplicate:
+                duplicate_handle_feature_count += 1
+        if page_number % 5 == 0 or page_number == page_count:
+            print(
+                f"Scanned {scanned_count:,}/{total_count:,} parcel polygons; "
+                f"retained {len(geometry_by_handle):,} unique parcel handles.",
+                flush=True,
+            )
 
     retained_count = len(geometry_by_handle)
     if scanned_count != total_count or retained_count < 100_000:
