@@ -35,3 +35,8 @@ Water tiles use the existing 500 m local tile frame, integrity-checked gzip JSON
 4. Browser verification checks river/lake placement and water/road/building alignment across representative parts of the city.
 
 Source: OpenStreetMap contributors, ODbL-1.0. Attribution is included in the compiled manifest.
+
+
+## Shoreline elevation safety invariant
+
+The runtime water plane is constrained below the lowest valid terrain sample along each rendered polygon boundary by a 0.35 m shoreline margin. Explicit `ele` tags are treated as upper bounds only when they remain below that shoreline constraint; a higher tagged level is clamped. If no valid shoreline terrain samples exist, the polygon is omitted rather than assigned a fabricated elevation. This is a conservative visual safety rule, not a hydrological flood model.
