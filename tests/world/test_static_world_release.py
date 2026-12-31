@@ -112,6 +112,8 @@ class StaticWorldReleaseTests(unittest.TestCase):
             release_id="stl-world-2026-12-31-test",
             source_run_id="123456",
             business_run_id="654321",
+            source_run_sha="d" * 40,
+            business_run_sha="e" * 40,
         )
         return output, archive, result
 
