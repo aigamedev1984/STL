@@ -4,7 +4,16 @@ import {
 import type { PreviewBuildingFeature } from "./buildingPreview";
 import type { TerrainHeightSampler } from "./terrainPreview";
 
-export type BuildingMarkerCategory = "residential" | "estimated_residential" | "commercial" | "civic" | "industrial";
+export type BuildingMarkerCategory =
+  | "residential"
+  | "estimated_residential"
+  | "commercial"
+  | "civic"
+  | "industrial"
+  | "mixed_use"
+  | "commercial_zoned"
+  | "industrial_zoned"
+  | "mixed_zoned";
 
 export interface BuildingMarkerFeature {
   id: string;
@@ -13,6 +22,9 @@ export interface BuildingMarkerFeature {
   semantic_class: string;
   building: string | null;
   building_use: string | null;
+  business_category?: string | null;
+  zoning_primary_category?: string | null;
+  zoning_categories?: string[];
 }
 
 export interface BuildingCategoryMarkerResult {
@@ -26,6 +38,10 @@ const MARKER_COLORS: Record<BuildingMarkerCategory, number> = {
   commercial: 0xd49a3a,
   civic: 0x6d91c9,
   industrial: 0x9a829e,
+  mixed_use: 0x2a9d8f,
+  commercial_zoned: 0xe7bd65,
+  industrial_zoned: 0x6f7380,
+  mixed_zoned: 0x7d74b5,
 };
 const COMMERCIAL_VALUES = new Set([
   "commercial", "retail", "office", "warehouse", "hotel", "restaurant", "parking",
@@ -40,7 +56,42 @@ export function classifyBuildingMarkerCategory(
   semanticClass: string,
   building: string | null,
   buildingUse: string | null,
+  businessCategory: string | null = null,
+  zoningPrimaryCategory: string | null = null,
+  zoningCategories: string[] = [],
 ): BuildingMarkerCategory | null {
+  const business = (businessCategory || "").trim().toLowerCase();
+  const actualUse: Record<string, BuildingMarkerCategory> = {
+    residential: "residential",
+    estimated_residential: "estimated_residential",
+    mixed_use: "mixed_use",
+    automotive: "commercial",
+    food_and_drink: "commercial",
+    retail: "commercial",
+    professional_services: "commercial",
+    personal_services: "commercial",
+    lodging: "commercial",
+    transportation: "commercial",
+    parking: "commercial",
+    generic_commercial: "commercial",
+    generic_non_residential: "commercial",
+    civic_government: "civic",
+    education: "civic",
+    healthcare: "civic",
+    religious: "civic",
+    recreation: "civic",
+    entertainment_culture: "civic",
+    industrial_logistics: "industrial",
+  };
+  if (business && actualUse[business]) return actualUse[business];
+  if (business === "vacant_or_unknown" || business === "ancillary") return null;
+
+  const zoning = new Set(zoningCategories.map(value => value.trim().toLowerCase()));
+  if (zoningPrimaryCategory === "mixed_zoning"
+      || (zoning.has("commercial_zoning") && zoning.has("industrial_zoning"))) return "mixed_zoned";
+  if (zoning.has("industrial_zoning")) return "industrial_zoned";
+  if (zoning.has("commercial_zoning")) return "commercial_zoned";
+
   if (semanticClass === "residential") return "residential";
   if (semanticClass === "estimated_residential") return "estimated_residential";
   if (semanticClass !== "non_residential") return null;
@@ -112,14 +163,21 @@ export function createBuildingCategoryMarkers(
   group.name = "citywide-building-category-markers";
   const counts: Record<BuildingMarkerCategory, number> = {
     residential: 0, estimated_residential: 0, commercial: 0, civic: 0, industrial: 0,
+    mixed_use: 0, commercial_zoned: 0, industrial_zoned: 0, mixed_zoned: 0,
   };
   const placements: Record<BuildingMarkerCategory, Array<{ id: string; east: number; north: number; y: number }>> = {
     residential: [], estimated_residential: [], commercial: [], civic: [], industrial: [],
+    mixed_use: [], commercial_zoned: [], industrial_zoned: [], mixed_zoned: [],
   };
 
   for (const feature of features) {
     const category = classifyBuildingMarkerCategory(
-      feature.semantic_class, feature.building, feature.building_use,
+      feature.semantic_class,
+      feature.building,
+      feature.building_use,
+      feature.business_category ?? null,
+      feature.zoning_primary_category ?? null,
+      feature.zoning_categories ?? [],
     );
     if (!category) continue;
     const point = markerPoint(feature);
