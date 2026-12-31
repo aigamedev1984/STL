@@ -326,6 +326,8 @@ def summarize_building(
         "primary_game_category": primary,
         "game_categories": all_categories,
         "place_count": len(places),
+        "overture_place_count": sum(1 for place in places if place.get("source_type") == "overture"),
+        "osm_poi_count": sum(1 for place in places if place.get("source_type") == "osm"),
         "occupant_count": len(categorized),
         "multi_place": len(places) > 1,
         "source_conflict": source_conflict,
