@@ -82,7 +82,8 @@ class PersistentIdentityTests(unittest.TestCase):
         updated=build_identity_registry([feature(),place],release_id="snapshot-b",previous_registry=previous)
         self.assertEqual(updated["schema_version"],"1.3.0")
         self.assertIn(original_id,{entry["identity_id"] for entry in updated["entries"]})
-\n    def test_merged_requires_successor(self):
+
+    def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"
         with self.assertRaisesRegex(IdentityError,"requires explicit"): validate_identity_registry(a)
 if __name__=="__main__": unittest.main()
