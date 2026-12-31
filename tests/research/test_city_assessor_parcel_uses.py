@@ -1,10 +1,14 @@
+import io
 import tempfile
 import unittest
+from urllib.error import URLError
+from unittest.mock import patch
 
 import shapefile
 from pathlib import Path
 
 from scripts.research.export_city_assessor_parcel_uses import (
+    _download,
     classify_assessor_landuse,
     load_landuse_vocabulary,
     load_parcel_zoning,
@@ -93,6 +97,24 @@ class AssessorParcelUseTests(unittest.TestCase):
             path.write_text('{"elements":[{"identifier":"5810","title":"Eating Places"}]}')
             with self.assertRaises(ValueError):
                 load_landuse_vocabulary(path)
+
+    @patch("scripts.research.export_city_assessor_parcel_uses.time.sleep")
+    @patch("scripts.research.export_city_assessor_parcel_uses.urllib.request.urlopen")
+    def test_download_retries_transient_connection_refusals(self, mock_urlopen, mock_sleep):
+        mock_urlopen.side_effect = [
+            URLError("connection refused"),
+            URLError("connection reset"),
+            io.BytesIO(b"verified city dataset"),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "parcel-data.csv"
+            result = _download("https://example.invalid/parcel-data.csv", path)
+            self.assertEqual(path.read_bytes(), b"verified city dataset")
+            self.assertEqual(result["download_attempts"], 3)
+            self.assertEqual(result["bytes"], len(b"verified city dataset"))
+            self.assertEqual(mock_urlopen.call_count, 3)
+            self.assertEqual(mock_sleep.call_count, 2)
+            self.assertFalse(path.with_name(path.name + ".part").exists())
 
 
 if __name__ == "__main__":
