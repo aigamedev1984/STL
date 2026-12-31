@@ -246,7 +246,7 @@ export function createBuildingPreview(
     const style = archetypeStyles[archetype] ?? archetypeStyles.generic;
     const material = new MeshStandardMaterial({ color: style.color, roughness: 0.9, metalness: 0.02 });
     const buildings = new Mesh(merged, material);
-    buildings.name = "citywide-" + style.name + "-building-massing";
+    buildings.name = (archetype === "estimated-residential" || archetype === "legacy-estimated-residential" ? "" : "citywide-") + style.name + "-building-massing";
     group.add(buildings);
   }
   if (outlinePositions.length > 0) {
