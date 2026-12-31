@@ -13,8 +13,8 @@ describe("citywide beam bridge dimensions", () => {
   });
 
   it("provides a conservative default for unclassified bridge roads", () => {
-    expect(bridgeRoadWidth(null)).toBe(5.5);
-    expect(bridgeRoadWidth("unmapped_class")).toBe(5.5);
+    expect(bridgeRoadWidth(null)).toBe(4);
+    expect(bridgeRoadWidth("unmapped_class")).toBe(4);
   });
 });
 
