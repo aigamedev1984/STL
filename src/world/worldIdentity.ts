@@ -22,6 +22,22 @@ export interface WorldIdentityIndex {
 const ID_PATTERN = /^stl:([a-z]+):[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ENTITY_TYPES = new Set<WorldEntityType>(["building","road","connector","block","entrance","intersection","place","water","vegetation","landmark","terrain"]);
 const STATUSES = new Set<WorldIdentityStatus>(["active","retired","merged","split"]);
+const ENTITY_TYPES_BY_SCHEMA: Record<string, ReadonlySet<WorldEntityType>> = {
+  "1.1.0": new Set(["building","road","block","entrance","intersection","water","vegetation","landmark","terrain"]),
+  "1.2.0": new Set(["building","road","connector","block","entrance","intersection","water","vegetation","landmark","terrain"]),
+  "1.3.0": ENTITY_TYPES,
+};
+function requiredText(value: unknown, label: string): string {
+  if (typeof value !== "string" || !value.trim()) throw new Error("Persistent identity " + label + " must be a non-empty string.");
+  return value.trim();
+}
+function aliasKey(value: Record<string, string>): string {
+  return [
+    requiredText(value.provider, "source provider").toLowerCase(),
+    requiredText(value.dataset, "source dataset").toLowerCase(),
+    requiredText(value.source_id, "source ID"),
+  ].join("|");
+}
 
 export function createWorldIdentityIndex(registry: WorldIdentityRegistry): WorldIdentityIndex {
   if (!registry || registry.type !== "STLWorldIdentityRegistry" || !["1.1.0","1.2.0","1.3.0"].includes(registry.schema_version)) {
@@ -30,10 +46,12 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
   if (!Array.isArray(registry.entries) || !Array.isArray(registry.feature_bindings)) {
     throw new Error("Persistent world identity registry is missing entries or feature bindings.");
   }
+  const allowedTypes = ENTITY_TYPES_BY_SCHEMA[registry.schema_version];
   const entries = new Map<string, Readonly<WorldIdentityEntry>>();
+  const aliasOwners = new Map<string, string>();
   for (const entry of registry.entries) {
     const match = typeof entry.identity_id === "string" ? ID_PATTERN.exec(entry.identity_id) : null;
-    if (!match || match[1] !== entry.entity_type || !ENTITY_TYPES.has(entry.entity_type as WorldEntityType)) {
+    if (!match || match[1] !== entry.entity_type || !ENTITY_TYPES.has(entry.entity_type as WorldEntityType) || !allowedTypes.has(entry.entity_type as WorldEntityType)) {
       throw new Error("Persistent identity has an invalid ID or entity type.");
     }
     if (!STATUSES.has(entry.status as WorldIdentityStatus)) {
@@ -43,6 +61,17 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
     if (!entry.canonical_source || !Array.isArray(entry.source_aliases) || entry.source_aliases.length === 0) {
       throw new Error("Persistent identity is missing canonical source provenance.");
     }
+    const canonicalKey = aliasKey(entry.canonical_source);
+    const sourceKeys = new Set<string>();
+    for (const alias of entry.source_aliases) {
+      if (!alias || typeof alias !== "object") throw new Error("Persistent identity contains an invalid source alias.");
+      const key = aliasKey(alias);
+      sourceKeys.add(key);
+      const owner = aliasOwners.get(key);
+      if (owner && owner !== entry.identity_id) throw new Error("Persistent source alias maps to multiple identities.");
+      aliasOwners.set(key, entry.identity_id);
+    }
+    if (!sourceKeys.has(canonicalKey)) throw new Error("Persistent identity canonical source is not included in its source aliases.");
     entries.set(entry.identity_id, entry as WorldIdentityEntry);
   }
   const bindings = new Map<string, PersistentIdentityId>();
@@ -54,7 +83,9 @@ export function createWorldIdentityIndex(registry: WorldIdentityRegistry): World
     const entry = entries.get(binding.identity_id);
     if (!entry) throw new Error("Persistent identity feature binding references an unknown identity.");
     const expectedType = binding.feature_id.split(":", 1)[0];
-    if (expectedType !== entry.entity_type) throw new Error("Persistent identity feature binding has a mismatched entity type.");
+    if (ENTITY_TYPES.has(expectedType as WorldEntityType) && expectedType !== entry.entity_type) {
+      throw new Error("Persistent identity feature binding has a mismatched entity type.");
+    }
     bindings.set(binding.feature_id, binding.identity_id as PersistentIdentityId);
   }
   return Object.freeze({
