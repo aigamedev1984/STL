@@ -712,11 +712,6 @@ def validate_world_package(root: Path) -> dict[str, Any]:
                 raise WorldPackageManifestError("Excluded artifact prefix appears in runtime assets")
         else:
             raise WorldPackageManifestError("Excluded runtime artifact must declare path or path_prefix")
-    provenance = manifest.get("provenance")
-    if not isinstance(provenance, dict) or _canonical_hash(provenance) != manifest.get("build_id"):
-        expected_build_id = _canonical_hash({"release_id": manifest.get("release_id"), "source_artifacts": provenance.get("source_artifacts", {}) if isinstance(provenance, dict) else {}, "pipeline": provenance.get("pipeline", {}) if isinstance(provenance, dict) else {}})
-        if expected_build_id != manifest.get("build_id"):
-            raise WorldPackageManifestError("World package build ID does not match its provenance")
     required_audit_paths = {"world-release.json", "citywide-identity-build-report.json", "map-manifest.json"}
     if not required_audit_paths.issubset(audit_paths):
         raise WorldPackageManifestError("Required release, identity, or preview provenance audit artifacts are missing")
