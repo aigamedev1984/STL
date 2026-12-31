@@ -192,6 +192,7 @@ def _validate_open_business_semantics(
     reference_dir: Path,
     places_root: Path,
     expected_building_index_sha: str,
+    expected_osm_manifest_sha: str,
 ) -> dict[str, Any]:
     manifest = _read_json(package_dir / "manifest.json", "open-source business semantic manifest")
     reference = _read_json(reference_dir / "manifest.json", "business semantic compatibility manifest")
@@ -209,6 +210,10 @@ def _validate_open_business_semantics(
         raise StaticWorldPackageError("Reference business semantics do not match the selected building tile index.")
     if source.get("places_manifest_sha256") != places_manifest_sha or reference_source.get("places_manifest_sha256") != places_manifest_sha:
         raise StaticWorldPackageError("Business semantics do not use the exact pinned Overture Places snapshot.")
+    if source.get("osm_manifest_sha256") != expected_osm_manifest_sha:
+        raise StaticWorldPackageError("Business semantics do not use the exact pinned OSM source snapshot.")
+    if any(path.is_symlink() for path in package_dir.rglob("*")):
+        raise StaticWorldPackageError("Business semantic package contains a symbolic link.")
     if any(key.startswith(("assessor", "zoning")) for key in source):
         raise StaticWorldPackageError("Open-source business package still contains Assessor/zoning source provenance.")
     license_info = manifest.get("license", {})
@@ -257,7 +262,12 @@ def _validate_open_business_semantics(
         if len(features) != tile.get("feature_count") or payload.get("feature_count") != len(features):
             raise StaticWorldPackageError(f"Business semantic tile feature count mismatch: {relative}")
         for feature in features:
-            if "parcel_use" in feature or feature.get("assessor_game_categories") not in (None, []):
+            if (
+                "parcel_use" in feature
+                or feature.get("assessor_game_categories") not in (None, [])
+                or feature.get("assessor_association_method") is not None
+                or feature.get("assessor_association_methods") not in (None, [])
+            ):
                 raise StaticWorldPackageError("Business feature contains Assessor-derived parcel-use categories.")
             if feature.get("zoning_primary_category") is not None or feature.get("zoning_categories") not in (None, []) or feature.get("zoning_districts") not in (None, []):
                 raise StaticWorldPackageError("Business feature contains Assessor-derived zoning attributes.")
@@ -316,8 +326,15 @@ def package_static_world_release(
         layer_reports[spec["id"]] = report
 
     building_index_sha = layer_reports["buildings"]["manifest"].get("index_sha256")
+    osm_manifest_path = source_package_dir / "source" / "osm" / "manifest.json"
+    if not osm_manifest_path.is_file():
+        raise StaticWorldPackageError("Pinned OSM source manifest is missing from the source artifact.")
     business_report = _validate_open_business_semantics(
-        business_semantics_dir, business_reference_dir, places_root, building_index_sha
+        business_semantics_dir,
+        business_reference_dir,
+        places_root,
+        building_index_sha,
+        _sha256(osm_manifest_path),
     )
     _copy_tree(business_semantics_dir, output_dir / "citywide-business-semantics", "open-source business semantics")
 
