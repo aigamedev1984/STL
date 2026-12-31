@@ -296,7 +296,7 @@ export class CitywideBridgeStreamer {
   private readonly indexedRecords: Array<{record:BridgeRecord;east:number;north:number}>;
   constructor(
     private readonly scene: Group,
-    private readonly records: BridgeRecord[],
+    records: BridgeRecord[],
     private readonly terrain: TerrainHeightSampler,
     private readonly baseY = -8.5,
     private readonly waterHeightAt: (east: number, north: number) => number | null = () => null,
