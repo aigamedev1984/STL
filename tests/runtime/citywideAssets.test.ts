@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gzipSync } from "node:zlib";
-import { Mesh } from "three";
+import { Mesh, PerspectiveCamera } from "three";
 import { loadCitywideTerrain } from "../../src/world/citywideAssets";
 
 const originalFetch = globalThis.fetch;
@@ -69,9 +69,13 @@ describe("citywide terrain asset loader", () => {
     expect(result.header.type).toBe("STLCitywideTerrainGrid");
     expect(result.width).toBe(2);
     expect(result.sampleHeight(0.5, 0.5)).toBeCloseTo(1.5);
-    const mesh = result.group.children[0] as Mesh;
-    mesh.geometry.dispose();
-    (mesh.material as import("three").Material).dispose();
+    const camera = new PerspectiveCamera(60, 1, 0.1, 1000);
+    camera.position.set(0.5, 100, -0.5);
+    camera.lookAt(0.5, 0, -0.5);
+    result.update(camera, 0);
+    expect(result.getStats().residentTiles).toBe(1);
+    expect(result.group.children[0]).toBeInstanceOf(Mesh);
+    result.dispose();
   });
 
   it("rejects a compressed payload that does not match the header hash", async () => {
