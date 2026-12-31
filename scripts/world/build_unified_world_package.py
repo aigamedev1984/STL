@@ -126,6 +126,7 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
     build_world_package_manifest(root)
     validation = validate_world_package(root)
     _write_checksums(root)
+    release_manifest = json.loads((root / "world-release.json").read_text(encoding="utf-8"))
 
     if archive_path is None:
         archive_path = root.parent / f"stl-world-package-{validation['release_id']}.zip"
@@ -142,6 +143,8 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
         "archive_sha256": _sha256(archive_path),
         "address_search_included": False,
         "address_search_withheld": True,
+        "asset_count": release_manifest["asset_count"],
+        "total_asset_bytes": release_manifest["total_asset_bytes"],
     }
 
 
