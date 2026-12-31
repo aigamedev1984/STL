@@ -74,7 +74,7 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
         write_json(self.root / "world-release.json", {
             "type": "STLStaticWorldRelease", "schema_version": "1.0.0",
             "deployable": False, "status": "candidate_incomplete",
-            "asset_count": 1,
+            "asset_count": 1, "total_asset_bytes": len(raw),
             "assets": [{"path": "data.json", "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}],
         })
         with self.assertRaisesRegex(PackageError, "not deployable"):
