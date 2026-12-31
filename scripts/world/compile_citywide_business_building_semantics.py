@@ -932,6 +932,8 @@ def compile_business_semantics(
             "buildings_with_assessor_use": buildings_with_assessor_use,
             "buildings_with_assessor_business_category": buildings_with_assessor_business_category,
             "ambiguous_building_address_hash_count": ambiguous_building_address_hash_count,
+            "osm_address_point_count": len(osm_address_points),
+            **{f"osm_address_{key}": value for key, value in sorted(osm_address_point_counts.items())},
             "invalid_building_geometry_count": invalid_geometry_count,
             "place_count": len(places),
             **dict(assignment_counts),
