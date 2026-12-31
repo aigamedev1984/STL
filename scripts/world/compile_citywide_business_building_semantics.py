@@ -904,6 +904,9 @@ def compile_business_semantics(
     buildings_with_osm_classifiable_tags = 0
     buildings_with_assessor_use = 0
     buildings_with_assessor_business_category = 0
+    buildings_with_zoning = 0
+    buildings_with_commercial_zoning = 0
+    buildings_with_industrial_zoning = 0
     city_feature_count = len(buildings)
     for building in buildings:
         places_for_building = sorted(building["places"], key=lambda row: row["place_id"])
@@ -911,9 +914,16 @@ def compile_business_semantics(
         building.pop("_osm_address_base_key_sha256", None)
         building.pop("_osm_address_unit_key_sha256", None)
         if parcel_use:
-            buildings_with_assessor_use += 1
-            if any(category != "residential" for category in parcel_use["game_categories"]):
-                buildings_with_assessor_business_category += 1
+            if parcel_use["game_categories"]:
+                buildings_with_assessor_use += 1
+                if any(category != "residential" for category in parcel_use["game_categories"]):
+                    buildings_with_assessor_business_category += 1
+            if parcel_use.get("zoning_districts"):
+                buildings_with_zoning += 1
+            if "commercial_zoning" in parcel_use.get("zoning_categories", []):
+                buildings_with_commercial_zoning += 1
+            if "industrial_zoning" in parcel_use.get("zoning_categories", []):
+                buildings_with_industrial_zoning += 1
             building["parcel_use"] = parcel_use
         summary = summarize_building(building["semantic_class"], places_for_building, building["osm_tags"], parcel_use)
         building.update(summary)
@@ -1014,6 +1024,9 @@ def compile_business_semantics(
             "buildings_with_osm_classifiable_tags": buildings_with_osm_classifiable_tags,
             "buildings_with_assessor_use": buildings_with_assessor_use,
             "buildings_with_assessor_business_category": buildings_with_assessor_business_category,
+            "buildings_with_zoning": buildings_with_zoning,
+            "buildings_with_commercial_zoning": buildings_with_commercial_zoning,
+            "buildings_with_industrial_zoning": buildings_with_industrial_zoning,
             "ambiguous_building_address_hash_count": ambiguous_building_address_hash_count,
             "osm_address_point_count": osm_address_point_count,
             "osm_point_feature_count": len(osm_address_points),
