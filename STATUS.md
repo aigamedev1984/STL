@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-31  
-**Active architecture workstream:** Static World Release and Runtime Independence — Stage 0 baseline audit complete; Stage 1 permanent release packaging is next. The current audit and implementation gates are recorded in [research/STATIC_WORLD_RELEASE_PROGRAM.md](research/STATIC_WORLD_RELEASE_PROGRAM.md). This workstream formalizes the existing requirement that source acquisition and baking remain separate from the provider-independent browser runtime. The historical status inventory below contains earlier Stage 1 snapshots and should be read as dated evidence, not as the current static-release implementation status.  
+**Active architecture workstream:** Static World Release and Runtime Independence — Stage 0 baseline audit complete; Stage 1 deterministic candidate packaging is implemented and awaiting CI validation. No production deployment behavior has changed. Current gates are recorded in [research/STATIC_WORLD_RELEASE_PROGRAM.md](research/STATIC_WORLD_RELEASE_PROGRAM.md). The historical status inventory below contains earlier snapshots and should be read as dated evidence, not as the current static-release implementation status.  
 
 **Last updated:** 2026-12-29  
 **Current stage:** Stage 1 — Citywide source integration and compilation  
@@ -783,3 +783,14 @@ The project priority is the playable city map, not road geometry in isolation. T
 - Citywide building tiles already carry explicit OSM building semantic matches and a separate residential-landuse-context flag. The context flag is not occupancy evidence. A new runtime overlay is being added to render compact markers only for explicitly matched residential and recognized commercial/civic/industrial building tags, with stable source-feature IDs retained on the instanced marker groups.
 - Next map layer after category markers: tiled OSM green-space and recreation polygons, preserving park/wood/grass/wetland classes and separate water semantics. Avoid blanket tree placement over all green land; use area class and canopy evidence where available.
 - User browser verification of the current citywide deployment and new map overlays remains pending; automated CI success is not a substitute for visual confirmation.
+
+
+## Static world release transition — Stage 1 candidate packaging in progress (2026-12-31)
+
+- Added `scripts/world/package_static_world_release.py` and `tests/world/test_static_world_release.py`.
+- Added `.github/workflows/build-static-world-candidate.yml`. It downloads two exact prior successful workflow artifacts by run ID, validates the already-baked data, and creates a deterministic static package. It does not query OSM, Overture, USGS, or municipal data providers and does not deploy Pages.
+- The selected citywide geometry snapshot is source workflow run `52967941266` (artifact `18332255218`, 120 MiB compressed); the business semantic compatibility snapshot is run `52992509787` (artifact `18340744405`, 15 MiB compressed). The semantic package's `building_tile_index_sha256` exactly matches the selected building package's `index_sha256`.
+- The candidate includes the committed downtown preview plus the citywide terrain, Microsoft building, OSM road, green-space, water, and bridge packages. It copies no raw PBF, Microsoft source, or other source-download directories.
+- Candidate validation enforces EPSG:6344, terrain EPSG:5703, a common provisional preview anchor within 0.01 m, one matching OSM source snapshot across OSM layers, and exact business-to-building snapshot compatibility.
+- The candidate is explicitly `deployable: false`. Business semantics are withheld pending redistribution review of Assessor-derived parcel-use/zoning data; residential estimates are withheld because their manifest says research-only/not runtime-approved; terrain-conformed road surfaces are withheld pending production quality gates; address search is withheld because Nominatim remains a runtime dependency.
+- The package is a temporary CI candidate, not a permanent world release. Pages deployment still uses expiring Actions artifacts. No production assets, runtime behavior, or deployment were changed by this work.
