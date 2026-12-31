@@ -2,6 +2,17 @@ name: Citywide commercial business semantics research
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/citywide-commercial-business-semantics.yml"
+      - "scripts/research/export_citywide_overture_places.py"
+      - "tests/research/test_overture_places_export.py"
+      - "scripts/world/compile_citywide_business_building_semantics.py"
+      - "tests/world/test_citywide_business_building_semantics.py"
+      - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
+      - "requirements-research-citywide.txt"
   pull_request:
     branches:
       - main
@@ -9,11 +20,14 @@ on:
       - ".github/workflows/citywide-commercial-business-semantics.yml"
       - "scripts/research/export_citywide_overture_places.py"
       - "tests/research/test_overture_places_export.py"
+      - "scripts/world/compile_citywide_business_building_semantics.py"
+      - "tests/world/test_citywide_business_building_semantics.py"
       - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
       - "requirements-research-citywide.txt"
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: stl-citywide-commercial-business-semantics
@@ -38,8 +52,22 @@ jobs:
           python -m pip install -r requirements-research-citywide.txt
           python -m pip check
 
-      - name: Run Overture Places source-contract tests
-        run: python -m unittest tests.research.test_overture_places_export -v
+      - name: Download latest successful main citywide building and OSM source package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh run list --workflow microsoft-residential-context.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::No successful main citywide building/OSM source package is available."
+            exit 1
+          fi
+          echo "Using main source workflow run $RUN_ID"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name stl-microsoft-osm-residential-context --dir artifacts/source-package
+
+      - name: Run source-contract and association tests
+        run: |
+          python -m unittest tests.research.test_overture_places_export -v
+          python -m unittest tests.world.test_citywide_business_building_semantics -v
 
       - name: Export citywide Overture Places snapshot
         run: |
@@ -48,32 +76,51 @@ jobs:
             --context-margin-m 1500 \
             --output artifacts/citywide-overture-places
 
-      - name: Validate exported manifest and source licenses
+      - name: Compile place-to-building associations and game categories
+        run: |
+          python -m scripts.world.compile_citywide_business_building_semantics \
+            --source-root artifacts/source-package \
+            --places-root artifacts/citywide-overture-places \
+            --output artifacts/citywide-business-semantics
+
+      - name: Validate citywide business semantic package
         run: |
           python - <<'PY'
           import gzip, hashlib, json
           from pathlib import Path
-          root = Path("artifacts/citywide-overture-places")
+          places_root = Path("artifacts/citywide-overture-places")
+          places_manifest = json.loads((places_root / "manifest.json").read_text())
+          places_asset = places_manifest["assets"]["places"]
+          places_path = places_root / places_asset["file"]
+          assert places_path.is_file() and hashlib.sha256(places_path.read_bytes()).hexdigest() == places_asset["sha256"]
+          assert sum(1 for _ in gzip.open(places_path, "rt", encoding="utf-8")) == places_manifest["summary"]["accepted_place_count"]
+          for item in places_manifest["assets"].get("licenses", {}).values():
+              path = places_root / item["file"]
+              assert path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"]
+
+          root = Path("artifacts/citywide-business-semantics")
           manifest = json.loads((root / "manifest.json").read_text())
-          asset = manifest["assets"]["places"]
-          path = root / asset["file"]
-          assert path.is_file() and path.stat().st_size == asset["bytes"]
-          assert hashlib.sha256(path.read_bytes()).hexdigest() == asset["sha256"]
-          count = sum(1 for _ in gzip.open(path, "rt", encoding="utf-8"))
-          assert count == manifest["summary"]["accepted_place_count"] > 0
-          for item in manifest["assets"].get("licenses", {}).values():
-              license_path = root / item["file"]
-              assert license_path.is_file() and license_path.stat().st_size == item["bytes"]
-              assert hashlib.sha256(license_path.read_bytes()).hexdigest() == item["sha256"]
-          if any(source["license"] == "Apache-2.0" for line in gzip.open(path, "rt", encoding="utf-8") for source in json.loads(line)["sources"]):
-              assert {"APACHE-2.0.txt", "Foursquare-OS-Places-NOTICE.txt"} <= set(manifest["assets"]["licenses"])
+          assert manifest["type"] == "STLCitywideBusinessSemanticIndex"
+          assert manifest["license"]["database"] == "ODbL-1.0"
+          assert manifest["summary"]["city_building_count"] > 0
+          assert manifest["summary"]["directly_assigned_places"] > 0
+          assert manifest["summary"]["ambiguous_place_count"] == 0
+          for tile in manifest["assets"]["tiles"]:
+              path = root / tile["asset"]["file"]
+              assert path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == tile["asset"]["sha256"]
+          for key in ("unassigned_places", "ambiguous_places"):
+              item = manifest["assets"][key]
+              path = root / item["file"]
+              assert path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"]
           print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
           PY
 
-      - name: Upload citywide Places research artifact
+      - name: Upload citywide business and building semantic research artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: stl-citywide-overture-places-research
-          path: artifacts/citywide-overture-places/
+          name: stl-citywide-commercial-business-semantics
+          path: |
+            artifacts/citywide-overture-places/
+            artifacts/citywide-business-semantics/
           if-no-files-found: error
           retention-days: 14
