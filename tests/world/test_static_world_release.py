@@ -121,6 +121,7 @@ class StaticWorldReleaseTests(unittest.TestCase):
                     "origin_east_absolute": ANCHOR[0] + 1.0,
                     "origin_north_absolute": ANCHOR[1] + 1.0,
                     "data_encoding": "gzip-compressed little-endian float32 C-order row-major; row 0 is northmost and columns increase eastward",
+                    "vertical_base": "relative_to_game_coordinate_datum_elevation",
                 })
                 (layer_dir / "terrain-citywide.bin.gz").write_bytes(compressed)
             write_json(layer_dir / manifest_name, manifest)
