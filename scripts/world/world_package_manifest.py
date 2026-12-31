@@ -599,10 +599,13 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     if union_paths != set(asset_map):
         raise WorldPackageManifestError("Runtime asset inventory must equal the union of component asset paths")
 
+    allowed_kinds = set(LAYER_KINDS.values()) | {"persistent_identity_registry", "regional_detail"}
     for component_id, component in component_map.items():
+        if component["kind"] not in allowed_kinds:
+            raise WorldPackageManifestError(f"Component {component_id} uses an unsupported kind")
         dependencies = component.get("depends_on", [])
-        if not isinstance(dependencies, list) or any(dep not in component_map for dep in dependencies):
-            raise WorldPackageManifestError(f"Component {component_id} has an unknown dependency")
+        if not isinstance(dependencies, list) or len(dependencies) != len(set(dependencies)) or any(dep not in component_map for dep in dependencies):
+            raise WorldPackageManifestError(f"Component {component_id} has an unknown or duplicate dependency")
     visiting: set[str] = set()
     visited: set[str] = set()
 
@@ -633,6 +636,8 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError(f"Runtime identity registry validation failed: {error}") from error
     if registry.get("schema_version") != "1.3.0" or registry.get("registry_id") != "stl:saint-louis" or registry.get("release_id") != manifest.get("release_id"):
         raise WorldPackageManifestError("Runtime identity registry schema, world, or release identity mismatch")
+    if identity_component.get("asset_sha256") != asset_map[identity_component["manifest_path"]]["sha256"]:
+        raise WorldPackageManifestError("Runtime identity registry component checksum binding is inconsistent")
     detail_component = component_map["downtown_detail"]
     if detail_component.get("manifest_path") != "downtown-detail.json" or "persistent_identities" not in detail_component.get("depends_on", []):
         raise WorldPackageManifestError("Downtown detail must use the unified persistent identity registry")
@@ -647,6 +652,12 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     detail_refs = detail_manifest.get("asset_refs", [])
     if not isinstance(detail_refs, list) or {item.get("path") for item in detail_refs if isinstance(item, dict)} != set(detail_component["asset_paths"]) - {"downtown-detail.json"}:
         raise WorldPackageManifestError("Downtown detail asset references do not match its runtime component assets")
+    for reference in detail_refs:
+        if not isinstance(reference, dict) or reference.get("path") not in asset_map:
+            raise WorldPackageManifestError("Downtown detail contains an undeclared asset reference")
+        declared = asset_map[reference["path"]]
+        if reference.get("bytes") != declared["bytes"] or reference.get("sha256") != declared["sha256"]:
+            raise WorldPackageManifestError("Downtown detail asset reference checksum/size mismatch")
     if any(path.startswith("citywide-address-search/") for path in asset_map):
         raise WorldPackageManifestError("Address-search assets are forbidden in the Unity runtime package")
 
@@ -678,6 +689,9 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     release_manifest = _read_json(root, "world-release.json", "legacy release audit manifest")
     if release_manifest.get("release_id") != manifest.get("release_id") or release_manifest.get("status") != "candidate_incomplete":
         raise WorldPackageManifestError("World package and legacy release manifest identities/status disagree")
+    report = _read_json(root, "citywide-identity-build-report.json", "citywide identity build report")
+    if report.get("release_id") != manifest.get("release_id") or report.get("validation", {}).get("identity_registry_valid") is not True:
+        raise WorldPackageManifestError("Citywide identity audit report is invalid or belongs to another release")
     declared_release_assets = {item.get("path"): item for item in release_manifest.get("assets", []) if isinstance(item, dict)}
     for path, item in asset_map.items():
         if declared_release_assets.get(path) != item:
@@ -703,8 +717,19 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         expected_build_id = _canonical_hash({"release_id": manifest.get("release_id"), "source_artifacts": provenance.get("source_artifacts", {}) if isinstance(provenance, dict) else {}, "pipeline": provenance.get("pipeline", {}) if isinstance(provenance, dict) else {}})
         if expected_build_id != manifest.get("build_id"):
             raise WorldPackageManifestError("World package build ID does not match its provenance")
-    if "world-release.json" not in audit_paths:
-        raise WorldPackageManifestError("Legacy release audit manifest is missing from audit_artifacts")
+    required_audit_paths = {"world-release.json", "citywide-identity-build-report.json", "map-manifest.json"}
+    if not required_audit_paths.issubset(audit_paths):
+        raise WorldPackageManifestError("Required release, identity, or preview provenance audit artifacts are missing")
+    provenance = manifest.get("provenance")
+    if not isinstance(provenance, dict):
+        raise WorldPackageManifestError("World package build provenance is invalid")
+    expected_build_id = _canonical_hash({
+        "release_id": manifest.get("release_id"),
+        "source_artifacts": provenance.get("source_artifacts", {}),
+        "pipeline": provenance.get("pipeline", {}),
+    })
+    if expected_build_id != manifest.get("build_id"):
+        raise WorldPackageManifestError("World package build ID does not match its provenance")
 
     return {
         "valid": True,
