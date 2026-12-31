@@ -66,11 +66,11 @@ def _sha256_file(path: Path) -> str:
 
 
 def _safe_path(value: Any, label: str) -> str:
-    if not isinstance(value, str) or not value or "\\" in value:
+    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value or ":" in value:
         raise WorldPackageManifestError(f"{label} must be a non-empty relative POSIX path")
     path = PurePosixPath(value)
-    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
-        raise WorldPackageManifestError(f"{label} contains an unsafe path")
+    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts) or path.as_posix() != value:
+        raise WorldPackageManifestError(f"{label} contains an unsafe or non-canonical path")
     return path.as_posix()
 
 
@@ -563,6 +563,7 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     if not isinstance(assets, list) or len(assets) > MAX_ASSET_COUNT or len(assets) != manifest.get("asset_count"):
         raise WorldPackageManifestError("World package asset inventory is invalid")
     asset_map: dict[str, dict[str, Any]] = {}
+    casefold_paths: dict[str, str] = {}
     total_bytes = 0
     for item in assets:
         if not isinstance(item, dict):
@@ -570,6 +571,10 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         path = _safe_path(item.get("path"), "runtime asset path")
         if path.startswith("citywide-address-search/") or path in asset_map:
             raise WorldPackageManifestError("World package contains an address-search or duplicate runtime asset")
+        folded = path.casefold()
+        if folded in casefold_paths and casefold_paths[folded] != path:
+            raise WorldPackageManifestError("World package contains paths that collide on case-insensitive filesystems")
+        casefold_paths[folded] = path
         size = item.get("bytes")
         digest = item.get("sha256")
         if isinstance(size, bool) or not isinstance(size, int) or size <= 0 or size > MAX_ASSET_BYTES or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
@@ -609,7 +614,7 @@ def validate_world_package(root: Path) -> dict[str, Any]:
             if path not in asset_map:
                 raise WorldPackageManifestError(f"Component {component_id} references an undeclared runtime asset: {path}")
             suffix = Path(path).suffix.lower()
-            if suffix in {".exe", ".dll", ".so", ".dylib", ".cs", ".js", ".shader", ".compute", ".asmdef", ".py"}:
+            if suffix in {".exe", ".dll", ".so", ".dylib", ".cs", ".js", ".mjs", ".cjs", ".ts", ".py", ".ps1", ".bat", ".cmd", ".sh", ".wasm", ".jar", ".class", ".shader", ".compute", ".asmdef", ".c", ".cpp", ".h", ".go", ".rs"}:
                 raise WorldPackageManifestError(f"Executable or source-code asset is forbidden in world package: {path}")
             union_paths.add(path)
         if component_id != "persistent_identities":
@@ -709,8 +714,10 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         if not isinstance(item, dict):
             raise WorldPackageManifestError("Audit artifact entry must be an object")
         path = _safe_path(item.get("path"), "audit artifact path")
-        if path in audit_paths or path in asset_map:
-            raise WorldPackageManifestError(f"Audit artifact is duplicated or also declared runtime: {path}")
+        if path in audit_paths or path in asset_map or path.casefold() in casefold_paths:
+            raise WorldPackageManifestError(f"Audit artifact is duplicated or collides with a runtime asset: {path}")
+        if path.casefold() in {existing.casefold() for existing in audit_paths}:
+            raise WorldPackageManifestError(f"Audit artifacts collide on a case-insensitive filesystem: {path}")
         audit_paths.add(path)
         record = _file_record(root, path)
         if record["bytes"] != item.get("bytes") or record["sha256"] != item.get("sha256"):
