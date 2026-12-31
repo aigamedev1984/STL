@@ -46,8 +46,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: "3.12"
-  package:
+          python-version: "3.12"  package:
     if: github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
@@ -101,8 +100,8 @@ jobs:
           assert business["name"] == "Citywide commercial business semantics research"
           assert source["head_sha"] and business["head_sha"]
           with open(Path(__import__("os").environ["GITHUB_OUTPUT"]), "a", encoding="utf-8") as output:
-              output.write(f"source_head_sha={source['head_sha']}\\n")
-              output.write(f"business_head_sha={business['head_sha']}\\n")
+              output.write(f"source_head_sha={source['head_sha']}\n")
+              output.write(f"business_head_sha={business['head_sha']}\n")
           PY
 
       - name: Install pinned geometry validation dependencies
@@ -139,7 +138,9 @@ jobs:
             --archive-path artifacts/stl-world-release-${{ env.WORLD_RELEASE_ID }}.zip \
             --release-id "${{ env.WORLD_RELEASE_ID }}" \
             --source-run-id "${{ env.SOURCE_RUN_ID }}" \
-            --business-run-id "${{ env.BUSINESS_RUN_ID }}"
+            --business-run-id "${{ env.BUSINESS_RUN_ID }}" \
+            --source-run-sha "${{ steps.source-provenance.outputs.source_head_sha }}" \
+            --business-run-sha "${{ steps.source-provenance.outputs.business_head_sha }}"
 
       - name: Run static-world package regressions
         run: python -m unittest tests.world.test_static_world_release -v
