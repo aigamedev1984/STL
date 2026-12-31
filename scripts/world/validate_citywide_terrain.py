@@ -26,6 +26,8 @@ def validate_citywide_terrain(root: Path) -> dict:
         raise CitywideTerrainValidationError(f"cannot read terrain package: {error}") from error
     if not isinstance(header, dict) or header.get("type") != "STLCitywideTerrainGrid" or header.get("schema_version") not in {"1.0.0", "1.1.0"}:
         raise CitywideTerrainValidationError("unsupported citywide terrain header")
+    if header.get("schema_version") == "1.1.0" and header.get("data_file") != data_path.name:
+        raise CitywideTerrainValidationError("terrain data filename does not match the package payload")
     width, height = header.get("width"), header.get("height")
     if any(isinstance(value, bool) or not isinstance(value, int) or value < 2 or value > 2048 for value in (width, height)):
         raise CitywideTerrainValidationError("terrain dimensions are invalid")
