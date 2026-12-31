@@ -489,6 +489,44 @@ def _associate_point(point: Point, tree: STRtree, geometries: list[Any], review_
     return {"method": "no_footprint_match", "confidence": "unassigned"}
 
 
+def _resolve_address_building(
+    candidates: list[dict[str, Any]],
+    unit_hash: str | None,
+) -> dict[str, Any]:
+    if not candidates:
+        return {"method": "no_address_building_match", "confidence": "unassigned"}
+    selected = candidates
+    method = "address_hash_base"
+    confidence = "medium"
+    if unit_hash:
+        exact = [row for row in candidates if row.get("unit_hash") == unit_hash]
+        if exact:
+            selected = exact
+            method = "address_hash_unit"
+            confidence = "high"
+        elif any(row.get("unit_hash") for row in candidates):
+            return {
+                "method": "ambiguous_address_unit_mismatch",
+                "confidence": "ambiguous",
+                "building_indices": sorted({int(row["building_index"]) for row in candidates}),
+            }
+    indices = sorted({int(row["building_index"]) for row in selected})
+    if len(indices) == 1:
+        return {
+            "method": method,
+            "confidence": confidence,
+            "building_index": indices[0],
+            "sources": sorted({str(row.get("source") or "osm_address") for row in selected}),
+        }
+    if len(indices) > 1:
+        return {
+            "method": "ambiguous_address_multiple_buildings",
+            "confidence": "ambiguous",
+            "building_indices": indices,
+        }
+    return {"method": "no_address_building_match", "confidence": "unassigned"}
+
+
 def compile_business_semantics(
     source_root: Path,
     places_root: Path,
