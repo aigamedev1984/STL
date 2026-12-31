@@ -227,9 +227,17 @@ def classify_osm_tags(tags: dict[str, str] | None) -> str | None:
 def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None:
     unique: dict[str, dict[str, Any]] = {}
     for record in records:
-        identity = str(record.get("handle") or record.get("parcel_id") or record.get("address_base_key_sha256") or "")
-        if identity:
-            unique[identity] = record
+        codes = ",".join(sorted(str(item.get("code") or "") for item in record.get("landuse_codes", [])))
+        identity = str(
+            record.get("handle")
+            or record.get("parcel_id")
+            or f"{record.get('address_base_key_sha256')}:{record.get('address_unit_key_sha256')}:{codes}"
+        )
+        if identity in unique:
+            existing = unique[identity]
+            existing["_match_sources"] = sorted(set(existing.get("_match_sources", [])) | {str(record.get("_match_source") or "address_hash")})
+        else:
+            unique[identity] = {**record, "_match_sources": [str(record.get("_match_source") or "address_hash")]}
     rows = list(unique.values())
     if not rows:
         return None
@@ -249,6 +257,7 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
     primary = "mixed_use" if len(categories) > 1 else categories[0]
     methods = {str(row.get("_match_method") or "address_hash_base") for row in rows}
     confidence = "high" if len(rows) == 1 and methods == {"address_hash_unit"} else "medium"
+    sources = sorted({source for row in rows for source in row.get("_match_sources", [])})
     return {
         "primary_game_category": primary,
         "game_categories": categories,
@@ -262,6 +271,7 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
             for row in rows if row.get("assessor_class_code")
         }),
         "association_method": "normalized_address_hash",
+        "association_sources": sources,
         "association_confidence": confidence,
     }
 
