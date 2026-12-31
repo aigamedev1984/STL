@@ -137,3 +137,12 @@ The live ArcGIS schema confirms numeric types but supplies no height units or me
 
 ### Independent LiDAR validation source
 Investigate the separate USGS `MO_STLOUIS_2012` acquisition as a historical, independent comparison dataset. Header-only inventory precedes any point-cloud download; vertical datum and source metadata must be reconciled first. Do not treat the Northern SEMO 2021 county-scale DEM service as City coverage without a positive AOI work-unit intersection.
+
+
+## Production engine transition — Unity survival game
+
+The product direction has evolved from a browser-based city explorer to a downloadable Windows PC survival RPG set in Saint Louis. Unity is the proposed production engine; the existing Three.js application remains a temporary geographic reference and QA viewer during migration. The engine-neutral world-data pipeline, coordinate contracts, persistent feature identities, provenance, and deterministic tile packages are to be preserved rather than rewritten.
+
+The staged conversion plan, including technical boundaries, phases, deliverables, and acceptance gates, is maintained in [docs/UNITY_MIGRATION_ROADMAP.md](docs/UNITY_MIGRATION_ROADMAP.md). Its immediate critical path is: freeze a reproducible world-package baseline, audit the package for engine neutrality, select the Unity LTS/render pipeline and hardware target, prove coordinate mapping, then import one representative downtown district before scaling to citywide streaming or gameplay systems.
+
+The address-search feature is not a core survival-game requirement and must not drive migration scope. The initial geography target is the existing City of St. Louis coverage; wider metropolitan expansion requires a separate scope decision.
