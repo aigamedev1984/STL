@@ -479,25 +479,29 @@ def _load_parcel_polygons(parcel_root: Path) -> tuple[list[str], list[Any], dict
     path = parcel_root / asset.get("file", "")
     if not path.is_file() or path.stat().st_size != asset.get("bytes") or sha256_file(path) != asset.get("sha256"):
         raise BusinessSemanticError("Assessor parcel polygon asset failed compressed integrity validation")
-    raw = gzip.decompress(path.read_bytes())
-    if len(raw) != asset.get("uncompressed_bytes") or sha256_bytes(raw) != asset.get("uncompressed_sha256"):
-        raise BusinessSemanticError("Assessor parcel polygon asset failed decompressed integrity validation")
-    rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
-    if len(rows) != asset.get("feature_count"):
-        raise BusinessSemanticError("Assessor parcel polygon feature count mismatch")
     handles: list[str] = []
     geometries: list[Any] = []
     seen: set[str] = set()
-    for row in rows:
-        handle = str(row.get("handle") or "").strip()
-        geometry = shape(row.get("geometry") or {})
-        if not handle or handle in seen:
-            raise BusinessSemanticError("Assessor parcel polygon has a missing or duplicate HANDLE")
-        if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
-            raise BusinessSemanticError(f"Assessor parcel polygon geometry is invalid: {handle}")
-        seen.add(handle)
-        handles.append(handle)
-        geometries.append(geometry)
+    raw_digest = hashlib.sha256()
+    raw_bytes = 0
+    with gzip.open(path, "rb") as stream:
+        for raw_line in stream:
+            raw_digest.update(raw_line)
+            raw_bytes += len(raw_line)
+            row = json.loads(raw_line.decode("utf-8"))
+            handle = str(row.get("handle") or "").strip()
+            geometry = shape(row.get("geometry") or {})
+            if not handle or handle in seen:
+                raise BusinessSemanticError("Assessor parcel polygon has a missing or duplicate HANDLE")
+            if geometry.is_empty or geometry.geom_type not in ("Polygon", "MultiPolygon") or not geometry.is_valid:
+                raise BusinessSemanticError(f"Assessor parcel polygon geometry is invalid: {handle}")
+            seen.add(handle)
+            handles.append(handle)
+            geometries.append(geometry)
+    if raw_bytes != asset.get("uncompressed_bytes") or raw_digest.hexdigest() != asset.get("uncompressed_sha256"):
+        raise BusinessSemanticError("Assessor parcel polygon asset failed decompressed integrity validation")
+    if len(handles) != asset.get("feature_count"):
+        raise BusinessSemanticError("Assessor parcel polygon feature count mismatch")
     if len(handles) < 100_000:
         raise BusinessSemanticError(f"Assessor parcel polygon coverage is unexpectedly small: {len(handles)}")
     if manifest.get("coordinate_reference", {}).get("target") != PROJECT_CRS:
@@ -505,7 +509,6 @@ def _load_parcel_polygons(parcel_root: Path) -> tuple[list[str], list[Any], dict
     if manifest.get("coordinate_reference", {}).get("axis_order") != ["east", "north"]:
         raise BusinessSemanticError("Assessor parcel polygon axis order is invalid")
     return handles, geometries, manifest
-
 
 def _associate_building_to_parcels(
     building_geometry: Any,
