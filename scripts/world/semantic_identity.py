@@ -4,10 +4,10 @@ from __future__ import annotations
 import argparse, copy, json, re, unicodedata, uuid
 from pathlib import Path
 from typing import Any
-SCHEMA_VERSION="1.2.0"
+SCHEMA_VERSION="1.3.0"
 REGISTRY_ID="stl:saint-louis"
 IDENTITY_NAMESPACE=uuid.UUID("ef30f2c0-7f6a-5e95-9a65-8b2f80f2d941")
-ENTITY_TYPES={"building","road","connector","block","entrance","intersection","water","vegetation","landmark","terrain"}
+ENTITY_TYPES={"building","road","connector","block","entrance","intersection","place","water","vegetation","landmark","terrain"}
 STATUSES={"active","retired","merged","split"}
 IDENTITY_PATTERN=re.compile(r"^stl:([a-z]+):([0-9a-f]{8}-[0-9a-f]{4}-[5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 class IdentityError(ValueError):
@@ -72,7 +72,7 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
     """Preserve exact source identities; ambiguous merges/splits require reviewed migrations."""
     release=_text(release_id,"release_id")
     previous=copy.deepcopy(previous_registry) if previous_registry is not None else {"type":"STLWorldIdentityRegistry","schema_version":SCHEMA_VERSION,"registry_id":REGISTRY_ID,"release_id":release,"entries":[]}
-    if previous.get("schema_version")=="1.1.0": previous["schema_version"]=SCHEMA_VERSION
+    if previous.get("schema_version") in {"1.1.0","1.2.0"}: previous["schema_version"]=SCHEMA_VERSION
     validate_identity_registry(previous)
     if not isinstance(features,list): raise IdentityError("features must be an array")
     entries={e["identity_id"]:e for e in previous["entries"]}; alias_to_id={}
