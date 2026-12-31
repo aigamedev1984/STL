@@ -116,7 +116,10 @@ def _validate_layer(root: Path, spec: dict[str, str]) -> dict[str, Any]:
         if coordinate_reference.get("vertical") != "EPSG:5703":
             raise StaticWorldPackageError("Terrain vertical reference must remain EPSG:5703.")
         try:
-            from scripts.world.validate_citywide_terrain import validate_citywide_terrain
+            try:
+                from scripts.world.validate_citywide_terrain import validate_citywide_terrain
+            except ModuleNotFoundError:
+                from validate_citywide_terrain import validate_citywide_terrain
             terrain_validation = validate_citywide_terrain(directory)
         except (ImportError, ValueError, TypeError, KeyError, OSError) as error:
             raise StaticWorldPackageError(f"Terrain raster contract validation failed: {error}") from error
