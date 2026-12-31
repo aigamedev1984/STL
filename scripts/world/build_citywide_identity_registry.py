@@ -124,12 +124,13 @@ def osm_source_id(raw: str) -> str:
     return {"node": "n", "way": "w", "relation": "r"}[match.group(1)] + match.group(2)
 
 
-def load_buildings(root: Path) -> list[dict[str, Any]]:
+def load_buildings(root: Path, budget: DecompressionBudget | None = None) -> list[dict[str, Any]]:
+    budget = budget or DecompressionBudget()
     index = read_json(root / "citywide-building-tiles/building-tile-index.json")
     result: dict[str, dict[str, Any]] = {}
     for tile in index["tiles"]:
-        geometry = read_gzip_json(safe_asset(root / "citywide-building-tiles", tile["geometry_asset"]["file"]))
-        semantics = read_gzip_json(safe_asset(root / "citywide-building-tiles", tile["semantic_asset"]["file"]))
+        geometry = read_gzip_json(safe_asset(root / "citywide-building-tiles", tile["geometry_asset"]["file"]), budget)
+        semantics = read_gzip_json(safe_asset(root / "citywide-building-tiles", tile["semantic_asset"]["file"]), budget)
         if geometry.get("feature_count") != len(geometry.get("features", [])) or semantics.get("feature_count") != len(semantics.get("features", [])):
             raise PackageError("Building tile feature count mismatch.")
         semantic_by_id = {x.get("microsoft_feature_id"): x for x in semantics["features"]}
@@ -151,10 +152,11 @@ def load_buildings(root: Path) -> list[dict[str, Any]]:
     return list(result.values())
 
 
-def load_roads(root: Path) -> list[dict[str, Any]]:
+def load_roads(root: Path, budget: DecompressionBudget | None = None) -> list[dict[str, Any]]:
+    budget = budget or DecompressionBudget()
     catalog = root / "citywide-road-tiles/topology/feature-catalog.jsonl.gz"
     result, seen = [], set()
-    for item in read_jsonl_gzip(catalog):
+    for item in read_jsonl_gzip(catalog, budget):
         raw_id, source_object_id = item.get("id"), str(item.get("source_object_id", ""))
         if raw_id != f"osm:way:{source_object_id}" or not source_object_id.isdigit():
             raise PackageError(f"Road feature catalog has inconsistent source identity: {raw_id}")
@@ -169,12 +171,13 @@ def load_roads(root: Path) -> list[dict[str, Any]]:
     return result
 
 
-def load_fragment_layer(root: Path, folder: str, index_name: str, kind: str, dataset: str) -> list[dict[str, Any]]:
+def load_fragment_layer(root: Path, folder: str, index_name: str, kind: str, dataset: str, budget: DecompressionBudget | None = None) -> list[dict[str, Any]]:
+    budget = budget or DecompressionBudget()
     index = read_json(root / folder / index_name)
     by_source: dict[str, dict[str, Any]] = {}
     fragment_ids, source_metadata = set(), {}
     for tile in index["tiles"]:
-        layer = read_gzip_json(safe_asset(root / folder, tile["asset"]["file"]))
+        layer = read_gzip_json(safe_asset(root / folder, tile["asset"]["file"]), budget)
         if layer.get("feature_count") != len(layer.get("features", [])):
             raise PackageError(f"{kind} tile feature count mismatch: {tile.get('tile_id')}")
         for fragment in layer["features"]:
@@ -200,13 +203,14 @@ def load_fragment_layer(root: Path, folder: str, index_name: str, kind: str, dat
     return list(by_source.values())
 
 
-def load_places(root: Path) -> list[dict[str, Any]]:
+def load_places(root: Path, budget: DecompressionBudget | None = None) -> list[dict[str, Any]]:
+    budget = budget or DecompressionBudget()
     folder = root / "citywide-business-semantics"
     index = read_json(folder / "business-tile-index.json")
     result: dict[str, dict[str, Any]] = {}
     source_type_counts = Counter()
     for tile in index["tiles"]:
-        data = read_gzip_json(safe_asset(folder, tile["asset"]["file"]))
+        data = read_gzip_json(safe_asset(folder, tile["asset"]["file"]), budget)
         if data.get("feature_count") != len(data.get("features", [])):
             raise PackageError("Business tile feature count mismatch.")
         for building in data["features"]:
@@ -227,7 +231,7 @@ def load_places(root: Path) -> list[dict[str, Any]]:
                 result[feature["id"]] = feature
                 source_type_counts[kind] += 1
     for name in ("unassigned-places.jsonl.gz", "ambiguous-places.jsonl.gz"):
-        for place in read_jsonl_gzip(folder / name):
+        for place in read_jsonl_gzip(folder / name, budget):
             place_id = place.get("place_id")
             if not isinstance(place_id, str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", place_id, re.I):
                 raise PackageError(f"Invalid Overture place ID in {name}: {place_id}")
@@ -245,13 +249,14 @@ def load_places(root: Path) -> list[dict[str, Any]]:
     return list(result.values())
 
 
-def load_residential_estimates(root: Path) -> list[dict[str, Any]]:
+def load_residential_estimates(root: Path, budget: DecompressionBudget | None = None) -> list[dict[str, Any]]:
+    budget = budget or DecompressionBudget()
     folder = root / "citywide-residential-estimates"
     index = read_json(folder / "residential-estimate-tile-index.json")
     result = {}
     for tile in index["tiles"]:
-        geometry = read_gzip_json(safe_asset(folder, tile["geometry_asset"]["file"]))
-        semantic = read_gzip_json(safe_asset(folder, tile["semantic_asset"]["file"]))
+        geometry = read_gzip_json(safe_asset(folder, tile["geometry_asset"]["file"]), budget)
+        semantic = read_gzip_json(safe_asset(folder, tile["semantic_asset"]["file"]), budget)
         if geometry.get("feature_count") != len(geometry.get("features", [])) or semantic.get("feature_count") != len(semantic.get("features", [])):
             raise PackageError("Residential estimate tile feature count mismatch.")
         sem_by_id = {x.get("feature_id"): x for x in semantic["features"]}
