@@ -329,13 +329,13 @@ def export_parcel_uses(output: Path, download_dir: Path | None = None) -> dict[s
                 code_counts[code] += 1
                 if category:
                     category_counts[category] += 1
-            if not landuse_codes:
-                rejected["no_landuse_code"] += 1
-                continue
             handle = _field(row, "HANDLE", "Handle")
+            zoning_codes = zoning_by_handle.get(handle, []) if handle else []
+            if not landuse_codes and not zoning_codes:
+                rejected["no_landuse_code_or_zoning"] += 1
+                continue
             parcel_id = _field(row, "ParcelId", "Parcel_ID")
             zip_code = _field(row, "ZIP", "ZipCode", "PostalCode")
-            zoning_codes = zoning_by_handle.get(handle, []) if handle else []
             if zoning_codes:
                 zoning_matched_parcel_count += 1
                 zoning_code_counts.update(item["code"] for item in zoning_codes)
