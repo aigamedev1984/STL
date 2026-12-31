@@ -807,7 +807,7 @@ The project priority is the playable city map, not road geometry in isolation. T
 - Candidate workflow run 53013555800 succeeded; artifact ID 18350022460.
 - Release ID: stl-world-2026-12-31-snapshot-a.
 - Candidate manifest SHA-256: 524dd4613b66cf9aeda7bab77f5e820036843d6fce12fdc7e89b5187980ad743.
-- Static release archive: 89,766,152 bytes; SHA-256 999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5.
+- Static release archive: 89,766,152 bytes; SHA-256 c640e0cd5a6719bf18e85b1c772eeb9c95ab7be5c2bb7ccaa5cda1e81a198472. The enclosing Actions artifact ZIP has SHA-256 999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5.
 - 5,557 assets; 101,650,418 total uncompressed asset bytes. The archive is reproducible from the two pinned source artifacts and the committed residential-estimate file.
 - Included: terrain, 152,283 Microsoft building footprints, 69,320 OSM road ways, green space, water, bridge inventory, Overture/OSM-only business semantics, residential estimates, and the static address index.
 - Business semantics are deliberately partial: 113,594 city building records; 5,571 buildings with categorized place records; 3,700 buildings classifiable from explicit OSM tags. No Assessor-derived use or zoning data is included. This differs from the current production semantic layer and must not silently replace it.
