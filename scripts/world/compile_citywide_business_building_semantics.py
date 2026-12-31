@@ -753,6 +753,43 @@ def _place_parcel_use_records(
     return records
 
 
+def _business_license_metadata(
+    parcel_uses_included: bool,
+    parcel_polygons_included: bool,
+) -> dict[str, Any]:
+    assessor_included = parcel_uses_included or parcel_polygons_included
+    additional_terms = []
+    source_licenses = ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"]
+    if parcel_uses_included:
+        additional_terms.append(
+            "City of St. Louis public-dataset terms; no separate SPDX license is declared for the Assessor tabular dataset."
+        )
+        source_licenses.append("City of St. Louis public-dataset terms (Assessor land-use and zoning)")
+    if parcel_polygons_included:
+        additional_terms.append(
+            "City Assessor Mapping Division GIS terms; redistribution permission is unresolved."
+        )
+        source_licenses.append("City Assessor Mapping Division GIS terms")
+    return {
+        "database": (
+            "ODbL-1.0 for OSM-derived database content; Overture Places records retain their "
+            "per-record source licenses and required notices; Microsoft building geometry "
+            "is CDLA-Permissive-2.0."
+            if not assessor_included
+            else "ODbL-1.0 for OSM-derived database content; the composite package also retains Overture per-source licenses and the applicable City of St. Louis dataset terms."
+        ),
+        "reason": (
+            "This package links Overture Places records and explicit OSM building/POI tags to "
+            "Microsoft building identities. No Assessor parcel-use, parcel geometry, or zoning "
+            "records are ingested in this build."
+            if not assessor_included
+            else "This semantic association database also contains Assessor-derived parcel-use/zoning evidence; applicable City dataset terms are retained separately."
+        ),
+        "additional_terms": additional_terms,
+        "source_licenses": source_licenses,
+    }
+
+
 def compile_business_semantics(
     source_root: Path,
     places_root: Path,
@@ -760,9 +797,18 @@ def compile_business_semantics(
     review_radius_m: float = REVIEW_RADIUS_M,
     parcel_uses_root: Path | None = None,
     parcel_polygons_root: Path | None = None,
+    generated_at_utc: str | None = None,
 ) -> dict[str, Any]:
     if not math.isfinite(review_radius_m) or not 0 <= review_radius_m <= 50:
         raise BusinessSemanticError("review radius must be between 0 and 50 metres")
+    if generated_at_utc is not None:
+        try:
+            parsed_generated_at = datetime.fromisoformat(generated_at_utc.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise BusinessSemanticError("generated_at_utc must be an ISO-8601 timestamp") from error
+        if parsed_generated_at.tzinfo is None:
+            raise BusinessSemanticError("generated_at_utc must include a timezone")
+        generated_at_utc = parsed_generated_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
     places, places_manifest = _load_places(places_root)
     tiles, index, source_info = _load_buildings(source_root)
     transformer: Transformer = source_info["transformer"]
@@ -1150,7 +1196,7 @@ def compile_business_semantics(
     manifest = {
         "type": "STLCitywideBusinessSemanticIndex",
         "schema_version": SCHEMA_VERSION,
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_at_utc": generated_at_utc or datetime.now(timezone.utc).isoformat(),
         "coordinate_reference": {
             "projected": PROJECT_CRS,
             "units": "metres",
@@ -1166,31 +1212,32 @@ def compile_business_semantics(
             "building_tile_manifest_sha256": source_info["manifest_sha256"],
             "building_tile_index_sha256": source_info["index_sha256"],
             "osm_manifest_sha256": source_info["osm_manifest_sha256"],
-            "assessor_parcel_manifest_sha256": sha256_file(parcel_uses_root / "manifest.json") if parcel_uses_root else None,
-            "assessor_parcel_polygon_manifest_sha256": sha256_file(parcel_polygons_root / "manifest.json") if parcel_polygons_root else None,
-            "assessor_parcel_polygon_dataset_url": parcel_polygon_manifest["source"]["dataset_url"] if parcel_polygon_manifest else None,
-            "assessor_parcel_polygon_service_url": parcel_polygon_manifest["source"]["service_url"] if parcel_polygon_manifest else None,
-            "assessor_parcel_polygon_transform": parcel_polygon_manifest["coordinate_reference"] if parcel_polygon_manifest else None,
-            "assessor_dataset_url": parcel_manifest["source"]["dataset_url"] if parcel_manifest else None,
-            "assessor_terms_url": parcel_manifest["source"]["terms_url"] if parcel_manifest else None,
             "osm_attribution": "© OpenStreetMap contributors",
             "overture_attribution": "© Overture Maps Foundation; see per-record source licenses and notices.",
             "microsoft_attribution": "Microsoft Global ML Building Footprints; Bing Maps imagery contributors",
-            "assessor_attribution": "City of St. Louis Assessor Office; see the City public-dataset terms.",
-            "zoning_attribution": "City of St. Louis Assessor Office and Planning & Urban Design Agency; Land Records DBF, zoning fields ZONING1-ZONING3.",
+            **({
+                "assessor_parcel_manifest_sha256": sha256_file(parcel_uses_root / "manifest.json") if parcel_uses_root else None,
+                "assessor_parcel_polygon_manifest_sha256": sha256_file(parcel_polygons_root / "manifest.json") if parcel_polygons_root else None,
+                "assessor_parcel_polygon_dataset_url": parcel_polygon_manifest["source"]["dataset_url"] if parcel_polygon_manifest else None,
+                "assessor_parcel_polygon_service_url": parcel_polygon_manifest["source"]["service_url"] if parcel_polygon_manifest else None,
+                "assessor_parcel_polygon_transform": parcel_polygon_manifest["coordinate_reference"] if parcel_polygon_manifest else None,
+                "assessor_dataset_url": parcel_manifest["source"]["dataset_url"] if parcel_manifest else None,
+                "assessor_terms_url": parcel_manifest["source"]["terms_url"] if parcel_manifest else None,
+                "assessor_attribution": "City of St. Louis Assessor Office; see the City public-dataset terms.",
+                "zoning_attribution": "City of St. Louis Assessor Office and Planning & Urban Design Agency; Land Records DBF, zoning fields ZONING1-ZONING3.",
+            } if parcel_manifest or parcel_polygon_manifest else {}),
         },
-        "license": {
-            "database": "ODbL-1.0 for OSM-derived database content; the composite package also retains Overture per-source licenses and City of St. Louis public-dataset terms.",
-            "reason": "This semantic association database contains OSM-derived building tags and links them to building identities and Overture Places records. Original source licenses and City dataset terms are retained separately.",
-            "additional_terms": ["City of St. Louis public-dataset terms; no separate SPDX license is declared for the Assessor tabular dataset."],
-            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0", "City of St. Louis public-dataset terms (Assessor land-use and zoning)"],
-        },
+        "license": _business_license_metadata(parcel_manifest is not None, parcel_polygon_manifest is not None),
         "association_policy": {
             "automatic": "A place point is assigned only when exactly one city building footprint contains it.",
             "review_radius_m": review_radius_m,
             "nearby_policy": "Nearest footprints are review-only; no distance-only automatic assignments.",
             "multi_tenant": "Multiple distinct place records may be assigned to one building.",
-            "assessor_use": "Assessor parcel-use and zoning records join to building footprints by verified parcel-polygon intersection (at least 85% footprint coverage, or a high-coverage multi-parcel union); exact normalized address hashes remain as an independent association and fallback. Raw addresses and owner fields are not retained.",
+            "assessor_use": (
+                "Not included; this package uses Overture Places and explicit OSM evidence only."
+                if not (parcel_manifest or parcel_polygon_manifest)
+                else "Assessor parcel-use and zoning records join to building footprints by verified parcel-polygon intersection (at least 85% footprint coverage, or a high-coverage multi-parcel union); exact normalized address hashes remain as an independent association and fallback. Raw addresses and owner fields are not retained."
+            ),
         },
         "summary": {
             "city_building_count": city_feature_count,
@@ -1269,11 +1316,12 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--parcel-uses-root", type=Path)
     parser.add_argument("--parcel-polygons-root", type=Path)
+    parser.add_argument("--generated-at-utc")
     parser.add_argument("--review-radius-m", type=float, default=REVIEW_RADIUS_M)
     args = parser.parse_args()
     manifest = compile_business_semantics(
         args.source_root, args.places_root, args.output, args.review_radius_m,
-        args.parcel_uses_root, args.parcel_polygons_root,
+        args.parcel_uses_root, args.parcel_polygons_root, args.generated_at_utc,
     )
     print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
 

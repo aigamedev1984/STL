@@ -89,6 +89,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"source_head_sha={source['head_sha']}\n")
               output.write(f"business_head_sha={business['head_sha']}\n")
+              output.write(f"business_created_at={business['created_at']}\n")
           PY
 
       - name: Download exact successful citywide geometry snapshot
@@ -111,6 +112,25 @@ jobs:
 
       - name: Install pinned geometry validation dependencies
         run: python -m pip install shapely==2.2.0 pyproj==3.8.0
+
+      - name: Compile Overture and OSM-only business semantics (no Assessor inputs)
+        run: |
+          python -m scripts.world.compile_citywide_business_building_semantics \
+            --source-root artifacts/citywide-source \
+            --places-root artifacts/business-semantics/citywide-overture-places \
+            --output artifacts/citywide-business-semantics-open \
+            --generated-at-utc "${{ steps.source-provenance.outputs.business_created_at }}"
+
+      - name: Compile and validate the approved gameplay-scale residential estimate layer
+        run: |
+          python -m scripts.world.compile_citywide_residential_estimate_tiles \
+            --input research/results/residential-gap-estimated-attributes.geojsonl.gz \
+            --input-manifest research/results/residential-gap-estimated-attributes.manifest.json \
+            --output-dir artifacts/citywide-residential-estimates
+          python -m scripts.world.compile_citywide_residential_estimate_tiles \
+            --input research/results/residential-gap-estimated-attributes.geojsonl.gz \
+            --input-manifest research/results/residential-gap-estimated-attributes.manifest.json \
+            --output-dir artifacts/citywide-residential-estimates --validate-only
 
       - name: Revalidate baked source packages without reacquiring source data
         run: |
@@ -137,8 +157,11 @@ jobs:
           python -m scripts.world.package_static_world_release \
             --preview-data-dir public/data \
             --source-package-dir artifacts/citywide-source \
-            --business-semantics-dir artifacts/business-semantics/citywide-business-semantics \
+            --business-semantics-dir artifacts/citywide-business-semantics-open \
+            --business-reference-dir artifacts/business-semantics/citywide-business-semantics \
+            --places-root artifacts/business-semantics/citywide-overture-places \
             --residential-estimates-manifest research/results/residential-gap-estimated-attributes.manifest.json \
+            --residential-estimates-dir artifacts/citywide-residential-estimates \
             --output-dir artifacts/static-world-release \
             --archive-path artifacts/stl-world-release-${{ env.WORLD_RELEASE_ID }}.zip \
             --release-id "${{ env.WORLD_RELEASE_ID }}" \

@@ -12,6 +12,7 @@ from scripts.world.address_matching import address_match_keys
 from scripts.world.compile_citywide_business_building_semantics import (
     _associate_building_to_parcels,
     _associate_point,
+    _business_license_metadata,
     _load_parcel_polygons,
     _load_osm_building_tags,
     _resolve_address_building,
@@ -24,6 +25,24 @@ from scripts.world.compile_citywide_business_building_semantics import (
 
 
 class CitywideBusinessSemanticTests(unittest.TestCase):
+    def test_open_source_only_semantics_has_no_assessor_redistribution_terms(self):
+        license_metadata = _business_license_metadata(False, False)
+        self.assertEqual(license_metadata["additional_terms"], [])
+        self.assertEqual(
+            license_metadata["source_licenses"],
+            ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"],
+        )
+        self.assertNotIn("Assessor", license_metadata["database"])
+        self.assertNotIn("City of St. Louis", license_metadata["reason"])
+
+    def test_assessor_enrichment_records_its_separate_terms(self):
+        table_only = _business_license_metadata(True, False)
+        self.assertEqual(len(table_only["additional_terms"]), 1)
+        self.assertIn("Assessor land-use", table_only["source_licenses"][-1])
+        polygon_only = _business_license_metadata(False, True)
+        self.assertEqual(len(polygon_only["additional_terms"]), 1)
+        self.assertIn("GIS terms", polygon_only["additional_terms"][0])
+
     def test_overture_categories_map_to_stable_game_categories(self):
         self.assertEqual(
             game_category_for_place({"basic_category": "restaurant", "taxonomy": {"hierarchy": ["food_and_drink", "restaurant"]}}),
