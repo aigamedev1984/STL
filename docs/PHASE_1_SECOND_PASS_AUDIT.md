@@ -61,7 +61,8 @@ The geometry benchmark remains a packaging experiment, not a production importer
 6. **Fixtures and independent validation:** validate dense downtown, residential blocks, parks, riverfront, tile boundaries, negative local coordinates, missing elevation, unusual geometry, and unsupported cases. Reconcile source/import counts and fail on unexplained loss.
 7. **Security/resource validation:** make package size, decompression, geometry complexity, path, and allocation limits executable validator requirements, not documentation only.
 8. **Performance baseline:** select minimum hardware and render pipeline in Phase 0, then define measurable CPU/GPU/memory/streaming/simulation budgets before Phase 2/4 acceptance.
-9. **CI evidence:** PR #312 must pass the world-pipeline and browser runtime checks. No CI success is claimed by this audit until GitHub reports those checks for the PR head.
+9. **Visual appearance contract:** footprints alone do not produce a convincing 3D Saint Louis. Define how available height/level evidence, building archetypes, roof/facade appearance, frontage and neighborhood context are represented or procedurally supplied. Preserve whether each value is source-derived, estimated, inferred, or authored; unknown values need controlled fallbacks. This is visual/gameplay data, not address lookup or survey-level reconstruction.
+10. **CI evidence:** PR #312 must pass the world-pipeline and browser runtime checks. No CI success is claimed by this audit until GitHub reports those checks for the PR head.
 
 ## 5. Decision
 
