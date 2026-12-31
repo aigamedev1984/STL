@@ -9,7 +9,7 @@ from scripts.world.validate_world_dataset import validate_dataset
 def sample_dataset():
     return {
         "type": "STLWorldDataset",
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "coordinate_reference": {
             "horizontal": "EPSG:6344",
             "vertical": None,
@@ -44,6 +44,15 @@ class WorldDatasetValidationTests(unittest.TestCase):
         self.assertEqual(report["feature_count"], 1)
         self.assertEqual(report["building_count"], 1)
 
+
+    def test_accepts_legacy_schema_1_0_origin_contract(self):
+        data = sample_dataset()
+        data["schema_version"] = "1.0.0"
+        origin = data["local_origin"]
+        origin["anchor"] = "Gateway Arch ground-level midpoint"
+        for key in ("anchor_precision_class", "anchor_source", "survey_control"):
+            origin.pop(key, None)
+        self.assertEqual(validate_dataset(data)["feature_count"], 1)
 
     def test_accepts_property_level_provenance_and_confidence(self):
         data = sample_dataset()
