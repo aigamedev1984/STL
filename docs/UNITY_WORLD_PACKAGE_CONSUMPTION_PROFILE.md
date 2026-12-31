@@ -7,7 +7,7 @@
 ## 1. Executive decisions
 
 1. **The Python pipeline remains authoritative for geographic preparation.** Unity does not reacquire public datasets, perform source normalization, assign geographic identities, or silently repair source geometry at runtime.
-2. **The current citywide static-world candidate is not directly importable as the final production world package.** It has independently verified internal asset integrity, but it uses separate layer-specific 500 m indexes in a provisional preview coordinate frame; it has no citywide persistent identity registry and its layer manifests do not declare independent LOD resources.
+2. **The current citywide static-world candidate is not directly importable as the final production world package.** It has independently verified internal asset integrity, but it uses separate layer-specific 500 m indexes in a preview-only frame; the citywide identity registry now exists as a separate build product but is not yet integrated into the candidate release, and the layer manifests do not declare independent LOD resources.
 3. **The normalized owner-tile contract is the engine-neutral reference format.** It defines a global EPSG:6344 metre grid, canonical feature ownership, cross-tile fragments, independently checksummed LOD resources, and a spatial index. It is a contract reference, not proof that a production citywide package already exists in this exact form.
 4. **A new release-level world-package manifest must bind the existing layer contracts together.** It should reference existing versioned manifests and sidecars rather than duplicate their data or force a speculative monolithic binary format.
 5. **Persistent identity is mandatory before gameplay persistence is bound to citywide features.** Citywide source feature IDs are package-local identifiers. The citywide identity registry must be generated/reconciled from source provenance and include explicit feature bindings.
@@ -124,7 +124,7 @@ The actual terrain header records:
 - horizontal EPSG:6344, vertical EPSG:5703, units metres;
 - gzip-compressed little-endian Float32 row-major samples;
 - 4,718,592 raw bytes, 4,068,558 compressed bytes, two NaN NoData samples;
-- vertical_base relative_to_provisional_preview_anchor and anchor elevation 136.37397346304624 m;
+- vertical_base relative_to_game_coordinate_datum_elevation and anchor elevation 136.37397346304624 m;
 - the HAER site-level game datum is now the adopted coordinate origin; the current candidate's frame ID and terrain header remain provisional until the package is regenerated under the final contract.
 
 The source compiler establishes a north-up raster: row 0 is the northernmost row and row indices increase southward; columns increase west-to-east. The local and absolute origin coordinates refer to the centre of sample [row 0, column 0], not the outer raster corner. The raw array is C-order row-major little-endian Float32. Preview terrain schema 0.2.0 and citywide terrain schema 1.1.0 now declare `grid_registration=pixel_center`, `row_order=north_to_south`, `column_order=west_to_east`, and signed sample steps; both validators enforce these declarations. The existing candidate artifact predates this metadata and must be regenerated before Unity import.
@@ -139,7 +139,7 @@ Do not conflate these three existing product forms:
 | Citywide static-world candidate | Current citywide layer-specific 500 m packages and preview/semantic sidecars | Candidate input source only; not final Unity package contract |
 | Downtown preview package | Browser reference assets, preview identity/semantic sidecars and terrain | QA/reference fixture; not a citywide production package |
 
-Current candidate citywide packages have separate layer-specific indexes/manifests in a provisional local preview frame. The building compiler projects CRS84 input to EPSG:6344 using a non-ballpark operation and subtracts the temporary HAER Gateway Arch site-level locator; roads use the same shared preview anchor; green-space and water compilers reuse that building compiler's preview anchor and 500 m tile size. The candidate's road index uses epsg6344-preview-anchor-500m-v1, not epsg6344-global-v1. The candidate has no citywide STLWorldIdentityRegistry and its citywide layer manifests do not declare the generic baker's four independent LOD resources.
+Current candidate citywide packages have separate layer-specific indexes/manifests in a provisional local preview frame. The building compiler projects CRS84 input to EPSG:6344 using a non-ballpark operation and subtracts the temporary HAER Gateway Arch site-level locator; roads use the same shared preview anchor; green-space and water compilers reuse that building compiler's preview anchor and 500 m tile size. The candidate's road index uses epsg6344-preview-anchor-500m-v1, not epsg6344-global-v1. The candidate archive does not yet embed the separate citywide STLWorldIdentityRegistry build product, and its citywide layer manifests do not declare the generic baker's four independent LOD resources.
 
 Do not silently rewrite the candidate coordinates into the generic global grid, fabricate missing LOD descriptors, or treat the downtown identity registry as citywide. Any conversion/rebake must be deterministic, versioned, independently validated, and traceable to exact source snapshots.
 
