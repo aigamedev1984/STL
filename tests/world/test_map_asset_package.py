@@ -31,14 +31,32 @@ class LocalMapPackageTests(unittest.TestCase):
                        "license": "ODbL-1.0", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/"},
             "features": [{"id": "road-1", "geometry":{"type":"LineString","coordinates":[[0,0],[1,0]]}, "connectors": [{"connector_id":"c1","at":0.0},{"connector_id":"c2","at":1.0}]}],
         }
-        raw = struct.pack("<4f", 0.0, 1.0, 2.0, float("nan"))
+        values = [float(i) for i in range(255)] + [float("nan")]
+        raw = struct.pack("<256f", *values)
         compressed = gzip.compress(raw, compresslevel=9, mtime=0)
         terrain = {
-            "type": "STLPreviewTerrainGrid", "schema_version": "0.1.0", "width": 2, "height": 2,
-            "data_bytes": len(raw), "data_sha256": __import__("hashlib").sha256(raw).hexdigest(),
+            "type": "STLPreviewTerrainGrid", "schema_version": "0.2.0", "width": 16, "height": 16,
+            "data_bytes": len(raw), "data_gzip_bytes": len(compressed),
+            "data_sha256": __import__("hashlib").sha256(raw).hexdigest(),
             "data_gzip_sha256": __import__("hashlib").sha256(compressed).hexdigest(),
-            "no_data_count": 1, "valid_pixel_count": 3,
-            "coordinate_reference": {"horizontal": "EPSG:6344"},
+            "no_data_count": 1, "valid_pixel_count": 255,
+            "elevation_min_relative_metres": 0.0, "elevation_max_relative_metres": 254.0,
+            "coordinate_reference": {"horizontal": "EPSG:6344", "vertical": "EPSG:5703", "horizontal_axis_order": ["east", "north"]},
+            "preview_frame": {
+                "status": "adopted_game_coordinate_datum", "anchor_precision_class": "site_level_locator",
+                "anchor_source": "Library of Congress HAER MO-40", "survey_control": False,
+                "anchor_easting": 1000.0, "anchor_northing": 2000.0,
+            },
+            "grid_registration": "pixel_center",
+            "origin_reference": "centre_of_sample_at_row_0_column_0",
+            "row_order": "north_to_south", "column_order": "west_to_east",
+            "array_order": "C_row_major",
+            "column_step_east_m": 1.0, "row_step_north_m": -1.0,
+            "spacing_east": 1.0, "spacing_north": 1.0,
+            "origin_east": 1.0, "origin_north": 1.0,
+            "origin_east_absolute": 1001.0, "origin_north_absolute": 2001.0,
+            "data_encoding": "gzip-compressed little-endian float32 C-order row-major; row 0 is northmost and columns increase eastward",
+            "vertical_base": "relative_to_game_coordinate_datum_elevation",
             "source": {"provider": "USGS 3DEP", "acquisition_year": 2017},
         }
         identity_features=[
