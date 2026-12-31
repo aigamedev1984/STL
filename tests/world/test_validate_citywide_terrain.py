@@ -4,10 +4,9 @@ import gzip
 import hashlib
 import json
 import tempfile
+import struct
 import unittest
 from pathlib import Path
-
-import numpy as np
 
 from scripts.world.validate_citywide_terrain import (
     CitywideTerrainValidationError,
@@ -16,7 +15,7 @@ from scripts.world.validate_citywide_terrain import (
 
 
 def make_package(root: Path, schema_version: str = "1.1.0") -> dict:
-    raw = np.asarray([0.0, 1.0, 2.0, 3.0], dtype="<f4").tobytes(order="C")
+    raw = struct.pack("<4f", 0.0, 1.0, 2.0, 3.0)
     compressed = gzip.compress(raw, mtime=0)
     header = {
         "type": "STLCitywideTerrainGrid",
