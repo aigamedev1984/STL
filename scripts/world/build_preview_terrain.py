@@ -144,7 +144,7 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                 "column_step_east_m":float(transform.a),
                 "row_step_north_m":float(transform.e),
                 "spacing_east":float(transform.a),"spacing_north":float(-transform.e),
-                "vertical_base":"relative_to_provisional_preview_anchor",
+                "vertical_base":"relative_to_game_coordinate_datum_elevation",
                 "anchor_elevation_metres":float(anchor_z),
                 "no_data_count":int(np.count_nonzero(mask)),
                 "valid_pixel_count":int(np.count_nonzero(valid)),
