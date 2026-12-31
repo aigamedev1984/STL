@@ -180,8 +180,11 @@ function buildBridge(
     const startTerrain = terrain(points[0].x, -points[0].z);
     const endTerrain = terrain(points[points.length - 1].x, -points[points.length - 1].z);
     if (startTerrain === null || endTerrain === null || !Number.isFinite(startTerrain) || !Number.isFinite(endTerrain)) continue;
-    const startY = baseY + startTerrain + 0.34;
-    const endY = baseY + endTerrain + 0.34;
+    const startWaterY = waterHeightAt(points[0].x, -points[0].z);
+    const endWaterY = waterHeightAt(points[points.length - 1].x, -points[points.length - 1].z);
+    // Even an imperfect source endpoint must never leave the deck below water.
+    const startY = Math.max(baseY + startTerrain + 0.34, startWaterY === null ? -Infinity : startWaterY + 0.75);
+    const endY = Math.max(baseY + endTerrain + 0.34, endWaterY === null ? -Infinity : endWaterY + 0.75);
     // Size the parabolic camber against every sampled water surface crossed by
     // the span. Endpoint terrain alone is not sufficient to establish clearance.
     const waterSamples: Array<{ distance: number; elevation: number }> = [];
