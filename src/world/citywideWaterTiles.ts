@@ -160,6 +160,19 @@ export async function loadCitywideWaterTileIndex(): Promise<CitywideWaterTileInd
   return index;
 }
 
+export function constrainWaterElevationToShoreline(
+  terrainElevations: Array<number | null>,
+  taggedElevation: number | null,
+  shorelineMargin = 0.35,
+): number | null {
+  const valid = terrainElevations.filter((value): value is number => value !== null && Number.isFinite(value));
+  if (!valid.length) return null;
+  const lowestShoreline = Math.min(...valid);
+  return taggedElevation !== null && Number.isFinite(taggedElevation)
+    ? Math.min(taggedElevation, lowestShoreline - shorelineMargin)
+    : lowestShoreline - shorelineMargin;
+}
+
 function finite(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Water " + label + " must be finite.");
   return value;
@@ -253,13 +266,9 @@ export function createWaterTilePreview(
           throw error;
         }
       }
-      const validElevations = elevations.filter((value): value is number => value !== null);
-      const taggedElevation = Number.parseFloat(feature.tags?.ele ?? "");
-      // Keep the water plane below the lowest sampled point on its mapped shoreline.
-      const lowestShoreline = validElevations.length > 0 ? Math.min(...validElevations) : null;
-      const fallbackElevation = lowestShoreline === null ? null
-        : Number.isFinite(taggedElevation) ? Math.min(taggedElevation, lowestShoreline - 0.35)
-        : lowestShoreline - 0.35;
+      const parsedElevation = Number.parseFloat(feature.tags?.ele ?? "");
+      const taggedElevation = Number.isFinite(parsedElevation) ? parsedElevation : null;
+      const fallbackElevation = constrainWaterElevationToShoreline(elevations, taggedElevation);
       if (fallbackElevation === null || elevations.length !== positions.count) valid = false;
       const waterElevation = fallbackElevation ?? 0;
       if (valid) {
