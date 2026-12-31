@@ -15,6 +15,8 @@ import os
 import platform
 import re
 import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -571,6 +573,7 @@ def main() -> None:
     parser.add_argument("--business-run-id", required=True)
     parser.add_argument("--source-run-sha", required=True)
     parser.add_argument("--business-run-sha", required=True)
+    parser.add_argument("--legacy-only", action="store_true", help="Build only the legacy audit candidate; production workflow should use the unified package finalizer.")
     args = parser.parse_args()
     result = package_static_world_release(
         preview_data_dir=args.preview_data_dir,
@@ -589,6 +592,17 @@ def main() -> None:
         source_run_sha=args.source_run_sha,
         business_run_sha=args.business_run_sha,
     )
+    if not args.legacy_only:
+        repository_root = Path(__file__).resolve().parents[2]
+        command = [
+            sys.executable, "-m", "scripts.world.build_unified_world_package",
+            str(args.output_dir), "--archive-path", str(args.archive_path),
+        ]
+        finalized = subprocess.run(command, cwd=repository_root, capture_output=True, text=True, check=False)
+        if finalized.returncode != 0:
+            detail = (finalized.stderr or finalized.stdout or "unified world package finalization failed").strip()
+            raise StaticWorldPackageError(detail)
+        result.update(json.loads(finalized.stdout.strip().splitlines()[-1]))
     print(json.dumps(result, indent=2, sort_keys=True))
 
 
