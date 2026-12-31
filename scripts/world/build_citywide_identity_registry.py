@@ -131,6 +131,8 @@ def load_buildings(root: Path, budget: DecompressionBudget | None = None) -> lis
     for tile in index["tiles"]:
         geometry = read_gzip_json(safe_asset(root / "citywide-building-tiles", tile["geometry_asset"]["file"]), budget)
         semantics = read_gzip_json(safe_asset(root / "citywide-building-tiles", tile["semantic_asset"]["file"]), budget)
+        if len(geometry.get("features", [])) > MAX_TILE_FEATURES or len(semantics.get("features", [])) > MAX_TILE_FEATURES:
+            raise PackageError("Building tile exceeds feature-count limit.")
         if geometry.get("feature_count") != len(geometry.get("features", [])) or semantics.get("feature_count") != len(semantics.get("features", [])):
             raise PackageError("Building tile feature count mismatch.")
         semantic_by_id = {x.get("microsoft_feature_id"): x for x in semantics["features"]}
@@ -178,6 +180,8 @@ def load_fragment_layer(root: Path, folder: str, index_name: str, kind: str, dat
     fragment_ids, source_metadata = set(), {}
     for tile in index["tiles"]:
         layer = read_gzip_json(safe_asset(root / folder, tile["asset"]["file"]), budget)
+        if len(layer.get("features", [])) > MAX_TILE_FEATURES:
+            raise PackageError(f"{kind} tile exceeds feature-count limit.")
         if layer.get("feature_count") != len(layer.get("features", [])):
             raise PackageError(f"{kind} tile feature count mismatch: {tile.get('tile_id')}")
         for fragment in layer["features"]:
@@ -211,6 +215,8 @@ def load_places(root: Path, budget: DecompressionBudget | None = None) -> list[d
     source_type_counts = Counter()
     for tile in index["tiles"]:
         data = read_gzip_json(safe_asset(folder, tile["asset"]["file"]), budget)
+        if len(data.get("features", [])) > MAX_TILE_FEATURES:
+            raise PackageError("Business tile exceeds feature-count limit.")
         if data.get("feature_count") != len(data.get("features", [])):
             raise PackageError("Business tile feature count mismatch.")
         for building in data["features"]:
@@ -257,6 +263,8 @@ def load_residential_estimates(root: Path, budget: DecompressionBudget | None = 
     for tile in index["tiles"]:
         geometry = read_gzip_json(safe_asset(folder, tile["geometry_asset"]["file"]), budget)
         semantic = read_gzip_json(safe_asset(folder, tile["semantic_asset"]["file"]), budget)
+        if len(geometry.get("features", [])) > MAX_TILE_FEATURES or len(semantic.get("features", [])) > MAX_TILE_FEATURES:
+            raise PackageError("Residential estimate tile exceeds feature-count limit.")
         if geometry.get("feature_count") != len(geometry.get("features", [])) or semantic.get("feature_count") != len(semantic.get("features", [])):
             raise PackageError("Residential estimate tile feature count mismatch.")
         sem_by_id = {x.get("feature_id"): x for x in semantic["features"]}
@@ -305,13 +313,14 @@ def main() -> int:
     if hashlib.sha256(previous_path.read_bytes()).hexdigest() != identity_asset["sha256"]:
         raise PackageError("Previous downtown identity registry checksum mismatch.")
 
+    budget = DecompressionBudget()
     groups = {
-        "microsoft_buildings": load_buildings(root),
-        "roads": load_roads(root),
-        "green_space": load_fragment_layer(root, "citywide-green-space-tiles", "green-space-tile-index.json", "vegetation", "upstream:green_space"),
-        "water": load_fragment_layer(root, "citywide-water-tiles", "water-tile-index.json", "water", "upstream:water"),
-        "places": load_places(root),
-        "residential_estimates": load_residential_estimates(root),
+        "microsoft_buildings": load_buildings(root, budget),
+        "roads": load_roads(root, budget),
+        "green_space": load_fragment_layer(root, "citywide-green-space-tiles", "green-space-tile-index.json", "vegetation", "upstream:green_space", budget),
+        "water": load_fragment_layer(root, "citywide-water-tiles", "water-tile-index.json", "water", "upstream:water", budget),
+        "places": load_places(root, budget),
+        "residential_estimates": load_residential_estimates(root, budget),
     }
     features = [feature for group in groups.values() for feature in group]
     registry = build_identity_registry(features, release_id=release["release_id"], previous_registry=previous)
@@ -359,6 +368,8 @@ def main() -> int:
             "osm_poi_count_difference": None if reported_osm_poi_count is None else actual_osm_poi_count - reported_osm_poi_count,
             "osm_poi_summary_status": "matches" if reported_osm_poi_count == actual_osm_poi_count else "unresolved_candidate_summary_discrepancy"},
         "validation": {"identity_registry_valid": True, "release_assets_verified": len(release["assets"]),
+            "decompressed_bytes": budget.total_bytes, "max_single_asset_decompressed_bytes": budget.max_asset_bytes,
+            "max_total_decompressed_bytes": budget.max_total_bytes,
             "previous_bindings_preserved": len(previous["feature_bindings"])},
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
