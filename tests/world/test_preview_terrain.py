@@ -61,6 +61,9 @@ class TerrainPreviewPipelineTests(unittest.TestCase):
         invalid=dict(header); invalid["origin_reference"]="corner_of_pixel"
         with self.assertRaisesRegex(MapValidationError,"centre of row 0"):
             validate_terrain_header(invalid,"terrain-preview.bin.gz")
+        invalid=dict(header); invalid["preview_frame"]=dict(header["preview_frame"],survey_control=True)
+        with self.assertRaisesRegex(MapValidationError,"not survey control"):
+            validate_terrain_header(invalid,"terrain-preview.bin.gz")
         self.assertEqual(header["data_gzip_sha256"],__import__("hashlib").sha256(compressed).hexdigest())
     def test_rejects_nodata_and_wrong_crs(self):
         array=np.array([[1,2],[3,-9999]],dtype=np.float32)
