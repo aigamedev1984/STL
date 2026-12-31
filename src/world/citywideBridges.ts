@@ -127,17 +127,18 @@ export function requiredBridgeRise(
   startY: number,
   endY: number,
   totalLength: number,
-  waterSamples: Array<{ distance: number; elevation: number }>,
+  clearanceSamples: Array<{ distance: number; elevation: number; clearance?: number }>,
   clearance = 0.75,
 ): number {
   let rise = Math.max(1.35, totalLength * 0.018);
   if (totalLength <= 0) return rise;
-  for (const sample of waterSamples) {
+  for (const sample of clearanceSamples) {
     const t = Math.max(0, Math.min(1, sample.distance / totalLength));
     const envelope = 4 * t * (1 - t);
     const linearY = startY + (endY - startY) * t;
-    if (envelope > 1e-5) rise = Math.max(rise, (sample.elevation + clearance - linearY) / envelope);
-    else if (sample.elevation + clearance > linearY) rise = Math.max(rise, sample.elevation + clearance - linearY + 1.35);
+    const requiredY = sample.elevation + (sample.clearance ?? clearance);
+    if (envelope > 1e-5) rise = Math.max(rise, (requiredY - linearY) / envelope);
+    else if (requiredY > linearY) rise = Math.max(rise, requiredY - linearY + 1.35);
   }
   return rise;
 }
@@ -170,7 +171,7 @@ function buildBridge(
     for (let i = 1; i < sourcePoints.length; i += 1) {
       const start = sourcePoints[i - 1], end = sourcePoints[i];
       const distance = start.distanceTo(end);
-      const steps = Math.max(1, Math.ceil(distance / 3));
+      const steps = Math.max(1, Math.ceil(distance / 1));
       for (let step = 1; step <= steps; step += 1) points.push(start.clone().lerp(end, step / steps));
     }
     const lengths: number[] = [0];
@@ -187,12 +188,18 @@ function buildBridge(
     const endY = Math.max(baseY + endTerrain + 0.34, endWaterY === null ? -Infinity : endWaterY + 0.75);
     // Size the parabolic camber against every sampled water surface crossed by
     // the span. Endpoint terrain alone is not sufficient to establish clearance.
-    const waterSamples: Array<{ distance: number; elevation: number }> = [];
-    for (let i = 0; i < points.length; i += 1) {
+    const clearanceSamples: Array<{ distance: number; elevation: number; clearance: number }> = [];
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const terrainY = terrain(points[i].x, -points[i].z);
+      if (terrainY !== null && Number.isFinite(terrainY)) {
+        clearanceSamples.push({ distance: lengths[i], elevation: baseY + terrainY, clearance: 0.4 });
+      }
       const waterY = waterHeightAt(points[i].x, -points[i].z);
-      if (waterY !== null && Number.isFinite(waterY)) waterSamples.push({ distance: lengths[i], elevation: waterY });
+      if (waterY !== null && Number.isFinite(waterY)) {
+        clearanceSamples.push({ distance: lengths[i], elevation: waterY, clearance: 0.75 });
+      }
     }
-    const rise = requiredBridgeRise(startY, endY, total, waterSamples, 0.75);
+    const rise = requiredBridgeRise(startY, endY, total, clearanceSamples, 0.75);
     const sampleY = (distance: number): number => {
       const t = distance / total;
       return startY + (endY - startY) * t + rise * 4 * t * (1 - t);
