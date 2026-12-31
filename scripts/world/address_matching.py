@@ -27,10 +27,7 @@ def _tokens(value: Any) -> list[str]:
 
 
 def normalize_house_number(value: Any) -> str | None:
-    tokens = _tokens(value)
-    if not tokens:
-        return None
-    number = "".join(tokens)
+    number = re.sub(r"[^A-Z0-9-]", "", str(value).upper()) if value is not None else ""
     return number or None
 
 
