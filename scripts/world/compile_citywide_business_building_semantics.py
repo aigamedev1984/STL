@@ -488,8 +488,8 @@ def compile_business_semantics(source_root: Path, places_root: Path, output: Pat
     semantic_class_counts: Counter[str] = Counter()
     buildings_with_places = 0
     multi_place_buildings = 0
-    buildings_with_business_occupants = 0
-    buildings_with_osm_business_tags = 0
+    buildings_with_categorized_places = 0
+    buildings_with_osm_classifiable_tags = 0
     city_feature_count = len(buildings)
     for building in buildings:
         places_for_building = sorted(building["places"], key=lambda row: row["place_id"])
@@ -500,9 +500,9 @@ def compile_business_semantics(source_root: Path, places_root: Path, output: Pat
         if len(places_for_building) > 1:
             multi_place_buildings += 1
         if summary["occupant_count"] > 0:
-            buildings_with_business_occupants += 1
+            buildings_with_categorized_places += 1
         if summary["osm_game_category"]:
-            buildings_with_osm_business_tags += 1
+            buildings_with_osm_classifiable_tags += 1
         semantic_class_counts[building["semantic_class"]] += 1
         building_category_counts[summary["primary_game_category"]] += 1
         tile_rows[building["tile_id"]].append({
@@ -581,9 +581,9 @@ def compile_business_semantics(source_root: Path, places_root: Path, output: Pat
         "summary": {
             "city_building_count": city_feature_count,
             "buildings_with_any_place": buildings_with_places,
-            "buildings_with_business_occupants": buildings_with_business_occupants,
+            "buildings_with_categorized_places": buildings_with_categorized_places,
             "multi_place_buildings": multi_place_buildings,
-            "buildings_with_osm_business_tags": buildings_with_osm_business_tags,
+            "buildings_with_osm_classifiable_tags": buildings_with_osm_classifiable_tags,
             "invalid_building_geometry_count": invalid_geometry_count,
             "place_count": len(places),
             **dict(assignment_counts),
