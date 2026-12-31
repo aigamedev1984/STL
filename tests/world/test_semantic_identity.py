@@ -100,7 +100,8 @@ class PersistentIdentityTests(unittest.TestCase):
         previous["entries"].append({"identity_id":"stl:place:123e4567-e89b-52d3-a456-426614174003","entity_type":"place","canonical_source":{"provider":"test","dataset":"places","source_id":"p1","license":"CC0"},"source_aliases":[{"provider":"test","dataset":"places","source_id":"p1","license":"CC0"}],"status":"active","successor_identity_ids":[],"created_in":"snapshot-b","last_seen_in":"snapshot-b"})
         with self.assertRaisesRegex(IdentityError,"unsupported for registry schema 1.2.0"):
             validate_identity_registry(previous)
-\n    def test_merged_requires_successor(self):
+
+    def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"
         with self.assertRaisesRegex(IdentityError,"requires explicit"): validate_identity_registry(a)
 if __name__=="__main__": unittest.main()
