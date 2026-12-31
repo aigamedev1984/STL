@@ -64,7 +64,7 @@ def sha256_file(path: Path) -> str:
 
 def _request_json(params: dict[str, Any], attempts: int = 3) -> dict[str, Any]:
     body = urlencode({
-        key: json.dumps(value, separators=(",", ":")) if isinstance(value, (dict, list)) else str(value)
+        key: json.dumps(value, separators=(",", ":")) if isinstance(value, (dict, list)) else (str(value).lower() if isinstance(value, bool) else str(value))
         for key, value in params.items()
     }).encode("utf-8")
     request = urllib.request.Request(
@@ -166,6 +166,22 @@ def _write_stream_asset(path: Path, raw_bytes: int, raw_digest: str, feature_cou
     }
 
 
+def _parcel_page_query_params(offset: int) -> dict[str, Any]:
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ParcelPolygonExportError("parcel page offset must be a non-negative integer")
+    return {
+        "where": "1=1",
+        "outFields": "Handle",
+        "returnGeometry": True,
+        "outSR": 6344,
+        "datumTransformation": DATUM_TRANSFORMATION,
+        "resultRecordCount": PAGE_SIZE,
+        "resultOffset": offset,
+        "orderByFields": "OBJECTID ASC",
+        "f": "geojson",
+    }
+
+
 def export_parcel_polygons(output: Path, source_root: Path) -> dict[str, Any]:
     anchor, building_extent, building_frame = _building_frame(source_root)
     count_payload = _request_json({
@@ -191,17 +207,7 @@ def export_parcel_polygons(output: Path, source_root: Path) -> dict[str, Any]:
     with parcel_path.open("wb") as handle_stream:
         with gzip.GzipFile(fileobj=handle_stream, mode="wb", filename="", mtime=0, compresslevel=6) as stream:
             for page_number, offset in enumerate(range(0, total_count, PAGE_SIZE), start=1):
-                payload = _request_json({
-                    "where": "1=1",
-                    "outFields": "Handle",
-                    "returnGeometry": True,
-                    "outSR": 6344,
-                    "datumTransformation": DATUM_TRANSFORMATION,
-                    "resultRecordCount": PAGE_SIZE,
-                    "resultOffset": offset,
-                    "orderByFields": "OBJECTID ASC",
-                    "f": "geojson",
-                })
+                payload = _request_json(_parcel_page_query_params(offset))
                 _validate_geojson_crs(payload)
                 features = payload.get("features")
                 expected = min(PAGE_SIZE, total_count - offset)
