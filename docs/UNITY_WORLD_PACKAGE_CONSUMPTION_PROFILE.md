@@ -1,0 +1,303 @@
+# Unity World Package Consumption Profile — Version 1
+
+**Status:** Phase 1 contract proposal; no Unity importer is claimed to exist.  
+**Depends on:** [Unity Survival Game Architecture](UNITY_SURVIVAL_GAME_ARCHITECTURE.md), the engine-neutral world schemas in scripts/world, and the Phase 0 inventory.  
+**Purpose:** specify how the future Unity runtime consumes Saint Louis geography without coupling gameplay to package internals or weakening geographic identity/provenance.
+
+## 1. Executive decisions
+
+1. **The Python pipeline remains authoritative for geographic preparation.** Unity does not reacquire public datasets, perform source normalization, assign geographic identities, or silently repair source geometry at runtime.
+2. **The current citywide static-world candidate is not directly importable as the final production world package.** It has independently verified internal asset integrity, but it uses separate layer-specific 500 m indexes in a provisional preview coordinate frame; it has no citywide persistent identity registry and its layer manifests do not declare independent LOD resources.
+3. **The normalized owner-tile contract is the engine-neutral reference format.** It defines a global EPSG:6344 metre grid, canonical feature ownership, cross-tile fragments, independently checksummed LOD resources, and a spatial index. It is a contract reference, not proof that a production citywide package already exists in this exact form.
+4. **A new release-level world-package manifest must bind the existing layer contracts together.** It should reference existing versioned manifests and sidecars rather than duplicate their data or force a speculative monolithic binary format.
+5. **Persistent identity is mandatory before gameplay persistence is bound to citywide features.** Citywide source feature IDs are package-local identifiers. The citywide identity registry must be generated/reconciled from source provenance and include explicit feature bindings.
+6. **Production package coordinates require the evidence-backed resolved Gateway Arch origin.** No provisional preview anchor may be promoted to production. A separate preview fixture may use an explicitly named provisional frame solely for relative geometry/renderer tests.
+7. **Geography, gameplay overlays, and Unity presentation remain separate packages/layers.** The address-search index is not a gameplay dependency and is excluded from the Unity world contract.
+
+## 2. Existing source contracts (verified in repository)
+
+The following schemas are implemented by Python validators/builders and are the baseline to preserve:
+
+| Contract | Current version | Responsibility |
+|---|---:|---|
+| STLWorldDataset | 1.0.0 | Normalized source features, geometry, provenance, CRS and local-origin state |
+| STLTileManifest | 1.0.0 | Global tile grid, canonical owner catalog, per-tile payload refs/checksums |
+| STLTilePayload | 1.2.0 | Owner metadata, base geometry fragments, LOD declarations and LOD resource descriptors |
+| STLTileLODResource | 1.0.0 | Independently checksummed fragment geometry for one tile and one LOD |
+| STLTileSpatialIndex | 1.0.0 | Tile coordinates, bounds, deterministic neighbor list |
+| STLBakeManifest | 1.0.0 | Canonical input/build metadata, source snapshots, coordinate operations, output checksums |
+| STLWorldIdentityRegistry | 1.2.0 | Persistent IDs, source aliases, lifecycle/successors and package-local feature bindings |
+| STLWorldSemanticGraph | 1.1.0 | Evidence-bearing semantic/topology relationships; not a complete navigation graph |
+
+Authoritative implementations:
+- scripts/world/validate_world_dataset.py
+- scripts/world/bake_world_tiles.py
+- scripts/world/validate_tile_manifest.py
+- scripts/world/validate_tile_fragments.py
+- scripts/world/validate_bake_manifest.py
+- scripts/world/tile_spatial_index.py
+- scripts/world/semantic_identity.py
+- docs/PERSISTENT_WORLD_IDENTITY.md
+
+### 2.1 Normalized dataset contract
+
+STLWorldDataset schema 1.0.0 requires:
+- horizontal CRS EPSG:6344;
+- linear unit metre;
+- axis order [east, north, up];
+- explicit Gateway Arch ground-level midpoint origin record;
+- origin state unresolved or resolved;
+- stable package-local feature ID and supported feature kind;
+- 3D GeoJSON-style geometry (Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon);
+- at least one provenance source record with provider, dataset, source ID and license;
+- typed/validated height method, confidence and review state where applicable.
+
+An unresolved origin is valid normalized source data, but it is not valid input to a production tile bake. The production bake validator requires resolved, evidence-backed origin coordinates and matching vertical reference. The Unity importer must preserve this distinction.
+
+### 2.2 Generic owner-tile contract
+
+The deterministic baker uses grid ID epsg6344-global-v1, project grid origin [0,0], and half-open tile bounds (minimum inclusive, maximum exclusive). Tile size is a positive manifest parameter; do not hardcode 500 m in the Unity parser.
+
+The manifest contains:
+- source snapshot ID/release, feature count and order-independent feature-ID-set SHA-256;
+- grid ID, origin, tile size and boundary rule;
+- feature catalog with package-local feature ID, feature kind, deterministic ownership anchor/method/version and owner tile ID;
+- sorted tile records with integer coordinates, exact project-space bounds, relative payload path, SHA-256, canonical owner feature IDs and fragment feature IDs.
+
+The tile payload contains:
+- schema 1.2.0 and tile ID;
+- horizontal/vertical coordinate reference, [east,north,up] axis order and metre unit;
+- geometry policy and LOD-level declarations;
+- owner feature metadata without duplicated source geometry;
+- base geometry fragments with stable fragment IDs and canonical owner references;
+- one independently checksummed LOD resource descriptor per declared LOD.
+
+The current default geometry LOD declarations are lod0=0.0 m, lod1=0.1 m, lod2=0.25 m, lod3=0.5 m. These are geometric simplification error bounds, not distance thresholds or claims about source positional accuracy. The importer must validate that each resource belongs to the same tile/snapshot/feature and preserve the source feature identity across all LODs.
+
+### 2.3 Identity contract
+
+The persistent identity registry uses stl:<entity-type>:<UUIDv5>. Its UUID namespace and source tuple rules are implemented in semantic_identity.py. Geometry, position, tile ID, LOD, mesh index and runtime instance ID are not identity inputs.
+
+The registry's feature_bindings map current normalized feature IDs to persistent identity IDs. This mapping is a package-local join; gameplay saves store persistent identity IDs only. Source aliases, lifecycle status, merge/split successors and license lineage must remain available.
+
+The existing downtown registry does not cover all citywide features. The citywide registry is a required data-build deliverable, not an importer-side ID-generation workaround. Citywide Microsoft building source IDs are stable provider/source IDs but are not the persistent stl UUIDv5 identities. The candidate package build includes separate building, road, green-space, water, bridge, and terrain layer manifests; the candidate release packager does not currently assemble them into the generic STLTileManifest/STLTilePayload contract.
+
+## 3. Package families and current gaps
+
+Do not conflate these three existing product forms:
+
+| Package family | Current purpose | Unity disposition |
+|---|---|---|
+| Normalized dataset + generic owner-tile bake | Engine-neutral geometry, owner/fragments, LOD, manifest and spatial index | Canonical schema reference; requires resolved origin and complete identities for production |
+| Citywide static-world candidate | Current citywide layer-specific 500 m packages and preview/semantic sidecars | Candidate input source only; not final Unity package contract |
+| Downtown preview package | Browser reference assets, preview identity/semantic sidecars and terrain | QA/reference fixture; not a citywide production package |
+
+Current candidate citywide packages have separate layer-specific indexes/manifests in a provisional local preview frame. The building compiler projects CRS84 input to EPSG:6344 using a non-ballpark operation and subtracts the temporary HAER Gateway Arch site-level locator; roads use the same shared preview anchor; green-space and water compilers reuse that building compiler's preview anchor and 500 m tile size. The candidate's road index uses epsg6344-preview-anchor-500m-v1, not epsg6344-global-v1. The candidate has no citywide STLWorldIdentityRegistry and its citywide layer manifests do not declare the generic baker's four independent LOD resources.
+
+Do not silently rewrite the candidate coordinates into the generic global grid, fabricate missing LOD descriptors, or treat the downtown identity registry as citywide. Any conversion/rebake must be deterministic, versioned, independently validated, and traceable to exact source snapshots.
+
+## 4. Target release package envelope
+
+Introduce a release-level contract named STLWorldPackageManifest, proposed schema 1.0.0. This is a new envelope; it does not replace or redefine the existing nested schemas.
+
+The envelope must bind:
+- package type and schema version;
+- immutable release ID and build ID;
+- world coverage ID and explicit geographic scope (City of St. Louis plus separately identified context-only coverage);
+- horizontal CRS, vertical CRS, units, axis order, coordinate frame ID and resolved origin evidence;
+- source snapshot lineage and application/pipeline versions;
+- references to the tile manifest, tile spatial index, terrain manifest/resources, persistent identity registry, semantic graph, attribution/license manifest and optional gameplay overlay;
+- SHA-256 and byte count for every referenced file/resource;
+- compatibility requirements and optional/required layer declarations;
+- deterministic build settings, including tile size, geometry/LOD policy and content versions.
+
+Conceptual example only; exact field names and required/optional policy are to be frozen after validating the current source assets:
+
+    {
+      "type": "STLWorldPackageManifest",
+      "schema_version": "1.0.0",
+      "release_id": "stl-world-city-<release>",
+      "build_id": "<sha256>",
+      "coverage": {
+        "scope_id": "stl-city-of-st-louis",
+        "boundary_ref": "coverage/city-boundary.geojson",
+        "context_policy": "explicitly-marked-context-only"
+      },
+      "coordinate_reference": {
+        "horizontal": "EPSG:6344",
+        "vertical": "EPSG:5703",
+        "linear_unit": "metre",
+        "axis_order": ["east", "north", "up"],
+        "frame_id": "stl-gateway-arch-local-v1",
+        "origin_status": "resolved",
+        "origin_evidence_ref": "provenance/origin-evidence.json"
+      },
+      "components": {
+        "tile_manifest": { "path": "world/tile-manifest.json", "schema_version": "1.0.0", "sha256": "...", "byte_count": 0 },
+        "tile_spatial_index": { "path": "world/tile-spatial-index.json", "schema_version": "1.0.0", "sha256": "...", "byte_count": 0 },
+        "identity_registry": { "path": "identity/world-identities.json.gz", "schema_version": "1.2.0", "sha256": "...", "byte_count": 0 },
+        "semantic_graph": { "path": "semantics/world-semantic-graph.json.gz", "schema_version": "1.1.0", "sha256": "...", "byte_count": 0 },
+        "terrain": { "manifest": "terrain/terrain-manifest.json", "schema_version": "1.0.0" }
+      }
+    }
+
+The example is illustrative, not an accepted production payload. Terrain schema and exact component descriptor schema require the source-artifact inspection listed in Section 11.
+
+### 4.1 Content addressing and safe paths
+
+- Every component and payload is addressed by a relative POSIX path under the package root.
+- Reject absolute paths, parent traversal, symlinks escaping the package root, duplicate paths, duplicate IDs, unsupported compression, oversized declared resources and path case collisions.
+- Verify SHA-256 and byte count before parsing/allocating expensive runtime resources.
+- Parse only declared schema versions. Unknown required schema/version is a hard error; unknown optional extension may be skipped only if the schema explicitly allows it.
+- Never trust a path, count, bounds, or content type supplied by a package without validation.
+- The release manifest itself has a recorded digest in the external release record/lock. Avoid a self-referential hash field inside the file being hashed.
+- No runtime network access is required. The package is installed locally and immutable for the lifetime of a running session.
+
+## 5. Unity runtime consumption boundary
+
+Unity should consume validated DTOs through a package-reader interface, not read JSON or understand Python build internals from gameplay scripts.
+
+Logical interfaces (names illustrative; exact C# API follows implementation review):
+
+- IWorldPackageReader: opens a package, validates envelope/schema/checksums and returns a validated package descriptor.
+- IWorldTileCatalog: resolves world-space bounds/points to tile keys and returns tile/dependency metadata.
+- IWorldTileSource: asynchronously reads a tile payload and requested LOD resource with cancellation.
+- IWorldFeatureIdentityResolver: resolves package-local feature IDs to persistent WorldFeatureIds and source aliases.
+- IWorldSpatialQuery: provides read-only feature/terrain/spatial queries in named world coordinate types.
+- IWorldPresentationFactory: converts validated tile geometry/metadata into render/collision resources; it is a Unity adapter, not a domain dependency.
+- IWorldOverlayRepository: loads authored gameplay overlays separately from canonical geography.
+
+Contracts must return explicit result/error types. Distinguish missing tile, outside coverage, corrupt payload, unsupported schema, checksum mismatch, missing identity binding, canceled request, resource budget rejection, and transient IO failure. Do not collapse them into null or silently create placeholder geography.
+
+### 5.1 Asynchronous lifecycle
+
+- Tile request identity is package release + tile key + requested representation/LOD.
+- Every request has cancellation and an explicit owner (streaming coordinator/request scope).
+- A canceled/stale completion must not publish resources into a newer world session.
+- Tile load/unload is an explicit state machine: Unloaded → Queued → Reading → Validating → Decoding → Building → Resident → Evicting → Unloaded, with a Failed state carrying diagnostic context and controlled retry.
+- Bound concurrent IO, decompression, decode, mesh build and main-thread upload independently.
+- Deduplicate in-flight requests for the same tile/representation.
+- Keep cache accounting for compressed bytes, decoded geometry, CPU mesh data, GPU resources and collider data separately.
+- Eviction releases Unity meshes/material instances/colliders and underlying references deterministically. Shared materials and common assets have reference-counted or centrally owned lifetime.
+- Do not let a MonoBehaviour own the entire world cache. A session-scoped streaming service owns tile lifetimes; scene objects are views.
+- Tile unload may evict presentation resources but cannot erase persistent gameplay entities, save records, NPC state, loot, or player construction.
+
+### 5.2 LOD and collision
+
+- Preserve all declared source LOD levels and their checksums. Do not infer distance cutoffs from simplification tolerance.
+- Unity presentation selects LOD using camera distance, projected size, importance and measured platform budget; those thresholds are runtime presentation policy and can change without rebaking source identity.
+- Stable feature identity is invariant across LOD transitions.
+- Visual geometry and collision geometry are separate products. Generate simplified colliders only for gameplay-relevant surfaces; do not put every building render triangle into physics.
+- Building interiors, entrances, doors, loot and interaction anchors are gameplay overlays and are not created by visual LOD.
+- Test seams and topology at every supported LOD; adjacent tile fragments for one feature must not independently simplify and open cracks.
+
+## 6. Gameplay overlay contract
+
+Canonical geography is immutable for a world release. Gameplay overlays are separate, versioned, and keyed by persistent world identity.
+
+Propose STLGameplayWorldOverlay schema 1.0.0 with records for:
+- building gameplay profile (enterability state, evidence/authoring status, archetype/content definition);
+- entrance (stable EntranceId, parent BuildingId, exterior anchor, orientation, accessibility and validation status);
+- interior instance/template (InteriorId, parent BuildingId, generation seed, generator/content version, layout graph reference);
+- resource node and searchable container (GameplayEntityId, parent world feature/building/interior/location, resource definition, respawn/persistence policy);
+- authored NPC home/work location links;
+- construction/ownership/damage records and player-created structures;
+- authored gameplay tags/encounter/quest hooks where required.
+
+Every record includes its own schema version, stable ID, parent references, source/authoring provenance, and lifecycle/persistence policy. Unknown or inferred entrances/interiors must not be labelled source-verified. Procedural interiors retain generator version and seed so they can be regenerated consistently where appropriate.
+
+Overlay records are not embedded into source building geometry or the tile payload. Runtime queries can join them through persistent IDs. Save data stores only mutable state and stable IDs; static authored overlay definitions remain in versioned content.
+
+## 7. Terrain and vertical data
+
+Terrain must be represented as a distinct geospatial resource family because the current normalized feature schema is vector geometry while the citywide terrain is a Float32 raster with a header and separate manifest.
+
+The current citywide terrain validator confirms a STLCitywideTerrainGrid schema 1.0.0 header, width/height (2–2048 each), little-endian Float32 sample encoding, gzip and raw byte counts/SHA-256, NaN NoData count, valid sample count, relative elevation min/max, USGS 3DEP public-domain provenance, vertical-datum metadata and an explicitly provisional preview frame. The validator does not currently establish a production origin or prove the complete pixel registration/orientation contract. The Unity profile must preserve and independently validate:
+- raster dimensions, sample spacing, sample origin/registration, row/column orientation and sample encoding;
+- horizontal EPSG:6344 and vertical EPSG:5703/NAVD88 declaration;
+- NoData mask/value and interpolation policy;
+- exact local-origin offset and coordinate frame;
+- source release, acquisition/processing provenance, checksums and byte counts;
+- edge sample continuity and alignment with vector tiles.
+
+Do not guess terrain sample spacing or raster registration from image dimensions. The candidate terrain validator currently checks binary integrity and sample statistics but does not enforce sample spacing/registration/orientation. The exact header fields and source artifact must be inspected, and explicit tests added, before freezing those fields in the release envelope. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
+
+## 8. Import validation and reconciliation report
+
+Every import produces a machine-readable report, independent of Unity scene success. The report must include:
+
+**Package:** release/build IDs, manifest digest, schema versions, source lineage, input checksums, importer version, Unity/editor version and settings.
+
+**Coverage:** geographic boundary and context policy, coordinate frame/origin, projected bounds, terrain bounds, tile count and missing/extra tile cells.
+
+**Features:** per-layer/per-kind source counts, imported counts, unique package feature IDs, unique persistent IDs, unresolved/duplicate bindings, provenance/uncertainty totals, rejected/quarantined records and explicit reasons.
+
+**Geometry:** point/line/polygon/multipolygon counts, ring/hole counts, source vertex totals, fragment totals, fragment-to-owner relationships, bounds, empty/invalid geometry, seam/partition test results and LOD-resource presence/validation.
+
+**Unity output:** generated mesh/asset count, vertices/indices, material count, collider count, estimated/actual CPU/GPU memory, import/decode time, main-thread upload time, and rejected resource count.
+
+**Determinism:** source package digest, output content hashes, repeat-import comparison, and stable mapping from feature ID to presentation asset key.
+
+Any count mismatch, missing persistent identity for gameplay-eligible feature types, unaccounted feature loss, coordinate-frame mismatch, missing dependency or checksum failure blocks production import. A preview-only import may report unresolved fields but must carry an explicit non-production status and cannot be used to validate persistent saves.
+
+## 9. Fixture and test strategy
+
+The first Unity proof should use the previously selected contiguous 5×5 downtown fixture with a one-tile dependency halo. Fixture selection must be recorded in a manifest by exact tile keys and package release ID, not inferred from a screenshot or a provisional coordinate guess.
+
+Required fixture coverage:
+- dense building footprints and mixed height confidence;
+- roads, intersections/connectors and cross-tile line fragments;
+- park/green-space and water boundaries;
+- terrain and NoData handling;
+- negative local coordinates and exact tile-boundary cases;
+- multipolygons, polygon holes and unusual but valid geometry;
+- missing/unknown optional metadata and explicit unsupported cases;
+- identity alias continuity and missing/ambiguous identity failure;
+- every available LOD and missing/corrupt LOD resource cases.
+
+Test layers:
+1. Pure .NET schema/DTO tests (no Unity).
+2. Python package validators remain authoritative for source package construction.
+3. Unity EditMode tests for package parsing, checksum/path validation, coordinate transforms and geometry decoding.
+4. Unity integration tests for feature/identity joins, tile dependencies, deterministic import and reimport.
+5. Unity PlayMode tests for streaming, cancellation, eviction, seam traversal, collider behavior and memory stability.
+6. Visual QA at fixed reference cameras against existing Three.js/source views.
+
+## 10. Compatibility and migration policy
+
+- Existing Python schema versions remain immutable. A breaking field/meaning change increments the relevant major schema version; compatible optional additions use the repository's documented versioning policy.
+- Unity importer supports a declared set of exact schema versions. Do not silently coerce unsupported versions.
+- A new release envelope may reference multiple nested schema versions, but every version is explicit.
+- Conversions are deterministic, versioned tools with source and output hashes, never ad hoc editor-only mutations.
+- Identity registry upgrades preserve existing UUIDv5 IDs and explicit alias/successor history.
+- World package release ID/hash is stored in every save. When the game updates its world package, migration policy must handle moved/retired/merged/split features and missing content explicitly.
+- A save cannot silently bind to a new world release by matching geometry proximity or tile coordinate.
+
+## 11. Phase 1 open evidence and implementation tasks
+
+These are deliberately open until the actual source artifacts and schema code prove them:
+
+1. Inspect the actual terrain header and manifest; record sample spacing, registration, dimensions, row/column orientation, NoData and source lineage.
+2. Inspect current candidate layer manifests and payload examples for exact property schemas, feature IDs, fragment representation, layer-specific index rules and coordinate frame metadata.
+3. Inspect current citywide identity/semantic sidecar production paths; design and run citywide identity generation/reconciliation from the exact source provenance.
+4. Inspect the current world dataset schema's full attribute model and determine how business/place semantics, landuse context, bridge candidates and estimated residential structures map without conflating authority.
+5. Define the release-level STLWorldPackageManifest and its validator after the component descriptors are grounded in actual artifacts.
+6. Define the gameplay overlay schema separately; do not force entrances/interiors/loot into the geographic schema.
+7. Determine whether the generic owner-tile baker can be fed the full intended citywide normalized dataset once the production origin is resolved, or whether a deterministic adapter is required. Do not assume either outcome.
+8. Build a small independent package fixture and validator report before Unity project bootstrap.
+9. Generate citywide persistent identity registry and reconcile every eligible building/road/landmark/location feature, with explicit handling for non-gameplay terrain/connector types.
+10. Keep address search/index out of the Unity game package unless a later gameplay feature demonstrates a real need.
+
+## 12. Phase 1 exit criteria
+
+Phase 1 is complete only when:
+- the governing game architecture and this package profile are reviewed and accepted;
+- the exact source package families and terrain/vector contracts are documented from real files;
+- release-envelope and gameplay-overlay schemas are versioned with validators and fixtures;
+- the production coordinate-frame policy is evidence-backed or explicitly blocked without guessing;
+- the citywide persistent identity registry is generated, validated and reconciled against source feature catalogs;
+- feature/fragment/LOD/provenance/coverage checks pass for the selected fixture;
+- an independent report can validate package integrity and reconciliation without Three.js or Unity;
+- no importer implementation relies on unverified assumptions or silently discards unsupported content.
+
+Phase 1 does not require all gameplay systems to be implemented. It requires their data, identity, persistence and module boundaries to be safe before the map becomes a production dependency.

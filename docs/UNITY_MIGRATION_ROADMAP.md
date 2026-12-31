@@ -4,6 +4,7 @@
 **Product direction:** Downloadable Windows PC, open-world survival RPG set in a recognizable Saint Louis  
 **Migration principle:** Preserve the engine-independent geographic investment; replace the Three.js presentation/runtime with Unity-native systems in validated stages.  
 **Game architecture:** [Unity Survival Game Architecture — Foundation and Contracts](UNITY_SURVIVAL_GAME_ARCHITECTURE.md) defines the modular, data-driven architecture that all Unity work must follow.  
+**World package profile:** [Unity World Package Consumption Profile](UNITY_WORLD_PACKAGE_CONSUMPTION_PROFILE.md) defines the proposed engine-neutral package and Unity consumption boundary.  
 **Scope note:** The first production geography target is the existing City of St. Louis coverage. Expansion into the wider metropolitan area is a separate scope decision and must not be assumed by the importer or runtime.
 
 ## Phase 0 inventory
@@ -103,6 +104,7 @@ Work:
 
 **Architecture-first work (required before importer implementation):**
 - Adopt and maintain [Unity Survival Game Architecture](UNITY_SURVIVAL_GAME_ARCHITECTURE.md) as the governing Unity design contract.
+- Adopt and complete [Unity World Package Consumption Profile](UNITY_WORLD_PACKAGE_CONSUMPTION_PROFILE.md) as the package contract; its open evidence tasks must be closed against actual artifacts before importer implementation.
 - Define bounded contexts, state ownership, public module contracts, dependency direction, and an acyclic assembly dependency plan.
 - Define stable IDs for world features, gameplay entities, buildings, interiors, item definitions/instances, locations, and content; document source aliases and identity migration.
 - Define the three separate world layers: canonical geography, gameplay overlays, and rebuildable presentation.
@@ -116,7 +118,7 @@ Work:
 - Audit the current tile payloads, manifest, geometry encoding, fragment references, LOD metadata, semantic sidecars, and identity registry.
 - Identify Three.js-only assumptions, implicit axis conventions, material fields, renderer-specific LOD state, and unsupported geometry types.
 - Separate canonical geographic feature data from game-authored overlays (entrances, interiors, loot, NPC homes, construction, ownership) and Unity presentation assets (meshes, colliders, materials).
-- Define a versioned Unity consumption profile for the existing engine-neutral schema. Prefer consuming current payloads directly; add a deterministic conversion/bake step only where measurements show it is necessary.
+- Define and validate the versioned Unity consumption profile for the existing engine-neutral schema. Prefer consuming current payloads directly; add a deterministic conversion/bake step only where measurements show it is necessary.
 - Specify handling for terrain grids, polygon/line/point features, holes, multipolygons, Z values, NoData, feature attributes, provenance, and cross-tile fragments.
 - Define stable package APIs for tile lookup, neighbor/dependency resolution, and feature-to-persistent-identity binding.
 - Define a versioned world-feature identity contract that gameplay saves can reference without depending on tile residency, mesh indices, or Unity object instances.
@@ -127,7 +129,7 @@ Work:
 **Exit gate:**
 - The game architecture, module/state ownership rules, dependency direction, and initial assembly boundaries are documented and reviewed.
 - Stable world/gameplay/content ID contracts and the geography/overlay/presentation separation are documented.
-- The package schema and Unity consumption profile are documented and versioned.
+- The package schema and Unity consumption profile are documented, versioned, and backed by actual artifact fixtures and independent validators.
 - An independent validator can inspect every required feature and dependency without importing Three.js.
 - Test fixtures prove geometry, coordinates, IDs, and provenance survive serialization.
 - Unsupported cases fail explicitly rather than disappearing silently.
@@ -329,7 +331,7 @@ Avoid building a full NPC/quest system while the city importer, world streaming,
 The first implementation sequence should be:
 
 1. Adopt the modular survival-game architecture and define stable IDs, state ownership, dependency rules, persistence boundaries, and world-layer separation.
-2. Audit the current world package format against both map-rendering and future gameplay/persistence requirements.
+2. Complete the Unity world package consumption profile against actual terrain, vector, identity, semantic, and citywide candidate artifacts; do not infer undocumented fields.
 3. Pin the Unity LTS release, render pipeline, input approach, package set, and minimum Windows hardware target.
 4. Define the versioned world consumption profile and machine-readable package/identity validation report.
 5. Create the Unity project skeleton, assembly boundaries, CI/test assemblies, and coordinate-proof scene.

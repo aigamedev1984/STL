@@ -114,7 +114,11 @@ Suggested source layout (adapt names to Unity Assets conventions; keep generated
       Assets/_Project/
         Runtime/
           Core/Contracts/
-          World/Data/ Streaming/ Spatial/ Presentation/
+          World/
+            Data/
+            Streaming/
+            Spatial/
+            Presentation/
           Gameplay/
             Player/ Survival/ Items/ Inventory/ Crafting/
             Resources/ Buildings/ Construction/ TimeWeather/
