@@ -118,7 +118,7 @@ def _validate_layer(root: Path, spec: dict[str, str]) -> dict[str, Any]:
         try:
             from scripts.world.validate_citywide_terrain import validate_citywide_terrain
             terrain_validation = validate_citywide_terrain(directory)
-        except (ImportError, ValueError) as error:
+        except (ImportError, ValueError, TypeError, KeyError, OSError) as error:
             raise StaticWorldPackageError(f"Terrain raster contract validation failed: {error}") from error
     else:
         if coordinate_reference.get("units") != "metres" or coordinate_reference.get("axis_order") != ["east", "north"]:
