@@ -8,9 +8,9 @@ export interface WorldIdentityEntry {
   identity_id: string;
   entity_type: WorldEntityType;
   status: WorldIdentityStatus;
-  canonical_source: Record<string, string>;
-  source_aliases: Array<Record<string, string>>;
-  successor_identity_ids?: string[];
+  canonical_source: Readonly<Record<string, string>>;
+  source_aliases: ReadonlyArray<Readonly<Record<string, string>>>;
+  successor_identity_ids?: ReadonlyArray<string>;
 }
 export interface WorldIdentityIndex {
   readonly size: number;
