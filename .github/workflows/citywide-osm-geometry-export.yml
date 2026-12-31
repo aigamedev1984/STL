@@ -16,10 +16,7 @@ on:
       - engineering/road-terrain-pinned-transform
     paths:
       - ".github/workflows/citywide-osm-geometry-export.yml"
-      - "scripts/research/export_citywide_osm.py"
-      - "scripts/research/inspect_citywide_osm_pbf.py"
       - "scripts/research/export_citywide_overture.py"
-      - "scripts/research/validate_citywide_osm_export.py"
       - "scripts/research/benchmark_citywide_osm_road_junctions.py"
       - "scripts/research/benchmark_road_surface_geometry.py"
       - "scripts/research/build_road_corridor_ir.py"
@@ -35,17 +32,14 @@ on:
       - "tests/research/test_build_road_surface_components.py"
       - "tests/research/test_build_citywide_terrain_conformed_road_surfaces.py"
       - "tests/research/test_package_citywide_road_surface_tiles.py"
-      - "tests/research/test_citywide_osm_pbf.py"
-      - "tests/research/test_export_citywide_osm.py"
-      - "tests/research/test_validate_citywide_osm_export.py"
-      - "requirements-research-osm.txt"
-      - "requirements-research-citywide.txt"
-      - "requirements-research-projection.txt"
-      - "scripts/world/coordinate_transform.py"
-      - "scripts/world/build_citywide_terrain.py"
-      - "tests/world/test_citywide_terrain.py"
-      - "scripts/world/acquire_nadcon5_grids.py"
-      - "research/NADCON5_GRID_MANIFEST.json"
+
+  workflow_run:
+    workflows:
+      - Microsoft residential semantic context (research)
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
   actions: read
@@ -57,6 +51,12 @@ concurrency:
 
 jobs:
   export:
+    if: >-
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
+      (github.event_name != 'push' || (
+        !contains(github.event.head_commit.modified, 'scripts/world/build_citywide_terrain.py') &&
+        !contains(github.event.head_commit.modified, '.github/workflows/microsoft-residential-context.yml')
+      ))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -96,34 +96,36 @@ jobs:
           python -m unittest tests.research.test_build_citywide_terrain_conformed_road_surfaces -v
           python -m unittest tests.research.test_package_citywide_road_surface_tiles -v
 
-      - name: Find latest successful citywide OSM snapshot run
-        id: find_cached_snapshot
+      - name: Find validated citywide source package run
+        id: find_source_package
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
-          RUN_ID=$(gh run list --workflow citywide-osm-geometry-export.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            RUN_ID="\${{ github.event.workflow_run.id }}"
+          else
+            RUN_ID=$(gh run list --workflow microsoft-residential-context.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::No successful citywide source package is available."
+            exit 1
+          fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "Previous successful snapshot run: ${RUN_ID:-none}"
+          echo "Using validated citywide source run $RUN_ID"
 
-      - name: Download previous validated citywide OSM export
-        id: download_cached_snapshot
-        if: steps.find_cached_snapshot.outputs.run_id != ''
-        continue-on-error: true
+      - name: Download validated citywide source package
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
-          gh run download "${{ steps.find_cached_snapshot.outputs.run_id }}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --name stl-citywide-osm-geometry-snapshot \
-            --dir artifacts/citywide-osm-export
+          gh run download "\${{ steps.find_source_package.outputs.run_id }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name stl-microsoft-osm-residential-context \
+            --dir artifacts/citywide-source
 
-      - name: Export a fresh citywide OSM snapshot when no valid cache is available
-        if: steps.download_cached_snapshot.outcome != 'success'
+      - name: Prepare the exact OSM snapshot from the matching source package
         run: |
-          python -m scripts.research.export_citywide_osm \
-            --boundary-year 2026 \
-            --context-margin-m 1500 \
-            --output-dir artifacts/citywide-osm-export
+          mkdir -p artifacts/citywide-osm-export
+          cp -a artifacts/citywide-source/source/osm/. artifacts/citywide-osm-export/
 
       - name: Verify citywide OSM source identity and license
         run: |
@@ -168,28 +170,6 @@ jobs:
         run: |
           python -c "from pathlib import Path; from scripts.research.build_road_surface_components import validate_road_surface_components; import json; print(json.dumps(validate_road_surface_components(Path('artifacts/citywide-osm-export/road-surface-components')), sort_keys=True, indent=2))"
 
-      - name: Find latest successful citywide terrain source artifact
-        id: find_citywide_terrain
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          RUN_ID=$(gh run list --workflow microsoft-residential-context.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [ -z "$RUN_ID" ]; then
-            echo "::error::No successful citywide terrain source artifact is available on main."
-            exit 1
-          fi
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "Using validated citywide terrain source run $RUN_ID"
-
-      - name: Download validated citywide terrain and source package
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "${{ steps.find_citywide_terrain.outputs.run_id }}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --name stl-microsoft-osm-residential-context \
-            --dir artifacts/citywide-source
-
       - name: Conform full-city ground road surfaces to exact citywide terrain facets
         run: |
           python -m scripts.world.validate_citywide_terrain artifacts/citywide-source/citywide-terrain
@@ -198,7 +178,7 @@ jobs:
             --road-ir-dir artifacts/citywide-osm-export/road-corridor-ir \
             --terrain-dir artifacts/citywide-source/citywide-terrain \
             --output-dir artifacts/citywide-osm-export/road-terrain-conformance \
-            --source-run-id "${{ steps.find_citywide_terrain.outputs.run_id }}"
+            --source-run-id "${{ steps.find_source_package.outputs.run_id }}"
 
       - name: Package terrain-conformed ground roads into runtime 500 m tiles
         run: |
