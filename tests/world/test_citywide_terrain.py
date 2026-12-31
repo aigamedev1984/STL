@@ -109,9 +109,29 @@ class CitywideTerrainTests(unittest.TestCase):
         header = {
             "coordinate_reference": {
                 "horizontal": "EPSG:6344",
+                "vertical": "EPSG:5703",
                 "horizontal_axis_order": ["east", "north"],
             },
-            "preview_frame": {"anchor_easting": 123.0, "anchor_northing": 456.0},
+            "preview_frame": {
+                "status": "adopted_game_coordinate_datum",
+                "anchor_precision_class": "site_level_locator",
+                "anchor_source": "Library of Congress HAER MO-40",
+                "survey_control": False,
+                "anchor_easting": 123.0,
+                "anchor_northing": 456.0,
+            },
+            "grid_registration": "pixel_center",
+            "origin_reference": "centre_of_sample_at_row_0_column_0",
+            "row_order": "north_to_south",
+            "column_order": "west_to_east",
+            "array_order": "C_row_major",
+            "column_step_east_m": 1.0,
+            "row_step_north_m": -1.0,
+            "origin_east": 0.0,
+            "origin_north": 0.0,
+            "origin_east_absolute": 123.0,
+            "origin_north_absolute": 456.0,
+            "data_encoding": "gzip-compressed little-endian float32 C-order row-major; row 0 is northmost and columns increase eastward",
             "spacing_east": 1.0,
             "spacing_north": 1.0,
             "valid_pixel_count": 1,
@@ -133,6 +153,13 @@ class CitywideTerrainTests(unittest.TestCase):
             written = json.loads(Path(report["header_file"]).read_text())
         pinned_manifest = Path(__file__).resolve().parents[2] / "research" / "NADCON5_GRID_MANIFEST.json"
         expected_sha = hashlib.sha256(pinned_manifest.read_bytes()).hexdigest()
+        self.assertEqual(written["schema_version"], "1.1.0")
+        self.assertEqual(written["preview_frame"]["status"], "adopted_game_coordinate_datum")
+        self.assertEqual(written["preview_frame"]["anchor_precision_class"], "site_level_locator")
+        self.assertIs(written["preview_frame"]["survey_control"], False)
+        self.assertEqual(written["preview_frame"]["anchor_transform_accuracy_m"], 2.0)
+        self.assertEqual(written["row_order"], "north_to_south")
+        self.assertEqual(written["grid_registration"], "pixel_center")
         self.assertEqual(written["preview_frame"]["anchor_transform_operation"], FakeTransformer.description)
         self.assertEqual(written["preview_frame"]["anchor_transform_grid_manifest_sha256"], expected_sha)
         self.assertEqual(written["preview_frame"]["anchor_transform_pyproj_version"], pyproj.__version__)
