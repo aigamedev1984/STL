@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-31  
-**Active architecture workstream:** Static World Release and Runtime Independence — Stage 0 baseline audit complete; Stage 1 deterministic candidate packaging is implemented and awaiting CI validation. No production deployment behavior has changed. Current gates are recorded in [research/STATIC_WORLD_RELEASE_PROGRAM.md](research/STATIC_WORLD_RELEASE_PROGRAM.md). The historical status inventory below contains earlier snapshots and should be read as dated evidence, not as the current static-release implementation status.  
+**Active architecture workstream:** Static World Release and Runtime Independence — deterministic candidate run 7 succeeded; provider-independent hashed-address search is merged and deployed. Production address navigation no longer calls Nominatim. The remaining gates are permanent release publication/deployment pinning, Assessor-enrichment redistribution review, a full runtime network audit, and user browser verification. Current gates are recorded in [research/STATIC_WORLD_RELEASE_PROGRAM.md](research/STATIC_WORLD_RELEASE_PROGRAM.md). The historical status inventory below contains earlier snapshots and should be read as dated evidence, not as the current static-release implementation status.  
 
 **Last updated:** 2026-12-29  
 **Current stage:** Stage 1 — Citywide source integration and compilation  
