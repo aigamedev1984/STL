@@ -252,9 +252,34 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
         for item in landuse.values()
         if item.get("game_category")
     })
-    if not categories:
+    zoning_by_identity: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        for item in row.get("zoning_codes", []):
+            key = (str(item.get("field") or ""), str(item.get("code") or ""))
+            if key[1]:
+                zoning_by_identity[key] = item
+    zoning_districts = [
+        {
+            "field": field,
+            "code": code,
+            "district_name": zoning_by_identity[(field, code)].get("district_name"),
+            "zoning_category": zoning_by_identity[(field, code)].get("zoning_category"),
+        }
+        for field, code in sorted(zoning_by_identity)
+    ]
+    zoning_categories = sorted({
+        str(item["zoning_category"])
+        for item in zoning_districts
+        if item.get("zoning_category")
+    })
+    zoning_primary_category = (
+        "mixed_zoning" if len(zoning_categories) > 1
+        else zoning_categories[0] if zoning_categories
+        else None
+    )
+    if not categories and not zoning_districts:
         return None
-    primary = "mixed_use" if len(categories) > 1 else categories[0]
+    primary = "mixed_use" if len(categories) > 1 else categories[0] if categories else "unknown"
     methods = {str(row.get("_match_method") or "address_hash_base") for row in rows}
     confidence = "high" if len(rows) == 1 and methods == {"address_hash_unit"} else "medium"
     sources = sorted({source for row in rows for source in row.get("_match_sources", [])})
@@ -270,6 +295,10 @@ def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None
             str(row["assessor_class_code"])
             for row in rows if row.get("assessor_class_code")
         }),
+        "zoning_districts": zoning_districts,
+        "zoning_categories": zoning_categories,
+        "zoning_primary_category": zoning_primary_category,
+        "zoning_association_method": "parcel_handle_via_normalized_address_hash",
         "association_method": "normalized_address_hash",
         "association_sources": sources,
         "association_confidence": confidence,
@@ -333,6 +362,9 @@ def summarize_building(
         "source_conflict": source_conflict,
         "osm_game_category": osm_category,
         "assessor_game_categories": parcel_categories,
+        "zoning_districts": parcel_use.get("zoning_districts", []) if parcel_use else [],
+        "zoning_categories": parcel_use.get("zoning_categories", []) if parcel_use else [],
+        "zoning_primary_category": parcel_use.get("zoning_primary_category") if parcel_use else None,
     }
 
 
