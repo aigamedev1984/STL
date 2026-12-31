@@ -204,12 +204,16 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
     raw_count = 0
     basic_categories: Counter[str] = Counter()
     licenses: Counter[str] = Counter()
+    unknown_source_datasets: Counter[str] = Counter()
     for batch in reader:
         for record in batch.to_pylist():
             raw_count += 1
             clean, reason = _clean_place(record, aoi)
             if reason:
                 rejected[reason] += 1
+                if reason == "unverified_source_license":
+                    _, unknown = _clean_sources(record.get("sources"))
+                    unknown_source_datasets.update(unknown)
                 continue
             assert clean is not None
             if clean["id"] in accepted:
@@ -253,6 +257,7 @@ def export_places(release: str, output: Path, context_margin_m: float = 1500.0) 
             "rejected_record_count": sum(rejected.values()),
             "basic_category_counts": dict(sorted(basic_categories.items())),
             "source_license_reference_counts": dict(sorted(licenses.items())),
+            "unverified_source_dataset_counts": dict(sorted(unknown_source_datasets.items())),
             "rejection_reasons": dict(sorted(rejected.items())),
         },
         "assets": {"places": asset},
