@@ -64,10 +64,25 @@ class PersistentIdentityTests(unittest.TestCase):
         original_id=previous["entries"][0]["identity_id"]
         connector={"id":"connector:c1","kind":"connector","provenance":[{"provider":"Overture Maps Foundation","dataset":"transportation_connectors","source_id":"c1","license":"ODbL-1.0"}]}
         updated=build_identity_registry([feature(),connector],release_id="snapshot-b",previous_registry=previous)
-        self.assertEqual(updated["schema_version"],"1.2.0")
+        self.assertEqual(updated["schema_version"],"1.3.0")
         self.assertIn(original_id,{entry["identity_id"] for entry in updated["entries"]})
 
-    def test_merged_requires_successor(self):
+
+    def test_place_entity_has_deterministic_persistent_identity(self):
+        place={"id":"overture-place:abc","kind":"place","provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"abc","license":"CDLA-Permissive-2.0"}]}
+        registry=build_identity_registry([place],release_id="snapshot-a")
+        self.assertEqual(registry["entries"][0]["entity_type"],"place")
+        self.assertEqual(registry["feature_bindings"][0]["feature_id"],"overture-place:abc")
+
+    def test_previous_schema_1_2_registry_migrates_to_1_3_without_changing_ids(self):
+        previous=build_identity_registry([feature()],release_id="snapshot-a")
+        previous["schema_version"]="1.2.0"
+        original_id=previous["entries"][0]["identity_id"]
+        place={"id":"overture-place:abc","kind":"place","provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"abc","license":"CDLA-Permissive-2.0"}]}
+        updated=build_identity_registry([feature(),place],release_id="snapshot-b",previous_registry=previous)
+        self.assertEqual(updated["schema_version"],"1.3.0")
+        self.assertIn(original_id,{entry["identity_id"] for entry in updated["entries"]})
+\n    def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"
         with self.assertRaisesRegex(IdentityError,"requires explicit"): validate_identity_registry(a)
 if __name__=="__main__": unittest.main()
