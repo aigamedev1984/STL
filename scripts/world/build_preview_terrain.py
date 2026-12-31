@@ -168,7 +168,7 @@ def build_products(tiff_bytes,bounds,anchor_e,anchor_n,width,height):
                 "limitations":["AOI is a provisional rectangular preflight extent, not the final Ring 0 boundary.",
                     "The terrain represents the 2017 bare-earth DEM epoch, not current surface conditions.",
                     "DEM values are bilinearly resampled to the preview grid; the runtime mesh is not a survey surface.",
-                    "Vertical coordinates are normalized to a provisional HAER site locator, not the surveyed Arch midpoint.",
+                    "Vertical coordinates are normalized to the adopted HAER site-level game datum, not the surveyed Arch midpoint.",
                     "Project-wide accuracy statistics are not local per-pixel guarantees."]
             }
             raw=relative.tobytes(order="C")
@@ -199,6 +199,7 @@ def main():
     header["preview_frame"]["anchor_transform_accuracy_m"] = accuracy if accuracy is not None and math.isfinite(accuracy) and accuracy >= 0 else None
     header["acquisition_request"]=request_info
     header_path=Path(args.header_output); data_path=Path(args.data_output)
+    header["data_file"] = data_path.name
     header_path.parent.mkdir(parents=True,exist_ok=True); data_path.parent.mkdir(parents=True,exist_ok=True)
     header_path.write_text(json.dumps(header,sort_keys=True,indent=2,ensure_ascii=False,allow_nan=False)+"\n",encoding="utf-8")
     data_path.write_bytes(compressed)
