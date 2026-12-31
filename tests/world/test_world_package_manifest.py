@@ -91,7 +91,7 @@ def make_package(root: Path) -> None:
         "connectors": ("connectors-preview.json.gz", gzip.compress(b'{"features":[]}', mtime=0), "0.1.0", "application/gzip"),
         "semantic_graph": ("semantic-graph.json.gz", gzip.compress(b'{"nodes":[],"edges":[]}', mtime=0), "1.1.0", "application/gzip"),
         "identities": ("world-identities.json.gz", gzip.compress(b'{"schema_version":"1.2.0"}', mtime=0), "1.2.0", "application/gzip"),
-        "terrain_header": ("terrain-preview.json", b'{"schema_version":"0.1.0"}', "0.1.0", "application/json"),
+        "terrain_header": ("terrain-preview.json", json.dumps({"schema_version": "0.1.0", "preview_frame": {"anchor_easting": 731870.3, "anchor_northing": 4296985.3}}).encode("utf-8"), "0.1.0", "application/json"),
         "terrain_data": ("terrain-preview.bin.gz", gzip.compress(b"preview-terrain", mtime=0), "0.1.0", "application/gzip"),
     }
     for key, (filename, payload, schema_version, media_type) in preview_payloads.items():
