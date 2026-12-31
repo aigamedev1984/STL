@@ -16,6 +16,28 @@
           <div><strong>SAINT LOUIS</strong><span>3D EXPLORER · DEVELOPMENT BUILD</span></div>
         </header>
         <div class="scene-status"><i></i><span>DOWNTOWN DATA PREVIEW</span></div>
+        <section class="marker-legend" aria-labelledby="marker-legend-title">
+          <div class="marker-legend-heading">
+            <strong id="marker-legend-title">BUILDING MARKER LEGEND</strong>
+            <span>COLOR KEY</span>
+          </div>
+          <div class="marker-legend-group-label">BUILDING USE / TYPE</div>
+          <ul class="marker-legend-list">
+            <li><span class="marker-swatch marker-residential" aria-hidden="true"></span><span>Residential</span></li>
+            <li><span class="marker-swatch marker-estimated-residential" aria-hidden="true"></span><span>Estimated residential</span></li>
+            <li><span class="marker-swatch marker-commercial" aria-hidden="true"></span><span>Commercial / business</span></li>
+            <li><span class="marker-swatch marker-civic" aria-hidden="true"></span><span>Civic / institutional</span></li>
+            <li><span class="marker-swatch marker-industrial" aria-hidden="true"></span><span>Industrial / logistics</span></li>
+            <li><span class="marker-swatch marker-mixed-use" aria-hidden="true"></span><span>Mixed-use building</span></li>
+          </ul>
+          <div class="marker-legend-group-label">ZONING ONLY · USE NOT CONFIRMED</div>
+          <ul class="marker-legend-list marker-legend-zoning">
+            <li><span class="marker-swatch marker-commercial-zoned" aria-hidden="true"></span><span>Commercial zoning</span></li>
+            <li><span class="marker-swatch marker-industrial-zoned" aria-hidden="true"></span><span>Industrial zoning</span></li>
+            <li><span class="marker-swatch marker-mixed-zoned" aria-hidden="true"></span><span>Mixed zoning</span></li>
+          </ul>
+          <p class="marker-legend-note">Zoning markers describe what a parcel permits, not proof of the business currently operating there. Buildings without reliable category evidence may have no marker.</p>
+        </section>
         <div id="data-status" class="data-status" role="status" aria-live="polite">Loading downtown terrain, buildings, and roads…</div>
         <section class="address-control" aria-label="Address navigation">
           <label for="address-input">ADDRESS NAVIGATION</label>
