@@ -200,7 +200,7 @@ def benchmark(data_dir:Path,output_dir:Path,tile_size:float=256.0)->dict[str,Any
     buildings=_json(data_dir/assets["buildings"]["file"])
     roads=_json(data_dir/assets["roads"]["file"])
     identities=_json(data_dir/assets["identities"]["file"])
-    if identities.get("schema_version")=="1.1.0": identities["schema_version"]="1.2.0"
+    if identities.get("schema_version") in {"1.1.0","1.2.0"}: identities["schema_version"]="1.3.0""
     validate_identity_registry(identities)
     binding={x["feature_id"]:x["identity_id"] for x in identities["feature_bindings"]}
     records=[]; semantic=[]
