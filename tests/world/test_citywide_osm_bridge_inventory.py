@@ -59,6 +59,22 @@ class CitywideBridgeInventoryTests(unittest.TestCase):
         self.assertFalse(by_way["osm:way:101"]["renderable"])
 
 
+
+    def test_near_identical_same_named_vehicle_ways_share_one_bridge_deck(self):
+        first = self.road("osm:way:301", {"bridge": "yes", "highway": "primary", "name": "Main Street"},
+                          LineString([(-10, 0), (10, 0)]))
+        second = self.road("osm:way:302", {"bridge": "yes", "highway": "primary", "name": "Main Street"},
+                           LineString([(-10, 1.5), (10, 1.5)]))
+        records = identify_bridge_records([first, second], self.water)
+        apply_bridge_renderability_policy(records)
+        visible = [record for record in records if record["renderable"]]
+        self.assertEqual(len(visible), 1)
+        self.assertGreaterEqual(visible[0]["render_width_m"], 12.0)
+        self.assertEqual(
+            next(record for record in records if not record["renderable"])["render_reason"],
+            "duplicate_parallel_vehicle_way_same_bridge_structure",
+        )
+
     def test_parallel_named_greenway_ways_become_one_wider_pedestrian_bridge(self):
         first = self.road("osm:way:201", {"bridge": "yes", "highway": "cycleway", "name": "Greenway"},
                           LineString([(-10, 0), (10, 0)]))
