@@ -36,7 +36,7 @@ function feature(
 describe("building category markers", () => {
   it("classifies only explicit residential and known non-residential OSM building uses", () => {
     expect(classifyBuildingMarkerCategory("residential", null, null)).toBe("residential");
-    expect(classifyBuildingMarkerCategory("estimated_residential", null, null)).toBe("estimated_residential");
+    expect(classifyBuildingMarkerCategory("estimated_residential", null, null)).toBe("residential");
     expect(classifyBuildingMarkerCategory("non_residential", "retail", null)).toBe("commercial");
     expect(classifyBuildingMarkerCategory("non_residential", null, "office")).toBe("commercial");
     expect(classifyBuildingMarkerCategory("non_residential", "school", null)).toBe("civic");
@@ -45,7 +45,7 @@ describe("building category markers", () => {
     expect(classifyBuildingMarkerCategory("unknown", null, null)).toBeNull();
     expect(classifyBuildingMarkerCategory("unknown", null, null, "food_and_drink")).toBe("commercial");
     expect(classifyBuildingMarkerCategory("unknown", null, null, "industrial_logistics")).toBe("industrial");
-    expect(classifyBuildingMarkerCategory("unknown", null, null, "mixed_use")).toBe("mixed_use");
+    expect(classifyBuildingMarkerCategory("unknown", null, null, "mixed_use")).toBe("commercial");
     expect(classifyBuildingMarkerCategory("unknown", null, null, "unknown", null, ["commercial_zoning"])).toBe("commercial_zoned");
     expect(classifyBuildingMarkerCategory("unknown", null, null, "unknown", null, ["industrial_zoning"])).toBe("industrial_zoned");
     expect(classifyBuildingMarkerCategory("unknown", null, null, "unknown", "mixed_zoning", ["commercial_zoning", "residential_zoning"])).toBe("mixed_zoned");
@@ -69,26 +69,24 @@ describe("building category markers", () => {
 
     expect(result.counts).toEqual({
       residential: 1,
-      estimated_residential: 1,
       commercial: 1,
       civic: 1,
       industrial: 1,
-      mixed_use: 1,
       commercial_zoned: 1,
       industrial_zoned: 1,
       mixed_zoned: 1,
     });
-    expect(result.group.children).toHaveLength(9);
+    expect(result.group.children).toHaveLength(7);
     const categories = new Map(result.group.children.map(marker => [
       marker.userData.category as string,
       marker.userData.sourceFeatureIds as string[],
     ]));
     expect(categories.get("residential")).toEqual(["microsoft:global:res-1"]);
-    expect(categories.get("estimated_residential")).toEqual(["fema-usa-structures:estimate-1"]);
+    expect(categories.get("residential")).toEqual(["microsoft:global:res-1", "fema-usa-structures:estimate-1"]);
     expect(categories.get("commercial")).toEqual(["microsoft:global:shop-1"]);
     expect(categories.get("civic")).toEqual(["microsoft:global:civic-1"]);
     expect(categories.get("industrial")).toEqual(["microsoft:global:industrial-1"]);
-    expect(categories.get("mixed_use")).toEqual(["microsoft:global:mixed-1"]);
+    expect(categories.get("commercial")).toEqual(["microsoft:global:shop-1", "microsoft:global:mixed-1"]);
     expect(categories.get("commercial_zoned")).toEqual(["microsoft:global:commercial-zoned-1"]);
     expect(categories.get("industrial_zoned")).toEqual(["microsoft:global:industrial-zoned-1"]);
     expect(categories.get("mixed_zoned")).toEqual(["microsoft:global:mixed-zoned-1"]);
