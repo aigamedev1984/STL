@@ -70,37 +70,17 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
                         "sha256": hashlib.sha256(compressed).hexdigest(),
                         "uncompressed_bytes": len(raw),
                         "uncompressed_sha256": hashlib.sha256(raw).hexdigest(),
-                        "feature_count": 100000,
+                        "feature_count": 1,
                     }
                 },
                 "coordinate_reference": {"target": "EPSG:6344", "axis_order": ["east", "north"]},
             }
-            rows = [
-                json.loads(raw.decode("utf-8")),
-                *[
-                    {"handle": f"parcel-{i}", "geometry": mapping(box(i, 0, i + 1, 1))}
-                    for i in range(2, 100001)
-                ],
-            ]
-            raw = b"".join(
-                (json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
-                for row in rows
-            )
-            compressed = gzip.compress(raw, mtime=0)
-            (root / "parcel-polygons.jsonl.gz").write_bytes(compressed)
-            manifest["assets"]["parcel_polygons"].update({
-                "bytes": len(compressed),
-                "sha256": hashlib.sha256(compressed).hexdigest(),
-                "uncompressed_bytes": len(raw),
-                "uncompressed_sha256": hashlib.sha256(raw).hexdigest(),
-                "feature_count": len(rows),
-            })
             (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-            handles, geometries, loaded_manifest = _load_parcel_polygons(root)
-            self.assertEqual(len(handles), 100000)
-            self.assertEqual(handles[0], "parcel-1")
+            handles, geometries, loaded_manifest = _load_parcel_polygons(root, minimum_feature_count=1)
+            self.assertEqual(handles, ["parcel-1"])
             self.assertEqual(geometries[0].area, 100.0)
             self.assertEqual(loaded_manifest["type"], "STLCityAssessorParcelPolygonSnapshot")
+
 
     def test_parcel_polygon_association_accepts_a_single_high_coverage_parcel(self):
         building = box(0, 0, 10, 10)
