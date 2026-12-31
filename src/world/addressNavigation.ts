@@ -302,7 +302,7 @@ export async function loadStaticAddressSearchIndex(
   const pending = (async () => {
     const manifestResponse = await fetcher("./data/citywide-address-search/manifest.json", {
       credentials: "same-origin",
-      cache: "force-cache",
+      cache: "no-cache",
     });
     if (!manifestResponse.ok) throw new Error("Local address index manifest returned HTTP " + manifestResponse.status + ".");
     const manifest = await manifestResponse.json() as AddressSearchIndexManifest;
@@ -317,7 +317,8 @@ export async function loadStaticAddressSearchIndex(
       throw new Error("The bundled address index manifest is invalid or violates its privacy contract.");
     }
 
-    const indexResponse = await fetcher("./data/citywide-address-search/" + manifest.assets.index.file, {
+    const indexResponse = await fetcher("./data/citywide-address-search/" + manifest.assets.index.file
+      + "?sha256=" + manifest.assets.index.sha256, {
       credentials: "same-origin",
       cache: "force-cache",
     });
