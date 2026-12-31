@@ -4,10 +4,15 @@ from __future__ import annotations
 import argparse, copy, json, re, unicodedata, uuid
 from pathlib import Path
 from typing import Any
-SCHEMA_VERSION="1.2.0"
+SCHEMA_VERSION="1.3.0"
 REGISTRY_ID="stl:saint-louis"
 IDENTITY_NAMESPACE=uuid.UUID("ef30f2c0-7f6a-5e95-9a65-8b2f80f2d941")
-ENTITY_TYPES={"building","road","connector","block","entrance","intersection","water","vegetation","landmark","terrain"}
+ENTITY_TYPES={"building","road","connector","block","entrance","intersection","place","water","vegetation","landmark","terrain"}
+ENTITY_TYPES_BY_SCHEMA={
+    "1.1.0": {"building","road","block","entrance","intersection","water","vegetation","landmark","terrain"},
+    "1.2.0": {"building","road","connector","block","entrance","intersection","water","vegetation","landmark","terrain"},
+    "1.3.0": ENTITY_TYPES,
+}
 STATUSES={"active","retired","merged","split"}
 IDENTITY_PATTERN=re.compile(r"^stl:([a-z]+):([0-9a-f]{8}-[0-9a-f]{4}-[5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 class IdentityError(ValueError):
@@ -24,7 +29,8 @@ def _identity_id(entity_type:str,canonical:dict[str,str])->str:
     return f"stl:{entity_type}:{uuid.uuid5(IDENTITY_NAMESPACE,'|'.join((entity_type,*alias_key(canonical))))}"
 def validate_identity_registry(registry:Any)->dict[str,int]:
     if not isinstance(registry,dict) or registry.get("type")!="STLWorldIdentityRegistry": raise IdentityError("root.type must be STLWorldIdentityRegistry")
-    if registry.get("schema_version")!=SCHEMA_VERSION or registry.get("registry_id")!=REGISTRY_ID: raise IdentityError("unsupported identity registry schema or registry_id")
+    schema_version=registry.get("schema_version")
+    if schema_version not in ENTITY_TYPES_BY_SCHEMA or registry.get("registry_id")!=REGISTRY_ID: raise IdentityError("unsupported identity registry schema or registry_id")
     _text(registry.get("release_id"),"release_id")
     entries=registry.get("entries")
     if not isinstance(entries,list): raise IdentityError("entries must be an array")
@@ -36,7 +42,7 @@ def validate_identity_registry(registry:Any)->dict[str,int]:
         if not match or match.group(1)!=e.get("entity_type"): raise IdentityError(f"{label}.identity_id must be a valid STL identity matching entity_type")
         if iid in ids: raise IdentityError(f"duplicate identity_id: {iid}")
         ids.add(iid); kind=e.get("entity_type")
-        if kind not in ENTITY_TYPES: raise IdentityError(f"{label}.entity_type is unsupported")
+        if kind not in ENTITY_TYPES_BY_SCHEMA[schema_version]: raise IdentityError(f"{label}.entity_type is unsupported for registry schema {schema_version}")
         counts[kind]+=1; canonical=source_alias(e.get("canonical_source")); source_aliases=e.get("source_aliases")
         if not isinstance(source_aliases,list) or not source_aliases: raise IdentityError(f"{label}.source_aliases must be a non-empty array")
         if alias_key(canonical) not in {alias_key(a) for a in source_aliases}: raise IdentityError(f"{label}.canonical_source must appear in source_aliases")
@@ -72,7 +78,7 @@ def build_identity_registry(features:list[dict[str,Any]],*,release_id:str,previo
     """Preserve exact source identities; ambiguous merges/splits require reviewed migrations."""
     release=_text(release_id,"release_id")
     previous=copy.deepcopy(previous_registry) if previous_registry is not None else {"type":"STLWorldIdentityRegistry","schema_version":SCHEMA_VERSION,"registry_id":REGISTRY_ID,"release_id":release,"entries":[]}
-    if previous.get("schema_version")=="1.1.0": previous["schema_version"]=SCHEMA_VERSION
+    if previous.get("schema_version") in {"1.1.0","1.2.0"}: previous["schema_version"]=SCHEMA_VERSION
     validate_identity_registry(previous)
     if not isinstance(features,list): raise IdentityError("features must be an array")
     entries={e["identity_id"]:e for e in previous["entries"]}; alias_to_id={}

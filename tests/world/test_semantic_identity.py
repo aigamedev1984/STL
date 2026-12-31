@@ -64,8 +64,42 @@ class PersistentIdentityTests(unittest.TestCase):
         original_id=previous["entries"][0]["identity_id"]
         connector={"id":"connector:c1","kind":"connector","provenance":[{"provider":"Overture Maps Foundation","dataset":"transportation_connectors","source_id":"c1","license":"ODbL-1.0"}]}
         updated=build_identity_registry([feature(),connector],release_id="snapshot-b",previous_registry=previous)
-        self.assertEqual(updated["schema_version"],"1.2.0")
+        self.assertEqual(updated["schema_version"],"1.3.0")
         self.assertIn(original_id,{entry["identity_id"] for entry in updated["entries"]})
+
+
+    def test_place_entity_has_deterministic_persistent_identity(self):
+        place={"id":"place:overture:abc","kind":"place","provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"abc","license":"CDLA-Permissive-2.0"}]}
+        registry=build_identity_registry([place],release_id="snapshot-a")
+        self.assertEqual(registry["entries"][0]["entity_type"],"place")
+        self.assertEqual(registry["feature_bindings"][0]["feature_id"],"place:overture:abc")
+
+    def test_previous_schema_1_2_registry_migrates_to_1_3_without_changing_ids(self):
+        previous=build_identity_registry([feature()],release_id="snapshot-a")
+        previous["schema_version"]="1.2.0"
+        original_id=previous["entries"][0]["identity_id"]
+        place={"id":"overture-place:abc","kind":"place","provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"abc","license":"CDLA-Permissive-2.0"}]}
+        updated=build_identity_registry([feature(),place],release_id="snapshot-b",previous_registry=previous)
+        self.assertEqual(updated["schema_version"],"1.3.0")
+        self.assertIn(original_id,{entry["identity_id"] for entry in updated["entries"]})
+
+    def test_place_cannot_reuse_a_building_source_alias(self):
+        previous=build_identity_registry([feature("building","shared-source")],release_id="snapshot-a")
+        place={"id":"place:shared-source","kind":"place","provenance":[{"provider":"OpenStreetMap","dataset":"buildings","source_id":"shared-source","license":"ODbL-1.0"}]}
+        with self.assertRaisesRegex(IdentityError,"changes entity type"):
+            build_identity_registry([place],release_id="snapshot-b",previous_registry=previous)
+
+
+    def test_legacy_schema_1_2_accepts_connectors_but_not_places(self):
+        previous=build_identity_registry([feature()],release_id="snapshot-a")
+        previous["schema_version"]="1.2.0"
+        connector={"id":"connector:c1","kind":"connector","provenance":[{"provider":"Overture Maps Foundation","dataset":"transportation_connectors","source_id":"c1","license":"ODbL-1.0"}]}
+        previous=build_identity_registry([feature(),connector],release_id="snapshot-b",previous_registry=previous)
+        previous["schema_version"]="1.2.0"
+        self.assertEqual(validate_identity_registry(previous)["connector_count"],1)
+        previous["entries"].append({"identity_id":"stl:place:123e4567-e89b-52d3-a456-426614174003","entity_type":"place","canonical_source":{"provider":"test","dataset":"places","source_id":"p1","license":"CC0"},"source_aliases":[{"provider":"test","dataset":"places","source_id":"p1","license":"CC0"}],"status":"active","successor_identity_ids":[],"created_in":"snapshot-b","last_seen_in":"snapshot-b"})
+        with self.assertRaisesRegex(IdentityError,"unsupported for registry schema 1.2.0"):
+            validate_identity_registry(previous)
 
     def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"

@@ -50,9 +50,9 @@ def validate(root):
     identity_report={"entry_count":0}
     actual_bindings=set()
     if identities is not None:
-        if identities.get("schema_version") not in {"1.1.0","1.2.0"} or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
+        if identities.get("schema_version") not in {"1.1.0","1.2.0","1.3.0"} or identities.get("release_id")!=release: raise ValidationError("Identity registry schema or source release mismatch")
         legacy_identity_schema=identities.get("schema_version")=="1.1.0"
-        if legacy_identity_schema: identities["schema_version"]="1.2.0"
+        if identities.get("schema_version") in {"1.1.0","1.2.0"}: identities["schema_version"]="1.3.0"
         try: identity_report=validate_identity_registry(identities)
         except ValueError as e: raise ValidationError(f"Invalid persistent identity registry: {e}") from e
         connector_ids={c["connector_id"] for feature in r["features"] for c in (feature.get("connectors") or [])} if not legacy_identity_schema else set()

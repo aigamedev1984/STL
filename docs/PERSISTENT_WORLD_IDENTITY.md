@@ -1,6 +1,6 @@
 # Persistent gameplay identity contract
 
-Contract: STLWorldIdentityRegistry schema 1.2.0.
+Contract: STLWorldIdentityRegistry schema 1.3.0.
 
 ## Identity rules
 
@@ -15,7 +15,7 @@ Contract: STLWorldIdentityRegistry schema 1.2.0.
 
 ## Registry structure
 
-Each entry includes identity_id, entity_type, canonical_source, source_aliases, lifecycle status, successor_identity_ids, created_in, and last_seen_in. Supported types include building, road, connector, block, entrance, intersection, water, vegetation, landmark, and terrain. Schema 1.2.0 adds Overture transportation connector identities; existing 1.1.0 identities migrate forward without changing their UUIDv5 IDs. The registry also contains feature_bindings mapping the current normalized source feature ID to its persistent identity ID. This is a package-local join only; saves must store identity_id, never feature_id. The registry itself has a schema version and release ID. Entries remain in the registry when not present in a partial refresh.
+Each entry includes identity_id, entity_type, canonical_source, source_aliases, lifecycle status, successor_identity_ids, created_in, and last_seen_in. Supported types include building, road, connector, block, entrance, intersection, place, water, vegetation, landmark, and terrain. Schema 1.2.0 added Overture transportation connector identities; schema 1.3.0 adds source-derived semantic place identities for Overture Places and OpenStreetMap POIs. Existing 1.1.0 and 1.2.0 identities migrate forward without changing their UUIDv5 IDs. A place identity is distinct from a building identity: a place may be associated with a building through evidence-bearing semantic linkage, but it is not the building itself. The registry also contains feature_bindings mapping the current normalized source feature ID to its persistent identity ID. This is a package-local join only; saves must store identity_id, never feature_id. The registry itself has a schema version and release ID. Entries remain in the registry when not present in a partial refresh.
 
 ## Build and validate
 

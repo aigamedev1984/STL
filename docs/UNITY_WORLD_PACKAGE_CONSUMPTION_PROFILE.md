@@ -26,7 +26,7 @@ The following schemas are implemented by Python validators/builders and are the 
 | STLTileLODResource | 1.0.0 | Independently checksummed fragment geometry for one tile and one LOD |
 | STLTileSpatialIndex | 1.0.0 | Tile coordinates, bounds, deterministic neighbor list |
 | STLBakeManifest | 1.0.0 | Canonical input/build metadata, source snapshots, coordinate operations, output checksums |
-| STLWorldIdentityRegistry | 1.2.0 | Persistent IDs, source aliases, lifecycle/successors and package-local feature bindings |
+| STLWorldIdentityRegistry | 1.3.0 | Persistent IDs for physical features and semantic places, source aliases, lifecycle/successors and package-local feature bindings |
 | STLWorldSemanticGraph | 1.1.0 | Evidence-bearing semantic/topology relationships; not a complete navigation graph |
 
 Authoritative implementations:
@@ -80,7 +80,52 @@ The persistent identity registry uses stl:<entity-type>:<UUIDv5>. Its UUID names
 
 The registry's feature_bindings map current normalized feature IDs to persistent identity IDs. This mapping is a package-local join; gameplay saves store persistent identity IDs only. Source aliases, lifecycle status, merge/split successors and license lineage must remain available.
 
-The existing downtown registry does not cover all citywide features. The citywide registry is a required data-build deliverable, not an importer-side ID-generation workaround. Citywide Microsoft building source IDs are stable provider/source IDs but are not the persistent stl UUIDv5 identities. The candidate package build includes separate building, road, green-space, water, bridge, and terrain layer manifests; the candidate release packager does not currently assemble them into the generic STLTileManifest/STLTilePayload contract.
+The existing downtown registry does not cover all citywide features. The citywide registry is a required data-build deliverable, not an importer-side ID-generation workaround. Registry schema 1.3.0 adds a distinct place entity type for source-derived semantic places/POIs, separate from physical building identities. Existing 1.1.0 and 1.2.0 UUIDv5 identities are preserved during migration. Schema 1.3.0 now reserves persistent place identities separately from physical building identities. Citywide Microsoft building source IDs are stable provider/source IDs but are not the persistent stl UUIDv5 identities. The candidate package build includes separate building, road, green-space, water, bridge, and terrain layer manifests; the candidate release packager does not currently assemble them into the generic STLTileManifest/STLTilePayload contract.
+
+### 2.4 Independently inspected citywide candidate artifact
+
+The retained candidate archive was downloaded and its inner release archive independently opened. The outer GitHub Actions artifact is 179,048,447 bytes (SHA-256 `999e81153ec40f1d81c7c38ac5265f2d933d05ff2fd88e5ece96414cd152cbd5`). The inner release archive is 89,766,152 bytes (SHA-256 `c640e0cd5a6719bf18e85b1c772eeb9c95ab7be5c2bb7ccaa5cda1e81a198472`). Its world-release.json identifies STLStaticWorldRelease schema 1.0.0, release stl-world-2026-12-31-snapshot-a, status candidate_incomplete, deployable false, and 5,557 assets. All 5,557 release-manifest paths, byte counts and SHA-256 values were independently checked with zero mismatches; all 5,559 SHA256SUMS entries also matched.
+
+| Candidate layer | Manifest type | Source features/ways | Occupied tiles | Geometry fragments |
+|---|---|---:|---:|---:|
+| Buildings | STLPreviewBuildingTileIndex 1.0.0 | 152,283 | 1,025 | Tile-clipped footprint records |
+| Roads | STLPreviewRoadTileIndex 1.0.0 | 69,320 source ways | 1,027 | 86,877 |
+| Green space | STLCitywideGreenSpaceTileIndex 1.0.0 | 17,722 | 917 | 21,527 |
+| Water | STLCitywideWaterTileIndex 1.0.0 | 1,090 | 532 | 1,741 |
+| Bridges | STLCitywideBridgeInventory 1.0.0 | 1,244 candidates | Inventory, not a separate geometry tile set | 781 renderable ways |
+| Terrain | STLCitywideTerrainGrid 1.0.0 | Raster | One citywide grid | 768 × 1,536 samples |
+
+The candidate release manifest also lists a citywide business-semantics index and 3,508 non-authoritative residential height estimates. The address-search index is present for browser use but is explicitly excluded from the Unity game package contract.
+
+The citywide business semantic index records 113,594 city building records and 27,405 Overture Places. Its tile records also contain 1,127 OSM POI records, giving 28,532 unique source place IDs across the two provider families. It reports 5,571 buildings with categorized places and 3,700 classifiable from explicit OSM tags. It does not contain Assessor use or zoning enrichment. These are partial gameplay-relevant semantic hints, not a complete building occupancy or use census. Place IDs are not building IDs; place-to-building associations carry a method/confidence and are not proof of ownership, occupancy, verified entrances or current operating status.\n\nA further audit of the 113,594 building-semantic records found **13,818 records with an osm_source_feature_id and OSM tags**. The compiler obtains these from an upstream osm_building_semantic_match record, but the emitted citywide semantic record does not retain the match method/confidence or a uniqueness proof. These are valuable cross-source association candidates, not yet safe persistent-identity aliases. Do not merge them into Microsoft building identities until the upstream match provenance, uniqueness, and relationship semantics are exposed and validated. This is a possible route to preserving continuity with the 437 downtown OSM/Overture building identities, but it is not assumed.
+
+Road tile fragments carry a source way ID and canonical source-way reference. The same source way may have many tile fragments, but gameplay identity belongs to the source road entity, not each fragment. Green-space and water tile payloads carry source feature IDs plus clipped fragment IDs. Bridge candidates are a separate semantic/inventory layer: inferred water crossings are candidates, not verified bridge structures.
+
+### 2.5 Semantic place identity and association
+
+The candidate's business-semantics layer includes Overture Place UUIDs and OSM POI node IDs. The persistent identity registry is extended to schema 1.3.0 with a distinct place entity type:
+- Overture Places use provider Overture Maps Foundation, dataset places, the Overture place_id, and the applicable Overture dataset license.
+- OSM POIs use provider OpenStreetMap, dataset upstream:place, and the OSM node source ID/license.
+- Do not merge place IDs into building IDs by name, address or proximity.
+- Preserve explicit association method/confidence between a place and a building identity.
+- Preserve all source-provider/license provenance in the semantic sidecar; the identity alias is not a substitute for provenance.
+
+Place IDs remain stable across tile movement and semantic reclassification. Existing 1.1.0/1.2.0 UUIDv5 identities must survive registry migration unchanged. The candidate archive still contains only the downtown 1.2.0 registry; a citywide 1.3.0 registry has not yet been generated.
+
+### 2.6 Citywide terrain header and unresolved raster details
+
+The actual terrain header records:
+- dimensions 768 columns × 1,536 rows;
+- spacing_east 20.55188671875006 m and spacing_north 19.586533203125025 m;
+- local preview origin_east −13,197.994731781073 m and origin_north +18,114.718331416138 m;
+- absolute projected sample origin easting 731,870.3049433593 m and northing 4,296,985.276733398 m;
+- horizontal EPSG:6344, vertical EPSG:5703, units metres;
+- gzip-compressed little-endian Float32 row-major samples;
+- 4,718,592 raw bytes, 4,068,558 compressed bytes, two NaN NoData samples;
+- vertical_base relative_to_provisional_preview_anchor and anchor elevation 136.37397346304624 m;
+- an explicitly provisional HAER site-level preview frame, not the production origin.
+
+The header records row-major storage and positive spacing magnitudes but does not clearly state geographic row progression, whether the origin refers to a cell centre or corner, or exact pixel registration. The current terrain validator checks dimensions, byte counts, hashes, finite/NaN counts, elevation extrema, source/license metadata and provisional-frame status; it does not enforce raster orientation/registration semantics. Resolve these from the acquisition/compiler implementation and known sample checks before Unity Terrain/mesh conversion.
 
 ## 3. Package families and current gaps
 
@@ -135,7 +180,7 @@ Conceptual example only; exact field names and required/optional policy are to b
       "components": {
         "tile_manifest": { "path": "world/tile-manifest.json", "schema_version": "1.0.0", "sha256": "...", "byte_count": 0 },
         "tile_spatial_index": { "path": "world/tile-spatial-index.json", "schema_version": "1.0.0", "sha256": "...", "byte_count": 0 },
-        "identity_registry": { "path": "identity/world-identities.json.gz", "schema_version": "1.2.0", "sha256": "...", "byte_count": 0 },
+        "identity_registry": { "path": "identity/world-identities.json.gz", "schema_version": "1.3.0", "sha256": "...", "byte_count": 0 },
         "semantic_graph": { "path": "semantics/world-semantic-graph.json.gz", "schema_version": "1.1.0", "sha256": "...", "byte_count": 0 },
         "terrain": { "manifest": "terrain/terrain-manifest.json", "schema_version": "1.0.0" }
       }
@@ -212,7 +257,7 @@ Overlay records are not embedded into source building geometry or the tile paylo
 
 Terrain must be represented as a distinct geospatial resource family because the current normalized feature schema is vector geometry while the citywide terrain is a Float32 raster with a header and separate manifest.
 
-The current citywide terrain validator confirms a STLCitywideTerrainGrid schema 1.0.0 header, width/height (2–2048 each), little-endian Float32 sample encoding, gzip and raw byte counts/SHA-256, NaN NoData count, valid sample count, relative elevation min/max, USGS 3DEP public-domain provenance, vertical-datum metadata and an explicitly provisional preview frame. The validator does not currently establish a production origin or prove the complete pixel registration/orientation contract. The Unity profile must preserve and independently validate:
+The current citywide terrain validator confirms a STLCitywideTerrainGrid schema 1.0.0 header, width/height (2–2048 each), little-endian Float32 sample encoding, gzip and raw byte counts/SHA-256, NaN NoData count, valid sample count, relative elevation min/max, USGS 3DEP public-domain provenance, vertical-datum metadata and an explicitly provisional preview frame. The actual 768 × 1,536 grid uses 20.55188671875006 m east spacing and 19.586533203125025 m north spacing, with local preview origin (−13,197.994731781073 m, +18,114.718331416138 m), absolute EPSG:6344 origin (731,870.3049433593 m, 4,296,985.276733398 m), and 136.37397346304624 m anchor elevation normalization. The validator does not establish geographic row progression or cell-centre/corner registration. The Unity profile must preserve and independently validate:
 - raster dimensions, sample spacing, sample origin/registration, row/column orientation and sample encoding;
 - horizontal EPSG:6344 and vertical EPSG:5703/NAVD88 declaration;
 - NoData mask/value and interpolation policy;
@@ -277,7 +322,7 @@ Test layers:
 
 These are deliberately open until the actual source artifacts and schema code prove them:
 
-1. Inspect the actual terrain header and manifest; record sample spacing, registration, dimensions, row/column orientation, NoData and source lineage.
+1. Resolve terrain row progression and cell-centre/corner registration from the acquisition/compiler implementation and known sample checks; the actual header and validator do not fully enforce these.
 2. Inspect current candidate layer manifests and payload examples for exact property schemas, feature IDs, fragment representation, layer-specific index rules and coordinate frame metadata.
 3. Inspect current citywide identity/semantic sidecar production paths; design and run citywide identity generation/reconciliation from the exact source provenance.
 4. Inspect the current world dataset schema's full attribute model and determine how business/place semantics, landuse context, bridge candidates and estimated residential structures map without conflating authority.
@@ -285,7 +330,7 @@ These are deliberately open until the actual source artifacts and schema code pr
 6. Define the gameplay overlay schema separately; do not force entrances/interiors/loot into the geographic schema.
 7. Determine whether the generic owner-tile baker can be fed the full intended citywide normalized dataset once the production origin is resolved, or whether a deterministic adapter is required. Do not assume either outcome.
 8. Build a small independent package fixture and validator report before Unity project bootstrap.
-9. Generate citywide persistent identity registry and reconcile every eligible building/road/landmark/location feature, with explicit handling for non-gameplay terrain/connector types.
+9. Generate a citywide persistent identity registry schema 1.3.0 and reconcile eligible building/road/place/landmark/location features, with explicit handling for non-gameplay terrain/connector types and preserving the downtown 1.2.0 identity history.
 10. Keep address search/index out of the Unity game package unless a later gameplay feature demonstrates a real need.
 
 ## 12. Phase 1 exit criteria
