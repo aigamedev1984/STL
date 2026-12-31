@@ -61,3 +61,10 @@ The browser runtime consumes the validated inventory as a separate semantic laye
 - Runtime metadata retains source way ID, bridge classification, and confidence. Explicit OSM bridge tags remain distinct from geometric water-crossing candidates.
 
 The inventory's inferred candidates remain candidates: the visual beam-bridge treatment is a deliberate gameplay/map presentation decision, not a new claim that each candidate was independently surveyed as a bridge. Terrain samples are required at both ends; records without defensible endpoint terrain are skipped rather than assigned invented elevations. Decks use the current temporary simulation frame and are disabled if their anchor does not match the citywide terrain.
+
+
+## Bridge-to-water clearance invariant
+
+Bridge decks are sampled along their full centerlines at no more than 3 m spacing. At each sample inside a resident mapped water polygon, the deck profile is raised to at least 0.75 m above the highest applicable water surface. Endpoint deck elevations are independently clamped to the same clearance above water while retaining at least 0.34 m above sampled terrain. The deck camber is then calculated to satisfy all interior water-clearance samples, rather than using a fixed rise based only on span length. When water tiles stream in or out, nearby bridge meshes are rebuilt against the updated water-surface set.
+
+The paired invariant is therefore: rendered water is below its sampled shoreline, and rendered bridge deck is above every mapped water surface it crosses. This does not model river hydraulics, floodplains, bridge design codes, or surveyed structural elevations.
