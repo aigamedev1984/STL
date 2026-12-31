@@ -132,6 +132,15 @@ jobs:
             --input-manifest research/results/residential-gap-estimated-attributes.manifest.json \
             --output-dir artifacts/citywide-residential-estimates --validate-only
 
+      - name: Compile and validate privacy-preserving local address search
+        run: |
+          python -m scripts.world.compile_citywide_address_search_index \
+            --input-dir artifacts/citywide-source/source/osm \
+            --output-dir artifacts/citywide-address-search
+          python -m scripts.world.compile_citywide_address_search_index \
+            --input-dir artifacts/citywide-source/source/osm \
+            --output-dir artifacts/citywide-address-search --validate-only
+
       - name: Revalidate baked source packages without reacquiring source data
         run: |
           python -m scripts.world.validate_citywide_terrain artifacts/citywide-source/citywide-terrain
@@ -162,6 +171,7 @@ jobs:
             --places-root artifacts/business-semantics/citywide-overture-places \
             --residential-estimates-manifest research/results/residential-gap-estimated-attributes.manifest.json \
             --residential-estimates-dir artifacts/citywide-residential-estimates \
+            --address-search-dir artifacts/citywide-address-search \
             --output-dir artifacts/static-world-release \
             --archive-path artifacts/stl-world-release-${{ env.WORLD_RELEASE_ID }}.zip \
             --release-id "${{ env.WORLD_RELEASE_ID }}" \
