@@ -178,7 +178,8 @@ def validate(root):
     if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
     if t.get("schema_version")=="0.2.0" and len(compressed)!=t.get("data_gzip_bytes"): raise ValidationError("Terrain compressed byte count mismatch")
     w,h=t.get("width"),t.get("height")
-    if isinstance(w,bool) or isinstance(h,bool) or not isinstance(w,int) or not isinstance(h,int) or not 16<=w<=2048 or not 16<=h<=2048: raise ValidationError("Terrain dimensions mismatch")
+    minimum_dimension = 16 if t.get("schema_version") == "0.2.0" else 1
+    if isinstance(w,bool) or isinstance(h,bool) or not isinstance(w,int) or not isinstance(h,int) or not minimum_dimension<=w<=2048 or not minimum_dimension<=h<=2048: raise ValidationError("Terrain dimensions mismatch")
     expected_raw_bytes=w*h*4
     if t.get("data_bytes")!=expected_raw_bytes: raise ValidationError("Terrain declared byte count does not match dimensions")
     raw=bounded_gzip_decompress(compressed,expected_raw_bytes,"Terrain")
