@@ -72,7 +72,7 @@ class PersistentIdentityTests(unittest.TestCase):
         place={"id":"place:overture:abc","kind":"place","provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"abc","license":"CDLA-Permissive-2.0"}]}
         registry=build_identity_registry([place],release_id="snapshot-a")
         self.assertEqual(registry["entries"][0]["entity_type"],"place")
-        self.assertEqual(registry["feature_bindings"][0]["feature_id"],"overture-place:abc")
+        self.assertEqual(registry["feature_bindings"][0]["feature_id"],"place:overture:abc")
 
     def test_previous_schema_1_2_registry_migrates_to_1_3_without_changing_ids(self):
         previous=build_identity_registry([feature()],release_id="snapshot-a")
