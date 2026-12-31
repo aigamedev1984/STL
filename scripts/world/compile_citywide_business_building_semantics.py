@@ -512,7 +512,15 @@ def compile_business_semantics(
                 continue
             osm_match = semantic.get("osm_building_semantic_match") or {}
             osm_source_id = osm_match.get("osm_source_feature_id")
-            tags = osm_tags_by_source.get(osm_source_id, {}) if osm_source_id else {}
+            osm_feature = osm_features_by_source.get(osm_source_id, {}) if osm_source_id else {}
+            tags = osm_feature.get("tags", {})
+            parcel_records = _parcel_matches_for_address(
+                parcel_by_base,
+                osm_feature.get("address_base_key_sha256"),
+                osm_feature.get("address_unit_key_sha256"),
+            ) if parcel_by_base else []
+            for parcel_record in parcel_records:
+                parcel_record["_match_source"] = "osm_building_address_hash"
             record = {
                 "id": feature_id,
                 "tile_id": tile["tile_id"],
@@ -523,6 +531,7 @@ def compile_business_semantics(
                 "osm_source_feature_id": osm_source_id,
                 "osm_tags": tags,
                 "places": [],
+                "parcel_use_records": parcel_records,
             }
             buildings.append(record)
             geometries.append(geometry)
