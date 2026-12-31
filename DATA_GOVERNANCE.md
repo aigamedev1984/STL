@@ -60,3 +60,18 @@ The GitHub Pages build queries the pinned Overture Maps Foundation Transportatio
 
 ## Current downtown terrain preview publication
 The browser preview derives a small raster grid from the USGS 3DEP 2017 MO_Saint_Louis_Lidar_2017_B17 bare-earth DEM ImageServer hosted by MSDIS. The source specification identifies a 1 m, 32-bit bare-earth DEM in NAD83(2011)/UTM15N (EPSG:6344) and NAVD88 GEOID12B metres (EPSG:5703). The preview requests a bounded 512×544 Float32 TIFF in EPSG:6344, bilinearly resamples the source service, subtracts a bilinear elevation sample at the provisional HAER site locator, and publishes the relative grid as deterministic gzip-compressed little-endian Float32 values with SHA-256 checksums. The browser verifies the checksum before constructing terrain geometry. This is a visual terrain preview from the 2017 epoch, not a production terrain tile or a resolved geodetic/vertical origin. Project-wide DEM accuracy statistics are recorded as context only and are not local per-pixel guarantees. Attribution: U.S. Geological Survey 3D Elevation Program; hosted by Missouri Spatial Data Information Service (MSDIS).
+
+
+## Privacy-preserving static address search (2026-12-31)
+
+The game may ship a local address-search index derived from the existing OpenStreetMap export, subject to the following strict limits:
+
+- The source export's existing SHA-256 `address_base_key_sha256` and `address_unit_key_sha256` values are the only address matching keys retained.
+- The static index may contain those hashes, the OSM source feature ID, geometry role, boundary relation, and WGS84 coordinates.
+- Raw `addr:*` values, house numbers, street names, names, phone numbers, email addresses, owner fields, usernames, user IDs, and changeset IDs must not be added to the index.
+- The browser normalizes and hashes the submitted address locally with Web Crypto. The query text is never sent to a geocoder or other provider; only same-origin static package assets are fetched.
+- The source and derived index retain ODbL-1.0 provenance and OpenStreetMap attribution.
+- A missing index result means only that the address key was not present in this pinned OSM snapshot. It must not be represented as proof that an address/building does not exist.
+- Duplicate base keys must be spatially disambiguated or reported as ambiguous. The resolver must never guess between distant locations.
+
+This policy preserves the existing raw-address exclusion while allowing provider-independent address navigation.

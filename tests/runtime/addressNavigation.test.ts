@@ -94,20 +94,27 @@ describe("STL address navigation coordinates", () => {
 });
 
 describe("provider-independent Saint Louis address lookup", () => {
-  it("normalizes the same house-number and street key as the offline OSM compiler", () => {
+  it("normalizes the same house-number and street key as the offline OSM compiler", async () => {
     const parsed = parseAddressQuery("2185 Clifton Ave St Louis MO 63139");
     expect(parsed.houseNumber).toBe("2185");
     expect(parsed.street).toBe("CLIFTON AVE");
     expect(parsed.baseKey).toBe("2185|CLIFTON AVE");
+    expect(await sha256(parsed.baseKey)).toBe("3a591d74b9bb2afa4dd483da691543eb442ec6083997e91f556f416805ee687e");
     expect(parsed.unit).toBeNull();
     expect(parsed.unitKey).toBeNull();
   });
 
-  it("extracts and normalizes unit numbers", () => {
+  it("strips the Saint Louis locality spelling from an unpunctuated query", () => {
+    const parsed = parseAddressQuery("2185 Clifton Avenue Saint Louis Missouri 63139");
+    expect(parsed.baseKey).toBe("2185|CLIFTON AVE");
+  });
+
+  it("extracts and normalizes unit numbers", async () => {
     const parsed = parseAddressQuery("100 Market Street Apt 2B, St. Louis, MO 63101");
     expect(parsed.baseKey).toBe("100|MARKET ST");
     expect(parsed.unit).toBe("2B");
     expect(parsed.unitKey).toBe("100|MARKET ST|2B");
+    expect(await sha256(parsed.unitKey!)).toBe("42aedba5d3806ebe65ff120e7ca4c8864dad6264375862c2242fc683b5bb8743");
   });
 
   it("uses only same-origin static files and prefers a building footprint over a nearby address point", async () => {
@@ -125,7 +132,7 @@ describe("provider-independent Saint Louis address lookup", () => {
     expect(result.unitMatched).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(String(fetcher.mock.calls[0][0])).toBe("./data/citywide-address-search/manifest.json");
-    expect(String(fetcher.mock.calls[1][0])).toBe("./data/citywide-address-search/address-search-index.json");
+    expect(String(fetcher.mock.calls[1][0])).toMatch(/^\.\/data\/citywide-address-search\/address-search-index\.json\?sha256=[0-9a-f]{64}$/);
     expect(fetcher.mock.calls.every(([url]) => !String(url).startsWith("http"))).toBe(true);
   });
 
@@ -158,6 +165,17 @@ describe("provider-independent Saint Louis address lookup", () => {
     await expect(geocodeStLouisAddress("99999 Unknown Rd, St Louis, MO", fetcher))
       .rejects.toThrow("No exact match was found in the bundled Saint Louis address index");
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects raw address strings in the static index", async () => {
+    const baseHash = await sha256("100|MARKET ST");
+    const unsafeRecord = {
+      ...addressRecord(baseHash, "osm:way:unsafe", -90.2, 38.6),
+      street: "Market St",
+    } as AddressSearchIndexRecord;
+    const fetcher = await makeStaticAddressFetcher([unsafeRecord]);
+    await expect(geocodeStLouisAddress("100 Market St, St Louis, MO", fetcher))
+      .rejects.toThrow("bundled address index payload is invalid");
   });
 
   it("rejects an address index whose checksum does not match its manifest", async () => {
