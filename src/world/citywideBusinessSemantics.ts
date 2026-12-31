@@ -26,6 +26,7 @@ export interface CitywideBusinessSemanticIndex {
     preview_anchor_projected_m: [number, number];
   };
   index_sha256: string;
+  source: { building_tile_index_sha256: string };
   assets: { tiles: CitywideBusinessSemanticTileEntry[] };
   summary: {
     city_building_count: number;
@@ -140,6 +141,7 @@ export async function loadCitywideBusinessSemanticIndex(): Promise<CitywideBusin
       || manifest.coordinate_reference.preview_anchor_projected_m.length !== 2
       || manifest.coordinate_reference.preview_anchor_projected_m.some(value => !Number.isFinite(value))
       || !/^[0-9a-f]{64}$/.test(manifest.index_sha256)
+      || !/^[0-9a-f]{64}$/.test(manifest.source?.building_tile_index_sha256)
       || !Array.isArray(manifest.assets?.tiles)
       || !Number.isSafeInteger(manifest.summary?.city_building_count)
       || manifest.summary.city_building_count <= 0) {
