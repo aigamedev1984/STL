@@ -33,7 +33,7 @@ from shapely.ops import transform as transform_geometry
 
 from scripts.world.coordinate_transform import build_transform
 
-PARCEL_POLYGON_URL = "https://www.stlouis-mo.gov/data/upload/data-files/prcl_shape.zip"
+PARCEL_POLYGON_URL = "https://dynamic.stlouis-mo.gov/citydata/downloads/prcl_shape.zip"
 DATASET_URL = "https://www.stlouis-mo.gov/data/datasets/distribution.cfm?id=84"
 TERMS_URL = "https://dynamic.stlouis-mo.gov/opendata/terms.cfm"
 TARGET_CRS = "EPSG:6344"
