@@ -20,6 +20,7 @@ from pyproj import CRS
 from shapely import STRtree, transform as shapely_transform
 from shapely.affinity import translate
 from shapely.geometry import GeometryCollection, LineString, MultiLineString, mapping, shape
+from shapely.ops import linemerge
 
 from scripts.world.compile_citywide_microsoft_building_tiles import _transformer
 from scripts.world.compile_citywide_osm_road_tiles import _iter_source_features, _read_source_manifest
@@ -155,9 +156,7 @@ MINOR_HIGHWAYS = {"footway","cycleway","path","pedestrian","bridleway"}
 RENDERABLE_HIGHWAYS = VEHICLE_HIGHWAYS | MINOR_HIGHWAYS
 
 def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str, int]:
-    """Retain source records but suppress path components already represented by a road deck."""
-    vehicle = [(r, shape(r["geometry"])) for r in records if r.get("highway") in VEHICLE_HIGHWAYS]
-    tree = STRtree([g for _, g in vehicle]) if vehicle else None
+    """Group source ways into physical bridge structures without discarding provenance."""
     counts = Counter()
     for record in records:
         highway = record.get("highway")
@@ -168,22 +167,101 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
             renderable, reason = False, "not_an_existing_operational_road"
         elif highway not in RENDERABLE_HIGHWAYS:
             renderable, reason = False, "unsupported_highway_class"
-        elif highway in MINOR_HIGHWAYS and tree is not None:
-            geometry = shape(record["geometry"])
-            for index in tree.query(geometry.buffer(8.0)):
-                road_record, road_geometry = vehicle[int(index)]
-                if road_record["source_way_id"] == record["source_way_id"] or geometry.distance(road_geometry) > 8.0:
-                    continue
-                ratio = geometry.intersection(road_geometry.buffer(8.0)).length / max(geometry.length, 1e-6)
-                if ratio >= 0.55:
-                    renderable, reason = False, "parallel_path_component_of_nearby_road_bridge"
-                    break
         record["renderable"], record["render_reason"] = renderable, reason
-        if renderable and highway in MINOR_HIGHWAYS:
+
+    def source_line(record: dict[str, Any]) -> Any:
+        return shape(record.get("render_geometry") or record["geometry"])
+
+    # OSM frequently splits one continuous named bridge road into several ways
+    # at ordinary routing nodes. Join only endpoint-connected, collinear ways
+    # with matching bridge semantics; never join parallel carriageways.
+    vehicle = [r for r in records if r.get("renderable") and r.get("highway") in VEHICLE_HIGHWAYS]
+    adjacency: dict[str, set[str]] = {r["source_way_id"]: set() for r in vehicle}
+    by_id = {r["source_way_id"]: r for r in vehicle}
+    lines = {r["source_way_id"]: shape(r["geometry"]) for r in vehicle}
+    for i, first in enumerate(vehicle):
+        a = lines[first["source_way_id"]]
+        if a.geom_type != "LineString" or len(a.coords) < 2:
+            continue
+        for second in vehicle[i + 1:]:
+            if not first.get("name") or first.get("name") != second.get("name"):
+                continue
+            if any(first.get(key) != second.get(key) for key in ("highway", "layer", "bridge_tag", "classification")):
+                continue
+            b = lines[second["source_way_id"]]
+            if b.geom_type != "LineString" or len(b.coords) < 2:
+                continue
+            endpoints_a = [a.coords[0], a.coords[-1]]
+            endpoints_b = [b.coords[0], b.coords[-1]]
+            pairs = [(math.dist(x, y), x, y) for x in endpoints_a for y in endpoints_b]
+            distance, endpoint_a, endpoint_b = min(pairs, key=lambda item: item[0])
+            if distance > 0.75:
+                continue
+            # A bridge road may curve, but a sharp turn is a junction/branch,
+            # not a continuation of the same deck.
+            va = (a.coords[-1][0] - a.coords[0][0], a.coords[-1][1] - a.coords[0][1])
+            vb = (b.coords[-1][0] - b.coords[0][0], b.coords[-1][1] - b.coords[0][1])
+            denom = math.hypot(*va) * math.hypot(*vb)
+            if denom <= 1e-9 or abs((va[0] * vb[0] + va[1] * vb[1]) / denom) < 0.94:
+                continue
+            adjacency[first["source_way_id"]].add(second["source_way_id"])
+            adjacency[second["source_way_id"]].add(first["source_way_id"])
+
+    visited: set[str] = set()
+    for way_id in sorted(adjacency):
+        if way_id in visited or not adjacency[way_id]:
+            continue
+        component: set[str] = set()
+        stack = [way_id]
+        while stack:
+            current = stack.pop()
+            if current in component:
+                continue
+            component.add(current)
+            stack.extend(adjacency[current] - component)
+        visited.update(component)
+        # Do not collapse junctions or branching networks into one bridge deck.
+        if len(component) < 2 or any(len(adjacency[item] & component) > 2 for item in component):
+            continue
+        members = [by_id[item] for item in sorted(component)]
+        merged = linemerge(MultiLineString([list(lines[item].coords) for item in sorted(component)]))
+        if merged.geom_type != "LineString":
+            continue
+        representative = members[0]
+        representative["render_geometry"] = mapping(merged)
+        representative["render_component_way_ids"] = sorted(component)
+        for member in members[1:]:
+            member["renderable"] = False
+            member["render_reason"] = "contiguous_segment_of_same_road_bridge"
+
+    # Use the complete joined road alignment when absorbing parallel footways.
+    # A 15 m corridor covers roadside sidewalks on broad bridges without
+    # suppressing standalone paths that merely happen to be nearby.
+    vehicle = [(r, source_line(r)) for r in records if r.get("renderable") and r.get("highway") in VEHICLE_HIGHWAYS]
+    tree = STRtree([g for _, g in vehicle]) if vehicle else None
+    for record in records:
+        highway = record.get("highway")
+        if not record.get("renderable") or highway not in MINOR_HIGHWAYS or tree is None:
+            continue
+        geometry = source_line(record)
+        for index in tree.query(geometry.buffer(15.0)):
+            road_record, road_geometry = vehicle[int(index)]
+            if road_record["source_way_id"] == record["source_way_id"] or geometry.distance(road_geometry) > 15.0:
+                continue
+            ratio = geometry.intersection(road_geometry.buffer(15.0)).length / max(geometry.length, 1e-6)
+            if ratio >= 0.55:
+                record["renderable"] = False
+                record["render_reason"] = "parallel_path_component_of_nearby_road_bridge"
+                break
+
+    for record in records:
+        highway = record.get("highway")
+        if record.get("renderable") and highway in MINOR_HIGHWAYS:
             record["render_width_m"] = {
                 "footway": 2.0, "path": 2.0, "cycleway": 2.5,
                 "pedestrian": 3.0, "bridleway": 2.5,
             }.get(highway, 2.0)
+
     # Collapse near-identical same-name vehicle ways (e.g. duplicated carriageway
     # fragments) into one structure. Widely separated carriageways remain two.
     vehicle_widths = {
@@ -197,7 +275,7 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
     vehicle_candidates.sort(key=lambda r: (-float(r.get("length_m", 0)), r["source_way_id"]))
     vehicle_representatives: list[tuple[dict[str, Any], Any]] = []
     for record in vehicle_candidates:
-        geometry = shape(record["geometry"])
+        geometry = source_line(record)
         name = record.get("name")
         duplicate_of = None
         duplicate_distance = 0.0
@@ -222,15 +300,13 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
             )
             record["renderable"] = False
             record["render_reason"] = "duplicate_parallel_vehicle_way_same_bridge_structure"
-    # Several OSM ways can describe the edges or access components of one
-    # named greenway/footbridge. Keep the longest centreline and widen its deck
-    # to span the nearby parallel components instead of rendering each as a
-    # separate bridge.
+
+    # Keep the existing named pedestrian-bridge consolidation for standalone paths.
     minor = [r for r in records if r.get("renderable") and r.get("highway") in MINOR_HIGHWAYS]
     minor.sort(key=lambda r: (-float(r.get("length_m", 0)), r["source_way_id"]))
     representatives: list[tuple[dict[str, Any], Any]] = []
     for record in minor:
-        geometry = shape(record["geometry"])
+        geometry = source_line(record)
         name = record.get("name")
         duplicate_of = None
         duplicate_distance = 0.0
