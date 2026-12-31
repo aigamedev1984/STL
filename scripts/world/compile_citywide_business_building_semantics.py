@@ -993,6 +993,8 @@ def compile_business_semantics(
             "place_count": len(places),
             **dict(assignment_counts),
             "ambiguous_place_count": len(ambiguous),
+            "ambiguous_spatial_place_count": assignment_counts["ambiguous_places"],
+            "ambiguous_address_place_count": assignment_counts["ambiguous_address_places"],
             "building_primary_category_counts": dict(sorted(building_category_counts.items())),
             "building_semantic_class_counts": dict(sorted(semantic_class_counts.items())),
             "tile_count": len(tile_entries),
