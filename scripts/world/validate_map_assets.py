@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the complete, checksummed local STL map asset package."""
 from __future__ import annotations
-import argparse,gzip,hashlib,json,math,struct
+import argparse,gzip,hashlib,io,json,math,struct
 from pathlib import Path
 try:
     from scripts.world.semantic_identity import validate_identity_registry
@@ -10,6 +10,24 @@ except ModuleNotFoundError:
     from semantic_identity import validate_identity_registry
     from semantic_graph import validate_semantic_graph
 class ValidationError(ValueError): pass
+
+MAX_ASSET_COMPRESSED_BYTES = 256 * 1024 * 1024
+MAX_TOTAL_COMPRESSED_BYTES = 512 * 1024 * 1024
+MAX_ASSET_DECOMPRESSED_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_DECOMPRESSED_BYTES = 256 * 1024 * 1024
+
+
+def bounded_gzip_decompress(data, maximum_bytes, label):
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(data), mode="rb") as stream:
+            raw = stream.read(maximum_bytes + 1)
+    except (OSError, EOFError) as error:
+        raise ValidationError(f"{label} gzip invalid: {error}") from error
+    if len(raw) > maximum_bytes:
+        raise ValidationError(f"{label} exceeds the decompression limit")
+    return raw
+
+
 def sha(data): return hashlib.sha256(data).hexdigest()
 def validate_terrain_header(t, expected_data_file):
     if t.get("type") != "STLPreviewTerrainGrid" or t.get("schema_version") not in {"0.1.0", "0.2.0"} or t.get("data_file") != expected_data_file:
@@ -66,24 +84,44 @@ def validate(root):
     if set(assets) not in (required,required|{"semantic_graph"},required|{"semantic_graph","connectors"}): raise ValidationError("Manifest must contain building, road, terrain, identity assets, and optional current semantic/connector assets")
     has_semantic_graph="semantic_graph" in assets; has_connectors="connectors" in assets
     payload={}
+    total_compressed_bytes=0
     for key,item in assets.items():
         name=item.get("file")
         if not isinstance(name,str) or Path(name).name!=name: raise ValidationError(f"Unsafe {key} filename")
-        try: data=(root/name).read_bytes()
+        asset_path=root/name
+        try:
+            if asset_path.is_symlink() or not asset_path.is_file(): raise ValidationError(f"Unsafe or missing {key} asset")
+            asset_size=asset_path.stat().st_size
+            if asset_size>MAX_ASSET_COMPRESSED_BYTES: raise ValidationError(f"{key} exceeds compressed asset limit")
+            total_compressed_bytes+=asset_size
+            if total_compressed_bytes>MAX_TOTAL_COMPRESSED_BYTES: raise ValidationError("Map package exceeds total compressed asset limit")
+            data=asset_path.read_bytes()
         except OSError as e: raise ValidationError(f"Missing {key} asset: {e}") from e
         if len(data)!=item.get("bytes") or sha(data)!=item.get("sha256"): raise ValidationError(f"{key} checksum/size mismatch")
         payload[key]=data
+    decompressed_total=0
+    def decode_payload(key):
+        nonlocal decompressed_total
+        data=payload.get(key)
+        if data is None: return None
+        if assets[key].get("compression")=="gzip":
+            raw=bounded_gzip_decompress(data,MAX_ASSET_DECOMPRESSED_BYTES,key)
+        else:
+            raw=data
+            if len(raw)>MAX_ASSET_DECOMPRESSED_BYTES: raise ValidationError(f"{key} exceeds uncompressed asset limit")
+        decompressed_total+=len(raw)
+        if decompressed_total>MAX_TOTAL_DECOMPRESSED_BYTES: raise ValidationError("Map package exceeds total decompression limit")
+        return raw
     try:
         b=json.loads(payload["buildings"])
         r=json.loads(payload["roads"])
         t=json.loads(payload["terrain_header"])
-        identities_bytes=gzip.decompress(payload["identities"]) if assets["identities"].get("compression")=="gzip" else payload["identities"]
-        identities=json.loads(identities_bytes)
-        semantic_bytes=gzip.decompress(payload["semantic_graph"]) if has_semantic_graph and assets["semantic_graph"].get("compression")=="gzip" else payload.get("semantic_graph")
+        identities=json.loads(decode_payload("identities"))
+        semantic_bytes=decode_payload("semantic_graph") if has_semantic_graph else None
         semantic_graph=json.loads(semantic_bytes) if semantic_bytes is not None else None
-        connector_bytes=gzip.decompress(payload["connectors"]) if has_connectors and assets["connectors"].get("compression")=="gzip" else payload.get("connectors")
+        connector_bytes=decode_payload("connectors") if has_connectors else None
         connectors=json.loads(connector_bytes) if connector_bytes is not None else None
-    except (json.JSONDecodeError,gzip.BadGzipFile) as e:
+    except (json.JSONDecodeError,UnicodeDecodeError) as e:
         raise ValidationError(f"Invalid layer JSON or compressed asset: {e}") from e
     for layer,kind in ((b,"STLPreviewBuildingLayer"),(r,"STLPreviewRoadLayer")):
         if layer.get("type")!=kind or not layer.get("features") or layer.get("feature_count")!=len(layer["features"]):
@@ -135,12 +173,16 @@ def validate(root):
         if assets["identities"].get("compression")=="gzip" and (len(identities_bytes)!=assets["identities"].get("uncompressed_bytes") or sha(identities_bytes)!=assets["identities"].get("uncompressed_sha256")): raise ValidationError("Identity registry decompressed size/checksum mismatch")
         elif (root/"world-identities.json").is_file() and (root/"world-identities.json").read_bytes()!=payload["identities"]: raise ValidationError("Legacy stable identity registry does not match packaged registry")
     compressed=payload["terrain_data"]
+    if len(compressed)>MAX_ASSET_COMPRESSED_BYTES: raise ValidationError("Terrain compressed asset exceeds size limit")
     if sha(compressed)!=t.get("data_gzip_sha256"): raise ValidationError("Terrain compressed checksum mismatch")
-    try: raw=gzip.decompress(compressed)
-    except OSError as e: raise ValidationError(f"Terrain gzip invalid: {e}") from e
-    if sha(raw)!=t.get("data_sha256") or len(raw)!=t.get("data_bytes"): raise ValidationError("Terrain raw checksum/size mismatch")
     w,h=t.get("width"),t.get("height")
-    if not isinstance(w,int) or not isinstance(h,int) or len(raw)!=w*h*4: raise ValidationError("Terrain dimensions mismatch")
+    if isinstance(w,bool) or isinstance(h,bool) or not isinstance(w,int) or not isinstance(h,int) or not 16<=w<=2048 or not 16<=h<=2048: raise ValidationError("Terrain dimensions mismatch")
+    expected_raw_bytes=w*h*4
+    if t.get("data_bytes")!=expected_raw_bytes: raise ValidationError("Terrain declared byte count does not match dimensions")
+    raw=bounded_gzip_decompress(compressed,expected_raw_bytes,"Terrain")
+    if len(raw)!=expected_raw_bytes or sha(raw)!=t.get("data_sha256"): raise ValidationError("Terrain raw checksum/size mismatch")
+    decompressed_total+=len(raw)
+    if decompressed_total>MAX_TOTAL_DECOMPRESSED_BYTES: raise ValidationError("Map package exceeds total decompression limit")
     nodata=valid=0
     for (v,) in struct.iter_unpack("<f",raw):
         if math.isnan(v): nodata+=1
