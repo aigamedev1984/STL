@@ -80,7 +80,7 @@ The persistent identity registry uses stl:<entity-type>:<UUIDv5>. Its UUID names
 
 The registry's feature_bindings map current normalized feature IDs to persistent identity IDs. This mapping is a package-local join; gameplay saves store persistent identity IDs only. Source aliases, lifecycle status, merge/split successors and license lineage must remain available.
 
-The existing downtown registry does not cover all citywide features. The citywide registry is a required data-build deliverable, not an importer-side ID-generation workaround.
+The existing downtown registry does not cover all citywide features. The citywide registry is a required data-build deliverable, not an importer-side ID-generation workaround. Citywide Microsoft building source IDs are stable provider/source IDs but are not the persistent stl UUIDv5 identities. The candidate package build includes separate building, road, green-space, water, bridge, and terrain layer manifests; the candidate release packager does not currently assemble them into the generic STLTileManifest/STLTilePayload contract.
 
 ## 3. Package families and current gaps
 
@@ -92,7 +92,7 @@ Do not conflate these three existing product forms:
 | Citywide static-world candidate | Current citywide layer-specific 500 m packages and preview/semantic sidecars | Candidate input source only; not final Unity package contract |
 | Downtown preview package | Browser reference assets, preview identity/semantic sidecars and terrain | QA/reference fixture; not a citywide production package |
 
-Current candidate citywide packages have separate layer-specific indexes/manifests in a provisional local preview frame. The candidate's road index uses epsg6344-preview-anchor-500m-v1, not epsg6344-global-v1. The candidate has no citywide STLWorldIdentityRegistry and its citywide layer manifests do not declare the generic baker's four independent LOD resources.
+Current candidate citywide packages have separate layer-specific indexes/manifests in a provisional local preview frame. The building compiler projects CRS84 input to EPSG:6344 using a non-ballpark operation and subtracts the temporary HAER Gateway Arch site-level locator; roads use the same shared preview anchor; green-space and water compilers reuse that building compiler's preview anchor and 500 m tile size. The candidate's road index uses epsg6344-preview-anchor-500m-v1, not epsg6344-global-v1. The candidate has no citywide STLWorldIdentityRegistry and its citywide layer manifests do not declare the generic baker's four independent LOD resources.
 
 Do not silently rewrite the candidate coordinates into the generic global grid, fabricate missing LOD descriptors, or treat the downtown identity registry as citywide. Any conversion/rebake must be deterministic, versioned, independently validated, and traceable to exact source snapshots.
 
@@ -212,7 +212,7 @@ Overlay records are not embedded into source building geometry or the tile paylo
 
 Terrain must be represented as a distinct geospatial resource family because the current normalized feature schema is vector geometry while the citywide terrain is a Float32 raster with a header and separate manifest.
 
-The Unity profile must preserve:
+The current citywide terrain validator confirms a STLCitywideTerrainGrid schema 1.0.0 header, width/height (2–2048 each), little-endian Float32 sample encoding, gzip and raw byte counts/SHA-256, NaN NoData count, valid sample count, relative elevation min/max, USGS 3DEP public-domain provenance, vertical-datum metadata and an explicitly provisional preview frame. The validator does not currently establish a production origin or prove the complete pixel registration/orientation contract. The Unity profile must preserve and independently validate:
 - raster dimensions, sample spacing, sample origin/registration, row/column orientation and sample encoding;
 - horizontal EPSG:6344 and vertical EPSG:5703/NAVD88 declaration;
 - NoData mask/value and interpolation policy;
@@ -220,7 +220,7 @@ The Unity profile must preserve:
 - source release, acquisition/processing provenance, checksums and byte counts;
 - edge sample continuity and alignment with vector tiles.
 
-Do not guess terrain sample spacing or raster registration from image dimensions. Inspect the actual terrain header/manifest and validate known samples before freezing the schema. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
+Do not guess terrain sample spacing or raster registration from image dimensions. The candidate terrain validator currently checks binary integrity and sample statistics but does not enforce sample spacing/registration/orientation. The exact header fields and source artifact must be inspected, and explicit tests added, before freezing those fields in the release envelope. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
 
 ## 8. Import validation and reconciliation report
 
