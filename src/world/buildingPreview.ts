@@ -202,8 +202,14 @@ export function createBuildingPreview(
       const polygonBaseY = baseY + (centerHeight ?? 0);
       const archetype = buildingArchetype(feature);
       const area = polygonArea(outer);
+      // Preserve the established estimate layers. Procedural fallback is only for
+      // semantically classified unknown-height buildings; unclassified footprints
+      // remain outlines rather than receiving an invented generic extrusion.
       const displayHeight = validHeight ? feature.height_m as number
-        : feature.height_status === "unknown" ? gameplayHeight(area, archetype) : null;
+        : feature.height_status === "unknown" && archetype !== "generic" ? gameplayHeight(area, archetype) : null;
+      const geometryGroup = feature.height_status === "estimated_residential"
+        ? layer.source?.kind === "estimated_residential_legacy" ? "legacy-estimated-residential" : "estimated-residential"
+        : archetype;
       if (displayHeight !== null) {
         const geometry = new ExtrudeGeometry(shape, {
           depth: displayHeight,
@@ -213,9 +219,9 @@ export function createBuildingPreview(
         geometry.rotateX(-Math.PI / 2);
         geometry.translate(0, polygonBaseY, 0);
         geometry.computeBoundingBox();
-        const bucket = extrusionGeometries.get(archetype) ?? [];
+        const bucket = extrusionGeometries.get(geometryGroup) ?? [];
         bucket.push(geometry);
-        extrusionGeometries.set(archetype, bucket);
+        extrusionGeometries.set(geometryGroup, bucket);
         extrudedBuildingCount += 1;
       }
     }
@@ -227,6 +233,8 @@ export function createBuildingPreview(
     industrial: { color: 0x777f86, name: "industrial" },
     civic: { color: 0x9a9aa8, name: "civic" },
     generic: { color: 0x898b85, name: "generic" },
+    "estimated-residential": { color: 0x9a8b76, name: "estimated-residential" },
+    "legacy-estimated-residential": { color: 0xaaa092, name: "legacy-estimated-residential" },
   };
   for (const [archetype, geometries] of extrusionGeometries) {
     const merged = mergeGeometries(geometries, false);
