@@ -144,8 +144,10 @@ The candidate is a temporary CI artifact, not yet a permanent world release. Pag
 
 **Address-search implementation merged and deployed.** The Nominatim request, endpoint override, and remote fallback were removed. Runtime tests cover address normalization, unit hashes, same-origin requests, checksum failures, duplicate/ambiguous addresses, and no-match behavior. Pages build validation staged the 3.66 MB local index successfully; the production deployment completed.
 
+Source-level loader audit: all data loaders imported by src/main.ts were inspected. Their fetch targets are relative same-origin ./data/... assets; no hard-coded HTTP(S) provider endpoint remains in those loaders.
+
 Remaining work:
-- Audit all other runtime modules and generated assets for cross-origin URLs, provider SDKs, source API calls, and implicit remote fallbacks.
+- Complete a repository-wide audit of any non-loader runtime modules and generated assets for provider SDKs or implicit remote fallbacks.
 - Add a browser-level network audit that rejects third-party geographic requests.
 - Have the user verify representative address lookups in the live browser. Some addresses may be absent from OSM; those must remain honest no-match results.
 - Keep runtime tile streaming, checksums, cancellation, bounded concurrency, and graceful handling of corrupt/missing local tiles.
