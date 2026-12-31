@@ -155,7 +155,7 @@ def validate_citywide_terrain(root: Path) -> dict:
         "valid": True,
         "width": width,
         "height": height,
-        "valid_pixel_count": int(finite.sum()),
+        "valid_pixel_count": valid_count,
         "no_data_count": no_data_count,
         "elevation_min_relative_metres": minimum,
         "elevation_max_relative_metres": maximum,
