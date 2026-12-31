@@ -20,9 +20,11 @@ on:
       - "scripts/world/compile_citywide_residential_estimate_tiles.py"
       - "scripts/world/compile_citywide_osm_water_tiles.py"
       - "scripts/world/compile_citywide_osm_bridge_inventory.py"
+      - "scripts/world/compile_citywide_address_search_index.py"
       - "tests/world/test_citywide_osm_bridge_inventory.py"
       - "src/world/citywideWaterTiles.ts"
       - "tests/world/test_citywide_osm_water_tiles.py"
+      - "tests/world/test_citywide_address_search_index.py"
       - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
       - "research/results/residential-gap-estimated-attributes.manifest.json"
       - "tests/world/test_citywide_residential_estimate_tiles.py"
@@ -241,6 +243,12 @@ jobs:
             echo "::error::The citywide source artifact is missing the full-scan water package."
             exit 1
           fi
+          python -m scripts.world.compile_citywide_address_search_index \
+            --input-dir artifacts/citywide-source/source/osm \
+            --output-dir public/data/citywide-address-search
+          python -m scripts.world.compile_citywide_address_search_index \
+            --input-dir artifacts/citywide-source/source/osm \
+            --output-dir public/data/citywide-address-search --validate-only
           python -m scripts.world.validate_citywide_terrain public/data/citywide-terrain
           python -m scripts.world.validate_citywide_microsoft_building_tiles public/data/citywide-building-tiles
           if [ -f research/results/residential-gap-estimated-attributes.geojsonl.gz ] && [ -f research/results/residential-gap-estimated-attributes.manifest.json ]; then
