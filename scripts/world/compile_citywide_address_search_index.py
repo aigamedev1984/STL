@@ -116,9 +116,14 @@ def compile_address_search_index(input_dir: Path, output_dir: Path) -> dict[str,
     boundary_counts: Counter[str] = Counter()
     base_candidates: dict[str, set[str]] = defaultdict(set)
     unit_hashes: set[str] = set()
-    with gzip.open(features_path, "rt", encoding="utf-8") as stream:
-        for line_number, line in enumerate(stream, 1):
+    uncompressed_digest = hashlib.sha256()
+    feature_count = 0
+    with gzip.open(features_path, "rb") as stream:
+        for line_number, raw_line in enumerate(stream, 1):
+            uncompressed_digest.update(raw_line)
+            feature_count += 1
             try:
+                line = raw_line.decode("utf-8")
                 feature = json.loads(line)
             except json.JSONDecodeError as error:
                 raise AddressSearchIndexError(f"Invalid OSM feature JSON at line {line_number}.") from error
@@ -160,6 +165,8 @@ def compile_address_search_index(input_dir: Path, output_dir: Path) -> dict[str,
             if unit_hash:
                 unit_hashes.add(unit_hash)
 
+    if feature_count != asset.get("feature_count") or uncompressed_digest.hexdigest() != asset.get("uncompressed_sha256"):
+        raise AddressSearchIndexError("OSM feature export failed uncompressed integrity validation.")
     if not records:
         raise AddressSearchIndexError("No in-city OSM address records were found.")
     records.sort(key=lambda row: (
