@@ -221,7 +221,7 @@ def build_citywide_terrain(
     header, compressed = build_products(tiff, bounds, float(anchor_e), float(anchor_n), width, height)
 
     header["type"] = "STLCitywideTerrainGrid"
-    header["schema_version"] = "1.0.0"
+    header["schema_version"] = "1.1.0"
     header["source"] = {
         "provider": "U.S. Geological Survey 3D Elevation Program",
         "service": "3DEPElevation ImageServer",
