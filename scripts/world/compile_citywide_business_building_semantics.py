@@ -366,13 +366,24 @@ def _load_osm_building_tags(path: Path) -> tuple[dict[str, dict[str, Any]], list
                     "address_base_key_sha256": properties.get("address_base_key_sha256"),
                     "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
                 }
-            elif properties.get("address_base_key_sha256") and isinstance(feature.get("geometry"), dict):
-                address_points.append({
-                    "source_feature_id": source_id,
-                    "address_base_key_sha256": properties.get("address_base_key_sha256"),
-                    "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
-                    "geometry": feature["geometry"],
-                })
+            elif role == "point" and isinstance(feature.get("geometry"), dict):
+                raw_tags = properties.get("tags") if isinstance(properties.get("tags"), dict) else {}
+                relevant = {
+                    key: str(raw_tags[key])
+                    for key in OSM_RELEVANT_TAGS
+                    if raw_tags.get(key) is not None and str(raw_tags[key]).strip()
+                }
+                category = classify_osm_tags(relevant)
+                base_hash = properties.get("address_base_key_sha256")
+                if base_hash or category:
+                    address_points.append({
+                        "source_feature_id": source_id,
+                        "address_base_key_sha256": base_hash,
+                        "address_unit_key_sha256": properties.get("address_unit_key_sha256"),
+                        "geometry": feature["geometry"],
+                        "tags": relevant,
+                        "game_category": category,
+                    })
     return result, address_points
 
 
