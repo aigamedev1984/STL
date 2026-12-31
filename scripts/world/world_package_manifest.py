@@ -1,0 +1,685 @@
+#!/usr/bin/env python3
+"""Build and validate the engine-neutral STLWorldPackageManifest envelope.
+
+The envelope references only runtime components. Legacy preview identities and
+preview terrain remain audit artifacts; the unified citywide identity registry
+and citywide terrain are authoritative. Address lookup is not a game capability.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from scripts.world.semantic_identity import IdentityError, validate_identity_registry
+
+
+PACKAGE_TYPE = "STLWorldPackageManifest"
+PACKAGE_SCHEMA = "1.0.0"
+MAX_MANIFEST_BYTES = 16 * 1024 * 1024
+MAX_IDENTITY_BYTES = 256 * 1024 * 1024
+MAX_ASSET_BYTES = 512 * 1024 * 1024
+MAX_TOTAL_ASSET_BYTES = 2 * 1024 * 1024 * 1024
+MAX_ASSET_COUNT = 10_000
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+LAYER_KINDS = {
+    "terrain": "terrain_grid",
+    "buildings": "building_footprints",
+    "roads": "road_network",
+    "green_space": "green_space",
+    "water": "water",
+    "bridges": "bridge_inventory",
+    "business_semantics": "business_semantics",
+    "residential_estimates": "residential_estimates",
+}
+LAYER_POLICIES = {
+    "terrain": ("base_terrain", True, 0, [], "Base terrain; elevations are relative to the adopted game datum."),
+    "buildings": ("base_geometry", True, 0, ["persistent_identities"], "Citywide building footprints; appearance/height quality is carried by source and estimate metadata."),
+    "roads": ("base_geometry", True, 0, ["persistent_identities"], "Citywide road features; not a validated routable graph or surveyed pavement edge."),
+    "green_space": ("base_geometry", True, 0, ["persistent_identities"], "Citywide green-space features; source fragments resolve to persistent feature identities."),
+    "water": ("base_geometry", True, 0, ["persistent_identities"], "Citywide water features; source fragments resolve to persistent feature identities."),
+    "bridges": ("road_linked_metadata", False, 0, ["roads", "persistent_identities"], "Bridge candidates are road-linked inventory metadata, not independent verified bridge geometry."),
+    "business_semantics": ("optional_semantic_overlay", False, 0, ["buildings", "persistent_identities"], "Optional open-source place/business semantics; address and contact fields are excluded."),
+    "residential_estimates": ("optional_approximate_overlay", False, 0, ["buildings", "persistent_identities"], "Approximate, non-authoritative residential building estimates; never treated as measured source geometry."),
+}
+
+
+class WorldPackageManifestError(ValueError):
+    """Raised when a world package manifest or its referenced assets are invalid."""
+
+
+def _sha256_bytes(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _safe_path(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value or "\\" in value:
+        raise WorldPackageManifestError(f"{label} must be a non-empty relative POSIX path")
+    path = PurePosixPath(value)
+    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+        raise WorldPackageManifestError(f"{label} contains an unsafe path")
+    return path.as_posix()
+
+
+def _read_json(root: Path, relative: str, label: str, maximum: int = MAX_MANIFEST_BYTES) -> dict[str, Any]:
+    relative = _safe_path(relative, label + " path")
+    path = root / relative
+    try:
+        if path.is_symlink() or not path.is_file():
+            raise WorldPackageManifestError(f"{label} is missing or symlinked: {relative}")
+        if path.stat().st_size > maximum:
+            raise WorldPackageManifestError(f"{label} exceeds its {maximum}-byte read limit")
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except WorldPackageManifestError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise WorldPackageManifestError(f"Unable to read {label}: {error}") from error
+    if not isinstance(value, dict):
+        raise WorldPackageManifestError(f"{label} root must be a JSON object")
+    return value
+
+
+def _file_record(root: Path, relative: str) -> dict[str, Any]:
+    relative = _safe_path(relative, "asset path")
+    path = root / relative
+    try:
+        if path.is_symlink() or not path.is_file():
+            raise WorldPackageManifestError(f"Asset is missing or symlinked: {relative}")
+        size = path.stat().st_size
+        if size <= 0 or size > MAX_ASSET_BYTES:
+            raise WorldPackageManifestError(f"Asset size is outside supported bounds: {relative}")
+        return {"path": relative, "bytes": size, "sha256": _sha256_file(path)}
+    except OSError as error:
+        raise WorldPackageManifestError(f"Unable to inspect asset {relative}: {error}") from error
+
+
+def _files_under(root: Path, directory: str) -> list[str]:
+    directory = _safe_path(directory, "component directory")
+    base = root / directory
+    if base.is_symlink() or not base.is_dir():
+        raise WorldPackageManifestError(f"Component directory is missing or symlinked: {directory}")
+    result: list[str] = []
+    for path in sorted(base.rglob("*")):
+        if path.is_symlink():
+            raise WorldPackageManifestError(f"Symlink is not allowed in world package: {path}")
+        if path.is_file():
+            result.append(path.relative_to(root).as_posix())
+    if not result:
+        raise WorldPackageManifestError(f"Component directory is empty: {directory}")
+    return result
+
+
+def _canonical_hash(value: dict[str, Any]) -> str:
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return _sha256_bytes(encoded)
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    path.write_text(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _asset_ref_from_preview(root: Path, preview_assets: dict[str, Any], key: str) -> dict[str, Any]:
+    item = preview_assets.get(key)
+    if not isinstance(item, dict):
+        raise WorldPackageManifestError(f"Downtown preview is missing required {key} asset metadata")
+    relative = _safe_path(item.get("file"), f"downtown preview {key} asset path")
+    record = _file_record(root, relative)
+    if record["bytes"] != item.get("bytes") or record["sha256"] != item.get("sha256"):
+        raise WorldPackageManifestError(f"Downtown preview {key} asset integrity mismatch")
+    return {
+        "role": key,
+        "path": relative,
+        "schema_version": str(item.get("schema_version", "unknown")),
+        "bytes": record["bytes"],
+        "sha256": record["sha256"],
+        "media_type": item.get("media_type"),
+    }
+
+
+def _component(
+    *,
+    component_id: str,
+    kind: str,
+    role: str,
+    required: bool,
+    priority: int,
+    schema_version: str,
+    manifest_path: str,
+    asset_paths: list[str],
+    depends_on: list[str],
+    runtime_policy: str,
+    source: Any = None,
+    summary: Any = None,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    value = {
+        "id": component_id,
+        "kind": kind,
+        "role": role,
+        "required": required,
+        "runtime_enabled": True,
+        "priority": priority,
+        "schema_version": schema_version,
+        "manifest_path": manifest_path,
+        "asset_paths": sorted(set(asset_paths)),
+        "depends_on": sorted(set(depends_on)),
+        "runtime_policy": runtime_policy,
+        "source": source or {},
+        "summary": summary or {},
+    }
+    if extra:
+        value.update(extra)
+    return value
+
+
+def build_world_package_manifest(root: Path) -> dict[str, Any]:
+    """Create the canonical runtime manifest and refresh the legacy audit manifest."""
+    root = root.resolve()
+    release = _read_json(root, "world-release.json", "static world release manifest")
+    if release.get("type") != "STLStaticWorldRelease" or release.get("schema_version") != "1.0.0":
+        raise WorldPackageManifestError("Unsupported base static-world release manifest")
+    if release.get("status") != "candidate_incomplete" or release.get("deployable") is not False:
+        raise WorldPackageManifestError("Only an explicitly incomplete, non-deployable candidate may be wrapped by this builder")
+
+    layers = release.get("layers")
+    if not isinstance(layers, dict):
+        raise WorldPackageManifestError("Static-world release is missing its layer inventory")
+
+    terrain_layer = layers.get("terrain", {})
+    terrain_directory = _safe_path(terrain_layer.get("directory"), "terrain directory")
+    terrain_manifest_path = f"{terrain_directory}/{_safe_path(terrain_layer.get('manifest'), 'terrain manifest')}"
+    terrain = _read_json(root, terrain_manifest_path, "citywide terrain manifest")
+    if terrain.get("type") != "STLCitywideTerrainGrid" or terrain.get("schema_version") != "1.1.0":
+        raise WorldPackageManifestError("Unified world package requires citywide terrain schema 1.1.0")
+    frame = terrain.get("preview_frame", {})
+    coordinate_reference = terrain.get("coordinate_reference", {})
+    if (
+        frame.get("status") != "adopted_game_coordinate_datum"
+        or frame.get("anchor_precision_class") != "site_level_locator"
+        or frame.get("survey_control") is not False
+        or frame.get("anchor_source") != "Library of Congress HAER MO-40"
+        or coordinate_reference.get("horizontal") != "EPSG:6344"
+        or coordinate_reference.get("vertical") != "EPSG:5703"
+        or coordinate_reference.get("horizontal_axis_order") != ["east", "north"]
+        or terrain.get("vertical_base") != "relative_to_game_coordinate_datum_elevation"
+    ):
+        raise WorldPackageManifestError("Terrain coordinate frame does not satisfy the adopted game-datum contract")
+    accuracy = frame.get("anchor_transform_accuracy_m")
+    if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
+        raise WorldPackageManifestError("Terrain coordinate transform accuracy must be known and no worse than 5 m")
+    operation = frame.get("anchor_transform_operation")
+    grid_hash = frame.get("anchor_transform_grid_manifest_sha256")
+    pyproj_version = frame.get("pyproj_version")
+    if not isinstance(operation, str) or not operation.strip():
+        raise WorldPackageManifestError("Terrain coordinate operation provenance is missing")
+    if not isinstance(grid_hash, str) or not SHA256_RE.fullmatch(grid_hash):
+        raise WorldPackageManifestError("Terrain transform grid manifest SHA-256 is invalid")
+    if not isinstance(pyproj_version, str) or not pyproj_version.strip():
+        raise WorldPackageManifestError("Terrain pyproj version provenance is missing")
+
+    identity_path = "citywide-identities.json"
+    identity_path_obj = root / identity_path
+    if identity_path_obj.is_symlink() or not identity_path_obj.is_file() or identity_path_obj.stat().st_size > MAX_IDENTITY_BYTES:
+        raise WorldPackageManifestError("Citywide persistent identity registry is missing, symlinked, or oversized")
+    try:
+        identity_registry = json.loads(identity_path_obj.read_text(encoding="utf-8"))
+        validate_identity_registry(identity_registry)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, IdentityError) as error:
+        raise WorldPackageManifestError(f"Citywide persistent identity registry is invalid: {error}") from error
+    if identity_registry.get("type") != "STLWorldIdentityRegistry" or identity_registry.get("schema_version") != "1.3.0":
+        raise WorldPackageManifestError("World package requires persistent identity registry schema 1.3.0")
+
+    identity_report = _read_json(root, "citywide-identity-build-report.json", "citywide identity build report")
+    if (
+        identity_report.get("type") != "STLCitywideIdentityBuildReport"
+        or identity_report.get("release_id") != release.get("release_id")
+        or identity_report.get("validation", {}).get("identity_registry_valid") is not True
+    ):
+        raise WorldPackageManifestError("Citywide identity build report does not validate this release")
+
+    preview = _read_json(root, "map-manifest.json", "downtown preview source manifest")
+    if preview.get("type") != "STLMapAssetManifest":
+        raise WorldPackageManifestError("Downtown preview source manifest has an unsupported type")
+    preview_crs = preview.get("coordinate_reference", {})
+    if preview_crs.get("horizontal") != "EPSG:6344" or preview_crs.get("axis_order") != ["east", "north"]:
+        raise WorldPackageManifestError("Downtown detail is not in the shared EPSG:6344 east/north frame")
+    preview_anchor = preview.get("preview_frame", {}).get("anchor", {})
+    terrain_anchor = frame.get("anchor", {})
+    if (
+        preview_anchor.get("source") != "Library of Congress HAER MO-40"
+        or terrain_anchor.get("source") != "Library of Congress HAER MO-40"
+        or not math.isclose(float(preview_anchor.get("latitude", float("nan"))), float(terrain_anchor.get("latitude", float("nan"))), abs_tol=1e-8)
+        or not math.isclose(float(preview_anchor.get("longitude", float("nan"))), float(terrain_anchor.get("longitude", float("nan"))), abs_tol=1e-8)
+    ):
+        raise WorldPackageManifestError("Downtown detail anchor does not match the adopted HAER game datum")
+
+    preview_assets = preview.get("assets", {})
+    detail_roles = ("buildings", "roads", "connectors", "semantic_graph")
+    detail_refs = [_asset_ref_from_preview(root, preview_assets, key) for key in detail_roles]
+    detail_manifest = {
+        "type": "STLRegionalDetailComponent",
+        "schema_version": "1.0.0",
+        "component_id": "downtown_detail",
+        "source_manifest_sha256": _sha256_file(root / "map-manifest.json"),
+        "source_frame_status": preview.get("preview_frame", {}).get("status"),
+        "coordinate_reference": {"horizontal": "EPSG:6344", "axis_order": ["east", "north"], "units": "metres"},
+        "anchor": {
+            "name": preview_anchor.get("name"),
+            "source": preview_anchor.get("source"),
+            "latitude": preview_anchor.get("latitude"),
+            "longitude": preview_anchor.get("longitude"),
+            "precision_class": "site_level_locator",
+            "survey_control": False,
+        },
+        "priority": 100,
+        "coverage": {"scope_id": "stl-arch-downtown-preview", "method": "derive_from_feature_geometry"},
+        "identity_registry_component_id": "persistent_identities",
+        "identity_policy": "use_unified_registry_ignore_embedded_preview_registry",
+        "ignored_source_asset_keys": ["identities", "terrain_header", "terrain_data"],
+        "terrain_component_id": "terrain",
+        "terrain_policy": "use_citywide_terrain_ignore_preview_terrain",
+        "asset_refs": detail_refs,
+    }
+    _write_json(root / "downtown-detail.json", detail_manifest)
+
+    components: list[dict[str, Any]] = []
+    for layer_id, kind in LAYER_KINDS.items():
+        layer = layers.get(layer_id)
+        if not isinstance(layer, dict):
+            raise WorldPackageManifestError(f"Base release is missing required layer metadata: {layer_id}")
+        directory = _safe_path(layer.get("directory"), f"{layer_id} directory")
+        manifest_name = _safe_path(layer.get("manifest"), f"{layer_id} manifest")
+        manifest_path = f"{directory}/{manifest_name}"
+        layer_manifest = _read_json(root, manifest_path, f"{layer_id} component manifest")
+        role, required, priority, dependencies, policy = LAYER_POLICIES[layer_id]
+        components.append(_component(
+            component_id=layer_id,
+            kind=kind,
+            role=role,
+            required=required,
+            priority=priority,
+            schema_version=str(layer_manifest.get("schema_version", "unknown")),
+            manifest_path=manifest_path,
+            asset_paths=_files_under(root, directory),
+            depends_on=dependencies,
+            runtime_policy=policy,
+            source=layer.get("source", layer_manifest.get("source", {})),
+            summary=layer.get("summary", layer_manifest.get("summary", {})),
+        ))
+
+    identity_record = _file_record(root, identity_path)
+    components.append(_component(
+        component_id="persistent_identities",
+        kind="persistent_identity_registry",
+        role="identity_authority",
+        required=True,
+        priority=0,
+        schema_version="1.3.0",
+        manifest_path=identity_path,
+        asset_paths=[identity_path],
+        depends_on=[],
+        runtime_policy="Canonical persistent identity authority for every source-derived feature and semantic place.",
+        source={"registry_id": identity_registry.get("registry_id"), "release_id": identity_registry.get("release_id")},
+        summary={"identity_count": len(identity_registry.get("entries", [])), "feature_binding_count": len(identity_registry.get("feature_bindings", []))},
+        extra={"asset_sha256": identity_record["sha256"]},
+    ))
+    detail_asset_paths = ["downtown-detail.json", *[item["path"] for item in detail_refs]]
+    components.append(_component(
+        component_id="downtown_detail",
+        kind="regional_detail",
+        role="regional_detail_override",
+        required=False,
+        priority=100,
+        schema_version="1.0.0",
+        manifest_path="downtown-detail.json",
+        asset_paths=detail_asset_paths,
+        depends_on=["terrain", "persistent_identities"],
+        runtime_policy="Higher-detail downtown geometry overrides citywide buildings/roads within its derived coverage; use the unified identity registry and citywide terrain.",
+        source={"provider": "Overture Maps Foundation and OpenStreetMap", "source_manifest_sha256": detail_manifest["source_manifest_sha256"]},
+        summary=preview.get("summary", {}),
+        extra={"override_targets": ["buildings", "roads"], "identity_registry_component_id": "persistent_identities"},
+    ))
+
+    components.sort(key=lambda item: item["id"])
+    all_paths = sorted({path for component in components for path in component["asset_paths"]})
+    if len(all_paths) > MAX_ASSET_COUNT:
+        raise WorldPackageManifestError("World package exceeds the runtime asset count limit")
+    assets = [_file_record(root, path) for path in all_paths]
+    total_bytes = sum(item["bytes"] for item in assets)
+    if total_bytes > MAX_TOTAL_ASSET_BYTES:
+        raise WorldPackageManifestError("World package exceeds the total runtime asset byte limit")
+    if any(path.startswith("citywide-address-search/") for path in all_paths):
+        raise WorldPackageManifestError("Address search is not a runtime world-package component")
+
+    origin = {
+        "name": "Gateway Arch site-level locator (game datum)",
+        "source": "Library of Congress HAER MO-40",
+        "source_url": terrain_anchor.get("source_url", "https://www.loc.gov/item/mo1124/"),
+        "precision_class": "site_level_locator",
+        "survey_control": False,
+        "projected_easting_m": frame["anchor_easting"],
+        "projected_northing_m": frame["anchor_northing"],
+        "vertical_normalization_elevation_m": terrain.get("anchor_elevation_metres"),
+        "vertical_base": terrain.get("vertical_base"),
+        "transform_accuracy_m": accuracy,
+        "transform_operation": operation,
+        "transform_grid_manifest_sha256": grid_hash,
+        "pyproj_version": pyproj_version,
+    }
+    source_artifacts = release.get("source_artifacts", {})
+    build_provenance = {"release_id": release["release_id"], "source_artifacts": source_artifacts, "pipeline": release.get("pipeline", {})}
+    build_id = _canonical_hash(build_provenance)
+    release_audit_record = _file_record(root, "world-release.json")
+    report_record = _file_record(root, "citywide-identity-build-report.json")
+    preview_manifest_record = _file_record(root, "map-manifest.json")
+    preview_ignored_records = [
+        _file_record(root, preview_assets[key]["file"])
+        for key in ("identities", "terrain_header", "terrain_data")
+        if isinstance(preview_assets.get(key), dict)
+    ]
+    audit_artifacts = [release_audit_record, report_record, preview_manifest_record, *preview_ignored_records]
+    # The report and old preview sidecars are audit-only, never runtime components.
+    audit_artifacts = {item["path"]: item for item in audit_artifacts}
+    audit_artifacts = [audit_artifacts[key] for key in sorted(audit_artifacts)]
+
+    manifest = {
+        "type": PACKAGE_TYPE,
+        "schema_version": PACKAGE_SCHEMA,
+        "package_id": "stl-saint-louis-world",
+        "world_id": "stl:saint-louis",
+        "release_id": release["release_id"],
+        "build_id": build_id,
+        "status": release.get("status"),
+        "deployable": False,
+        "coverage": {
+            "scope_id": "stl-city-of-st-louis",
+            "definition": "Playable source coverage represented by component manifests and tile indexes; not a legal boundary or metropolitan coverage claim.",
+            "context_policy": "Do not infer metropolitan coverage; each component retains its own source extent and provenance.",
+        },
+        "coordinate_frame": {
+            "frame_id": "stl:epsg6344:haer-site-game-datum:v1",
+            "horizontal_crs": "EPSG:6344",
+            "vertical_crs": "EPSG:5703",
+            "linear_unit": "metre",
+            "axis_order": ["east", "north", "up"],
+            "origin_status": "adopted_game_coordinate_datum",
+            "origin": origin,
+        },
+        "components": components,
+        "assets": assets,
+        "asset_count": len(assets),
+        "total_asset_bytes": total_bytes,
+        "compatibility": {
+            "minimum_importer_version": "0.1.0",
+            "identity_registry_schema": "1.3.0",
+            "save_compatibility_policy": "Exact release_id and build_id required unless an explicit tested migration is supplied.",
+            "unknown_required_component_schema": "hard_error",
+        },
+        "features": {
+            "address_lookup": False,
+            "gameplay_overlay_included": False,
+            "executable_content_included": False,
+            "multiplayer_included": False,
+        },
+        "quality_gates": {
+            "candidate_status": release.get("status"),
+            "deployable": False,
+            "identity_registry_valid": True,
+            "osm_poi_summary_reconciliation": identity_report.get("summary_reconciliation", {}),
+            "residential_estimates": "approximate_non_authoritative",
+            "bridge_inventory": "road_linked_metadata_not_independent_verified_geometry",
+            "withheld_layers": {key: value for key, value in release.get("layers", {}).items() if isinstance(value, dict) and value.get("status", "").startswith("withheld")},
+        },
+        "provenance": build_provenance,
+        "release_audit_manifest": release_audit_record,
+        "audit_artifacts": audit_artifacts,
+        "excluded_runtime_artifacts": [
+            {"path_prefix": "citywide-address-search/", "reason": "Address lookup is not a game capability and is excluded from the Unity world package."},
+            {"path": preview_assets["identities"]["file"], "reason": "Superseded by the unified citywide persistent identity registry."},
+            {"path": preview_assets["terrain_header"]["file"], "reason": "Superseded by the citywide terrain component."},
+            {"path": preview_assets["terrain_data"]["file"], "reason": "Superseded by the citywide terrain component."},
+        ],
+    }
+    _write_json(root / "world-package.json", manifest)
+    # Refresh the legacy audit manifest after adding the identity and downtown-detail assets.
+    release["assets"] = [
+        _file_record(root, path)
+        for path in sorted(
+            item.relative_to(root).as_posix()
+            for item in root.rglob("*")
+            if item.is_file() and not item.is_symlink()
+            and item.name not in {"world-release.json", "world-release.sha256", "SHA256SUMS.txt", "world-package.json", "world-package.sha256"}
+        )
+    ]
+    release["asset_count"] = len(release["assets"])
+    release["total_asset_bytes"] = sum(item["bytes"] for item in release["assets"])
+    release.setdefault("layers", {})["persistent_identities"] = {
+        "status": "included",
+        "manifest": identity_path,
+        "schema_version": "1.3.0",
+        "identity_count": len(identity_registry.get("entries", [])),
+        "feature_binding_count": len(identity_registry.get("feature_bindings", [])),
+        "report": "citywide-identity-build-report.json",
+    }
+    release["layers"]["downtown_detail"] = {
+        "status": "included_regional_detail_override",
+        "manifest": "downtown-detail.json",
+        "priority": 100,
+        "identity_registry_component_id": "persistent_identities",
+        "terrain_component_id": "terrain",
+    }
+    release.setdefault("coordinate_reference", {})["world_origin_status"] = "adopted_game_coordinate_datum_not_survey_control"
+    _write_json(root / "world-release.json", release)
+    # The audit manifest hash changed when its inventory was refreshed; bind it in the package envelope.
+    manifest["release_audit_manifest"] = _file_record(root, "world-release.json")
+    manifest["audit_artifacts"] = [
+        manifest["release_audit_manifest"],
+        _file_record(root, "citywide-identity-build-report.json"),
+        _file_record(root, "map-manifest.json"),
+        *preview_ignored_records,
+    ]
+    manifest["audit_artifacts"] = sorted({item["path"]: item for item in manifest["audit_artifacts"]}.values(), key=lambda item: item["path"])
+    _write_json(root / "world-package.json", manifest)
+    return manifest
+
+
+def validate_world_package(root: Path) -> dict[str, Any]:
+    root = root.resolve()
+    manifest = _read_json(root, "world-package.json", "world package manifest")
+    if manifest.get("type") != PACKAGE_TYPE or manifest.get("schema_version") != PACKAGE_SCHEMA:
+        raise WorldPackageManifestError("Unsupported STLWorldPackageManifest type/schema")
+    if manifest.get("deployable") is not False or manifest.get("status") != "candidate_incomplete":
+        raise WorldPackageManifestError("This candidate envelope must remain explicitly non-deployable")
+    if manifest.get("features", {}).get("address_lookup") is not False:
+        raise WorldPackageManifestError("Address lookup must remain excluded from the game package")
+
+    frame = manifest.get("coordinate_frame", {})
+    origin = frame.get("origin", {})
+    if (
+        frame.get("frame_id") != "stl:epsg6344:haer-site-game-datum:v1"
+        or frame.get("horizontal_crs") != "EPSG:6344"
+        or frame.get("vertical_crs") != "EPSG:5703"
+        or frame.get("axis_order") != ["east", "north", "up"]
+        or origin.get("source") != "Library of Congress HAER MO-40"
+        or origin.get("precision_class") != "site_level_locator"
+        or origin.get("survey_control") is not False
+        or origin.get("vertical_base") != "relative_to_game_coordinate_datum_elevation"
+    ):
+        raise WorldPackageManifestError("World package coordinate frame is invalid")
+    if not isinstance(origin.get("transform_operation"), str) or not origin["transform_operation"].strip():
+        raise WorldPackageManifestError("World package coordinate transform operation is missing")
+    if not isinstance(origin.get("transform_grid_manifest_sha256"), str) or not SHA256_RE.fullmatch(origin["transform_grid_manifest_sha256"]):
+        raise WorldPackageManifestError("World package transform grid manifest hash is invalid")
+    if not isinstance(origin.get("pyproj_version"), str) or not origin["pyproj_version"].strip():
+        raise WorldPackageManifestError("World package pyproj version is missing")
+    accuracy = origin.get("transform_accuracy_m")
+    if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
+        raise WorldPackageManifestError("World package coordinate transform accuracy is invalid")
+
+    assets = manifest.get("assets")
+    if not isinstance(assets, list) or len(assets) > MAX_ASSET_COUNT or len(assets) != manifest.get("asset_count"):
+        raise WorldPackageManifestError("World package asset inventory is invalid")
+    asset_map: dict[str, dict[str, Any]] = {}
+    total_bytes = 0
+    for item in assets:
+        if not isinstance(item, dict):
+            raise WorldPackageManifestError("World package asset entry must be an object")
+        path = _safe_path(item.get("path"), "runtime asset path")
+        if path.startswith("citywide-address-search/") or path in asset_map:
+            raise WorldPackageManifestError("World package contains an address-search or duplicate runtime asset")
+        size = item.get("bytes")
+        digest = item.get("sha256")
+        if isinstance(size, bool) or not isinstance(size, int) or size <= 0 or size > MAX_ASSET_BYTES or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+            raise WorldPackageManifestError(f"World package asset metadata is invalid: {path}")
+        asset_map[path] = item
+        total_bytes += size
+    if total_bytes != manifest.get("total_asset_bytes") or total_bytes > MAX_TOTAL_ASSET_BYTES:
+        raise WorldPackageManifestError("World package total asset bytes do not reconcile")
+
+    components = manifest.get("components")
+    if not isinstance(components, list) or not components:
+        raise WorldPackageManifestError("World package must declare components")
+    component_map: dict[str, dict[str, Any]] = {}
+    union_paths: set[str] = set()
+    for component in components:
+        if not isinstance(component, dict):
+            raise WorldPackageManifestError("World package component must be an object")
+        component_id = component.get("id")
+        if not isinstance(component_id, str) or not component_id or component_id in component_map:
+            raise WorldPackageManifestError("World package component IDs must be unique non-empty strings")
+        if component.get("kind") == "address_search" or component.get("runtime_enabled") is not True:
+            raise WorldPackageManifestError("Unsupported or disabled component is declared as runtime content")
+        paths = component.get("asset_paths")
+        if not isinstance(paths, list) or not paths:
+            raise WorldPackageManifestError(f"Component {component_id} has no asset paths")
+        normalized = [_safe_path(path, f"component {component_id} asset path") for path in paths]
+        if len(normalized) != len(set(normalized)):
+            raise WorldPackageManifestError(f"Component {component_id} repeats an asset path")
+        manifest_path = _safe_path(component.get("manifest_path"), f"component {component_id} manifest path")
+        if manifest_path not in normalized:
+            raise WorldPackageManifestError(f"Component {component_id} manifest is not in its asset paths")
+        for path in normalized:
+            if path not in asset_map:
+                raise WorldPackageManifestError(f"Component {component_id} references an undeclared runtime asset: {path}")
+            union_paths.add(path)
+        component_map[component_id] = component
+    if union_paths != set(asset_map):
+        raise WorldPackageManifestError("Runtime asset inventory must equal the union of component asset paths")
+
+    for component_id, component in component_map.items():
+        dependencies = component.get("depends_on", [])
+        if not isinstance(dependencies, list) or any(dep not in component_map for dep in dependencies):
+            raise WorldPackageManifestError(f"Component {component_id} has an unknown dependency")
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(component_id: str) -> None:
+        if component_id in visiting:
+            raise WorldPackageManifestError("World package component dependency graph contains a cycle")
+        if component_id in visited:
+            return
+        visiting.add(component_id)
+        for dependency in component_map[component_id].get("depends_on", []):
+            visit(dependency)
+        visiting.remove(component_id)
+        visited.add(component_id)
+
+    for component_id in component_map:
+        visit(component_id)
+
+    if "persistent_identities" not in component_map or "downtown_detail" not in component_map or "terrain" not in component_map:
+        raise WorldPackageManifestError("World package is missing a required identity, terrain, or downtown detail component")
+    identity_component = component_map["persistent_identities"]
+    if identity_component.get("schema_version") != "1.3.0" or identity_component.get("manifest_path") != "citywide-identities.json":
+        raise WorldPackageManifestError("World package identity component must use citywide registry schema 1.3.0")
+    registry_path = root / identity_component["manifest_path"]
+    registry = _read_json(root, identity_component["manifest_path"], "runtime identity registry", MAX_IDENTITY_BYTES)
+    try:
+        validate_identity_registry(registry)
+    except IdentityError as error:
+        raise WorldPackageManifestError(f"Runtime identity registry validation failed: {error}") from error
+    if registry.get("schema_version") != "1.3.0":
+        raise WorldPackageManifestError("Runtime identity registry schema mismatch")
+    detail_component = component_map["downtown_detail"]
+    if detail_component.get("manifest_path") != "downtown-detail.json" or "persistent_identities" not in detail_component.get("depends_on", []):
+        raise WorldPackageManifestError("Downtown detail must use the unified persistent identity registry")
+    detail_manifest = _read_json(root, "downtown-detail.json", "downtown detail component manifest")
+    if (
+        detail_manifest.get("identity_registry_component_id") != "persistent_identities"
+        or detail_manifest.get("terrain_component_id") != "terrain"
+        or set(detail_manifest.get("ignored_source_asset_keys", [])) != {"identities", "terrain_header", "terrain_data"}
+    ):
+        raise WorldPackageManifestError("Downtown detail must ignore embedded preview identities and terrain")
+    if any(path.startswith("citywide-address-search/") for path in asset_map):
+        raise WorldPackageManifestError("Address-search assets are forbidden in the Unity runtime package")
+
+    for path, item in asset_map.items():
+        record = _file_record(root, path)
+        if record["bytes"] != item["bytes"] or record["sha256"] != item["sha256"]:
+            raise WorldPackageManifestError(f"Runtime asset integrity mismatch: {path}")
+
+    audit_artifacts = manifest.get("audit_artifacts", [])
+    if not isinstance(audit_artifacts, list):
+        raise WorldPackageManifestError("Audit artifact list is invalid")
+    audit_paths: set[str] = set()
+    for item in audit_artifacts:
+        if not isinstance(item, dict):
+            raise WorldPackageManifestError("Audit artifact entry must be an object")
+        path = _safe_path(item.get("path"), "audit artifact path")
+        if path in audit_paths or path in asset_map:
+            raise WorldPackageManifestError(f"Audit artifact is duplicated or also declared runtime: {path}")
+        audit_paths.add(path)
+        record = _file_record(root, path)
+        if record["bytes"] != item.get("bytes") or record["sha256"] != item.get("sha256"):
+            raise WorldPackageManifestError(f"Audit artifact integrity mismatch: {path}")
+    release_audit = manifest.get("release_audit_manifest")
+    if not isinstance(release_audit, dict) or release_audit.get("path") != "world-release.json":
+        raise WorldPackageManifestError("World package must bind the legacy release audit manifest")
+    if "world-release.json" not in audit_paths:
+        raise WorldPackageManifestError("Legacy release audit manifest is missing from audit_artifacts")
+
+    return {
+        "valid": True,
+        "package_id": manifest["package_id"],
+        "release_id": manifest["release_id"],
+        "build_id": manifest["build_id"],
+        "component_count": len(components),
+        "runtime_asset_count": len(assets),
+        "runtime_asset_bytes": total_bytes,
+        "identity_count": len(registry.get("entries", [])),
+        "feature_binding_count": len(registry.get("feature_bindings", [])),
+        "address_lookup": False,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package_root", type=Path)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    try:
+        result = validate_world_package(args.package_root)
+        if args.report:
+            _write_json(args.report, result)
+        print(json.dumps(result, sort_keys=True))
+        return 0
+    except (WorldPackageManifestError, IdentityError, OSError, KeyError, TypeError) as error:
+        print(f"ERROR: {error}", flush=True)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
