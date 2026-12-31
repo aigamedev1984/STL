@@ -5,6 +5,7 @@ from pathlib import Path
 from shapely.geometry import Point, box
 from shapely.strtree import STRtree
 
+from scripts.world.address_matching import address_match_keys
 from scripts.world.compile_citywide_business_building_semantics import (
     _associate_point,
     _resolve_address_building,
@@ -111,9 +112,10 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertNotIn("building_index", no_match)
 
     def test_place_can_be_associated_by_exact_normalized_address(self):
+        keys = address_match_keys("1000", "S Grand Blvd", "2")
         address_candidates = {
-            "base": [
-                {"building_index": 4, "unit_hash": "unit-2", "source": "osm_address_point_hash"}
+            keys["base"]: [
+                {"building_index": 4, "unit_hash": keys["unit"], "source": "osm_address_point_hash"}
             ]
         }
         place = {"addresses": [{"freeform": "1000 S Grand Blvd #2, St. Louis, MO 63104"}]}
@@ -123,8 +125,9 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(result["method"], "address_match_osm_building_or_point")
 
     def test_place_address_with_multiple_candidate_buildings_is_ambiguous(self):
+        keys = address_match_keys("1000", "S Grand Blvd")
         address_candidates = {
-            "base": [
+            keys["base"]: [
                 {"building_index": 4, "unit_hash": None, "source": "osm_building_address_hash"},
                 {"building_index": 5, "unit_hash": None, "source": "osm_address_point_hash"},
             ]
