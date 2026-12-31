@@ -102,6 +102,15 @@ def validate_dataset(data: Any) -> dict[str, int]:
         if schema_version == "1.1.0":
             if origin.get("vertical_crs") != "EPSG:5703":
                 _fail("resolved local origin.vertical_crs must be EPSG:5703")
+            operation = origin.get("anchor_transform_operation")
+            grid_hash = origin.get("anchor_transform_grid_manifest_sha256")
+            pyproj_version = origin.get("pyproj_version")
+            if not isinstance(operation, str) or not operation.strip():
+                _fail("resolved local origin requires coordinate operation provenance")
+            if not isinstance(grid_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", grid_hash):
+                _fail("resolved local origin requires a valid transform grid manifest SHA-256")
+            if not isinstance(pyproj_version, str) or not pyproj_version.strip():
+                _fail("resolved local origin requires pyproj version provenance")
             _finite_number(origin.get("anchor_transform_accuracy_m"), "local_origin.anchor_transform_accuracy_m")
             if not 0 <= origin["anchor_transform_accuracy_m"] <= MAX_ORIGIN_TRANSFORM_ACCURACY_M:
                 _fail(f"local_origin transform accuracy must be between 0 and {MAX_ORIGIN_TRANSFORM_ACCURACY_M:.1f} m")
