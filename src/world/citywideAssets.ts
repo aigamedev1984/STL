@@ -1,4 +1,4 @@
-import { createTerrainPreview, type PreviewTerrainHeader, type TerrainPreviewResult } from "./terrainPreview";
+import { createStreamedTerrainPreview, type PreviewTerrainHeader, type StreamedTerrainPreviewResult } from "./terrainPreview";
 
 interface CitywideTerrainHeader extends PreviewTerrainHeader {
   type: "STLCitywideTerrainGrid";
@@ -17,7 +17,7 @@ interface CitywideTerrainHeader extends PreviewTerrainHeader {
   data_encoding: "gzip-compressed little-endian float32 row-major";
 }
 
-export interface CitywideTerrainResult extends TerrainPreviewResult {
+export interface CitywideTerrainResult extends StreamedTerrainPreviewResult {
   header: CitywideTerrainHeader;
 }
 
@@ -84,7 +84,18 @@ export async function loadCitywideTerrain(baseY = -8.5): Promise<CitywideTerrain
     throw new Error("Citywide terrain binary is not aligned to Float32 samples.");
   }
   return {
-    ...createTerrainPreview(header, new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4), baseY),
+    ...createStreamedTerrainPreview(
+      header,
+      new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4),
+      baseY,
+      {
+        tileCellSize: 64,
+        maxResidentTiles: 64,
+        maxDistanceM: 8000,
+        maxTilesBuiltPerUpdate: 4,
+        updateIntervalMs: 100,
+      },
+    ),
     header,
   };
 }
