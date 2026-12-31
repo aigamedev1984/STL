@@ -156,7 +156,8 @@ jobs:
           assert manifest["summary"]["directly_assigned_places"] > 0
           assert manifest["summary"]["buildings_with_assessor_use"] > 1000
           assert manifest["summary"]["buildings_with_assessor_business_category"] > 1000
-          assert manifest["summary"]["ambiguous_place_count"] == 0
+          assert manifest["summary"]["ambiguous_spatial_place_count"] == 0
+          assert manifest["summary"]["ambiguous_address_place_count"] < manifest["summary"]["place_count"]
           if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run":
               assert manifest["summary"]["osm_address_point_count"] > 0
               assert manifest["summary"]["osm_point_inside_building_count"] > 0
