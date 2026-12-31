@@ -608,6 +608,15 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("Runtime asset inventory must equal the union of component asset paths")
 
     allowed_kinds = set(LAYER_KINDS.values()) | {"persistent_identity_registry", "regional_detail"}
+    required_component_ids = {"terrain", "buildings", "roads", "green_space", "water", "persistent_identities", "downtown_detail"}
+    allowed_component_ids = required_component_ids | {"bridges", "business_semantics", "residential_estimates"}
+    if not required_component_ids.issubset(component_map) or not set(component_map).issubset(allowed_component_ids):
+        raise WorldPackageManifestError("World package component set is missing required components or contains unknown components")
+    for layer_id, expected_kind in LAYER_KINDS.items():
+        if layer_id in component_map and component_map[layer_id].get("kind") != expected_kind:
+            raise WorldPackageManifestError(f"Component {layer_id} has an invalid kind")
+    if component_map["persistent_identities"].get("kind") != "persistent_identity_registry" or component_map["downtown_detail"].get("kind") != "regional_detail":
+        raise WorldPackageManifestError("Persistent identity and downtown detail component kinds are invalid")
     for component_id, component in component_map.items():
         if component["kind"] not in allowed_kinds:
             raise WorldPackageManifestError(f"Component {component_id} uses an unsupported kind")
