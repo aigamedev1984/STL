@@ -11,6 +11,28 @@
 
 The current repository audit, package baseline, known gaps, risks, and recommended Phase 1 requirements are recorded in [Phase 0 — Unity Migration Inventory and Baseline](PHASE_0_UNITY_MIGRATION_INVENTORY.md). The inventory distinguishes candidate/status evidence from independently verified package contents. Phase 0 remains open for the specific evidence gaps listed in that document; do not treat the candidate archive as a deployable release or as Unity-import verified.
 
+## Phase 1 progress checkpoint — 2026-12-31
+
+**Status: In progress.** Architecture and identity foundations are now established; the Unity importer and production package have not yet been implemented.
+
+Completed:
+- Approved the modular survival-game architecture, with independent capability ownership, pure-C# domain/application boundaries, Unity adapters, acyclic assembly rules, and module-owned persistence.
+- Added the Unity world package consumption profile, distinguishing the generic owner-tile schema, citywide candidate layer packages, and downtown preview.
+- Independently downloaded the current candidate artifact and verified all 5,557 asset paths, byte counts and SHA-256 values, plus all 5,559 checksum-list entries.
+- Added persistent semantic Place identities in STLWorldIdentityRegistry schema 1.3.0 while preserving 1.1.0/1.2.0 compatibility and existing UUIDv5 identities.
+- Updated Python package/benchmark validators and the browser reference identity parser to support schema 1.3.0.
+- GitHub Actions world-pipeline tests and browser runtime type-check/build/unit tests passed on the schema change.
+
+Still open:
+- Build the reproducible citywide identity adapter/registry and reconcile all building, road, green-space, water and place feature bindings while preserving downtown identity history.
+- Resolve the evidence and uniqueness rules for the 13,818 OSM-linked Microsoft building semantic records before treating them as persistent source aliases.
+- Resolve terrain raster row progression and pixel registration/cell-centre convention from the source compiler and known samples.
+- Define and validate the release-level world package envelope and separate gameplay overlay schema with actual fixture files.
+- Resolve the production Gateway Arch origin with authoritative control evidence; the current candidate remains provisional and non-deployable.
+- Complete the independent downtown fixture validator and import report before creating the Unity project/importer.
+
+No Unity importer or gameplay runtime has been created yet. This is intentional: the package and persistence seams are being established before Unity code depends on them.
+
 ## 1. Product and technical direction
 
 STL is no longer being planned as a browser city explorer. The target experience is a Skyrim-like survival game in which the player traverses Saint Louis on foot, enters buildings, searches for resources, encounters NPCs, and interacts with a persistent world.
