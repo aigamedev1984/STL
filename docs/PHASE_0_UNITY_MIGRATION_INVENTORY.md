@@ -52,7 +52,7 @@ The existing citywide Three.js implementation and static-world release work are 
 
 ## 3. Geographic source inventory
 
-The current candidate and project status identify the following inputs and derived layers. Counts below are **repository-recorded candidate/status values**; they are not a fresh feature recount from the candidate archive in this audit.
+The current candidate release manifest and its per-layer manifests identify the following inputs and derived layers. Counts below are **verified manifest values from the downloaded candidate archive**; they are not a fresh reprocessing or recount of the original source datasets.
 
 | Source or layer | Recorded current state | Provenance, licensing, and limitations |
 |---|---|---|
@@ -63,7 +63,7 @@ The current candidate and project status identify the following inputs and deriv
 | Water tiles | **1,090 source features**, 532 occupied 500 m tiles, 1,741 tile fragments | OSM/ODbL-1.0. Includes mapped rivers, streams, lakes, ponds, basins, canals, drainage, and other water features. |
 | Citywide terrain | **768 × 1,536 Float32 samples**; 4,718,592 raw bytes, 4,068,558 gzip bytes, and 2 NoData cells | USGS 3DEP; EPSG:6344 horizontal and EPSG:5703/NAVD88 vertical. The 1,500 m context buffer has projected bounds 731,860.029–747,643.878 m east and 4,266,910.155–4,296,995.070 m north. The provisional simulation anchor remains unresolved. |
 | Downtown terrain reference | 2017 USGS/MSDIS bare-earth DEM, 1 m source resampled to approximately 4 m; 512 × 544 samples in the committed downtown preview | EPSG:6344 horizontal and EPSG:5703 vertical. It is a historical bare-earth surface, not current surface/building-height data. |
-| Residential estimates | **3,508 estimates** across 152 1,000 m tiles | Non-authoritative gameplay/rendering priors: 974 ORNL Manual 2024 and 2,534 legacy NGA Unverified 2012 records. Do not promote to verified buildings or measured heights. |
+| Residential estimates | **3,508 estimates** across 152 1,000 m tiles | Non-authoritative gameplay/rendering priors: 974 ORNL Manual 2024 and 2,534 legacy NGA Unverified 2012 records (ODbL-1.0). Do not promote to verified buildings or measured heights. |
 | Business semantics | **113,594 city building records**, **27,405 place records**, 693 tiles | Partial Overture/OSM-only layer: 5,571 buildings have categorized places and 3,700 are classifiable from explicit OSM tags. No Assessor-use or zoning records are included; redistribution review remains open. |
 | Bridge inventory | **1,244 candidate records**: 963 explicit OSM bridge ways and 281 inferred water-crossing candidates; 781 renderable ways | ODbL-1.0. Inferred records represent road centerline portions crossing mapped water, not verified bridge structures. 463 duplicate/non-operational ways are suppressed. |
 | Static address index | **14,630 records**: 14,101 unique base keys and 103 unit keys | Hashed address keys and OSM feature IDs/geometry roles/coordinates only; raw address strings are not published. Address navigation is not a gameplay requirement and must not drive Unity migration architecture. |
@@ -312,11 +312,11 @@ The selected 5 × 5 cells currently contain the following tile-local records in 
 
 Why this is the smallest useful proof:
 - It provides a denser building sample than the 3 × 3 alternative while exercising roads, tile boundaries, terrain, riverfront/water, green-space context, and the Gateway Arch landmark.
-- Twenty-five adjacent 500 m cells provide multiple shared boundaries and enough variety to test ownership, fragments, LOD changes, and streaming without loading the entire City.
+- Twenty-five adjacent 500 m cells provide multiple shared boundaries and enough variety to test ownership, fragments, and streaming without loading the entire City; they also provide a representative geometry sample for subsequent LOD implementation.
 - The one-tile halo prevents a fixture from silently truncating features or dependencies that cross the selected boundary.
 - The exact tile indices, geographic bounds, feature counts, and bytes must be selected from the candidate manifests, not guessed from the provisional origin or a screenshot.
 
-The Unity import proof must produce a machine-readable report reconciling source and imported feature counts by layer/type, persistent IDs, tile ownership, bounds, rejected records, checksums, and LOD resources. It must then visually compare fixed camera positions against the existing Three.js reference. The origin remains marked provisional until separately resolved; the proof can test relative package consistency but cannot claim survey-level alignment.
+The Unity import proof must produce a machine-readable report reconciling source and imported feature counts by layer/type, persistent IDs, tile ownership, bounds, rejected records, checksums, and the presence or absence of declared LOD resources. It must then visually compare fixed camera positions against the existing Three.js reference. The origin remains marked provisional until separately resolved; the proof can test relative package consistency but cannot claim survey-level alignment.
 
 ## 13. Phase 1 requirements
 
