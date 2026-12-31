@@ -291,9 +291,9 @@ def _validate_address_search_package(
     if len(compressed) != asset.get("bytes") or _sha256_bytes(compressed) != asset.get("sha256"):
         raise StaticWorldPackageError("Static address-search compressed checksum mismatch.")
     try:
-        raw = gzip.decompress(compressed)
+        raw = compressed
         index = json.loads(raw)
-    except (OSError, EOFError, gzip.BadGzipFile, json.JSONDecodeError) as error:
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise StaticWorldPackageError("Static address-search index is corrupt.") from error
     if len(raw) != asset.get("uncompressed_bytes") or hashlib.sha256(raw).hexdigest() != asset.get("uncompressed_sha256"):
         raise StaticWorldPackageError("Static address-search uncompressed checksum mismatch.")
