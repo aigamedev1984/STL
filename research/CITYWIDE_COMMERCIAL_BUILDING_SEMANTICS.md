@@ -48,8 +48,11 @@ Primary district codes are normalized to the City's official A–L descriptions:
 | J | Industrial | Industrial zoning |
 | K | Unrestricted | Unrestricted zoning |
 | L | Jefferson Memorial | Special-district zoning |
+| X | Not Zoned (not a primary district) | Not-zoned parcel |
 
-The City also identifies three kinds of overlay districts: Community Unit Plans (CUP), Special Use Districts (SUD), and Form-Based Districts (FBD). The Assessor DBF's three zoning fields are preserved as separate records; they are not assumed to encode every overlay or conditional-use decision. Overlay boundaries and detailed permitted-use rules remain a separate future data task.
+The City also identifies the explicit `X` code as Not Zoned; it is preserved separately from the twelve A–L primary districts. The City also identifies three kinds of overlay districts: Community Unit Plans (CUP), Special Use Districts (SUD), and Form-Based Districts (FBD). The Assessor DBF's three zoning fields are preserved as separate records; they are not assumed to encode every overlay or conditional-use decision. Overlay boundaries and detailed permitted-use rules remain a separate future data task.
+
+These district families are not exclusive statements of current occupancy. The City's zoning FAQ says residential uses are allowed in commercial districts, with district-specific rules and exceptions; a zoning label therefore describes regulatory context, not what is currently operating in a building. The runtime stores exact district codes and does not infer a tenant or business type from zoning alone.
 
 Zoning is deliberately **not** used to name a tenant or overwrite actual-use evidence. A building in an F/G/H/I zone with no tenant evidence remains `unknown` or `generic_non_residential` for current use, with `commercial_zoning` attached separately. A shop mapped inside a J industrial zone remains a mapped shop, with the industrial zoning conflict visible. This handles nonconforming uses, mixed parcels, stale assessment records, and legal exceptions without silently rewriting observed occupancy. Multiple zoning codes remain multiple districts; conflicting zone classes are marked `mixed_zoning`.
 
