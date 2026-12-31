@@ -20,6 +20,8 @@ class CitywideOSMExportTests(unittest.TestCase):
             "surface": "asphalt",
             "addr:housenumber": "123",
             "addr:street": "Example Street",
+            "office": "company",
+            "craft": "electrician",
             "phone": "555-0100",
             "email": "test@example.com",
             "contact:website": "https://example.test",
@@ -30,6 +32,8 @@ class CitywideOSMExportTests(unittest.TestCase):
             "highway": "residential",
             "name": "Example Street",
             "surface": "asphalt",
+            "office": "company",
+            "craft": "electrician",
         })
 
     def test_classifies_common_city_layers(self):
@@ -52,6 +56,10 @@ class CitywideOSMExportTests(unittest.TestCase):
         self.assertEqual(
             classify_osm_layers("Point", {"highway": "bus_stop"}),
             ["transit"],
+        )
+        self.assertEqual(
+            classify_osm_layers("Polygon", {"building": "commercial", "office": "company", "craft": "electrician"}),
+            ["buildings", "crafts", "offices"],
         )
 
     def test_classifies_inside_crossing_context_and_outside_geometries(self):
@@ -88,6 +96,21 @@ class CitywideOSMExportTests(unittest.TestCase):
         self.assertEqual(feature["properties"]["way_node_ids"], [11, 12, 13])
         self.assertTrue(feature["properties"]["way_node_alignment"])
         self.assertEqual(feature["properties"]["boundary_relation_uncertainty_m"], 4.0)
+
+    def test_building_area_keeps_only_hashed_address_join_keys(self):
+        geometry = Polygon([(-90.2, 38.6), (-90.19, 38.6), (-90.19, 38.61), (-90.2, 38.61), (-90.2, 38.6)])
+        source = {"id": "w321", "properties": {"@way_nodes": []}}
+        feature = build_osm_feature(
+            source, geometry, "way", "321",
+            {"building": "commercial", "name": "Example", "office": "company"},
+            ["buildings", "offices"], "inside", 1.0, False,
+            {"base": "a" * 64, "unit": "b" * 64},
+        )
+        props = feature["properties"]
+        self.assertEqual(props["address_base_key_sha256"], "a" * 64)
+        self.assertEqual(props["address_unit_key_sha256"], "b" * 64)
+        self.assertNotIn("addr:housenumber", props["tags"])
+        self.assertNotIn("addr:street", props["tags"])
 
     def test_component_normalization_keeps_only_requested_geometry_family(self):
         from shapely.geometry import GeometryCollection, MultiLineString
