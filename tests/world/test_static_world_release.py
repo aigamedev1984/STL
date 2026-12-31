@@ -213,6 +213,11 @@ class StaticWorldReleaseTests(unittest.TestCase):
             "type": "STLCitywideAddressSearchIndex",
             "schema_version": "1.0.0",
             "source": address_source,
+            "coordinate_reference": {
+                "coordinates": "OGC:CRS84",
+                "axis_order": ["longitude", "latitude"],
+            },
+            "summary": {"record_count": 1},
             "records": [{
                 "base_key_sha256": "f" * 64,
                 "unit_key_sha256": None,
@@ -229,6 +234,10 @@ class StaticWorldReleaseTests(unittest.TestCase):
             "type": "STLCitywideAddressSearchPackage",
             "schema_version": "1.0.0",
             "source": address_source,
+            "coordinate_reference": {
+                "coordinates": "OGC:CRS84",
+                "axis_order": ["longitude", "latitude"],
+            },
             "summary": {"record_count": 1},
             "assets": {"index": {
                 "file": "address-search-index.json",
