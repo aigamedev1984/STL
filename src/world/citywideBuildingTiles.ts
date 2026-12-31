@@ -39,6 +39,7 @@ interface CitywideTileIndex {
   semantic_source: { provider: string; license: "ODbL-1.0" };
   tiles: CitywideTileEntry[];
   summary: { tile_count: number; feature_count: number };
+  index_sha256: string;
 }
 interface CitywideTileManifest extends CitywideTileIndex {
   index_sha256: string;
@@ -170,7 +171,7 @@ export async function loadCitywideBuildingTileIndex(): Promise<CitywideTileIndex
     safeAssetUrl(tile.geometry_asset);
     safeAssetUrl(tile.semantic_asset);
   }
-  return index;
+  return { ...index, index_sha256: manifest.index_sha256 };
 }
 
 function disposeGroup(group: Group): void {
