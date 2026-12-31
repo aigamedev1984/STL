@@ -101,6 +101,23 @@ class PersistentIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(IdentityError,"unsupported for registry schema 1.2.0"):
             validate_identity_registry(previous)
 
+    def test_previous_schema_1_2_with_place_is_rejected_before_migration(self):
+        previous=build_identity_registry([feature()],release_id="snapshot-a")
+        place=build_identity_registry([{
+            "id":"place:overture:p1","kind":"place",
+            "provenance":[{"provider":"Overture Maps Foundation","dataset":"places","source_id":"p1","license":"CDLA-Permissive-2.0"}]
+        }],release_id="snapshot-a")
+        previous["entries"].extend(place["entries"])
+        previous["schema_version"]="1.2.0"
+        with self.assertRaisesRegex(IdentityError,"unsupported for registry schema 1.2.0"):
+            build_identity_registry([feature()],release_id="snapshot-b",previous_registry=previous)
+
+    def test_typed_feature_binding_must_match_identity_type(self):
+        registry=build_identity_registry([feature()],release_id="snapshot-a")
+        registry["feature_bindings"][0]["feature_id"]="place:overture:p1"
+        with self.assertRaisesRegex(IdentityError,"entity type mismatch"):
+            validate_identity_registry(registry)
+
     def test_merged_requires_successor(self):
         a=build_identity_registry([feature()],release_id="a"); a["entries"][0]["status"]="merged"
         with self.assertRaisesRegex(IdentityError,"requires explicit"): validate_identity_registry(a)
