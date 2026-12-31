@@ -1,6 +1,6 @@
 # Static World Release and Runtime Independence Programme
 
-**Status:** Stage 0 baseline audit complete; Stage 1 candidate packager and pinned-snapshot workflow implemented; candidate CI validation pending  
+**Status:** Stage 0 baseline audit complete; a deterministic static-world candidate is being built from pinned snapshots; local hashed-address search is deployed; permanent release publication and deployment pinning remain open  
 **Target repository:** `aigamedev1984/STL`  
 **Production objective:** A complete, immutable Saint Louis world dataset that the browser can render and query without contacting external geographic-data providers or generating the city's population at runtime.
 
@@ -37,7 +37,7 @@ The runtime already uses relative, same-origin paths for its geographic asset re
 
 The citywide loaders use relative paths under `./data/` for terrain, buildings, business semantics, roads, road surfaces, residential estimates, green space, water, and bridge inventory. Tile requests are streamed from the static site rather than queried from geographic providers.
 
-**Remaining external runtime dependency:** `src/world/addressNavigation.ts` defines the Nominatim endpoint `https://nominatim.openstreetmap.org/search`. A submitted address invokes `fetch` against that endpoint from `src/main.ts`. It is explicit submit-only lookup (not autocomplete), but it still requires a provider connection and is incompatible with a strict provider-independent runtime.
+**Address provider removed:** `src/world/addressNavigation.ts` now resolves addresses from a same-origin static index. The index contains only SHA-256 base/unit address keys, OSM feature IDs, geometry roles, boundary relation, and coordinates; raw address strings are not published. The browser normalizes and hashes the submitted query locally, then matches it without sending the query to a provider. No Nominatim endpoint or fallback remains in the runtime. Coverage is limited to addresses mapped in the pinned OSM snapshot; missing or ambiguous matches are reported rather than guessed.
 
 ### 2.2 Deployment and data availability
 
@@ -92,9 +92,11 @@ Do not use expiring Actions artifacts as the production source of truth. They ma
 
 ### 3.4 Static address navigation
 
-Replace the Nominatim runtime request with a locally baked address-search index. Build it from source records already approved for the world release (for example, OSM address nodes/ways and other redistribution-approved address evidence). The index must retain source provenance, normalization rules, stable feature/building/road links, and confidence/ambiguity status.
+**Implemented:** `scripts/world/compile_citywide_address_search_index.py` builds a versioned ODbL index from the already-baked OSM feature export. It uses existing SHA-256 base/unit keys and does not add raw address tags to the package. The browser hashes the submitted query with Web Crypto and fetches only the same-origin `data/citywide-address-search/manifest.json` and index asset.
 
-The local resolver must never fabricate a match. If an address is absent or ambiguous in the baked index, report that honestly. Do not fall back to a remote geocoder. Preserve the existing manual-submit interaction and map navigation behavior where the static index has adequate evidence.
+The deployed index contains 14,630 records: 14,101 unique base keys, 103 unit keys, 13,356 building-area records, and 1,274 address-point records. There are 421 duplicated base keys; the resolver spatially clusters nearby building/address-point representations, prefers a building footprint within a cluster, uses unit hashes when present, and reports distant ambiguity rather than choosing arbitrarily. The package validates the OSM snapshot hash, ODbL provenance, SHA-256 checksums, and raw-address exclusion.
+
+The manual-submit interaction and map navigation remain. No remote geocoder fallback exists. Coverage is intentionally limited to address keys present in this OSM snapshot; a missing result is not proof that an address or building does not exist.
 
 ### 3.5 Offline and network boundaries
 
@@ -106,22 +108,25 @@ The authoritative city model is immutable during play. Local gameplay may add tr
 
 ### Stage 1 — permanent release packaging
 
-**Implementation in progress:** `scripts/world/package_static_world_release.py` now builds a deterministic candidate from the committed downtown preview plus the exact six citywide core packages (terrain, buildings, roads, green space, water, bridges). The candidate workflow downloads explicitly pinned successful workflow artifacts and does not run source acquisition. It validates source-snapshot consistency, the shared projected anchor, EPSG:6344/EPSG:5703 contracts, the business-to-building index relationship, and checksums/provenance before packaging.
+**Implementation in progress:** `scripts/world/package_static_world_release.py` builds a deterministic candidate from the committed downtown preview and pinned citywide artifacts. The candidate workflow performs no source acquisition; it downloads exact prior successful artifacts, revalidates them, compiles safe derived layers, and packages one immutable directory/archive with checksums.
 
-The candidate is intentionally marked `deployable: false`. It excludes raw source extracts and withholds layers that have not passed publication gates:
+Current candidate layers:
+- citywide terrain, Microsoft building footprints, OSM roads, green space, water, and bridge inventory;
+- Overture/OSM-only building semantics, recompiled without Assessor parcel-use, parcel geometry, or zoning inputs;
+- the existing 3,508-feature residential estimate layer, clearly marked as a non-authoritative gameplay estimate rather than measured geometry;
+- the privacy-preserving local address-search index.
 
-- Business semantics: the current package contains Assessor-derived parcel-use/zoning associations and records City dataset terms without a clear redistribution license. Under `DATA_GOVERNANCE.md`, this remains quarantined from a new public release pending a documented rights decision. A future Overture/OSM-only semantic package can be compiled separately.
-- Residential estimates: the committed source manifest explicitly states `automatic_runtime_approval: false` and `research_only_not_measured_or_runtime_approved`.
-- Terrain-conformed road surfaces: the complete production coverage/rendering acceptance gate is not yet passed.
-- Address search: runtime still calls Nominatim; a local baked index is not yet available.
+The Overture/OSM-only semantic package is deliberately partial: it links 5,571 buildings to categorized place records and classifies 3,700 buildings from explicit OSM tags. It does not contain the Assessor-derived enrichment currently present in production. Assessor use/zoning attributes remain excluded from a new public release until their redistribution basis is resolved. This is a release/coverage gate, not a reason to silently replace the current production layer.
 
-The candidate is retained as a temporary CI artifact for validation only. It is not a permanent world release and is not used by production deployment.
+The candidate excludes raw source extracts. It verifies the building/semantic index relationship, Overture Places snapshot hash, OSM manifest and source snapshot hashes, address-index integrity/privacy contract, EPSG:6344 and terrain EPSG:5703 contracts, the common provisional anchor, and each asset checksum. The current candidate remains `deployable: false` until the Assessor enrichment decision and remaining release gates are resolved. Existing OSM road tiles remain included; the separate terrain-conformed road-surface replacement is still withheld pending its quality gate.
+
+The candidate is a temporary CI artifact, not yet a permanent world release. Pages deployment still stages citywide data from expiring Actions artifacts. Production deployment is not yet pinned to an immutable world-release ID.
 
 **Remaining work:**
-- Complete candidate CI and inspect the resulting package inventory, size, deterministic archive hash, and layer manifests.
-- Resolve or permanently exclude the withheld layers without silently reducing the current production experience.
+- Complete and inspect the latest candidate package inventory, size, deterministic archive hash, and layer manifests.
+- Resolve Assessor-derived enrichment rights or obtain an explicit decision to ship without that coverage.
 - Publish an approved immutable versioned dataset asset and pin its exact ID/digest in application deployment.
-- Keep production deployment unchanged until a complete, approved candidate passes the release gate.
+- Keep production deployment unchanged until the release gate passes.
 
 **Exit gate:** A clean checkout plus an explicitly pinned world release can reproduce the exact same static `public/data` package without contacting geographic source providers or depending on expiring Actions artifacts.
 
@@ -137,12 +142,15 @@ The candidate is retained as a temporary CI artifact for validation only. It is 
 
 ### Stage 3 — provider-independent runtime
 
-- Replace Nominatim with the static address index.
-- Audit every runtime module for cross-origin URLs, provider SDKs, source API calls, and implicit remote fallbacks.
-- Add automated tests that reject any runtime geographic request not resolved against the same-origin static world package.
+**Address-search implementation merged and deployed.** The Nominatim request, endpoint override, and remote fallback were removed. Runtime tests cover address normalization, unit hashes, same-origin requests, checksum failures, duplicate/ambiguous addresses, and no-match behavior. Pages build validation staged the 3.66 MB local index successfully; the production deployment completed.
+
+Remaining work:
+- Audit all other runtime modules and generated assets for cross-origin URLs, provider SDKs, source API calls, and implicit remote fallbacks.
+- Add a browser-level network audit that rejects third-party geographic requests.
+- Have the user verify representative address lookups in the live browser. Some addresses may be absent from OSM; those must remain honest no-match results.
 - Keep runtime tile streaming, checksums, cancellation, bounded concurrency, and graceful handling of corrupt/missing local tiles.
 
-**Exit gate:** Runtime browser tests pass with third-party network access blocked; every geographic request is same-origin and resolves to the pinned release.
+**Exit gate:** Browser verification passes with third-party network access blocked; every geographic request is same-origin and resolves to the pinned release.
 
 ### Stage 4 — complete static-world coverage
 
@@ -177,12 +185,11 @@ The candidate is retained as a temporary CI artifact for validation only. It is 
 
 ## 6. Current blockers and next action
 
-1. The candidate packager is implemented, but its CI build and full package validation are pending.
-2. The candidate is not yet a permanent release asset; Pages deployment still assembles citywide data from expiring workflow artifacts.
-3. The business-semantic layer is withheld from a new public release until Assessor-derived parcel attributes have a documented redistribution basis or are replaced with a separately approved Overture/OSM-only layer.
-4. Residential estimates remain explicitly research-only and are not included in the candidate.
-5. Nominatim address lookup must be replaced with a baked local index before the runtime can pass a strict no-provider-call test.
-6. The current project coordinate origin remains provisional; static packaging must preserve that status.
-7. Terrain-conformed road surfaces remain subject to their own coverage/conformance gates.
+1. The latest candidate is a temporary CI artifact, not a permanent immutable world release. Pages deployment still downloads expiring source/business workflow artifacts.
+2. Assessor-derived use/zoning enrichment is excluded from the new public candidate pending a documented redistribution basis. The safe Overture/OSM-only semantic layer is partial; do not silently replace the current production category coverage.
+3. The static address index covers only OSM-mapped address keys. User browser verification and a full no-third-party-network audit remain.
+4. The project coordinate origin remains provisional; the release must preserve that status and never imply survey-level origin accuracy.
+5. Terrain-conformed road surfaces remain a separate quality-gated replacement; current OSM road tiles remain included and active.
+6. Residential estimate tiles are included only as non-authoritative gameplay priors with their source limitations preserved.
 
-**Next implementation:** Complete CI validation of the pinned static-world candidate, inspect its exact file inventory/size/hash, then implement the durable immutable release publication and deployment pinning only after all withheld-layer gates are resolved.
+**Next implementation:** Finish the latest candidate build and inspect its exact inventory/hash; complete the browser address-search verification; then publish an immutable world release and change Pages deployment to pin that exact release ID and digest.
