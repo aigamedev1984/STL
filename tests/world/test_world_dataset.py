@@ -17,7 +17,10 @@ def sample_dataset():
             "axis_order": ["east", "north", "up"],
         },
         "local_origin": {
-            "anchor": "Gateway Arch ground-level midpoint",
+            "anchor": "Gateway Arch site-level locator (game datum)",
+            "anchor_precision_class": "site_level_locator",
+            "anchor_source": "Library of Congress HAER MO-40",
+            "survey_control": False,
             "status": "unresolved",
             "projected_easting_northing_m": None,
             "elevation_m": None,
@@ -77,9 +80,30 @@ class WorldDatasetValidationTests(unittest.TestCase):
             "elevation_m": 125.0,
             "horizontal_crs": "EPSG:6344",
             "vertical_crs": "EPSG:5703",
-            "evidence": ["survey-report:arch-origin"],
+            "anchor_transform_accuracy_m": 2.0,
+            "evidence": ["https://www.loc.gov/item/mo1124/"],
         })
         self.assertEqual(validate_dataset(data)["feature_count"], 1)
+
+    def test_rejects_origin_that_claims_survey_control(self):
+        data = sample_dataset()
+        data["local_origin"]["survey_control"] = True
+        with self.assertRaisesRegex(ValueError, "not survey control"):
+            validate_dataset(data)
+
+    def test_rejects_unknown_or_weak_origin_transform(self):
+        data = sample_dataset()
+        data["local_origin"].update({
+            "status": "resolved",
+            "projected_easting_northing_m": [745068.3, 4278870.6],
+            "elevation_m": 136.37,
+            "horizontal_crs": "EPSG:6344",
+            "vertical_crs": "EPSG:5703",
+            "anchor_transform_accuracy_m": 6.0,
+            "evidence": ["https://www.loc.gov/item/mo1124/"],
+        })
+        with self.assertRaisesRegex(ValueError, "transform accuracy"):
+            validate_dataset(data)
 
     def test_rejects_duplicate_ids(self):
         data = sample_dataset()
