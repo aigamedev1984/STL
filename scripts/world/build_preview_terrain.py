@@ -194,8 +194,9 @@ def main():
     anchor_e,anchor_n=transformer.transform(ANCHOR["longitude"],ANCHOR["latitude"],errcheck=True)
     tiff,request_info=export_dem(bounds,args.width,args.height)
     header,compressed=build_products(tiff,bounds,anchor_e,anchor_n,args.width,args.height)
-    accuracy = float(transformer.accuracy)
-    header["preview_frame"]["anchor_transform_accuracy_m"] = accuracy if math.isfinite(accuracy) and accuracy >= 0 else None
+    raw_accuracy = transformer.accuracy
+    accuracy = float(raw_accuracy) if isinstance(raw_accuracy, (int, float)) and not isinstance(raw_accuracy, bool) else None
+    header["preview_frame"]["anchor_transform_accuracy_m"] = accuracy if accuracy is not None and math.isfinite(accuracy) and accuracy >= 0 else None
     header["acquisition_request"]=request_info
     header_path=Path(args.header_output); data_path=Path(args.data_output)
     header_path.parent.mkdir(parents=True,exist_ok=True); data_path.parent.mkdir(parents=True,exist_ok=True)
