@@ -90,6 +90,8 @@ class StaticWorldReleaseTests(unittest.TestCase):
         raw_source = self.source / "source" / "osm"
         raw_source.mkdir(parents=True)
         (raw_source / "missouri.osm.pbf").write_bytes(b"raw source data")
+        write_json(raw_source / "manifest.json", {"license": "ODbL-1.0"})
+        osm_manifest_sha = hashlib.sha256((raw_source / "manifest.json").read_bytes()).hexdigest()
 
         self.business.mkdir()
         self.business_open.mkdir()
@@ -171,6 +173,7 @@ class StaticWorldReleaseTests(unittest.TestCase):
             "source": {
                 "building_tile_index_sha256": BUILDING_INDEX_SHA,
                 "places_manifest_sha256": places_manifest_sha,
+                "osm_manifest_sha256": osm_manifest_sha,
             },
             "assets": {"tiles": [tile_entry]},
             "index_sha256": hashlib.sha256(index_bytes).hexdigest(),
