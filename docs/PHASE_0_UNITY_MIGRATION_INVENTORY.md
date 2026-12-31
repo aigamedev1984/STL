@@ -368,6 +368,7 @@ Completed in this audit:
 
 Still outstanding before Phase 0 can be called fully closed:
 - Independently rebuild the candidate from geometry run 52967941266 (head `616a7662344f000aa693e9996b0558f44542d429`) and business-semantics run 52992509787 (head `7f649b4e53065d946eeae7d259484e10e585fb80`), then compare the release manifest and archive byte-for-byte. The current artifact's internal hashes and source lineage are verified, but a fresh rebuild has not been run.
+- Build a citywide persistent identity registry from source provenance, retain source aliases, and reconcile it against the citywide feature catalog; the candidate's existing identity registry only covers the downtown preview.
 - Resolve or explicitly defer the production world-origin decision with documented evidence; do not bypass the bake gate.
 - Confirm Unity Personal eligibility and freeze the minimum/recommended Windows hardware target.
 - Verify the selected Unity Editor patch and URP/Input package set in a clean Windows project before Phase 2 implementation.
