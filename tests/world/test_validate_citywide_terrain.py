@@ -103,6 +103,18 @@ class CitywideTerrainValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(CitywideTerrainValidationError, "row_order"):
                 validate_citywide_terrain(root)
 
+    def test_rejects_decompression_overrun(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            header = make_package(root)
+            oversized = gzip.compress(b"x" * (1024 * 1024), mtime=0)
+            (root / "terrain-citywide.bin.gz").write_bytes(oversized)
+            header["data_gzip_bytes"] = len(oversized)
+            header["data_gzip_sha256"] = hashlib.sha256(oversized).hexdigest()
+            (root / "terrain-citywide.json").write_text(json.dumps(header), encoding="utf-8")
+            with self.assertRaisesRegex(CitywideTerrainValidationError, "decompressed terrain payload exceeds"):
+                validate_citywide_terrain(root)
+
     def test_rejects_survey_control_claim(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
