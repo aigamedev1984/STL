@@ -94,7 +94,7 @@ describe("STL address navigation coordinates", () => {
 });
 
 describe("provider-independent Saint Louis address lookup", () => {
-  it("normalizes the same house-number and street key as the offline OSM compiler", () => {
+  it("normalizes the same house-number and street key as the offline OSM compiler", async () => {
     const parsed = parseAddressQuery("2185 Clifton Ave St Louis MO 63139");
     expect(parsed.houseNumber).toBe("2185");
     expect(parsed.street).toBe("CLIFTON AVE");
@@ -109,7 +109,7 @@ describe("provider-independent Saint Louis address lookup", () => {
     expect(parsed.baseKey).toBe("2185|CLIFTON AVE");
   });
 
-  it("extracts and normalizes unit numbers", () => {
+  it("extracts and normalizes unit numbers", async () => {
     const parsed = parseAddressQuery("100 Market Street Apt 2B, St. Louis, MO 63101");
     expect(parsed.baseKey).toBe("100|MARKET ST");
     expect(parsed.unit).toBe("2B");
