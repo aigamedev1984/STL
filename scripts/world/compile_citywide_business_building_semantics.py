@@ -378,7 +378,7 @@ def compile_business_semantics(source_root: Path, places_root: Path, output: Pat
     tile_meta: dict[str, dict[str, Any]] = {}
     invalid_geometry_count = 0
     for tile in tiles:
-        tile_root = source_root / "citywide-building-tiles" / "tiles"
+        tile_root = source_root / "citywide-building-tiles"
         geometry_path = tile_root / tile["geometry_asset"]["file"]
         semantic_path = tile_root / tile["semantic_asset"]["file"]
         for path, asset in ((geometry_path, tile["geometry_asset"]), (semantic_path, tile["semantic_asset"])):
