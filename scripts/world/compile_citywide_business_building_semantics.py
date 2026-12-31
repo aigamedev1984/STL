@@ -1166,31 +1166,76 @@ def compile_business_semantics(
             "building_tile_manifest_sha256": source_info["manifest_sha256"],
             "building_tile_index_sha256": source_info["index_sha256"],
             "osm_manifest_sha256": source_info["osm_manifest_sha256"],
-            "assessor_parcel_manifest_sha256": sha256_file(parcel_uses_root / "manifest.json") if parcel_uses_root else None,
-            "assessor_parcel_polygon_manifest_sha256": sha256_file(parcel_polygons_root / "manifest.json") if parcel_polygons_root else None,
-            "assessor_parcel_polygon_dataset_url": parcel_polygon_manifest["source"]["dataset_url"] if parcel_polygon_manifest else None,
-            "assessor_parcel_polygon_service_url": parcel_polygon_manifest["source"]["service_url"] if parcel_polygon_manifest else None,
-            "assessor_parcel_polygon_transform": parcel_polygon_manifest["coordinate_reference"] if parcel_polygon_manifest else None,
-            "assessor_dataset_url": parcel_manifest["source"]["dataset_url"] if parcel_manifest else None,
-            "assessor_terms_url": parcel_manifest["source"]["terms_url"] if parcel_manifest else None,
             "osm_attribution": "© OpenStreetMap contributors",
             "overture_attribution": "© Overture Maps Foundation; see per-record source licenses and notices.",
             "microsoft_attribution": "Microsoft Global ML Building Footprints; Bing Maps imagery contributors",
-            "assessor_attribution": "City of St. Louis Assessor Office; see the City public-dataset terms.",
-            "zoning_attribution": "City of St. Louis Assessor Office and Planning & Urban Design Agency; Land Records DBF, zoning fields ZONING1-ZONING3.",
+            **({
+                "assessor_parcel_manifest_sha256": sha256_file(parcel_uses_root / "manifest.json") if parcel_uses_root else None,
+                "assessor_parcel_polygon_manifest_sha256": sha256_file(parcel_polygons_root / "manifest.json") if parcel_polygons_root else None,
+                "assessor_parcel_polygon_dataset_url": parcel_polygon_manifest["source"]["dataset_url"] if parcel_polygon_manifest else None,
+                "assessor_parcel_polygon_service_url": parcel_polygon_manifest["source"]["service_url"] if parcel_polygon_manifest else None,
+                "assessor_parcel_polygon_transform": parcel_polygon_manifest["coordinate_reference"] if parcel_polygon_manifest else None,
+                "assessor_dataset_url": parcel_manifest["source"]["dataset_url"] if parcel_manifest else None,
+                "assessor_terms_url": parcel_manifest["source"]["terms_url"] if parcel_manifest else None,
+                "assessor_attribution": "City of St. Louis Assessor Office; see the City public-dataset terms.",
+                "zoning_attribution": "City of St. Louis Assessor Office and Planning & Urban Design Agency; Land Records DBF, zoning fields ZONING1-ZONING3.",
+            } if parcel_manifest or parcel_polygon_manifest else {}),
         },
         "license": {
-            "database": "ODbL-1.0 for OSM-derived database content; the composite package also retains Overture per-source licenses and City of St. Louis public-dataset terms.",
-            "reason": "This semantic association database contains OSM-derived building tags and links them to building identities and Overture Places records. Original source licenses and City dataset terms are retained separately.",
-            "additional_terms": ["City of St. Louis public-dataset terms; no separate SPDX license is declared for the Assessor tabular dataset."],
-            "source_licenses": ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0", "City of St. Louis public-dataset terms (Assessor land-use and zoning)"],
+            "database": (
+                "ODbL-1.0 for OSM-derived database content; Overture Places records retain their "
+                "per-record source licenses and required notices; Microsoft building geometry "
+                "is CDLA-Permissive-2.0."
+                if not (parcel_manifest or parcel_polygon_manifest)
+                else "ODbL-1.0 for OSM-derived database content; the composite package also retains Overture per-source licenses and the applicable City of St. Louis dataset terms."
+            ),
+            "reason": (
+                "This package links Overture Places records and explicit OSM building/POI tags to "
+                "Microsoft building identities. No Assessor parcel-use, parcel geometry, or zoning "
+                "records are ingested in this build."
+                if not (parcel_manifest or parcel_polygon_manifest)
+                else "This semantic association database also contains Assessor-derived parcel-use/zoning evidence; applicable City dataset terms are retained separately."
+            ),
+            "additional_terms": (
+                []
+                if not (parcel_manifest or parcel_polygon_manifest)
+                else [
+                    *(
+                        ["City of St. Louis public-dataset terms; no separate SPDX license is declared for the Assessor tabular dataset."]
+                        if parcel_manifest else []
+                    ),
+                    *(
+                        ["City Assessor Mapping Division GIS terms; redistribution permission is unresolved."]
+                        if parcel_polygon_manifest else []
+                    ),
+                ]
+            ),
+            "source_licenses": (
+                ["ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0"]
+                if not (parcel_manifest or parcel_polygon_manifest)
+                else [
+                    "ODbL-1.0", "CDLA-Permissive-2.0", "Apache-2.0", "CC0-1.0",
+                    *(
+                        ["City of St. Louis public-dataset terms (Assessor land-use and zoning)"]
+                        if parcel_manifest else []
+                    ),
+                    *(
+                        ["City Assessor Mapping Division GIS terms"]
+                        if parcel_polygon_manifest else []
+                    ),
+                ]
+            ),
         },
         "association_policy": {
             "automatic": "A place point is assigned only when exactly one city building footprint contains it.",
             "review_radius_m": review_radius_m,
             "nearby_policy": "Nearest footprints are review-only; no distance-only automatic assignments.",
             "multi_tenant": "Multiple distinct place records may be assigned to one building.",
-            "assessor_use": "Assessor parcel-use and zoning records join to building footprints by verified parcel-polygon intersection (at least 85% footprint coverage, or a high-coverage multi-parcel union); exact normalized address hashes remain as an independent association and fallback. Raw addresses and owner fields are not retained.",
+            "assessor_use": (
+                "Not included; this package uses Overture Places and explicit OSM evidence only."
+                if not (parcel_manifest or parcel_polygon_manifest)
+                else "Assessor parcel-use and zoning records join to building footprints by verified parcel-polygon intersection (at least 85% footprint coverage, or a high-coverage multi-parcel union); exact normalized address hashes remain as an independent association and fallback. Raw addresses and owner fields are not retained."
+            ),
         },
         "summary": {
             "city_building_count": city_feature_count,
