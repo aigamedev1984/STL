@@ -8,7 +8,6 @@ import {
   fetchCitywideBusinessSemanticTile,
   type CitywideBusinessSemanticFeature,
   type CitywideBusinessSemanticIndex,
-  type CitywideBusinessSemanticTile,
   type CitywideBusinessSemanticTileEntry,
 } from "./citywideBusinessSemantics";
 
