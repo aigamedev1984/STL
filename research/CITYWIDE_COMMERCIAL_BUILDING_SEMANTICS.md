@@ -1,6 +1,6 @@
 # Citywide commercial and business-building semantics
 
-**Status:** Citywide place/Assessor/zoning compiler and nearby-tile runtime integration are implemented in PR #292; awaiting final CI and main-branch deployment.  
+**Status:** Citywide place/Assessor/zoning compiler and nearby-tile runtime integration are deployed. A follow-up spatial Assessor parcel-to-building association pass is in PR validation; its full-city coverage metrics are pending.  
 **Area:** 2026 U.S. Census St. Louis city (GEOID 29510) plus a 1,500 m context margin.  
 **Goal:** Assign useful, evidence-backed game categories and optional tenant/business identities to every commercial/non-residential building that can be supported by public data, while retaining explicit unknown states for the remainder.
 
@@ -25,14 +25,26 @@ Google Maps is not an extraction source for this project. Google explicitly proh
 
 ## First citywide preview-build coverage
 
-The first complete business-semantic preview build processed 27,405 accepted Overture place records against 113,594 citywide building footprints across 693 semantic tiles. It spatially assigned 13,672 places directly to building footprints and categorized 5,400 buildings with one or more places. Independent evidence categorized 3,700 buildings from OSM building tags and 2,698 buildings with Assessor business-use classifications. The building-level taxonomy includes detailed groups such as professional services, food and drink, retail, automotive, healthcare, education, industrial/logistics, lodging, civic/government, religious, and mixed-use. The remaining buildings are explicitly unknown or generic where evidence is insufficient.
+The latest complete pre-spatial-association build processed 27,405 accepted Overture place records against 113,594 citywide building footprints across 693 semantic tiles. It assigned 13,672 places directly to building footprints and categorized 5,571 buildings with one or more places. Independent evidence classified 3,700 buildings from OSM tags. The privacy-preserving Assessor address join reached 4,878 buildings with recorded use, including 3,047 with a non-residential business/use category; 4,970 buildings had parcel zoning, including 2,125 with commercial zoning and 505 with industrial zoning. The 15,346 OSM point features included 14,601 address points. These are a measured baseline, not the final spatial-parcel coverage.
 
-The first preview source snapshot linked 3,588 buildings to parcel zoning: 1,828 had a commercial zoning district and 420 had an industrial zoning district. These are not final coverage numbers: that preview consumed the previous main-branch OSM package, before the new hashed address-point export was available to the business compiler. The validated PR source build now exports 15,819 address-keyed building areas and 14,601 address-keyed point features. The business-semantic workflow will be rerun against that matching source package after merge; only then should the new citywide zoning/business coverage be treated as final.
+The first runtime taxonomy includes professional services, food and drink, retail, automotive, healthcare, education, industrial/logistics, lodging, civic/government, religious, recreation, and mixed-use. It does not pretend that every footprint is a commercial property: most city building footprints are residential, ancillary, or otherwise not individually classifiable as an active business.
 
+### Current parcel polygon spatial association
+
+The address-only parcel join was the main coverage bottleneck: the compiler could only attach Assessor use and zoning when an OSM building/address point or an Overture place supplied a matching normalized address. The City also publishes a current parcel polygon shapefile keyed by HANDLE, and the Assessor's public parcel GIS layer exposes HANDLE, AsrLandUse1/2, Zoning, AsrClassCode, residential/commercial building counts, and other parcel fields. The City's dataset catalog lists the current parcel shapefile and associated Assessor data as updated 2026-08-27. The source is downloaded at build time, transformed into EPSG:6344 with the project's pinned NADCON5 grid chain, and spatially joined to building footprints. Only parcel HANDLE and polygon geometry are retained from the polygon source; raw site addresses and owner fields are discarded.
+
+Automatic building-to-parcel association is fail-closed:
+- A single parcel is accepted only when it covers at least 85% of the building footprint.
+- A building spanning multiple lots is associated with multiple parcels only when each contributes at least 15% of footprint area and their union covers at least 85%.
+- Overlapping parcel polygons, partial coverage, and ambiguous candidates are not guessed; they remain explicitly unmatched/review states.
+- Parcel use/zoning attributes are then joined by exact HANDLE. Existing exact normalized-address associations remain as an independent source and fallback.
+- Parcel zoning remains regulatory context, not proof of the current occupant or exact activity. The runtime keeps actual use, tenant/place category, and zoning in separate fields.
+
+This is a research/build-time data join. Parcel polygon geometry is not shipped to the browser. The semantic output remains a compact, separately versioned 500m tile layer attached to stable building IDs.
 Runtime semantics are separate from geometry and are streamed only for the nearby 500m building tiles already selected by the building renderer. The runtime validates the semantic manifest, tile index, per-tile compressed/decompressed hashes, projected anchor, and exact building-tile-index hash. A mismatch disables semantic enrichment rather than attaching stale categories to a different building snapshot. Game systems can query the currently resident building record by its stable Microsoft footprint ID; semantic data is removed when its tile unloads.
 ## Zoning evidence and interpretation
 
-The City publishes a current Land Records DBF with parcel zoning fields and a separate zoning shapefile distribution. This pipeline reads only the tabular Land Records DBF (`par.dbf`) and joins `ZONING1`, `ZONING2`, and `ZONING3` to the Assessor parcel-joining records by exact parcel HANDLE. It does not use or redistribute parcel geometry from the zoning shapefile. The public dataset catalog lists the Land Records DBF as including parcel zoning, land use, and assessment, and the City lists the current dataset as updated 2026-08-27. The general public-dataset terms provide free access, disclaim accuracy/completeness warranties, and apply to derived data. No separate SPDX license is declared; the output retains City attribution and terms URL.
+The City publishes a current Land Records DBF with parcel zoning fields and current parcel polygons keyed by HANDLE. The pipeline reads ZONING1, ZONING2, and ZONING3 from the tabular Land Records DBF and spatially associates the parcel handle to building footprints using the current parcel polygons. The public dataset catalog lists the Land Records DBF, current parcel shapefile, and zoning data as updated 2026-08-27. The general public-dataset terms provide free access, disclaim accuracy/completeness warranties, and apply to derived data. No separate SPDX license is declared; the output retains City attribution and terms URL.
 
 Primary district codes are normalized to the City's official A–L descriptions:
 
@@ -56,7 +68,7 @@ These district families are not exclusive statements of current occupancy. The C
 
 Zoning is deliberately **not** used to name a tenant or overwrite actual-use evidence. A building in an F/G/H/I zone with no tenant evidence remains `unknown` or `generic_non_residential` for current use, with `commercial_zoning` attached separately. A shop mapped inside a J industrial zone remains a mapped shop, with the industrial zoning conflict visible. This handles nonconforming uses, mixed parcels, stale assessment records, and legal exceptions without silently rewriting observed occupancy. Multiple zoning codes remain multiple districts; conflicting zone classes are marked `mixed_zoning`.
 
-Association is exact through the parcel HANDLE carried by the Assessor address join. Buildings can still be unmatched if they lack a trustworthy address/parcel link, and one parcel may contain multiple buildings; the association is parcel-level, not proof that every building on the parcel has identical zoning. Such cases must retain the parcel-level scope and confidence rather than imply building-specific survey accuracy.
+The primary association is geometric: the building footprint must be substantially covered by one parcel or a high-coverage union of adjoining parcels. The resulting parcel HANDLE links to the Assessor land-use and zoning records. One parcel may contain multiple buildings, and a building may span multiple parcels; the association therefore retains coverage, method, and confidence and does not imply that every building on a parcel has identical occupancy.
 
 ## Building association policy
 
