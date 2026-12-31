@@ -790,6 +790,7 @@ def compile_business_semantics(
                 "operating_status": place.get("operating_status", "unknown"),
                 "confidence": place.get("confidence"),
                 "sources": place.get("sources", []),
+                "source_type": "overture",
                 "association_method": association["method"],
                 "association_confidence": association["confidence"],
             }
@@ -821,6 +822,7 @@ def compile_business_semantics(
                     "operating_status": place.get("operating_status", "unknown"),
                     "confidence": place.get("confidence"),
                     "sources": place.get("sources", []),
+                    "source_type": "overture",
                     "association_method": address_association["method"],
                     "association_confidence": address_association["confidence"],
                     "association_sources": address_association.get("sources", []),
