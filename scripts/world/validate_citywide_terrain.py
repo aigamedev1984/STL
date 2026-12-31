@@ -20,8 +20,17 @@ def validate_citywide_terrain(root: Path) -> dict:
     header_path = root / "terrain-citywide.json"
     data_path = root / "terrain-citywide.bin.gz"
     try:
+        if header_path.is_symlink() or data_path.is_symlink():
+            raise CitywideTerrainValidationError("terrain package cannot contain symlinked header or payload files")
+        if header_path.stat().st_size > 1024 * 1024:
+            raise CitywideTerrainValidationError("terrain header exceeds 1 MiB")
+        compressed_size = data_path.stat().st_size
+        if compressed_size > 32 * 1024 * 1024:
+            raise CitywideTerrainValidationError("compressed terrain payload exceeds 32 MiB")
         header = json.loads(header_path.read_text(encoding="utf-8"))
         compressed = data_path.read_bytes()
+    except CitywideTerrainValidationError:
+        raise
     except (OSError, json.JSONDecodeError) as error:
         raise CitywideTerrainValidationError(f"cannot read terrain package: {error}") from error
     if not isinstance(header, dict) or header.get("type") != "STLCitywideTerrainGrid" or header.get("schema_version") not in {"1.0.0", "1.1.0"}:
@@ -31,12 +40,18 @@ def validate_citywide_terrain(root: Path) -> dict:
     width, height = header.get("width"), header.get("height")
     if any(isinstance(value, bool) or not isinstance(value, int) or value < 2 or value > 2048 for value in (width, height)):
         raise CitywideTerrainValidationError("terrain dimensions are invalid")
+    expected_raw_bytes = width * height * 4
+    if header.get("data_bytes") != expected_raw_bytes:
+        raise CitywideTerrainValidationError("declared terrain byte count does not match dimensions")
     if len(compressed) != header.get("data_gzip_bytes") or hashlib.sha256(compressed).hexdigest() != header.get("data_gzip_sha256"):
         raise CitywideTerrainValidationError("compressed terrain payload integrity mismatch")
     try:
-        raw = gzip.decompress(compressed)
+        with gzip.open(data_path, "rb") as stream:
+            raw = stream.read(expected_raw_bytes + 1)
     except (OSError, EOFError) as error:
         raise CitywideTerrainValidationError(f"terrain payload is not valid gzip: {error}") from error
+    if len(raw) != expected_raw_bytes:
+        raise CitywideTerrainValidationError("decompressed terrain payload exceeds or does not match its declared dimensions")
     if len(raw) != header.get("data_bytes") or hashlib.sha256(raw).hexdigest() != header.get("data_sha256"):
         raise CitywideTerrainValidationError("uncompressed terrain payload integrity mismatch")
     if len(raw) != width * height * np.dtype("<f4").itemsize:
