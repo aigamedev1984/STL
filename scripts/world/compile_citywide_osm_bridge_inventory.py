@@ -184,6 +184,44 @@ def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str
                 "footway": 2.0, "path": 2.0, "cycleway": 2.5,
                 "pedestrian": 3.0, "bridleway": 2.5,
             }.get(highway, 2.0)
+    # Collapse near-identical same-name vehicle ways (e.g. duplicated carriageway
+    # fragments) into one structure. Widely separated carriageways remain two.
+    vehicle_widths = {
+        "motorway": 11.5, "motorway_link": 11.5, "trunk": 10.0, "trunk_link": 10.0,
+        "primary": 9.0, "primary_link": 9.0, "secondary": 8.0, "secondary_link": 8.0,
+        "tertiary": 7.0, "tertiary_link": 7.0, "residential": 6.0,
+        "unclassified": 6.0, "road": 6.0, "living_street": 4.5,
+        "service": 4.5, "track": 3.5,
+    }
+    vehicle_candidates = [r for r in records if r.get("renderable") and r.get("highway") in VEHICLE_HIGHWAYS]
+    vehicle_candidates.sort(key=lambda r: (-float(r.get("length_m", 0)), r["source_way_id"]))
+    vehicle_representatives: list[tuple[dict[str, Any], Any]] = []
+    for record in vehicle_candidates:
+        geometry = shape(record["geometry"])
+        name = record.get("name")
+        duplicate_of = None
+        duplicate_distance = 0.0
+        for representative, representative_geometry in vehicle_representatives:
+            same_name = bool(name) and name == representative.get("name")
+            distance = geometry.distance(representative_geometry)
+            if distance > 3.0 or (not same_name and distance > 1.0):
+                continue
+            coverage_a = geometry.intersection(representative_geometry.buffer(2.0)).length / max(geometry.length, 1e-6)
+            coverage_b = representative_geometry.intersection(geometry.buffer(2.0)).length / max(representative_geometry.length, 1e-6)
+            threshold = 0.55 if same_name else 0.9
+            if max(coverage_a, coverage_b) >= threshold:
+                duplicate_of, duplicate_distance = representative, distance
+                break
+        if duplicate_of is None:
+            vehicle_representatives.append((record, geometry))
+        else:
+            base_width = vehicle_widths.get(duplicate_of.get("highway"), 6.0)
+            duplicate_of["render_width_m"] = max(
+                duplicate_of.get("render_width_m", base_width),
+                base_width + 2.0 * duplicate_distance,
+            )
+            record["renderable"] = False
+            record["render_reason"] = "duplicate_parallel_vehicle_way_same_bridge_structure"
     # Several OSM ways can describe the edges or access components of one
     # named greenway/footbridge. Keep the longest centreline and widen its deck
     # to span the nearby parallel components instead of rendering each as a
