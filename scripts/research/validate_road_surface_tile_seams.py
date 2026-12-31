@@ -143,13 +143,13 @@ def compare_boundary_segments(
 
         compared_length += interval_length
         left_profiles = sorted(
-            (segment, _height_at(segment, midpoint))
-            for segment in left_active
-        , key=lambda item: item[1])
+            ((segment, _height_at(segment, midpoint)) for segment in left_active),
+            key=lambda item: item[1],
+        )
         right_profiles = sorted(
-            (segment, _height_at(segment, midpoint))
-            for segment in right_active
-        , key=lambda item: item[1])
+            ((segment, _height_at(segment, midpoint)) for segment in right_active),
+            key=lambda item: item[1],
+        )
 
         for (left_segment, _), (right_segment, _) in zip(left_profiles, right_profiles):
             residual = max(
