@@ -220,8 +220,8 @@ function removeTrailingLocality(tokens: string[]): string[] {
       && result[result.length - 1] === "LOUIS") {
     result.splice(-4, 4);
   } else if (result.length >= 3
-      && result[result.length - 3] === "SAINT"
-      && result[result.length - 2] === "LOUIS") {
+      && result[result.length - 2] === "SAINT"
+      && result[result.length - 1] === "LOUIS") {
     result.splice(-2, 2);
   } else if (result.length >= 3
       && result[result.length - 2] === "ST"
