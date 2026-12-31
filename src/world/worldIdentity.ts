@@ -22,7 +22,7 @@ export interface WorldIdentityIndex {
 const ID_PATTERN = /^stl:([a-z]+):[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ENTITY_TYPES = new Set<WorldEntityType>(["building","road","connector","block","entrance","intersection","place","water","vegetation","landmark","terrain"]);
 const STATUSES = new Set<WorldIdentityStatus>(["active","retired","merged","split"]);
-const ENTITY_TYPES_BY_SCHEMA: Record<string, ReadonlySet<WorldEntityType>> = {
+const ENTITY_TYPES_BY_SCHEMA: Record<WorldIdentityRegistry["schema_version"], ReadonlySet<WorldEntityType>> = {
   "1.1.0": new Set(["building","road","block","entrance","intersection","water","vegetation","landmark","terrain"]),
   "1.2.0": new Set(["building","road","connector","block","entrance","intersection","water","vegetation","landmark","terrain"]),
   "1.3.0": ENTITY_TYPES,
