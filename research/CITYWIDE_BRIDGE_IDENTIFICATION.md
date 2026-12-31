@@ -63,6 +63,19 @@ The browser runtime consumes the validated inventory as a separate semantic laye
 The inventory's inferred candidates remain candidates: the visual beam-bridge treatment is a deliberate gameplay/map presentation decision, not a new claim that each candidate was independently surveyed as a bridge. Terrain samples are required at both ends; records without defensible endpoint terrain are skipped rather than assigned invented elevations. Decks use the current temporary simulation frame and are disabled if their anchor does not match the citywide terrain.
 
 
+## Physical bridge structure de-duplication
+
+An OSM way is evidence for a mapped road/path segment, not automatically a distinct physical bridge. The source inventory retains every source record and its provenance, while the runtime renderability policy prevents access geometry from becoming duplicate bridge decks:
+
+- Stair (highway=steps) ways are retained in the inventory but are not rendered as independent bridge decks.
+- Construction and proposed ways are retained for audit but excluded from the current physical bridge layer.
+- Footway, cycleway, path, pedestrian, and bridleway ways that run parallel within 8 m of a vehicle bridge for at least 55% of their length are treated as components of that road bridge, not extra structures.
+- Nearby, substantially overlapping ways with the same pedestrian-route name are consolidated to one representative deck. Its width expands to cover the mapped parallel components; the source records remain intact.
+- Standalone pedestrian/cycle bridges remain renderable, with pedestrian-scale widths (typically 2.0–3.0 m) rather than the vehicle-road fallback.
+- Vehicle bridge ways remain distinct when the source geometry indicates separate alignments. The system does not fabricate three decks merely because three path/road ways happen to be tagged as bridges.
+
+This is a conservative cartographic structure interpretation, not proof of exact structural abutments. Renderability and suppression reasons are stored per record so the policy can be audited and refined without deleting OSM evidence.
+
 ## Bridge-to-water clearance invariant
 
 Bridge decks are sampled along their full centerlines at no more than 1 m spacing. At each sample inside a resident mapped water polygon, the deck profile is raised to at least 0.75 m above the highest applicable water surface. At each valid terrain sample beneath the span, the deck is also kept at least 0.40 m above terrain. Endpoint deck elevations are independently clamped to the same clearance above water while retaining at least 0.34 m above sampled terrain. The deck camber is calculated to satisfy all interior terrain and water clearance samples, rather than using a fixed rise based only on span length. When water tiles stream in or out, nearby bridge meshes are rebuilt against the updated water-surface set.

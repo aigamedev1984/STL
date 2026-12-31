@@ -149,6 +149,81 @@ def identify_bridge_records(road_records: list[dict[str, Any]], water_records: l
     return sorted(output, key=lambda item: (item["source_way_id"], item["classification"], item["id"]))
 
 
+
+VEHICLE_HIGHWAYS = {"motorway","motorway_link","trunk","trunk_link","primary","primary_link","secondary","secondary_link","tertiary","tertiary_link","unclassified","residential","living_street","service","road","track"}
+MINOR_HIGHWAYS = {"footway","cycleway","path","pedestrian","bridleway"}
+RENDERABLE_HIGHWAYS = VEHICLE_HIGHWAYS | MINOR_HIGHWAYS
+
+def apply_bridge_renderability_policy(records: list[dict[str, Any]]) -> dict[str, int]:
+    """Retain source records but suppress path components already represented by a road deck."""
+    vehicle = [(r, shape(r["geometry"])) for r in records if r.get("highway") in VEHICLE_HIGHWAYS]
+    tree = STRtree([g for _, g in vehicle]) if vehicle else None
+    counts = Counter()
+    for record in records:
+        highway = record.get("highway")
+        renderable, reason = True, "independent_bridge_way"
+        if highway == "steps":
+            renderable, reason = False, "steps_are_access_geometry_not_a_separate_bridge_deck"
+        elif highway in {"construction", "proposed"}:
+            renderable, reason = False, "not_an_existing_operational_road"
+        elif highway not in RENDERABLE_HIGHWAYS:
+            renderable, reason = False, "unsupported_highway_class"
+        elif highway in MINOR_HIGHWAYS and tree is not None:
+            geometry = shape(record["geometry"])
+            for index in tree.query(geometry.buffer(8.0)):
+                road_record, road_geometry = vehicle[int(index)]
+                if road_record["source_way_id"] == record["source_way_id"] or geometry.distance(road_geometry) > 8.0:
+                    continue
+                ratio = geometry.intersection(road_geometry.buffer(8.0)).length / max(geometry.length, 1e-6)
+                if ratio >= 0.55:
+                    renderable, reason = False, "parallel_path_component_of_nearby_road_bridge"
+                    break
+        record["renderable"], record["render_reason"] = renderable, reason
+        if renderable and highway in MINOR_HIGHWAYS:
+            record["render_width_m"] = {
+                "footway": 2.0, "path": 2.0, "cycleway": 2.5,
+                "pedestrian": 3.0, "bridleway": 2.5,
+            }.get(highway, 2.0)
+    # Several OSM ways can describe the edges or access components of one
+    # named greenway/footbridge. Keep the longest centreline and widen its deck
+    # to span the nearby parallel components instead of rendering each as a
+    # separate bridge.
+    minor = [r for r in records if r.get("renderable") and r.get("highway") in MINOR_HIGHWAYS]
+    minor.sort(key=lambda r: (-float(r.get("length_m", 0)), r["source_way_id"]))
+    representatives: list[tuple[dict[str, Any], Any]] = []
+    for record in minor:
+        geometry = shape(record["geometry"])
+        name = record.get("name")
+        duplicate_of = None
+        duplicate_distance = 0.0
+        for representative, representative_geometry in representatives:
+            if not name or name != representative.get("name"):
+                continue
+            distance = geometry.distance(representative_geometry)
+            if distance > 4.0:
+                continue
+            coverage_a = geometry.intersection(representative_geometry.buffer(3.0)).length / max(geometry.length, 1e-6)
+            coverage_b = representative_geometry.intersection(geometry.buffer(3.0)).length / max(representative_geometry.length, 1e-6)
+            if max(coverage_a, coverage_b) >= 0.1:
+                duplicate_of, duplicate_distance = representative, distance
+                break
+        if duplicate_of is None:
+            representatives.append((record, geometry))
+        else:
+            base_width = {
+                "footway": 2.0, "path": 2.0, "cycleway": 2.5,
+                "pedestrian": 3.0, "bridleway": 2.5,
+            }.get(duplicate_of.get("highway"), 2.0)
+            duplicate_of["render_width_m"] = max(
+                duplicate_of.get("render_width_m", base_width),
+                base_width + 2.0 * duplicate_distance,
+            )
+            record["renderable"] = False
+            record["render_reason"] = "parallel_component_of_same_named_pedestrian_bridge"
+    for record in records:
+        counts["renderable" if record.get("renderable") else "suppressed"] += 1
+    return dict(counts)
+
 def compile_bridge_inventory(source_dir: Path, output_dir: Path, tile_size_m: float = DEFAULT_TILE_SIZE_M) -> dict[str, Any]:
     if not math.isfinite(tile_size_m) or tile_size_m < 250:
         raise CitywideBridgeError("tile size must be finite and at least 250 m")
@@ -183,6 +258,7 @@ def compile_bridge_inventory(source_dir: Path, output_dir: Path, tile_size_m: fl
                 seen_waters.add(water_id)
                 waters.append((water_id, category, geometry))
     records = identify_bridge_records(roads, waters)
+    render_counts = apply_bridge_renderability_policy(records)
     counts = Counter(record["classification"] for record in records)
     output_dir.mkdir(parents=True, exist_ok=True)
     records_path = output_dir / "bridge-inventory.jsonl.gz"
@@ -208,6 +284,8 @@ def compile_bridge_inventory(source_dir: Path, output_dir: Path, tile_size_m: fl
             "inferred_water_crossing_count": counts["inferred_water_crossing"],
             "unique_source_way_count": len({record["source_way_id"] for record in records}),
             "candidate_policy": "Inferred records are geometric candidates, not claims that a bridge structure is independently source-verified. They represent only the road centerline portion intersecting mapped water geometry; source road ways and tags remain unchanged.",
+            "renderable_bridge_way_count": render_counts.get("renderable", 0),
+            "suppressed_duplicate_or_non_operational_way_count": render_counts.get("suppressed", 0),
         },
     }
     index_bytes = (json.dumps(index, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode("utf-8")

@@ -6,11 +6,15 @@ describe("citywide beam bridge dimensions", () => {
     expect(bridgeRoadWidth("motorway")).toBeGreaterThan(bridgeRoadWidth("primary"));
     expect(bridgeRoadWidth("primary")).toBeGreaterThan(bridgeRoadWidth("residential"));
     expect(bridgeRoadWidth("residential")).toBeGreaterThan(bridgeRoadWidth("service"));
+    expect(bridgeRoadWidth("residential")).toBeGreaterThan(bridgeRoadWidth("footway"));
+    expect(bridgeRoadWidth("footway")).toBe(2);
+    expect(bridgeRoadWidth("cycleway")).toBe(2.5);
+    expect(bridgeRoadWidth("steps")).toBe(1.5);
   });
 
   it("provides a conservative default for unclassified bridge roads", () => {
-    expect(bridgeRoadWidth(null)).toBe(5.5);
-    expect(bridgeRoadWidth("unmapped_class")).toBe(5.5);
+    expect(bridgeRoadWidth(null)).toBe(4);
+    expect(bridgeRoadWidth("unmapped_class")).toBe(4);
   });
 });
 
