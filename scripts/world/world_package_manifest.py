@@ -367,7 +367,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         asset_paths=detail_asset_paths,
         depends_on=["terrain", "buildings", "roads", "persistent_identities"],
         runtime_policy="Higher-detail downtown geometry overrides citywide buildings/roads within its derived coverage; use the unified identity registry and citywide terrain.",
-        source={"provider": "Overture Maps Foundation and OpenStreetMap", "source_manifest_sha256": detail_manifest["source_manifest_sha256"]},
+        source={"source_manifest_path": "map-manifest.json", "source_manifest_sha256": detail_manifest["source_manifest_sha256"]},
         summary=preview.get("summary", {}),
         extra={"override_targets": ["buildings", "roads"], "identity_registry_component_id": "persistent_identities"},
     ))
