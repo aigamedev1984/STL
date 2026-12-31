@@ -56,7 +56,7 @@ Do not start with a giant GameManager, WorldManager, PlayerManager, or universal
     Save files | Content catalog | Tile store | Asset cache
     Navigation backend | Telemetry | Platform integration
 
-The dependency direction and state ownership are the contract. Infrastructure implements ports defined by application/domain-facing assemblies. Presentation depends on application interfaces, never the reverse.
+The dependency direction and state ownership are the contract. Infrastructure implements ports defined by application/domain-facing assemblies. Presentation depends on application interfaces, never the reverse. Read the diagram as a responsibility map, not as a dependency arrow: adapters and infrastructure depend on inward-facing application/domain contracts; domain code never references infrastructure or Unity assemblies.
 
 **Domain:** Pure rules and entities/value objects for one capability. No UnityEngine references, file I/O, network calls, scene objects, or UI. Owns invariants and state transitions.
 
@@ -76,7 +76,8 @@ These are logical bounded contexts. Implement them incrementally; do not create 
 | WorldData | Engine-neutral package DTOs, manifests, provenance, geometry metadata | GameObject lifetime or player state |
 | WorldRuntime | Tile catalog, streaming state, spatial queries, loaded feature handles | Loot, NPC schedules, quest progress |
 | WorldPresentation | Terrain/road/building/vegetation meshes, materials, visual LOD | Canonical feature identity or survival rules |
-| Player | Player identity, movement intent/state, interaction capability, player-owned state boundaries | Item definitions or world streaming |
+| Player | Player identity, movement intent/state, player interaction intent and player-owned state boundaries | Item definitions or world streaming |
+| Interaction | Target acquisition, interaction range/visibility checks, interaction request/result contracts and orchestration | The target module's item, door, container, building or NPC state and behavior |
 | Survival | Health, stamina, hunger, thirst, temperature/exposure, conditions, recovery rules | UI widgets or player animation |
 | ItemsInventory | Item definitions, stacks, containers, equipment slots, transfers | Crafting recipes or world rendering 
 | PlacesBusinessSemantics | Source-derived places/POIs, business categories, operating-status hints and evidence-bearing place-to-building associations | Building identity, authoritative shop availability or business simulation rules |
@@ -98,6 +99,7 @@ These are logical bounded contexts. Implement them incrementally; do not create 
 
 - A module may depend on another module's published contract only when justified and one-way.
 - Cross-module writes occur through explicit application commands/use cases, not direct mutation of another module's entity.
+- Interaction mediates a request to a target capability; the target capability owns its own authorization rules and state transition. Player input does not directly mutate an interactable.
 - Cross-module reads use query interfaces/read models, not internal repositories.
 - Events communicate facts that have already happened (ItemTransferred, BuildingEntered, PlayerConditionChanged). Commands request an action; an event is not a command.
 - Events are typed and versioned where persisted/replayed. Avoid stringly typed event names.
@@ -262,7 +264,13 @@ A tile unloading must not delete an NPC, loot container, quest state, or player 
 
 Use independent budgets for IO, decompression, mesh generation, main-thread application, GPU memory, CPU memory, colliders, active NPCs, and simulation work. A single max-loaded-tiles setting is not a complete performance strategy.
 
+Before the first production importer or vertical-slice performance claim, record numerical budgets against an agreed minimum Windows PC: frame-time/FPS, CPU and GPU memory, package and tile load latency, concurrent tile work, draw calls, triangles, collider count, and near/regional/distant simulation cost. Do not invent targets in this architecture document; Phase 0 must select the hardware baseline and Phase 2/4 must measure and approve the budgets.
+
 For distant simulation, explicitly define what advances and at what cadence. Do not simulate every NPC every frame across the entire city. Do not allow unloaded areas to freeze time if their persistent systems are meant to advance.
+
+### Package and content trust boundary
+
+World packages, save files, and authored content are data inputs, not executable extensions. Never execute code, load assemblies, or permit package-provided scripts/shaders as part of world import. Validate manifests and checksums before parsing; reject path traversal, absolute paths, symlinks, duplicate paths, unsupported encodings, invalid geometry, and inconsistent references. Enforce configurable compressed/uncompressed byte, entry-count, geometry-count, nesting-depth, and allocation limits before allocating large buffers. Checksums detect corruption but do not prove publisher authenticity; production distribution must also establish a trusted release source/signature or equivalent authenticated release process. Fail with actionable diagnostics rather than partially importing a package.
 
 ## 9. Time, deterministic simulation, and gameplay transactions
 
@@ -279,6 +287,7 @@ Cross-module actions that mutate several owners must use explicit application wo
 Persistence is a cross-cutting infrastructure capability, but it does not own game state. Each module owns its versioned snapshot DTO and restore validation.
 
 - Save files contain a top-level envelope: format version, game build/content version, world package ID/hash, save ID, timestamp, player reference, module snapshot index, checksums, and migration history.
+- World-package compatibility is explicit: a save records the exact release/hash it was created against. A newer package may load that save only when a compatibility declaration and tested identity/content migration path exist. Missing or retired world identities must be resolved through reviewed migration data or surfaced for recovery; never retarget them by nearest geometry.
 - Module snapshots are independently versioned and keyed by stable module ID.
 - Persistent entity records use stable domain IDs and canonical/world-relative anchors.
 - Save format must not contain Unity instance IDs, transient scene references, mesh/vertex indices, tile residency flags as world truth, or absolute machine paths.
@@ -342,7 +351,7 @@ No new cyclic dependency; no persistent state tied to Unity objects; no direct m
 | Decision | Current direction | Revisit when |
 |---|---|---|
 | Runtime model | Modular pure-C# domain/application + Unity adapters | Profiling or a concrete system justifies another model |
-| Presentation | GameObjects/MonoBehaviours, URP | Measured rendering/instance scale requires alternatives |
+| Presentation | GameObjects/MonoBehaviours; URP is provisional pending the Phase 0 render-pipeline decision | Measured rendering/instance scale requires alternatives |
 | Large-world position | Canonical metre coordinates + bounded local Unity origin | Coordinate proof determines exact origin strategy |
 | World package | Engine-neutral, versioned, content-hashed | Phase 1 compatibility tests expose a real gap |
 | Persistence | Module-owned snapshots + central save orchestration | Actual save volume/performance warrants format change |
