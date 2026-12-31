@@ -239,8 +239,13 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         validate_identity_registry(identity_registry)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, IdentityError) as error:
         raise WorldPackageManifestError(f"Citywide persistent identity registry is invalid: {error}") from error
-    if identity_registry.get("type") != "STLWorldIdentityRegistry" or identity_registry.get("schema_version") != "1.3.0":
-        raise WorldPackageManifestError("World package requires persistent identity registry schema 1.3.0")
+    if (
+        identity_registry.get("type") != "STLWorldIdentityRegistry"
+        or identity_registry.get("schema_version") != "1.3.0"
+        or identity_registry.get("registry_id") != "stl:saint-louis"
+        or identity_registry.get("release_id") != release.get("release_id")
+    ):
+        raise WorldPackageManifestError("World package requires the matching Saint Louis identity registry schema 1.3.0")
 
     identity_report = _read_json(root, "citywide-identity-build-report.json", "citywide identity build report")
     if (
@@ -592,9 +597,10 @@ def validate_world_package(root: Path) -> dict[str, Any]:
             if suffix in {".exe", ".dll", ".so", ".dylib", ".cs", ".js", ".shader", ".compute", ".asmdef", ".py"}:
                 raise WorldPackageManifestError(f"Executable or source-code asset is forbidden in world package: {path}")
             union_paths.add(path)
-        component_manifest = _read_json(root, manifest_path, f"component {component_id} manifest", MAX_IDENTITY_BYTES if component_id == "persistent_identities" else MAX_MANIFEST_BYTES)
-        if str(component_manifest.get("schema_version")) != component["schema_version"]:
-            raise WorldPackageManifestError(f"Component {component_id} schema does not match its manifest")
+        if component_id != "persistent_identities":
+            component_manifest = _read_json(root, manifest_path, f"component {component_id} manifest")
+            if str(component_manifest.get("schema_version")) != component["schema_version"]:
+                raise WorldPackageManifestError(f"Component {component_id} schema does not match its manifest")
         component_map[component_id] = component
     if union_paths != set(asset_map):
         raise WorldPackageManifestError("Runtime asset inventory must equal the union of component asset paths")
