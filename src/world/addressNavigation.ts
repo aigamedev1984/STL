@@ -233,10 +233,10 @@ export function parseAddressQuery(query: string): ParsedAddressQuery {
   if (normalized.length < 5 || normalized.length > 180) {
     throw new Error("Enter a complete Saint Louis street address (5–180 characters).");
   }
-  const hasComma = normalized.includes(",");
-  const addressPart = hasComma
-    ? normalized.split(",")[0].trim()
-    : removeTrailingLocality(normalized.toUpperCase().replace(/[.,]/g, " ").split(/\s+/).filter(Boolean)).join(" ");
+  const firstPart = normalized.includes(",") ? normalized.split(",")[0] : normalized;
+  const addressPart = removeTrailingLocality(
+    firstPart.toUpperCase().replace(/[.,]/g, " ").split(/\s+/).filter(Boolean),
+  ).join(" ");
   const unitMatch = addressPart.match(/\s+(?:APT|APARTMENT|UNIT|SUITE|STE|FL|FLOOR|ROOM|RM|#)\s*([A-Z0-9-]+)\s*$/i);
   const unit = unitMatch ? normalizeUnit(unitMatch[1]) : "";
   const withoutUnit = unitMatch ? addressPart.slice(0, unitMatch.index).trim() : addressPart;
