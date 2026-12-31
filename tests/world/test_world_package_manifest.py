@@ -4,6 +4,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from scripts.world import build_unified_world_package as unified_builder
 
 from scripts.world.semantic_identity import build_identity_registry
 from scripts.world.world_package_manifest import (
@@ -196,6 +199,45 @@ class WorldPackageManifestTests(unittest.TestCase):
             write_json(root / "world-package.json", manifest)
             with self.assertRaisesRegex(WorldPackageManifestError, "cycle"):
                 validate_world_package(root)
+
+    def test_finalizer_removes_address_search_and_builds_deterministic_archive(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "release"
+            root.mkdir()
+            make_package(root)
+            address_dir = root / "citywide-address-search"
+            address_dir.mkdir()
+            (address_dir / "address-index.json").write_text('{"addresses":[]}', encoding="utf-8")
+
+            def fake_identity_builder(release_root: Path) -> None:
+                registry = build_identity_registry([{
+                    "id": "building:microsoft:test-building-1",
+                    "kind": "building",
+                    "provenance": [{
+                        "provider": "Microsoft Global ML Building Footprints",
+                        "dataset": "building_footprints",
+                        "source_id": "test-building-1",
+                        "license": "CDLA-Permissive-2.0",
+                    }],
+                }], release_id="stl-test-release")
+                write_json(release_root / "citywide-identities.json", registry)
+                write_json(release_root / "citywide-identity-build-report.json", {
+                    "type": "STLCitywideIdentityBuildReport",
+                    "release_id": "stl-test-release",
+                    "validation": {"identity_registry_valid": True},
+                    "summary_reconciliation": {},
+                })
+
+            archive = Path(temporary) / "final-world-package.zip"
+            with patch.object(unified_builder, "_run_citywide_identity_builder", side_effect=fake_identity_builder):
+                result = unified_builder.build_unified_world_package(root, archive)
+            self.assertFalse(address_dir.exists())
+            self.assertTrue(archive.is_file())
+            self.assertFalse(result["address_search_included"])
+            self.assertTrue(result["address_search_withheld"])
+            self.assertTrue((root / "world-package.sha256").is_file())
+            self.assertTrue((root / "world-release.sha256").is_file())
+            self.assertTrue(validate_world_package(root)["valid"])
 
     def test_rejects_runtime_asset_checksum_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
