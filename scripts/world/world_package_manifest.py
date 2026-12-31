@@ -272,6 +272,17 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("Downtown detail anchor does not match the adopted HAER game datum")
 
     preview_assets = preview.get("assets", {})
+    preview_terrain_header = _read_json(root, _safe_path(preview_assets.get("terrain_header", {}).get("file"), "preview terrain header path"), "downtown preview terrain header")
+    preview_terrain_frame = preview_terrain_header.get("preview_frame", {})
+    preview_anchor_easting = preview_terrain_frame.get("anchor_easting")
+    preview_anchor_northing = preview_terrain_frame.get("anchor_northing")
+    if (
+        isinstance(preview_anchor_easting, bool) or not isinstance(preview_anchor_easting, (int, float))
+        or isinstance(preview_anchor_northing, bool) or not isinstance(preview_anchor_northing, (int, float))
+        or not math.isclose(float(preview_anchor_easting), float(frame["anchor_easting"]), abs_tol=0.01)
+        or not math.isclose(float(preview_anchor_northing), float(frame["anchor_northing"]), abs_tol=0.01)
+    ):
+        raise WorldPackageManifestError("Downtown preview projected anchor does not align with the citywide game datum")
     detail_roles = ("buildings", "roads", "connectors", "semantic_graph")
     detail_refs = [_asset_ref_from_preview(root, preview_assets, key) for key in detail_roles]
     detail_manifest = {
@@ -282,6 +293,8 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         "source_frame_status": preview.get("preview_frame", {}).get("status"),
         "alignment_policy": "Shared HAER site-level locator and EPSG:6344 frame; regional preview geometry is not survey control.",
         "coordinate_reference": {"horizontal": "EPSG:6344", "axis_order": ["east", "north"], "units": "metres"},
+        "projected_anchor_alignment": "matches_citywide_game_coordinate_datum",
+        "preview_projected_anchor_m": {"easting": float(preview_anchor_easting), "northing": float(preview_anchor_northing)},
         "anchor": {
             "name": preview_anchor.get("name"),
             "source": preview_anchor.get("source"),
@@ -659,11 +672,16 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     if detail_component.get("manifest_path") != "downtown-detail.json" or "persistent_identities" not in detail_component.get("depends_on", []):
         raise WorldPackageManifestError("Downtown detail must use the unified persistent identity registry")
     detail_manifest = _read_json(root, "downtown-detail.json", "downtown detail component manifest")
+    detail_anchor = detail_manifest.get("preview_projected_anchor_m", {})
+    package_origin = frame.get("origin", {})
     if (
         detail_manifest.get("identity_registry_component_id") != "persistent_identities"
         or detail_manifest.get("terrain_component_id") != "terrain"
         or set(detail_manifest.get("ignored_source_asset_keys", [])) != {"identities", "terrain_header", "terrain_data"}
         or detail_manifest.get("source_manifest_sha256") != next((item.get("sha256") for item in manifest.get("audit_artifacts", []) if item.get("path") == "map-manifest.json"), None)
+        or detail_manifest.get("projected_anchor_alignment") != "matches_citywide_game_coordinate_datum"
+        or not math.isclose(float(detail_anchor.get("easting", float("nan"))), float(package_origin.get("projected_easting_m", float("nan"))), abs_tol=0.01)
+        or not math.isclose(float(detail_anchor.get("northing", float("nan"))), float(package_origin.get("projected_northing_m", float("nan"))), abs_tol=0.01)
     ):
         raise WorldPackageManifestError("Downtown detail must ignore embedded preview identities/terrain and bind its source manifest")
     detail_refs = detail_manifest.get("asset_refs", [])
