@@ -1,6 +1,7 @@
 import "./style.css";
 import {
   AmbientLight,
+  Camera,
   Color,
   DirectionalLight,
   Fog,
@@ -99,6 +100,7 @@ world.add(arch);
 
 const previewStatus = { terrain:"loading", buildings:"loading", roads:"loading", residential:"loading", greenSpace:"loading", water:"loading", citywide:"loading" };
 const refreshPreviewStatus = ():void => { dataStatus.textContent="Terrain: "+previewStatus.terrain+" · Buildings: "+previewStatus.buildings+" · Roads: "+previewStatus.roads+" · Residential estimates: "+previewStatus.residential+" · Green spaces: "+previewStatus.greenSpace+" · Water: "+previewStatus.water+" · Citywide: "+previewStatus.citywide; };
+let citywideTerrainUpdate: ((camera: Camera, now: number) => void) | null = null;
 let citywideStreamer: CitywideBuildingTileStreamer | null = null;
 let citywideRoadStreamer: CitywideRoadTileStreamer | null = null;
 let citywideRoadSurfaceStreamer: CitywideRoadSurfaceTileStreamer | null = null;
@@ -232,7 +234,7 @@ const loadLocalWorld = async ():Promise<void> => {
   }
  }
  const citywideBaseY=-8.5;
- if(citywideTerrain)world.add(citywideTerrain.group);
+ if(citywideTerrain){world.add(citywideTerrain.group);citywideTerrainUpdate=citywideTerrain.update;}
  const downtownAnchorElevation=assets.terrainHeader.anchor_elevation_metres;
  const citywideAnchorElevation=citywideTerrain?.header.anchor_elevation_metres??null;
  const downtownTerrainBaseY=citywideTerrain
@@ -473,6 +475,8 @@ const renderFrame = (now: number): void => {
     const speed = keyState.has("shift") ? 150 : 35;
     camera.position.addScaledVector(movement, speed * delta);
   }
+
+  citywideTerrainUpdate?.(camera,now);
 
   if(citywideRoadSurfaceStreamer){
     citywideRoadSurfaceStreamer.update(camera,now);
