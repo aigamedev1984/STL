@@ -6,6 +6,7 @@ from scripts.research.export_citywide_osm import (
     _member_type_code,
     _normalize_components,
     build_osm_feature,
+    address_match_keys_from_osm_tags,
     classify_osm_layers,
     classify_projected_geometry,
     sanitize_tags,
@@ -109,6 +110,22 @@ class CitywideOSMExportTests(unittest.TestCase):
         props = feature["properties"]
         self.assertEqual(props["address_base_key_sha256"], "a" * 64)
         self.assertEqual(props["address_unit_key_sha256"], "b" * 64)
+        self.assertNotIn("addr:housenumber", props["tags"])
+        self.assertNotIn("addr:street", props["tags"])
+
+    def test_address_point_feature_exports_hashes_without_raw_address_tags(self):
+        keys = address_match_keys_from_osm_tags({
+            "addr:housenumber": "1234",
+            "addr:street": "South Grand Boulevard",
+        })
+        feature = build_osm_feature(
+            {"id": "n123", "properties": {}},
+            Point(-90.2, 38.6), "node", "123",
+            {}, ["address_points"], "inside", 1.0, False, keys,
+        )
+        props = feature["properties"]
+        self.assertEqual(props["geometry_role"], "point")
+        self.assertEqual(props["address_base_key_sha256"], keys["base"])
         self.assertNotIn("addr:housenumber", props["tags"])
         self.assertNotIn("addr:street", props["tags"])
 
