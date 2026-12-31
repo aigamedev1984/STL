@@ -1,10 +1,14 @@
 import tempfile
 import unittest
+
+import shapefile
 from pathlib import Path
 
 from scripts.research.export_city_assessor_parcel_uses import (
     classify_assessor_landuse,
     load_landuse_vocabulary,
+    load_parcel_zoning,
+    ZONING_DISTRICTS,
     normalize_code,
     _parcel_address_keys,
 )
@@ -23,6 +27,33 @@ class AssessorParcelUseTests(unittest.TestCase):
         self.assertEqual(normalize_code("5810.0"), "5810")
         self.assertEqual(normalize_code(5810), "5810")
         self.assertIsNone(normalize_code(""))
+
+    def test_parcel_zoning_dbf_joins_all_zone_fields_by_handle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "par.dbf"
+            writer = shapefile.Writer(dbf=str(path))
+            writer.field("HANDLE", "C", size=12)
+            writer.field("ZONING1", "C", size=3)
+            writer.field("ZONING2", "C", size=3)
+            writer.field("ZONING3", "C", size=3)
+            writer.record("12345", "F", "G", "")
+            writer.record("67890", "J", "", "")
+            writer.close()
+
+            zoning, summary = load_parcel_zoning(path)
+            self.assertEqual([item["code"] for item in zoning["12345"]], ["F", "G"])
+            self.assertEqual(zoning["12345"][0]["zoning_category"], "commercial_zoning")
+            self.assertEqual(zoning["67890"][0]["district_name"], "Industrial District")
+            self.assertEqual(summary["raw_parcel_row_count"], 2)
+            self.assertEqual(summary["parcel_handle_count"], 2)
+
+    def test_all_official_primary_zoning_districts_are_classified(self):
+        self.assertEqual(set(ZONING_DISTRICTS), set("ABCDEFGHIJKL"))
+        self.assertEqual(ZONING_DISTRICTS["A"]["category"], "residential_zoning")
+        self.assertEqual(ZONING_DISTRICTS["F"]["category"], "commercial_zoning")
+        self.assertEqual(ZONING_DISTRICTS["J"]["category"], "industrial_zoning")
+        self.assertEqual(ZONING_DISTRICTS["K"]["category"], "unrestricted_zoning")
+        self.assertEqual(ZONING_DISTRICTS["L"]["category"], "special_district_zoning")
 
     def test_parcel_address_prefers_structured_street_fields(self):
         row = {
