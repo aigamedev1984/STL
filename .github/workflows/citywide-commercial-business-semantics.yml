@@ -61,6 +61,12 @@ jobs:
           assert hashlib.sha256(path.read_bytes()).hexdigest() == asset["sha256"]
           count = sum(1 for _ in gzip.open(path, "rt", encoding="utf-8"))
           assert count == manifest["summary"]["accepted_place_count"] > 0
+          for item in manifest["assets"].get("licenses", {}).values():
+              license_path = root / item["file"]
+              assert license_path.is_file() and license_path.stat().st_size == item["bytes"]
+              assert hashlib.sha256(license_path.read_bytes()).hexdigest() == item["sha256"]
+          if any(source["license"] == "Apache-2.0" for line in gzip.open(path, "rt", encoding="utf-8") for source in json.loads(line)["sources"]):
+              assert {"APACHE-2.0.txt", "Foursquare-OS-Places-NOTICE.txt"} <= set(manifest["assets"]["licenses"])
           print(json.dumps(manifest["summary"], indent=2, sort_keys=True))
           PY
 
