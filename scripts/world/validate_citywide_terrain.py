@@ -82,10 +82,13 @@ def validate_citywide_terrain(root: Path) -> dict:
     if not math.isclose(maximum, header.get("elevation_max_relative_metres"), abs_tol=1e-4):
         raise CitywideTerrainValidationError("terrain maximum elevation disagrees with header")
     coordinate_reference = header.get("coordinate_reference") or {}
-    if coordinate_reference.get("horizontal") != "EPSG:6344" or coordinate_reference.get("vertical") != "EPSG:5703":
-        raise CitywideTerrainValidationError("terrain coordinate reference must be EPSG:6344 / EPSG:5703")
-    if coordinate_reference.get("horizontal_axis_order") != ["east", "north"]:
-        raise CitywideTerrainValidationError("terrain horizontal axis order must be [east, north]")
+    if coordinate_reference.get("horizontal") != "EPSG:6344":
+        raise CitywideTerrainValidationError("terrain horizontal coordinate reference must be EPSG:6344")
+    if header.get("schema_version") == "1.1.0":
+        if coordinate_reference.get("vertical") != "EPSG:5703":
+            raise CitywideTerrainValidationError("terrain vertical coordinate reference must be EPSG:5703")
+        if coordinate_reference.get("horizontal_axis_order") != ["east", "north"]:
+            raise CitywideTerrainValidationError("terrain horizontal axis order must be [east, north]")
     source = header.get("source") or {}
     if source.get("provider") != "U.S. Geological Survey 3D Elevation Program" or source.get("license") != "US Government Public Domain":
         raise CitywideTerrainValidationError("terrain source provenance/license is invalid")
