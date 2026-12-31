@@ -4,7 +4,8 @@ import type { WorldIdentityRegistry } from "../../src/world/mapAssets";
 
 const buildingId = "stl:building:123e4567-e89b-52d3-a456-426614174000";
 const roadId = "stl:road:123e4567-e89b-52d3-a456-426614174001";
-const connectorId = "stl:connector:123e4567-e89b-52d3-a456-426614174002";\nconst placeId = "stl:place:123e4567-e89b-52d3-a456-426614174003";
+const connectorId = "stl:connector:123e4567-e89b-52d3-a456-426614174002";
+const placeId = "stl:place:123e4567-e89b-52d3-a456-426614174003";
 function registry(): WorldIdentityRegistry {
   return {
     type: "STLWorldIdentityRegistry", schema_version: "1.2.0", registry_id: "stl:saint-louis", release_id: "test",
@@ -58,7 +59,8 @@ describe("persistent world identity index", () => {
     expect(index.resolveFeature("building:b1")).toBe(buildingId);
     expect(placeId).not.toBe(buildingId);
   });
-\n  it("validates identity IDs before save/gameplay code accepts them", () => {
+
+  it("validates identity IDs before save/gameplay code accepts them", () => {
     const index = createWorldIdentityIndex(registry());
     expect(assertPersistentIdentity(index, buildingId)).toBe(buildingId);
     expect(() => assertPersistentIdentity(index, "stl:building:missing")).toThrow(/Unknown persistent/);
