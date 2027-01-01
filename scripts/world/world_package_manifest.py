@@ -448,18 +448,22 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
     origin = {
         "name": "Gateway Arch site-level locator (game datum)",
         "source": "Library of Congress HAER MO-40",
-        "source_url": terrain_anchor.get("source_url", "https://www.loc.gov/item/mo1124/"),
-        "precision_class": "site_level_locator",
-        "survey_control": False,
-        "projected_easting_m": frame["anchor_easting"],
-        "projected_northing_m": frame["anchor_northing"],
-        "vertical_normalization_elevation_m": terrain.get("anchor_elevation_metres"),
-        "vertical_base": terrain.get("vertical_base"),
+        "source_url": datum["anchor"].get("source_url", "https://www.loc.gov/item/mo1124/"),
+        "precision_class": datum["precision_class"],
+        "survey_control": datum["survey_control"],
+        "projected_easting_m": datum["easting_m"],
+        "projected_northing_m": datum["northing_m"],
+        "vertical_normalization_elevation_m": datum["elevation_m"],
+        "vertical_base": datum["vertical_base"],
+        "vertical_normalization_only": datum["vertical_normalization_only"],
+        "source_terrain_schema_version": datum["schema_version"],
+        "source_frame_status": frame.get("status"),
         "transform_accuracy_m": accuracy,
         "transform_operation": operation,
         "transform_grid_manifest_sha256": grid_hash,
         "pyproj_version": pyproj_version,
-        "proj_version": frame.get("anchor_transform_proj_version"),
+        "proj_version": datum["proj_version"],
+        "limitations": datum["limitations"],
     }
     source_artifacts = release.get("source_artifacts", {})
     build_provenance = {"release_id": release["release_id"], "source_artifacts": source_artifacts, "pipeline": release.get("pipeline", {})}
@@ -497,7 +501,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             "vertical_crs": "EPSG:5703",
             "linear_unit": "metre",
             "axis_order": ["east", "north", "up"],
-            "origin_status": "adopted_game_coordinate_datum",
+            "origin_status": datum["origin_status"],
             "origin": origin,
         },
         "components": components,
@@ -521,6 +525,8 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             "candidate_status": release.get("status"),
             "deployable": False,
             "identity_registry_valid": True,
+            "coordinate_frame_status": datum["origin_status"],
+            "coordinate_registration": "requires_independent_row_progression_and_pixel_registration_validation",
             "osm_poi_summary_reconciliation": identity_report.get("summary_reconciliation", {}),
             "road_identity_continuity": identity_report.get("road_continuity", {}),
             "building_cross_source_aliasing": "withheld_pending_match_method_confidence_and_uniqueness_evidence",
@@ -567,7 +573,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         "identity_registry_component_id": "persistent_identities",
         "terrain_component_id": "terrain",
     }
-    release.setdefault("coordinate_reference", {})["world_origin_status"] = "adopted_game_coordinate_datum_not_survey_control"
+    release.setdefault("coordinate_reference", {})["world_origin_status"] = datum["origin_status"]
     _write_json(root / "world-release.json", release)
     # The audit manifest hash changed when its inventory was refreshed; bind it in the package envelope.
     manifest["release_audit_manifest"] = _file_record(root, "world-release.json")
