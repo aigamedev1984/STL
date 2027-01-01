@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import unittest
 
 from scripts.world.semantic_identity import build_identity_registry
@@ -8,6 +7,7 @@ from scripts.world.gameplay_overlay import (
     GameplayOverlayError,
     build_gameplay_overlay,
     validate_gameplay_overlay,
+    _record_id,
 )
 
 
@@ -37,7 +37,7 @@ def sample_records(ids):
             "stable_key": "building-a-front-door",
             "record_type": "entrance",
             "world_identity_id": ids["b-a"],
-            "parent_record_id": "stl:gameplay:building_profile:00000000-0000-5000-8000-000000000001",
+            "parent_record_id": _record_id("building_profile", "profile-a"),
             "evidence_status": "inferred",
             "payload": {"anchor_enu_m": [12.5, -8.0, 0.0], "yaw_degrees": 90, "accessibility": "unknown"},
         },
@@ -166,17 +166,17 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, ids = sample_registry()
         records = [
             {
-                "stable_key": "profile",
-                "record_type": "building_profile",
+                "stable_key": "parent-entrance",
+                "record_type": "entrance",
                 "world_identity_id": ids["b-a"],
-                "payload": {"archetype_id": "residential", "enterability": "unknown"},
+                "payload": {"anchor_enu_m": [0, 0, 0], "yaw_degrees": 0, "accessibility": "unknown"},
             },
             {
                 "stable_key": "entrance",
                 "record_type": "entrance",
                 "world_identity_id": ids["b-a"],
-                "parent_record_id": "stl:gameplay:entrance:00000000-0000-5000-8000-000000000001",
-                "payload": {"anchor_enu_m": [0, 0, 0], "yaw_degrees": 0, "accessibility": "unknown"},
+                "parent_record_id": _record_id("entrance", "parent-entrance"),
+                "payload": {"anchor_enu_m": [1, 0, 0], "yaw_degrees": 90, "accessibility": "unknown"},
             },
         ]
         with self.assertRaisesRegex(GameplayOverlayError, "unknown parent_record_id"):
