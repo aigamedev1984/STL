@@ -272,6 +272,22 @@ For distant simulation, explicitly define what advances and at what cadence. Do 
 
 World packages, save files, and authored content are data inputs, not executable extensions. Never execute code, load assemblies, or permit package-provided scripts/shaders as part of world import. Validate manifests and checksums before parsing; reject path traversal, absolute paths, symlinks, duplicate paths, unsupported encodings, invalid geometry, and inconsistent references. Enforce configurable compressed/uncompressed byte, entry-count, geometry-count, nesting-depth, and allocation limits before allocating large buffers. Checksums detect corruption but do not prove publisher authenticity; production distribution must also establish a trusted release source/signature or equivalent authenticated release process. Fail with actionable diagnostics rather than partially importing a package.
 
+### Local package import and generated-content cache
+
+The world package is installed locally and is immutable during a running session. The Unity Editor importer/runtime must:
+
+1. Validate the ZIP central directory before extraction: canonical relative paths, no duplicate or case-colliding entries, no symlinks or encrypted entries, only approved compression methods, bounded per-entry and aggregate uncompressed sizes, bounded compression ratios, and exact inventory agreement with the package manifest.
+2. Stream each entry to a staging directory while checking actual byte counts, CRC, and SHA-256. Never trust central-directory size declarations alone. Reject the entire import on any discrepancy.
+3. Validate the engine-neutral package and all source component schemas before generating Unity assets.
+4. Generate an immutable local cache keyed by the package `build_id`, importer/schema version, Unity editor/runtime version, target platform, render-pipeline version, and import settings. Build in a temporary cache location, validate outputs, then atomically promote it; never mutate a cache currently in use.
+5. Keep authored Unity assets (prefabs, materials, audio, animation, UI) separate from generated geographic data. The package contains data, not executable extensions.
+6. Stream world tiles from local storage through bounded asynchronous IO/decode/build queues. Use component tile indexes and explicit dependencies; prioritize visible/nearby content, prefetch in the direction of travel, apply hysteresis to avoid load/unload thrashing, and unload only when no active consumer retains the tile.
+7. Keep the source package and generated cache independently removable/rebuildable. A cache miss or importer upgrade must never modify player saves or canonical source data.
+
+Do not make Addressables or a remote content host a prerequisite for geographic streaming. This project has a no-cost deployment constraint and a locally installed base world. Start with a purpose-built local tile cache/streamer. Addressables may be evaluated later for authored Unity assets or optional content updates, with groups based on assets that are loaded and unloaded together; remote hosting is not assumed. Avoid placing the entire city in `Resources`.
+
+The build ID must be a content identity, not merely a source-run label: it is the SHA-256 of the canonical package manifest with the `build_id` field omitted, including component descriptors, runtime asset hashes, coordinate contract, provenance, and audit bindings. Any content or contract change must therefore produce a different build ID.
+
 ## 9. Time, deterministic simulation, and gameplay transactions
 
 Create one authoritative WorldClock contract with explicit simulation time, pause/speed policy, save/restore, and fixed-step/tick scheduling. Presentation may interpolate clock state; it does not own it.
