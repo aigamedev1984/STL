@@ -285,6 +285,20 @@ Separate three kinds of data:
 
 Overlay records are not embedded into source building geometry or tile payloads. Runtime queries join them through persistent IDs. An overlay built for another release/registry is rejected unless an explicit, tested migration maps all referenced identities. Do not make NPC schedules, quest progress, inventory, or player-created construction part of the static geographic overlay merely because they have a world location; their owning gameplay modules persist their own state.
 
+### 6.1 Version 1.0.0 contract implemented in the reference validator
+
+The reference contract is implemented in `scripts/world/gameplay_overlay.py` and covered by `tests/world/test_gameplay_overlay.py`. It currently defines typed records for building profiles, entrances, interior templates, resource nodes, searchable containers, encounter anchors, and authored locations. It deliberately does not define runtime NPC schedules, quests, inventory, or player-created construction.
+
+- Overlay identity is deterministic for the exact release; `build_id` is SHA-256 over RFC 8785 canonical JSON.
+- Record IDs are UUIDv5-derived from a stable authoring key and record type; authoring keys are not runtime mutable state.
+- Each record binds to an existing persistent world identity, with entity-type compatibility enforced.
+- Optional parent links are typed, same-world-identity links and are validated for missing references and cycles.
+- Anchors use the package's explicit `[east, north, up]` metre frame; angles are degrees. Booleans, non-finite numbers, and malformed coordinate tuples are rejected.
+- Source-verified claims require provenance. Authored, inferred, and unknown records remain explicitly distinguished.
+- Payload fields are type-specific and reject unknown keys; the overlay is data-only and cannot carry executable content.
+
+This is a deliberately small first schema, not a full content-authoring system. Add new record types through versioned schema evolution and migration tests rather than expanding a catch-all untyped payload.
+
 ## 7. Terrain and vertical data
 
 Terrain must be represented as a distinct geospatial resource family because the current normalized feature schema is vector geometry while the citywide terrain is a Float32 raster with a header and separate manifest.
