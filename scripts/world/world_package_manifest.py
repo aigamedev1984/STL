@@ -224,6 +224,18 @@ def _asset_ref_from_preview(root: Path, preview_assets: dict[str, Any], key: str
     }
 
 
+def _validate_terrain_package(root: Path, directory: str) -> None:
+    from scripts.world.validate_citywide_terrain import (
+        CitywideTerrainValidationError,
+        validate_citywide_terrain,
+    )
+
+    try:
+        validate_citywide_terrain(root / _safe_path(directory, "terrain package directory"))
+    except CitywideTerrainValidationError as error:
+        raise WorldPackageManifestError(f"Citywide terrain payload validation failed: {error}") from error
+
+
 def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
     if terrain.get("type") != "STLCitywideTerrainGrid":
         raise WorldPackageManifestError("Unsupported citywide terrain package type")
@@ -385,6 +397,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
     terrain_directory = _safe_path(terrain_layer.get("directory"), "terrain directory")
     terrain_manifest_path = f"{terrain_directory}/{_safe_path(terrain_layer.get('manifest'), 'terrain manifest')}"
     terrain = _read_json(root, terrain_manifest_path, "citywide terrain manifest")
+    _validate_terrain_package(root, terrain_directory.as_posix())
     datum = _terrain_datum_contract(terrain)
     frame = terrain.get("preview_frame", {})
     coordinate_reference = terrain.get("coordinate_reference", {})
@@ -879,6 +892,7 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("Runtime identity registry component checksum binding is inconsistent")
     terrain_component = component_map["terrain"]
     terrain_manifest = _read_json(root, terrain_component["manifest_path"], "runtime citywide terrain manifest")
+    _validate_terrain_package(root, PurePosixPath(terrain_component["manifest_path"]).parent.as_posix())
     terrain_frame = terrain_manifest.get("preview_frame", {})
     terrain_anchor = terrain_frame.get("anchor", {})
     terrain_datum = _terrain_datum_contract(terrain_manifest)
