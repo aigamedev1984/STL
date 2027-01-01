@@ -289,8 +289,8 @@ Overlay records are not embedded into source building geometry or tile payloads.
 
 The reference contract is implemented in `scripts/world/gameplay_overlay.py` and covered by `tests/world/test_gameplay_overlay.py`. It currently defines typed records for building profiles, entrances, interior templates, resource nodes, searchable containers, encounter anchors, and authored locations. It deliberately does not define runtime NPC schedules, quests, inventory, or player-created construction.
 
-- Overlay identity is deterministic for the exact release; `build_id` is SHA-256 over RFC 8785 canonical JSON.
-- Record IDs are UUIDv5-derived from a stable authoring key and record type; authoring keys are not runtime mutable state.
+- Each independently versioned overlay has a stable lowercase `overlay_key` (for example, `buildings`, `interiors`, or `resource-placement`). Overlay and record UUIDv5 identities are namespaced by this key and the exact release, so independent content domains do not collide or require a monolithic overlay.
+- `build_id` is SHA-256 over RFC 8785 canonical JSON. Record IDs are UUIDv5-derived from a stable authoring key, record type, and overlay key; authoring keys are not runtime mutable state.
 - Each record binds to an existing persistent world identity, with entity-type compatibility enforced.
 - Optional parent links are typed, same-world-identity links and are validated for missing references and cycles.
 - Anchors use the package's explicit `[east, north, up]` metre frame; angles are degrees. Booleans, non-finite numbers, and malformed coordinate tuples are rejected.
