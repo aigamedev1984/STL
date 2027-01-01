@@ -159,6 +159,31 @@ def request_page(params: dict[str, str]) -> dict:
     return payload
 
 
+def diagnose_arcgis_page_query() -> dict:
+    """Isolate which non-spatial MapServer page parameter causes a query error."""
+    base = {"where": "1=1", "returnGeometry": "false", "f": "json"}
+    probes = {
+        "objectid_fields_only": {**base, "outFields": "OBJECTID"},
+        "objectid_fields_with_limit": {**base, "outFields": "OBJECTID", "resultRecordCount": str(PAGE_SIZE)},
+        "objectid_fields_with_offset": {**base, "outFields": "OBJECTID", "resultRecordCount": str(PAGE_SIZE), "resultOffset": "0"},
+        "objectid_fields_ordered": {**base, "outFields": "OBJECTID", "resultRecordCount": str(PAGE_SIZE), "resultOffset": "0", "orderByFields": "OBJECTID ASC"},
+        "all_fields_without_pagination": {**base, "outFields": FIELDS},
+        "all_fields_with_pagination": build_query_params(0),
+    }
+    results = {}
+    for name, params in probes.items():
+        try:
+            payload = request_page(params)
+            results[name] = {
+                "success": True,
+                "featureCount": len(payload.get("features", [])),
+                "exceededTransferLimit": bool(payload.get("exceededTransferLimit", False)),
+            }
+        except RuntimeError as error:
+            results[name] = {"success": False, "error": str(error)}
+    return results
+
+
 def fetch_features_arcgis() -> tuple[list[dict], dict]:
     count_payload = request_page(build_count_params())
     try:
@@ -171,7 +196,15 @@ def fetch_features_arcgis() -> tuple[list[dict], dict]:
     features: list[dict] = []
     page_metadata: list[dict] = []
     for offset in range(0, total_count, PAGE_SIZE):
-        payload = request_page(build_query_params(offset))
+        try:
+            payload = request_page(build_query_params(offset))
+        except RuntimeError as error:
+            diagnostics = diagnose_arcgis_page_query() if offset == 0 else {}
+            raise RuntimeError(
+                "USGS ArcGIS attribute page failed at offset {}: {}; query diagnostics: {}".format(
+                    offset, error, json.dumps(diagnostics, sort_keys=True)
+                )
+            ) from error
         page = payload.get("features", [])
         if not isinstance(page, list):
             raise RuntimeError("USGS ArcGIS catalog page did not return a features array.")
