@@ -726,6 +726,12 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     manifest = _read_json(root, "world-package.json", "world package manifest")
     if manifest.get("type") != PACKAGE_TYPE or manifest.get("schema_version") != PACKAGE_SCHEMA:
         raise WorldPackageManifestError("Unsupported STLWorldPackageManifest type/schema")
+    if manifest.get("build_identity") != {
+        "algorithm": "SHA-256",
+        "canonicalization": "RFC8785-JCS",
+        "excluded_fields": ["build_id"],
+    }:
+        raise WorldPackageManifestError("World package build identity canonicalization contract is invalid")
     if manifest.get("deployable") is not False or manifest.get("status") != "candidate_incomplete":
         raise WorldPackageManifestError("This candidate envelope must remain explicitly non-deployable")
     if manifest.get("package_id") != "stl-saint-louis-world" or manifest.get("world_id") != "stl:saint-louis":
