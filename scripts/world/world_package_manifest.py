@@ -496,6 +496,12 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
     audit_artifacts = {item["path"]: item for item in audit_artifacts}
     audit_artifacts = [audit_artifacts[key] for key in sorted(audit_artifacts)]
 
+    source_artifacts = release.get("source_artifacts", {})
+    build_provenance = {
+        "release_id": release["release_id"],
+        "source_artifacts": source_artifacts,
+        "pipeline": release.get("pipeline", {}),
+    }
     manifest = {
         "type": PACKAGE_TYPE,
         "schema_version": PACKAGE_SCHEMA,
