@@ -359,6 +359,16 @@ class WorldPackageManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(WorldPackageManifestError, "skippable optional extension"):
                 validate_world_package(root)
 
+    def test_rejects_manifest_changes_without_recomputing_content_build_id(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root)
+            manifest = build_world_package_manifest(root)
+            manifest["coverage"]["context_policy"] = "tampered"
+            write_json(root / "world-package.json", manifest)
+            with self.assertRaisesRegex(WorldPackageManifestError, "build ID does not match"):
+                validate_world_package(root)
+
     def test_rejects_runtime_asset_checksum_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
