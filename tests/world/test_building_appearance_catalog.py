@@ -123,6 +123,18 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
         catalog = build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
         self.assertEqual(validate_building_appearance_catalog(catalog, registry)["unknown_height_count"], 1)
 
+    def test_unknown_height_defaults_to_unknown_evidence(self):
+        registry, ids = sample_registry()
+        profile = {
+            "stable_key": "unknown-building",
+            "world_identity_id": ids["b-a"],
+            "archetype_id": "stl:appearance:archetype:residential-detached",
+        }
+        catalog = build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
+        self.assertEqual(catalog["profiles"][0]["evidence_status"], "unknown")
+        self.assertEqual(catalog["profiles"][0]["height_basis"], "unknown")
+        self.assertEqual(catalog["profiles"][0]["height_confidence"], "unknown")
+
     def test_rejects_non_building_identity(self):
         registry, ids = sample_registry()
         profile = measured_profile(ids["p-a"])
