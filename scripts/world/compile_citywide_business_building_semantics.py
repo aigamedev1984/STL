@@ -225,6 +225,20 @@ def classify_osm_tags(tags: dict[str, str] | None) -> str | None:
     return OSM_BUILDING_MAP.get(building)
 
 
+def register_osm_place_building_assignment(
+    assignments: dict[str, int],
+    source_feature_id: str,
+    building_index: int,
+) -> None:
+    """Require one OSM place source identity to resolve to at most one building."""
+    previous = assignments.get(source_feature_id)
+    if previous is not None and previous != building_index:
+        raise BusinessSemanticError(
+            f"OSM POI source feature {source_feature_id} resolves to multiple building footprints"
+        )
+    assignments[source_feature_id] = building_index
+
+
 def append_osm_place_if_unique(
     building: dict[str, Any],
     address_feature: dict[str, Any],
@@ -1002,6 +1016,7 @@ def compile_business_semantics(
     tree = STRtree(geometries)
     osm_point_counts: Counter[str] = Counter()
     osm_poi_point_counts: Counter[str] = Counter()
+    osm_place_building_assignments: dict[str, int] = {}
     osm_address_point_count = sum(1 for row in osm_address_points if row.get("address_base_key_sha256"))
     for address_feature in osm_address_points:
         geometry = shape(address_feature["geometry"])
@@ -1029,6 +1044,11 @@ def compile_business_semantics(
                 osm_point_counts["points_inside_buildings"] += 1
                 category = address_feature.get("game_category")
                 if category:
+                    register_osm_place_building_assignment(
+                        osm_place_building_assignments,
+                        address_feature["source_feature_id"],
+                        building_index,
+                    )
                     materialized = append_osm_place_if_unique(
                         buildings[building_index], address_feature, category
                     )
