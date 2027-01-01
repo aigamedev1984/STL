@@ -300,6 +300,8 @@ The reference contract is implemented in `scripts/world/gameplay_overlay.py` and
 
 This is a deliberately small first schema, not a full content-authoring system. Add new record types through versioned schema evolution and migration tests rather than expanding a catch-all untyped payload.
 
+The renderer-independent building appearance and evidence policy is specified in [Unity Building Appearance Contract](UNITY_BUILDING_APPEARANCE_CONTRACT.md). It separates source footprint/height facts, semantic use context, authored appearance profiles, and Unity presentation output. The current browser archetypes remain a visual reference prototype, not the Unity asset/LOD/collision architecture.
+
 ## 7. Terrain and vertical data
 
 Terrain must be represented as a distinct geospatial resource family because the current normalized feature schema is vector geometry while the citywide terrain is a Float32 raster with a header and separate manifest.
