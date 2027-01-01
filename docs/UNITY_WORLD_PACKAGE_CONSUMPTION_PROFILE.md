@@ -189,6 +189,8 @@ The downtown detail component is a regional overlay with higher priority than ci
 
 Each citywide component retains its own tile index, tile scheme, schema, and coverage metadata. There is no single generic global tile manifest in the current candidate. The package envelope does not flatten or rewrite those component-specific contracts.
 
+The `build_id` is the SHA-256 of the complete canonical package manifest with only the `build_id` field omitted. It therefore changes when any component descriptor, runtime asset checksum, coordinate contract, provenance record, compatibility rule, or audit binding changes; it is not merely a source-workflow label.
+
 ### 4.3 Runtime assets, audit artifacts, and exclusions
 
 - `assets` is the exact union of runtime component asset paths, with relative POSIX path, byte count, and SHA-256 for every asset.
@@ -217,6 +219,8 @@ The current validators enforce:
 - Browser preview assets: bounded per-asset and aggregate compressed/decompressed reads, safe flat paths, symlink rejection, and terrain dimension limits.
 - Citywide identity build: bounded compressed/decompressed inputs, tile/record/manifest/feature counts, safe paths, and deterministic output.
 - All runtime asset references, component dependencies, dependency cycles, checksums, schema versions, identity bindings, coordinate provenance, and address-search exclusions are validated.
+
+The finalizer also reopens the generated ZIP and verifies exact path inventory before decompressing members, canonical Windows-safe paths, no duplicate/case-colliding entries, no symlinks or encrypted members, approved compression methods, per-entry and aggregate uncompressed limits, compression-ratio bounds, byte counts, CRC/decompression integrity, and SHA-256 equality against the package directory. The Unity importer must independently repeat the same checks at the untrusted package boundary; build-time verification is not a substitute for runtime validation.
 
 Geometry vertex/face complexity, Unity mesh allocation budgets, and runtime GPU/CPU budgets remain separate acceptance gates. These must be measured and enforced by the importer/runtime; the package envelope alone cannot prove them.
 
