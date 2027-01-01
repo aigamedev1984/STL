@@ -57,6 +57,7 @@ jobs:
         run: python -m unittest tests.world.test_static_world_release -v
 
   package:
+    if: github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
