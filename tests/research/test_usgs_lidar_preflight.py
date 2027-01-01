@@ -63,7 +63,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
     def test_builds_wgs84_arcgis_query(self):
         self.assertTrue(API_URL.endswith("/MapServer/24/query"))
         params = build_query_params(self.ring, 0)
-        self.assertEqual(params["inSR"], "3857")
+        self.assertEqual(params["inSR"], "102100")
         self.assertNotIn("outSR", params)
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
         self.assertEqual(params["resultOffset"], "0")
@@ -75,7 +75,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertIn("horiz_crs", params["outFields"])
         self.assertIn("geoid", params["outFields"])
         geometry = json.loads(params["geometry"])
-        self.assertEqual(geometry["spatialReference"], {"wkid": 3857})
+        self.assertEqual(geometry["spatialReference"], {"wkid": 102100})
         self.assertAlmostEqual(geometry["xmin"], -10040572.791590102, places=3)
         self.assertAlmostEqual(geometry["ymin"], 4666672.711603978, places=3)
         self.assertAlmostEqual(geometry["xmax"], -10038068.103047254, places=3)
