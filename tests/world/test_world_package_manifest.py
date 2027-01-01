@@ -15,6 +15,7 @@ from scripts.world.world_package_manifest import (
     build_world_package_manifest,
     validate_world_package,
     _safe_path,
+    _canonical_hash,
 )
 
 
@@ -332,6 +333,7 @@ class WorldPackageManifestTests(unittest.TestCase):
                 "source": {},
                 "summary": {},
             })
+            manifest["build_id"] = _canonical_hash({key: value for key, value in manifest.items() if key != "build_id"})
             write_json(root / "world-package.json", manifest)
             self.assertTrue(validate_world_package(root)["valid"])
 
