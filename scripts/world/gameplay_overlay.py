@@ -78,8 +78,12 @@ def _anchor(value: Any, label: str) -> list[float]:
     return [_finite_number(v, f"{label}[{i}]") for i, v in enumerate(value)]
 
 
-def _record_id(record_type: str, stable_key: str) -> str:
-    return f"stl:gameplay:{record_type}:{uuid.uuid5(OVERLAY_NAMESPACE, record_type + '|' + stable_key)}"
+def _record_id(record_type: str, stable_key: str, overlay_key: str = "world") -> str:
+    return f"stl:gameplay:{record_type}:{uuid.uuid5(OVERLAY_NAMESPACE, overlay_key + '|' + record_type + '|' + stable_key)}"
+
+
+def _overlay_id(release_id: str, overlay_key: str) -> str:
+    return f"stl:overlay:{uuid.uuid5(OVERLAY_NAMESPACE, release_id + '|' + overlay_key)}"
 
 
 def _canonical_hash(document: dict[str, Any]) -> str:
@@ -144,7 +148,7 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
     validate_identity_registry(registry)
     if not isinstance(overlay, dict) or overlay.get("type") != "STLGameplayWorldOverlay":
         raise GameplayOverlayError("root.type must be STLGameplayWorldOverlay")
-    if set(overlay) != {"type", "schema_version", "overlay_id", "release_id", "registry_id", "coordinate_frame_id", "units", "records", "build_id"}:
+    if set(overlay) != {"type", "schema_version", "overlay_id", "overlay_key", "release_id", "registry_id", "coordinate_frame_id", "units", "records", "build_id"}:
         raise GameplayOverlayError("overlay contains missing or unsupported root fields")
     if overlay.get("schema_version") != SCHEMA_VERSION:
         raise GameplayOverlayError("unsupported gameplay overlay schema_version")
@@ -153,11 +157,14 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
         raise GameplayOverlayError("overlay release_id does not match the expected world release")
     if overlay.get("registry_id") != registry.get("registry_id"):
         raise GameplayOverlayError("overlay registry_id does not match the supplied identity registry")
+    overlay_key = _text(overlay.get("overlay_key"), "overlay_key")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._/-]{0,127}", overlay_key):
+        raise GameplayOverlayError("overlay_key must be a stable lowercase module/content key")
     overlay_id = _text(overlay.get("overlay_id"), "overlay_id")
     if not OVERLAY_ID_RE.fullmatch(overlay_id):
         raise GameplayOverlayError("overlay_id is invalid")
-    if overlay_id != f"stl:overlay:{uuid.uuid5(OVERLAY_NAMESPACE, release_id)}":
-        raise GameplayOverlayError("overlay_id is not deterministic for its release")
+    if overlay_id != _overlay_id(release_id, overlay_key):
+        raise GameplayOverlayError("overlay_id is not deterministic for its release and overlay_key")
     if overlay.get("coordinate_frame_id") != "stl:epsg6344:haer-site-game-datum:v1":
         raise GameplayOverlayError("overlay coordinate_frame_id is unsupported")
     if overlay.get("units") != {"horizontal": "metre", "vertical": "metre", "angles": "degree"}:
@@ -244,10 +251,13 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
     return {"record_count": len(records), "source_verified_count": sum(r["evidence_status"] == "source_verified" for r in records), "authored_count": sum(r["evidence_status"] == "authored" for r in records), "inferred_count": sum(r["evidence_status"] == "inferred" for r in records), "unknown_count": sum(r["evidence_status"] == "unknown" for r in records)}
 
 
-def build_gameplay_overlay(registry: dict[str, Any], *, release_id: str, records: list[dict[str, Any]]) -> dict[str, Any]:
+def build_gameplay_overlay(registry: dict[str, Any], *, release_id: str, records: list[dict[str, Any]], overlay_key: str = "world") -> dict[str, Any]:
     """Build a deterministic overlay from records with stable authoring keys."""
     validate_identity_registry(registry)
     release = _text(release_id, "release_id")
+    key_namespace = _text(overlay_key, "overlay_key")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._/-]{0,127}", key_namespace):
+        raise GameplayOverlayError("overlay_key must be a stable lowercase module/content key")
     if not isinstance(records, list):
         raise GameplayOverlayError("records must be an array")
     built_records = []
@@ -265,7 +275,7 @@ def build_gameplay_overlay(registry: dict[str, Any], *, release_id: str, records
             raise GameplayOverlayError(f"duplicate stable authoring key: {record_type}/{stable_key}")
         seen_keys.add(key)
         record = {
-            "record_id": _record_id(record_type, stable_key),
+            "record_id": _record_id(record_type, stable_key, key_namespace),
             "record_type": record_type,
             "schema_version": SCHEMA_VERSION,
             "status": source.get("status", "active"),
@@ -283,7 +293,8 @@ def build_gameplay_overlay(registry: dict[str, Any], *, release_id: str, records
     overlay: dict[str, Any] = {
         "type": "STLGameplayWorldOverlay",
         "schema_version": SCHEMA_VERSION,
-        "overlay_id": f"stl:overlay:{uuid.uuid5(OVERLAY_NAMESPACE, release)}",
+        "overlay_id": _overlay_id(release, key_namespace),
+        "overlay_key": key_namespace,
         "release_id": release,
         "registry_id": registry["registry_id"],
         "coordinate_frame_id": "stl:epsg6344:haer-site-game-datum:v1",
