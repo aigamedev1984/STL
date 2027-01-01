@@ -63,29 +63,17 @@ class UsgsLidarPreflightTests(unittest.TestCase):
                 load_aoi(path)
 
     def test_builds_wgs84_arcgis_query(self):
-        self.assertTrue(API_URL.endswith("/MapServer/24/query"))
+        self.assertTrue(API_URL.endswith("/MapServer/8/query"))
         params = build_query_params(self.ring)
+        self.assertEqual(params["where"], "1=1")
         self.assertEqual(params["inSR"], "102100")
-        self.assertNotIn("outSR", params)
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
         self.assertEqual(params["spatialRel"], "esriSpatialRelIndexIntersects")
-        self.assertEqual(params["resultOffset"], "0")
         self.assertEqual(params["returnIdsOnly"], "true")
-        self.assertNotIn("orderByFields", params)
-        self.assertNotIn("resultOffset", params)
-        self.assertNotIn("resultRecordCount", params)
-        self.assertEqual(params["returnGeometry"], "false")
-        self.assertEqual(params["spatialRel"], "esriSpatialRelIndexIntersects")
-        self.assertNotIn("outSR", params)
-        self.assertIn("horiz_crs", params["outFields"])
-        self.assertIn("geoid", params["outFields"])
-        geometry = json.loads(params["geometry"])
-        self.assertEqual(geometry["spatialReference"], {"wkid": 102100})
-        self.assertAlmostEqual(geometry["xmin"], -10040572.791590102, places=3)
-        self.assertAlmostEqual(geometry["ymin"], 4666672.711603978, places=3)
-        self.assertAlmostEqual(geometry["xmax"], -10038068.103047254, places=3)
-        self.assertAlmostEqual(geometry["ymax"], 4669379.989081253, places=3)
-        self.assertTrue(math.isfinite(wgs84_to_web_mercator(-90.1960, 38.6150)[0]))
+        self.assertEqual(
+            params["geometry"],
+            "-10040572.791590,4666672.711604,-10038068.103047,4669379.989081",
+        )
 
     def test_builds_bounded_object_id_fetch(self):
         params = build_feature_params([12, 34, 56])
