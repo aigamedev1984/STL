@@ -183,7 +183,9 @@ def _write_deterministic_zip(source_dir: Path, archive_path: Path) -> None:
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            info.file_size = path.stat().st_size
+            with path.open("rb") as source, archive.open(info, "w") as destination:
+                shutil.copyfileobj(source, destination, length=1024 * 1024)
 
 
 def _validate_open_business_semantics(
