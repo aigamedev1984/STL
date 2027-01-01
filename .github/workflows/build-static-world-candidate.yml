@@ -105,9 +105,10 @@ jobs:
               gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${SOURCE_WORKFLOW_ID}/runs?branch=main&head_sha=${GITHUB_SHA}&per_page=20" > source-runs.json
               SOURCE_STATE=$(python - <<'PY'
           import json
+          import os
           from pathlib import Path
           runs = json.loads(Path("source-runs.json").read_text()).get("workflow_runs", [])
-          matches = [run for run in runs if run.get("head_sha") == "${GITHUB_SHA}" and run.get("head_branch") == "main"]
+          matches = [run for run in runs if run.get("head_sha") == os.environ["GITHUB_SHA"] and run.get("head_branch") == "main"]
           if not matches:
               print("waiting")
           else:
