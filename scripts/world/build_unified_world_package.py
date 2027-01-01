@@ -141,6 +141,8 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
         "archive_path": str(archive_path),
         "archive_bytes": archive_path.stat().st_size,
         "archive_sha256": _sha256(archive_path),
+        "manifest_sha256": _sha256(root / "world-release.json"),
+        "world_package_manifest_sha256": _sha256(root / "world-package.json"),
         "address_search_included": False,
         "address_search_withheld": True,
         "asset_count": release_manifest["asset_count"],
