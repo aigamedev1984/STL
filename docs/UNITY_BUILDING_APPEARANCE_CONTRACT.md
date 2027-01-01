@@ -34,12 +34,13 @@ Every displayed vertical dimension must retain a typed basis:
 |---|---|---|
 | `accepted_measurement` | Independently reviewed measurement with declared reference and datum | Visual geometry; gameplay collision after range/quality checks |
 | `validated_source_tag` | Source-tagged value that passed units, topology, and plausibility checks | Visual geometry; gameplay collision after quality checks |
+| `unvalidated_source_tag` | Raw source-tagged value whose units/meaning/topology/plausibility are not yet fully reviewed | Optional low-confidence visual hint only; never clearance or navigation truth |
 | `imagery_estimate` | Imagery/ML-derived estimate with explicit low confidence | Visual geometry with conservative bounds; not clearance truth |
 | `floor_count_estimate` | Credible floor count with locally calibrated floor-to-floor model | Visual geometry with uncertainty; not clearance truth |
 | `contextual_massing` | Game-scale fallback selected from broad archetype/footprint context | Visual massing only |
 | `unknown` | No defensible height | Footprint/outline or conservative visual massing only |
 
-Keep method, confidence, review state, source reference, vertical datum/reference, and uncertainty interval when available. Do not overwrite source observations with visual fallback values. The browser reference's current 4–24 m archetype ranges are gameplay-scale defaults, not measured heights.
+Keep method, confidence, review state, source reference, vertical datum/reference, and uncertainty interval when available. Do not overwrite source observations with visual fallback values. The browser reference's current 4–24 m archetype ranges are gameplay-scale defaults, not measured heights. Its source-tagged unvalidated heights remain provisional display inputs and must not be promoted to accepted Unity height truth without the review gates above.
 
 The source hierarchy and known limitations are governed by [Building Height Recovery Plan](../research/BUILDING_HEIGHT_RECOVERY_PLAN.md). Microsoft imagery/ML height estimates remain low-confidence until independently validated. The 2017 LiDAR experiment is not approved as production height truth. Unverified assessor data is not a redistributable source.
 

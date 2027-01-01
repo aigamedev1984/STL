@@ -337,7 +337,7 @@ jobs:
             --output-dir artifacts/static-world-release \
             --archive-path artifacts/stl-world-release-${{ env.WORLD_RELEASE_ID }}.zip \
             --release-id "${{ env.WORLD_RELEASE_ID }}" \
-            --source-run-id "${{ env.SOURCE_RUN_ID }}" \
+            --source-run-id "${{ steps.source-provenance.outputs.source_run_id }}" \
             --business-run-id "${{ steps.source-provenance.outputs.business_run_id }}" \
             --source-run-sha "${{ steps.source-provenance.outputs.source_head_sha }}" \
             --business-run-sha "${{ steps.source-provenance.outputs.business_head_sha }}"

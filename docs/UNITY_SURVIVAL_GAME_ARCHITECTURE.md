@@ -75,7 +75,7 @@ These are logical bounded contexts. Implement them incrementally; do not create 
 | Core.Contracts | Stable IDs, units, result/error types, time abstractions, event envelopes | Gameplay rules or Unity objects |
 | WorldData | Engine-neutral package DTOs, manifests, provenance, geometry metadata | GameObject lifetime or player state |
 | WorldRuntime | Tile catalog, streaming state, spatial queries, loaded feature handles | Loot, NPC schedules, quest progress |
-| WorldPresentation | Terrain/road/building/vegetation meshes, materials, visual LOD | Canonical feature identity or survival rules |
+| WorldPresentation | Consumes versioned renderer-independent appearance profiles/catalogs; builds terrain/road/building/vegetation meshes, materials and visual LOD | Canonical feature identity, building enterability or survival rules |
 | Player | Player identity, movement intent/state, player interaction intent and player-owned state boundaries | Item definitions or world streaming |
 | Interaction | Target acquisition, interaction range/visibility checks, interaction request/result contracts and orchestration | The target module's item, door, container, building or NPC state and behavior |
 | Survival | Health, stamina, hunger, thirst, temperature/exposure, conditions, recovery rules | UI widgets or player animation |
@@ -83,7 +83,7 @@ These are logical bounded contexts. Implement them incrementally; do not create 
 | PlacesBusinessSemantics | Source-derived places/POIs, business categories, operating-status hints and evidence-bearing place-to-building associations | Building identity, authoritative shop availability or business simulation rules |
 | Crafting | Recipes, requirements, stations, output transactions | Inventory storage implementation |
 | ResourcesLoot | Resource nodes, scavenging/search outcomes, loot tables, respawn policies | Building mesh generation |
-| BuildingsInteriors | Building identity bindings, entrances, interior instances, room/portal topology, enter/exit workflows | Source footprint geometry mutation |
+| BuildingsInteriors | Building gameplay profiles (including enterability), entrances, interior instances, room/portal topology, enter/exit workflows | Visual archetype/material selection or source footprint geometry mutation |
 | Construction | Build definitions, placement validation, ownership, structural state, persistence | Terrain/road canonical source data |
 | TimeWeather | Authoritative world clock, calendar, weather state and transition rules | Sky shader implementation |
 | NPCSimulation | NPC identity, needs, schedules, relationships, goals and persistence | Tile renderer or UI |
