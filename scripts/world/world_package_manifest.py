@@ -615,7 +615,8 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         or origin.get("source") != "Library of Congress HAER MO-40"
         or origin.get("precision_class") != "site_level_locator"
         or origin.get("survey_control") is not False
-        or origin.get("vertical_base") != "relative_to_game_coordinate_datum_elevation"
+        or origin.get("vertical_base") not in {"relative_to_anchor_elevation_metres", "relative_to_game_coordinate_datum_elevation"}
+        or frame.get("origin_status") not in {"provisional_game_coordinate_datum", "adopted_game_coordinate_datum"}
     ):
         raise WorldPackageManifestError("World package coordinate frame is invalid")
     if not isinstance(origin.get("transform_operation"), str) or not origin["transform_operation"].strip():
@@ -754,17 +755,21 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     terrain_manifest = _read_json(root, terrain_component["manifest_path"], "runtime citywide terrain manifest")
     terrain_frame = terrain_manifest.get("preview_frame", {})
     terrain_anchor = terrain_frame.get("anchor", {})
+    terrain_datum = _terrain_datum_contract(terrain_manifest)
     if (
         terrain_manifest.get("coordinate_reference", {}).get("horizontal") != frame.get("horizontal_crs")
         or terrain_manifest.get("coordinate_reference", {}).get("vertical") != frame.get("vertical_crs")
-        or terrain_manifest.get("vertical_base") != origin.get("vertical_base")
-        or not math.isclose(float(terrain_frame.get("anchor_easting", float("nan"))), float(origin.get("projected_easting_m", float("nan"))), abs_tol=0.01)
-        or not math.isclose(float(terrain_frame.get("anchor_northing", float("nan"))), float(origin.get("projected_northing_m", float("nan"))), abs_tol=0.01)
-        or not math.isclose(float(terrain_manifest.get("anchor_elevation_metres", float("nan"))), float(origin.get("vertical_normalization_elevation_m", float("nan"))), abs_tol=0.001)
-        or terrain_frame.get("anchor_transform_operation") != origin.get("transform_operation")
-        or terrain_frame.get("anchor_transform_grid_manifest_sha256") != origin.get("transform_grid_manifest_sha256")
-        or terrain_frame.get("anchor_transform_pyproj_version") != origin.get("pyproj_version")
-        or terrain_frame.get("anchor_transform_proj_version") != origin.get("proj_version")
+        or terrain_datum.get("vertical_base") != origin.get("vertical_base")
+        or terrain_datum.get("origin_status") != frame.get("origin_status")
+        or terrain_datum.get("precision_class") != origin.get("precision_class")
+        or terrain_datum.get("survey_control") is not origin.get("survey_control")
+        or not math.isclose(terrain_datum.get("easting_m", float("nan")), float(origin.get("projected_easting_m", float("nan"))), abs_tol=0.01)
+        or not math.isclose(terrain_datum.get("northing_m", float("nan")), float(origin.get("projected_northing_m", float("nan"))), abs_tol=0.01)
+        or not math.isclose(terrain_datum.get("elevation_m", float("nan")), float(origin.get("vertical_normalization_elevation_m", float("nan"))), abs_tol=0.001)
+        or terrain_datum.get("operation") != origin.get("transform_operation")
+        or terrain_datum.get("grid_manifest_sha256") != origin.get("transform_grid_manifest_sha256")
+        or terrain_datum.get("pyproj_version") != origin.get("pyproj_version")
+        or terrain_datum.get("proj_version") != origin.get("proj_version")
         or terrain_anchor.get("source") != origin.get("source")
     ):
         raise WorldPackageManifestError("World package coordinate frame does not match the citywide terrain header")
@@ -827,7 +832,7 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     if release_manifest.get("release_id") != manifest.get("release_id") or release_manifest.get("status") != "candidate_incomplete":
         raise WorldPackageManifestError("World package and legacy release manifest identities/status disagree")
     if (
-        release_manifest.get("coordinate_reference", {}).get("world_origin_status") != "adopted_game_coordinate_datum_not_survey_control"
+        release_manifest.get("coordinate_reference", {}).get("world_origin_status") != frame.get("origin_status")
         or release_manifest.get("layers", {}).get("address_search", {}).get("status") != "excluded_from_game_package"
     ):
         raise WorldPackageManifestError("Legacy release audit manifest does not reflect the adopted datum and address-search exclusion")
