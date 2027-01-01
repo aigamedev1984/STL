@@ -217,16 +217,26 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         with patch("scripts.research.query_usgs_lidar.request_page") as request:
             request.side_effect = [
                 {"count": 42},
-                RuntimeError("envelope rejected"),
+                RuntimeError("native envelope rejected"),
+                {"count": 7},
+                RuntimeError("3857 envelope rejected"),
+                RuntimeError("JSON envelope rejected"),
                 {"count": 3},
+                RuntimeError("WGS84 polygon rejected"),
+                {"count": 2},
                 {"objectIds": [1, 2, 3]},
             ]
             results = diagnose_arcgis_query(self.ring)
         self.assertTrue(results["where_only_count"]["success"])
         self.assertFalse(results["envelope_count"]["success"])
+        self.assertTrue(results["envelope_no_in_sr_count"]["success"])
+        self.assertFalse(results["web_mercator_3857_count"]["success"])
+        self.assertFalse(results["json_envelope_no_in_sr_count"]["success"])
+        self.assertTrue(results["wgs84_envelope_count"]["success"])
+        self.assertFalse(results["wgs84_polygon_count"]["success"])
         self.assertTrue(results["envelope_intersects_count"]["success"])
         self.assertEqual(results["envelope_ids"]["objectIdCount"], 3)
-        self.assertEqual(request.call_count, 4)
+        self.assertEqual(request.call_count, 9)
 
     def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
         with patch("scripts.research.query_usgs_lidar.request_page") as request:
