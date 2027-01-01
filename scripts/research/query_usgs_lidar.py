@@ -104,7 +104,7 @@ def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
         "geometry": json.dumps(geometry, separators=(",", ":")),
         "geometryType": "esriGeometryEnvelope",
         "inSR": "3857",
-        "spatialRel": "esriSpatialRelIntersects",
+        "spatialRel": "esriSpatialRelIndexIntersects",
         "outFields": FIELDS,
         "returnGeometry": "false",
         "orderByFields": "OBJECTID ASC",
