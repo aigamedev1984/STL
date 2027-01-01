@@ -118,6 +118,45 @@ def build_feature_params(object_ids: list[int]) -> dict[str, str]:
     }
 
 
+def build_tnm_params(ring: list[list[float]], offset: int) -> dict[str, str]:
+    longitudes = [coordinate[0] for coordinate in ring]
+    latitudes = [coordinate[1] for coordinate in ring]
+    bbox = ",".join(
+        f"{value:.6f}"
+        for value in (
+            min(longitudes),
+            min(latitudes),
+            max(longitudes),
+            max(latitudes),
+        )
+    )
+    return {
+        "bbox": bbox,
+        "datasets": TNM_DATASET,
+        "prodFormats": TNM_FORMATS,
+        "max": str(TNM_PAGE_SIZE),
+        "offset": str(offset),
+        "outputFormat": "JSON",
+    }
+
+
+def request_tnm_page(params: dict[str, str]) -> dict:
+    url = TNM_API_URL + "?" + urlencode(params)
+    request = Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "STL-3D-Explorer-Research/1.0",
+        },
+    )
+    with urlopen(request, timeout=60) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    errors = payload.get("errors") or []
+    if errors:
+        raise RuntimeError("USGS TNM Access query failed: " + json.dumps(errors, sort_keys=True))
+    return payload
+
+
 def request_page(params: dict[str, str]) -> dict:
     url = API_URL + "?" + urlencode(params)
     request = Request(
@@ -135,7 +174,7 @@ def request_page(params: dict[str, str]) -> dict:
     return payload
 
 
-def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
+def fetch_features_arcgis(ring: list[list[float]]) -> tuple[list[dict], dict]:
     id_payload = request_page(build_query_params(ring))
     object_ids = id_payload.get("objectIds")
     if not isinstance(object_ids, list):
@@ -162,9 +201,7 @@ def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
                 "USGS object-ID batch exceeded the transfer limit; reduce PAGE_SIZE."
             )
 
-    features.sort(
-        key=lambda feature: int((feature.get("attributes") or {}).get("OBJECTID", 0))
-    )
+    features.sort(key=_feature_sort_key)
     metadata = {
         "spatialReference": id_payload.get("spatialReference"),
         "fieldsRequested": FIELDS.split(","),
@@ -175,6 +212,108 @@ def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
         "spatialFilterUse": "candidate_discovery_only_may_include_false_positives",
     }
     return features, metadata
+
+
+def _feature_sort_key(feature: dict) -> tuple[int, object]:
+    attributes = feature.get("attributes") or {}
+    object_id = attributes.get("OBJECTID")
+    if isinstance(object_id, (int, float)) and not isinstance(object_id, bool):
+        return (0, int(object_id))
+    return (
+        1,
+        str(
+            attributes.get("sourceId")
+            or attributes.get("workunit_id")
+            or attributes.get("project_id")
+            or attributes.get("project")
+            or ""
+        ),
+    )
+
+
+def fetch_tnm_products(ring: list[list[float]]) -> tuple[list[dict], dict]:
+    features: list[dict] = []
+    pages: list[dict] = []
+    offset = 0
+    total = 0
+    bbox = build_tnm_params(ring, 0)["bbox"]
+
+    while True:
+        payload = request_tnm_page(build_tnm_params(ring, offset))
+        items = payload.get("items") or []
+        try:
+            total = int(payload.get("total", 0))
+        except (TypeError, ValueError) as error:
+            raise RuntimeError("USGS TNM Access returned a non-numeric total count.") from error
+
+        for item in items:
+            source_id = item.get("sourceId")
+            title = item.get("title") or "Unknown USGS lidar product"
+            features.append(
+                {
+                    "attributes": {
+                        "project": title,
+                        "project_id": source_id,
+                        "workunit": title,
+                        "workunit_id": source_id,
+                        "sourceId": source_id,
+                        "title": title,
+                        "dataset": item.get("dataset") or TNM_DATASET,
+                        "format": item.get("format"),
+                        "lpc_link": item.get("downloadURL"),
+                        "metadata_link": item.get("vendorMetaUrl") or item.get("metaUrl"),
+                        "lpc_pub_date": item.get("publicationDate"),
+                        "boundingBox": item.get("boundingBox"),
+                    }
+                }
+            )
+
+        pages.append(
+            {
+                "offset": offset,
+                "requested": TNM_PAGE_SIZE,
+                "returned": len(items),
+                "total": total,
+            }
+        )
+        if not items:
+            break
+        offset += len(items)
+        if offset >= total:
+            break
+
+    features.sort(key=_feature_sort_key)
+    metadata = {
+        "service": TNM_API_URL,
+        "layer": "Lidar Point Cloud (LPC) downloadable products",
+        "dataset": TNM_DATASET,
+        "formats": TNM_FORMATS.split(","),
+        "bboxWgs84": bbox,
+        "totalProducts": total,
+        "pages": pages,
+        "queryStrategy": "TNMAccess products API with offset pagination",
+    }
+    return features, metadata
+
+
+def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
+    try:
+        return fetch_tnm_products(ring)
+    except Exception as tnm_error:
+        try:
+            features, metadata = fetch_features_arcgis(ring)
+        except Exception as arcgis_error:
+            raise RuntimeError(
+                "Both USGS discovery services failed. "
+                f"TNM Access: {tnm_error}; ArcGIS fallback: {arcgis_error}"
+            ) from arcgis_error
+        metadata["fallback"] = {
+            "primaryService": TNM_API_URL,
+            "primaryError": str(tnm_error),
+            "fallbackService": API_URL,
+            "fallbackStrategy": "ArcGIS layer-8 ID-first query",
+        }
+        return features, metadata
 
 
 def normalized_text(value: object) -> str:
@@ -268,8 +407,8 @@ def create_report(aoi_path: Path) -> dict:
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "source": {
             "provider": "U.S. Geological Survey 3D Elevation Program",
-            "service": API_URL,
-            "layer": "Lidar Point Cloud (query-view MapServer layer 24)",
+            "service": query_metadata.get("service", API_URL),
+            "layer": query_metadata.get("layer", "Lidar Point Cloud (MapServer layer 8)"),
         },
         "aoi": {
             "file": str(aoi_path),
