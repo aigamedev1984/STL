@@ -10,7 +10,7 @@ from scripts.research.query_usgs_lidar import (
     TNM_DATASET,
     TNM_FORMATS,
     FIELDS,
-    build_feature_params,
+    build_count_params,
     build_query_params,
     build_tnm_params,
     fetch_features,
@@ -68,17 +68,22 @@ class UsgsLidarPreflightTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_aoi(path)
 
-    def test_builds_arcgis_full_catalog_id_query(self):
+    def test_builds_arcgis_count_and_paged_catalog_queries(self):
         self.assertTrue(API_URL.endswith("/MapServer/24/query"))
-        params = build_query_params()
-        self.assertEqual(params["where"], "1=1")
-        self.assertEqual(params["returnIdsOnly"], "true")
-        self.assertEqual(params["f"], "json")
-        self.assertNotIn("geometry", params)
-        self.assertNotIn("geometryType", params)
-        self.assertNotIn("inSR", params)
-        self.assertNotIn("spatialRel", params)
+        count_params = build_count_params()
+        self.assertEqual(count_params["where"], "1=1")
+        self.assertEqual(count_params["returnCountOnly"], "true")
+        self.assertEqual(count_params["f"], "json")
 
+        page_params = build_query_params(2000)
+        self.assertEqual(page_params["where"], "1=1")
+        self.assertEqual(page_params["outFields"], FIELDS)
+        self.assertEqual(page_params["returnGeometry"], "false")
+        self.assertEqual(page_params["orderByFields"], "OBJECTID ASC")
+        self.assertEqual(page_params["resultOffset"], "2000")
+        self.assertEqual(page_params["resultRecordCount"], "1000")
+        self.assertEqual(page_params["f"], "json")
+        self.assertNotIn("geometry", page_params)
     def test_builds_tnm_access_product_search(self):
         self.assertEqual(TNM_API_URL, "https://tnmaccess.nationalmap.gov/api/v1/products")
         params = build_tnm_params(self.ring, 0)
@@ -211,32 +216,30 @@ class UsgsLidarPreflightTests(unittest.TestCase):
                 fetch_features(self.ring)
 
 
-    def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
-        with patch("scripts.research.query_usgs_lidar.request_page") as request:
+    def test_fetch_features_uses_count_driven_ordered_pagination(self):
+        with patch("scripts.research.query_usgs_lidar.request_page") as request, patch(
+            "scripts.research.query_usgs_lidar.PAGE_SIZE", 2
+        ):
             request.side_effect = [
-                {"objectIds": [2, 1]},
+                {"count": 3},
                 {
                     "features": [
                         {"attributes": {"OBJECTID": 2, "project": "second"}},
                         {"attributes": {"OBJECTID": 1, "project": "first"}},
                     ]
                 },
+                {"features": [{"attributes": {"OBJECTID": 3, "project": "third"}}]},
             ]
             features, metadata = fetch_features_arcgis()
         self.assertEqual(
             [feature["attributes"]["OBJECTID"] for feature in features],
-            [1, 2],
+            [1, 2, 3],
         )
-        self.assertEqual(metadata["catalogObjectIdCount"], 2)
-        self.assertEqual(metadata["queryStrategy"], "full-work-unit-catalog-object-ids-then-batched-attribute-fetch")
-        self.assertEqual(request.call_count, 2)
-
-    def test_builds_bounded_object_id_fetch(self):
-        params = build_feature_params([12, 34, 56])
-        self.assertEqual(params["objectIds"], "12,34,56")
-        self.assertEqual(params["outFields"], FIELDS)
-        self.assertEqual(params["returnGeometry"], "false")
-        self.assertEqual(params["f"], "json")
+        self.assertEqual(metadata["catalogFeatureCount"], 3)
+        self.assertEqual(metadata["catalogCountReported"], 3)
+        self.assertEqual(metadata["queryStrategy"], "count-driven-ordered-attribute-pagination")
+        self.assertEqual(len(metadata["pages"]), 2)
+        self.assertEqual(request.call_count, 3)
 
     def test_identifies_2017_st_louis_work_unit(self):
         feature = {
