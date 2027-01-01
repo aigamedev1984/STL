@@ -13,7 +13,9 @@ import json
 import math
 import re
 import unicodedata
-from pathlib import Path, PurePosixPath
+from pathlib
+
+import rfc8785 import Path, PurePosixPath
 from typing import Any
 
 from scripts.world.semantic_identity import IdentityError, validate_identity_registry
@@ -198,7 +200,10 @@ def _files_under(root: Path, directory: str) -> list[str]:
 
 
 def _canonical_hash(value: dict[str, Any]) -> str:
-    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    try:
+        encoded = rfc8785.dumps(value)
+    except (rfc8785.CanonicalizationError, TypeError) as error:
+        raise WorldPackageManifestError(f"World package cannot be represented as RFC 8785 canonical JSON: {error}") from error
     return _sha256_bytes(encoded)
 
 
