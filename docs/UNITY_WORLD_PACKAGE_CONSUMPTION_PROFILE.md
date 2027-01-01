@@ -162,8 +162,9 @@ The envelope binds:
 - Stable `package_id`, `world_id`, immutable `release_id`, and a deterministic `build_id` derived from source-artifact lineage and pipeline provenance.
 - Coverage scope `stl-city-of-st-louis`, explicitly described as playable source coverage represented by component indexes—not a legal boundary or a metropolitan coverage claim.
 - Horizontal CRS EPSG:6344, vertical CRS EPSG:5703, metre units, east/north/up axis order, and a stable frame ID.
-- The adopted Gateway Arch site-level HAER locator as the gameplay coordinate datum, with source, projected coordinates, vertical normalization elevation, transform operation, transform-grid SHA-256, pyproj version, and known transform accuracy. It is explicitly not survey control.
-- The distinction between the game coordinate origin and each terrain grid's first pixel-centre sample origin.
+- A status-bearing Gateway Arch site-level HAER coordinate datum. The current schema 1.0.0 terrain source is explicitly provisional; schema 1.1.0 may declare the game datum adopted after its source contract is present. The package envelope preserves that status and the source limitations; it never promotes provisional data to adopted.
+- Source, projected coordinates, vertical normalization elevation, transform operation, transform-grid SHA-256, pyproj/PROJ versions, and known transform accuracy. The HAER locator is site-level reference information, not survey control.
+- The distinction between the coordinate datum and each terrain grid's first sample origin. Row progression and pixel-centre registration remain an independent validation gate.
 
 ### 4.2 Component contract
 
@@ -197,11 +198,11 @@ Each citywide component retains its own tile index, tile scheme, schema, and cov
 - Gameplay overlays are deliberately separate and are not included in this base geography package.
 - No executable code, scripts, assemblies, shaders, or runtime network dependency is permitted in package content.
 
-The envelope declares `address_lookup=false`, `gameplay_overlay_included=false`, `executable_content_included=false`, and `multiplayer_included=false`. No address search UI or address lookup system is part of the game.
+The envelope declares `address_lookup=false`, `gameplay_overlay_included=false`, `executable_content_included=false`, and `multiplayer_included=false`. The current candidate's `coordinate_frame.origin_status` is `provisional_game_coordinate_datum`; the package remains non-deployable until coordinate registration and other Phase 1 gates are closed. No address search UI or address lookup system is part of the game.
 
 ### 4.4 Compatibility and readiness
 
-- World package schema and persistent identity schema are explicit.
+- World package schema and persistent identity schema are explicit. The terrain component accepts the existing provisional 1.0.0 contract or the explicit adopted 1.1.0 contract, and the envelope records which one is present.
 - Saves must record the exact `release_id` and `build_id`; loading against a different package requires a reviewed, tested identity/content migration.
 - Unknown required component schemas are hard errors. A future unknown component is skippable only when it declares `kind=optional_extension`, `required=false`, and `skip_if_unsupported=true`; otherwise it is rejected.
 - The current importer status is `not_implemented`. This manifest is a tested data contract, not a claim that a Unity importer already exists.
