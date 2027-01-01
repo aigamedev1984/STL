@@ -628,11 +628,16 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     if union_paths != set(asset_map):
         raise WorldPackageManifestError("Runtime asset inventory must equal the union of component asset paths")
 
-    allowed_kinds = set(LAYER_KINDS.values()) | {"persistent_identity_registry", "regional_detail"}
+    allowed_kinds = set(LAYER_KINDS.values()) | {"persistent_identity_registry", "regional_detail", "optional_extension"}
     required_component_ids = {"terrain", "buildings", "roads", "green_space", "water", "persistent_identities", "downtown_detail"}
     allowed_component_ids = required_component_ids | {"bridges", "business_semantics", "residential_estimates"}
-    if not required_component_ids.issubset(component_map) or not set(component_map).issubset(allowed_component_ids):
-        raise WorldPackageManifestError("World package component set is missing required components or contains unknown components")
+    unknown_component_ids = set(component_map) - allowed_component_ids
+    if not required_component_ids.issubset(component_map):
+        raise WorldPackageManifestError("World package component set is missing required components")
+    for unknown_id in unknown_component_ids:
+        extension = component_map[unknown_id]
+        if extension.get("kind") != "optional_extension" or extension.get("required") is not False or extension.get("skip_if_unsupported") is not True:
+            raise WorldPackageManifestError(f"Unknown component {unknown_id} is not explicitly declared as a skippable optional extension")
     for layer_id, expected_kind in LAYER_KINDS.items():
         if layer_id in component_map and component_map[layer_id].get("kind") != expected_kind:
             raise WorldPackageManifestError(f"Component {layer_id} has an invalid kind")
