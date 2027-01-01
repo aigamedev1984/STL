@@ -297,6 +297,32 @@ class WorldPackageManifestTests(unittest.TestCase):
             with self.assertRaisesRegex(WorldPackageManifestError, "inventory mismatch"):
                 unified_builder._verify_archive(root, archive)
 
+    def test_archive_verifier_rejects_traversal_symlinks_and_duplicate_paths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "release"
+            root.mkdir()
+            (root / "safe.txt").write_text("safe", encoding="utf-8")
+            archive_path = Path(temporary) / "malicious.zip"
+
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("../escape.txt", b"escape")
+            with self.assertRaisesRegex(WorldPackageManifestError, "unsafe"):
+                unified_builder._verify_archive(root, archive_path)
+
+            symlink_info = zipfile.ZipInfo("link")
+            symlink_info.create_system = 3
+            symlink_info.external_attr = 0o120777 << 16
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr(symlink_info, b"safe.txt")
+            with self.assertRaisesRegex(WorldPackageManifestError, "symbolic link"):
+                unified_builder._verify_archive(root, archive_path)
+
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("safe.txt", b"safe")
+                archive.writestr("safe.txt", b"duplicate")
+            with self.assertRaisesRegex(WorldPackageManifestError, "duplicate"):
+                unified_builder._verify_archive(root, archive_path)
+
     def test_rejects_symlinked_archive_output(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "release"
