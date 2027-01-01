@@ -60,7 +60,7 @@ An authored profile is keyed by persistent `world_identity_id`, not a tile, mesh
 - `material_palette_id`: controlled palette reference, optional;
 - `frontage_profile_id`: rhythm/lot treatment reference, optional;
 - `landmark_override_id`: curated landmark asset/profile, optional;
-- `variant_seed`: deterministic seed derived from stable identity and content version, unless deliberately authored;
+- `variant_seed`: deterministic safe 53-bit integer derived from stable identity and appearance schema version, unless deliberately authored;
 - no enterability, door state, interior template, loot, or other survival-game state. Those belong to the separately versioned gameplay overlay and their owning gameplay modules.
 
 Profile references resolve through a versioned content catalog. Unknown profile IDs are rejected or quarantined with a report; Unity must not silently choose an unrelated asset. The profile does not contain executable scripts or arbitrary asset paths.
