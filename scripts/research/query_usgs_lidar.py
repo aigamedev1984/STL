@@ -97,6 +97,28 @@ def build_query_params(offset: int) -> dict[str, str]:
     }
 
 
+def build_tnm_params(ring: list[list[float]], offset: int) -> dict[str, str]:
+    longitudes = [coordinate[0] for coordinate in ring]
+    latitudes = [coordinate[1] for coordinate in ring]
+    bbox = ",".join(
+        f"{value:.6f}"
+        for value in (
+            min(longitudes),
+            min(latitudes),
+            max(longitudes),
+            max(latitudes),
+        )
+    )
+    return {
+        "bbox": bbox,
+        "datasets": TNM_DATASET,
+        "prodFormats": TNM_FORMATS,
+        "max": str(TNM_PAGE_SIZE),
+        "offset": str(offset),
+        "outputFormat": "JSON",
+    }
+
+
 def request_tnm_page(params: dict[str, str]) -> dict:
     url = TNM_API_URL + "?" + urlencode(params)
     request = Request(
