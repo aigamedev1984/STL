@@ -78,8 +78,8 @@ def load_aoi(path: Path) -> tuple[list[list[float]], dict]:
 
 
 def build_query_params() -> dict[str, str]:
-    # The USGS query layer returns 2,893 work-unit records for an unfiltered
-    # catalog query. Retrieve this bounded metadata inventory by object ID,
+    # The USGS query layer exposes a bounded work-unit catalog. Retrieve its
+    # metadata inventory by object ID,
     # then identify St. Louis 2017 projects locally. Exact AOI coverage is
     # checked later against VPC and metadata tile footprints.
     return {
