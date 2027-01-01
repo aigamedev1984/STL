@@ -16,7 +16,10 @@ on:
     paths:
       - ".github/workflows/build-static-world-candidate.yml"
       - "scripts/world/package_static_world_release.py"
+      - "scripts/world/build_unified_world_package.py"
+      - "scripts/world/world_package_manifest.py"
       - "tests/world/test_static_world_release.py"
+      - "tests/world/test_world_package_manifest.py"
   workflow_dispatch:
     inputs:
       source_run_id:
