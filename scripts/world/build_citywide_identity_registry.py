@@ -303,7 +303,7 @@ def reconcile_osm_poi_summary(summary: dict[str, Any], actual_materialized_count
 
     categorized_count = optional_count("osm_poi_categorized_inside_building_count")
     materialized_count = optional_count("osm_poi_materialized_place_count")
-    deduplicated_count = optional_count("osm_poi_deduplicated_named_category_point_count")
+    deduplicated_count = optional_count("osm_poi_deduplicated_source_feature_count")
 
     if materialized_count is None:
         # Older manifests only recorded candidates before named/category deduplication.
