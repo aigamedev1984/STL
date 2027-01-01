@@ -405,8 +405,8 @@ def create_report(aoi_path: Path) -> dict:
     warnings = []
     if not candidate_features:
         warnings.append(
-            "No 2017 St. Louis candidate work unit was identified in the source catalog. "
-            "Review all returned projects and AOI geometry before concluding that coverage is absent."
+            "No 2017 St. Louis candidate work unit was identified in the work-unit catalog. "
+            "Review the TNM product search and source metadata before concluding that no matching project is available."
         )
     if features and not any(
         (feature.get("attributes") or {}).get("horiz_crs") for feature in features
@@ -433,10 +433,10 @@ def create_report(aoi_path: Path) -> dict:
         },
         "query": query_metadata,
         "featureCount": len(features),
-        "candidate2017StLouisFeatureCount": len(candidate_features),
+        "candidate2017StLouisWorkUnitCount": len(candidate_features),
         "projectSummaries": summarize_projects(features),
         "candidate2017StLouisFeatures": candidate_features,
-        "allIntersectingFeatures": features,
+        "allCatalogWorkUnits": features,
         "warnings": warnings,
         "interpretation": (
             "The ArcGIS work-unit catalog is inventoried without a spatial filter; "
