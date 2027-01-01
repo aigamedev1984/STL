@@ -446,7 +446,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("Address search is not a runtime world-package component")
 
     origin = {
-        "name": "Gateway Arch site-level locator (game datum)",
+        "name": "Gateway Arch site-level locator (provisional game datum)" if datum["origin_status"] == "provisional_game_coordinate_datum" else "Gateway Arch site-level locator (adopted game datum)",
         "source": "Library of Congress HAER MO-40",
         "source_url": datum["anchor"].get("source_url", "https://www.loc.gov/item/mo1124/"),
         "precision_class": datum["precision_class"],
@@ -626,8 +626,8 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("World package coordinate transform operation is missing")
     if not isinstance(origin.get("transform_grid_manifest_sha256"), str) or not SHA256_RE.fullmatch(origin["transform_grid_manifest_sha256"]):
         raise WorldPackageManifestError("World package transform grid manifest hash is invalid")
-    if not isinstance(origin.get("pyproj_version"), str) or not origin["pyproj_version"].strip():
-        raise WorldPackageManifestError("World package pyproj version is missing")
+    if not isinstance(origin.get("pyproj_version"), str) or not origin["pyproj_version"].strip() or not isinstance(origin.get("proj_version"), str) or not origin["proj_version"].strip():
+        raise WorldPackageManifestError("World package pyproj/PROJ version provenance is missing")
     accuracy = origin.get("transform_accuracy_m")
     if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
         raise WorldPackageManifestError("World package coordinate transform accuracy is invalid")
