@@ -2,13 +2,64 @@ name: Citywide commercial business semantics research
 
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows:
-      - Microsoft residential semantic context (research)
-    types:
-      - completed
-    branches:
-      - main
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-static-world-candidate.yml"
+      - "scripts/world/package_static_world_release.py"
+      - "scripts/world/build_unified_world_package.py"
+      - "scripts/world/world_package_manifest.py"
+      - "tests/world/test_static_world_release.py"
+      - "tests/world/test_world_package_manifest.py"
+      - "requirements-world-package.txt"
+      - "public/data/**"
+      - "research/results/residential-gap-estimated-attributes.manifest.json"
+      - ".github/workflows/microsoft-residential-context.yml"
+      - "scripts/research/analyze_microsoft_residential_context.py"
+      - "scripts/research/export_microsoft_citywide_buildings.py"
+      - "scripts/research/export_citywide_osm.py"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "scripts/research/validate_citywide_osm_export.py"
+      - "tests/research/test_microsoft_residential_context.py"
+      - "tests/research/test_microsoft_building_footprints.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "tests/research/test_export_citywide_osm.py"
+      - "tests/research/test_validate_citywide_osm_export.py"
+      - "scripts/world/compile_citywide_microsoft_building_tiles.py"
+      - "scripts/world/compile_citywide_osm_road_tiles.py"
+      - "scripts/world/compile_citywide_osm_green_space_tiles.py"
+      - "scripts/world/compile_citywide_osm_water_tiles.py"
+      - "scripts/world/compile_citywide_osm_bridge_inventory.py"
+      - "tests/world/test_citywide_osm_green_space_tiles.py"
+      - "tests/world/test_citywide_osm_water_tiles.py"
+      - "tests/world/test_citywide_osm_bridge_inventory.py"
+      - "scripts/world/validate_citywide_osm_road_tiles.py"
+      - "tests/world/test_citywide_osm_road_tiles.py"
+      - "scripts/world/validate_citywide_microsoft_building_tiles.py"
+      - "tests/world/test_citywide_microsoft_building_tiles.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
+      - "tests/world/test_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain_validator.py"
+      - "requirements-research-citywide.txt"
+      - "requirements-research-osm.txt"
+      - "requirements-research-terrain.txt"
+      - ".github/workflows/citywide-commercial-business-semantics.yml"
+      - "scripts/research/export_citywide_overture_places.py"
+      - "tests/research/test_overture_places_export.py"
+      - "scripts/world/compile_citywide_business_building_semantics.py"
+      - "tests/world/test_citywide_business_building_semantics.py"
+      - "scripts/world/address_matching.py"
+      - "tests/world/test_address_matching.py"
+      - "scripts/research/export_city_assessor_parcel_uses.py"
+      - "tests/research/test_city_assessor_parcel_uses.py"
+      - "scripts/research/export_city_assessor_parcel_polygons.py"
+      - "tests/research/test_city_assessor_parcel_polygons.py"
+      - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
+      - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
+      - "scripts/world/compile_citywide_residential_estimate_tiles.py"
   pull_request:
     branches:
       - main
@@ -39,7 +90,6 @@ concurrency:
 
 jobs:
   export-and-validate:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
