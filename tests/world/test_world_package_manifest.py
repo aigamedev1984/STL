@@ -14,6 +14,7 @@ from scripts.world.world_package_manifest import (
     WorldPackageManifestError,
     build_world_package_manifest,
     validate_world_package,
+    _safe_path,
 )
 
 
@@ -358,6 +359,12 @@ class WorldPackageManifestTests(unittest.TestCase):
             write_json(root / "world-package.json", manifest)
             with self.assertRaisesRegex(WorldPackageManifestError, "skippable optional extension"):
                 validate_world_package(root)
+
+    def test_rejects_windows_invalid_and_noncanonical_asset_paths(self):
+        for path in ("CON/tile.json", "folder/NUL.bin", "folder/name. ", "folder\\tile.json", "folder/name?.json", "folder\\u0065\\u0301.json"):
+            with self.subTest(path=path):
+                with self.assertRaises(WorldPackageManifestError):
+                    _safe_path(path, "test path")
 
     def test_rejects_manifest_changes_without_recomputing_content_build_id(self):
         with tempfile.TemporaryDirectory() as temporary:
