@@ -29,6 +29,8 @@ on:
       - "tests/research/test_citywide_overture.py"
       - "requirements-research-projection.txt"
       - "research/NADCON5_GRID_MANIFEST.json"
+      - "requirements-research-terrain.txt"
+      - "requirements-world-package.txt"
       - "requirements-research-citywide.txt"
       - "scripts/research/inspect_citywide_osm_pbf.py"
       - "tests/research/test_citywide_osm_pbf.py"
