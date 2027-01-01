@@ -362,6 +362,16 @@ CI should progressively enforce clean Unity batch-mode compile/import with pinne
 
 No new cyclic dependency; no persistent state tied to Unity objects; no direct module-internal writes; no unbounded per-frame work; no silent schema fallback; no global singleton without an explicit decision record.
 
+### External engineering references
+
+These are implementation references, not blanket instructions to adopt every Unity subsystem:
+
+- [Unity: Scaling Workflows for Medium To Large Projects](https://unity.com/blog/scaling-workflows-lessons-from-medium-to-large-projects) — focused building blocks, loose coupling, assembly definitions, dependency-cycle prevention, and automated asset standards.
+- [Unity: ScriptableObjects best practices](https://unity.com/how-to/get-started-with-scriptableobjects-demo) — modular authored data, custom Editor tooling, and the distinction between reusable definitions and mutable save-game state.
+- [Unity: Addressables planning and best practices](https://unity.com/blog/engine-platform/addressables-planning-and-best-practices) — group content around what loads/unloads together and balance bundle size against catalog overhead. This informs future authored-content delivery but does not justify a paid or remote service dependency for the local world package.
+- [Unity: Runtime asset management](https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/assets-managing-runtime/introduction) — select direct references, content directories, AssetBundles, or Addressables according to actual content lifetime and update needs.
+- [OWASP: Path Traversal Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Path_Traversal_Prevention_Cheat_Sheet.html) — archive path validation, symlink rejection, Windows path edge cases, and extraction containment.
+
 ## 14. Decisions and implementation order
 
 | Decision | Current direction | Revisit when |
