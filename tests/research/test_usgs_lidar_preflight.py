@@ -1,5 +1,4 @@
 import json
-import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +11,6 @@ from scripts.research.query_usgs_lidar import (
     is_st_louis_2017_candidate,
     load_aoi,
     summarize_projects,
-    wgs84_to_web_mercator,
     year_from_value,
 )
 
