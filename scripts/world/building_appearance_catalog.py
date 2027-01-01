@@ -294,7 +294,7 @@ def build_building_appearance_catalog(
             "landmark_override_id", "variant_seed",
         }
         if set(source) - source_fields:
-            raise BuildingAppearanceError(f"{label} contains unsupported source fields")
+            raise BuildingAppearanceError(f"{label} contains unsupported fields")
         stable_key = _text(source.get("stable_key"), f"{label}.stable_key")
         if stable_key in seen_keys:
             raise BuildingAppearanceError(f"duplicate stable profile key: {stable_key}")
