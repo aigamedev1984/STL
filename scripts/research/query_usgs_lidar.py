@@ -83,12 +83,9 @@ def wgs84_to_web_mercator(longitude: float, latitude: float) -> tuple[float, flo
     )
 
 
-def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
-    # The discovery AOI is rectangular. Use an ArcGIS envelope rather than
-    # serializing a polygon, and do not request source feature geometry: the
-    # downstream audit needs source attributes and the AOI bounds only. This
-    # avoids failing the entire query when an indexed source feature contains
-    # a geometry that the ArcGIS service cannot serialize.
+def build_query_params(ring: list[list[float]]) -> dict[str, str]:
+    # Ask ArcGIS for matching object IDs first. This avoids pagination/order-by
+    # behavior differences between MapServer query layers and regular layers.
     web_mercator = [wgs84_to_web_mercator(longitude, latitude) for longitude, latitude in ring]
     eastings = [coordinate[0] for coordinate in web_mercator]
     northings = [coordinate[1] for coordinate in web_mercator]
@@ -101,15 +98,22 @@ def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
     }
     return {
         "where": "1=1",
-        "geometry": ",".join(f"{geometry[key]:.6f}" for key in ("xmin", "ymin", "xmax", "ymax")),
+        "geometry": json.dumps(geometry, separators=(",", ":")),
         "geometryType": "esriGeometryEnvelope",
         "inSR": "102100",
-        "spatialRel": "esriSpatialRelIndexIntersects",
+        "spatialRel": "esriSpatialRelIntersects",
+        "returnIdsOnly": "true",
+        "f": "json",
+    }
+
+
+def build_feature_params(object_ids: list[int]) -> dict[str, str]:
+    if not object_ids:
+        raise ValueError("At least one USGS object ID is required.")
+    return {
+        "objectIds": ",".join(str(object_id) for object_id in object_ids),
         "outFields": FIELDS,
         "returnGeometry": "false",
-        "orderByFields": "OBJECTID ASC",
-        "resultOffset": str(offset),
-        "resultRecordCount": str(PAGE_SIZE),
         "f": "json",
     }
 
@@ -132,33 +136,38 @@ def request_page(params: dict[str, str]) -> dict:
 
 
 def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
+    id_payload = request_page(build_query_params(ring))
+    object_ids = id_payload.get("objectIds")
+    if not isinstance(object_ids, list):
+        raise RuntimeError("USGS ArcGIS ID query did not return an objectIds array.")
+    object_ids = sorted({int(object_id) for object_id in object_ids})
     features: list[dict] = []
     page_metadata: list[dict] = []
-    offset = 0
 
-    for _ in range(100):
-        payload = request_page(build_query_params(ring, offset))
+    for batch_index, start in enumerate(range(0, len(object_ids), PAGE_SIZE)):
+        batch_ids = object_ids[start : start + PAGE_SIZE]
+        payload = request_page(build_feature_params(batch_ids))
         page = payload.get("features", [])
         features.extend(page)
         page_metadata.append(
             {
-                "offset": offset,
+                "batch": batch_index,
+                "requestedObjectIds": len(batch_ids),
                 "returned": len(page),
                 "exceededTransferLimit": bool(payload.get("exceededTransferLimit", False)),
             }
         )
-        if not payload.get("exceededTransferLimit", False):
-            break
-        if not page:
-            raise RuntimeError("USGS index reported more records but returned an empty page.")
-        offset += len(page)
-    else:
-        raise RuntimeError("USGS index pagination exceeded the 100-page safety limit.")
+        if payload.get("exceededTransferLimit", False):
+            raise RuntimeError(
+                "USGS object-ID batch exceeded the transfer limit; reduce PAGE_SIZE."
+            )
 
     metadata = {
-        "spatialReference": payload.get("spatialReference"),
+        "spatialReference": id_payload.get("spatialReference"),
         "fieldsRequested": FIELDS.split(","),
+        "matchedObjectIdCount": len(object_ids),
         "pages": page_metadata,
+        "queryStrategy": "spatial-object-ids-then-batched-object-id-fetch",
     }
     return features, metadata
 
@@ -255,7 +264,7 @@ def create_report(aoi_path: Path) -> dict:
         "source": {
             "provider": "U.S. Geological Survey 3D Elevation Program",
             "service": API_URL,
-            "layer": "Lidar Point Cloud (MapServer layer 8)",
+            "layer": "Lidar Point Cloud (query-view MapServer layer 24)",
         },
         "aoi": {
             "file": str(aoi_path),
