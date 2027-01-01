@@ -157,6 +157,13 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertIn("no matching products", metadata["fallback"]["primaryError"])
         fallback.assert_called_once_with(self.ring)
 
+    def test_fetch_features_does_not_hide_programming_errors(self):
+        with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=NameError("missing constant")) as tnm, patch("scripts.research.query_usgs_lidar.fetch_features_arcgis") as arcgis:
+            with self.assertRaisesRegex(NameError, "missing constant"):
+                fetch_features(self.ring)
+        tnm.assert_called_once_with(self.ring)
+        arcgis.assert_not_called()
+
     def test_fetch_features_fails_closed_when_both_services_fail(self):
         with (
             patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM offline")),
