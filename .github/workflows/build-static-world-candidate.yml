@@ -58,6 +58,17 @@ on:
       - "tests/research/test_city_assessor_parcel_polygons.py"
       - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
       - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
+      - "scripts/world/build_citywide_identity_registry.py"
+      - "tests/world/test_citywide_identity_registry.py"
+      - "scripts/world/semantic_identity.py"
+      - "tests/world/test_semantic_identity.py"
+      - "scripts/world/validate_map_assets.py"
+      - "scripts/world/package_map_assets.py"
+      - "scripts/world/build_preview_identity_registry.py"
+      - "tests/world/test_preview_identity_registry.py"
+      - "scripts/world/compare_citywide_downtown_terrain.py"
+      - "tests/world/test_compare_citywide_downtown_terrain.py"
+      - "tests/world/test_citywide_residential_estimate_tiles.py"
       - "scripts/world/compile_citywide_residential_estimate_tiles.py"
   pull_request:
     paths:
