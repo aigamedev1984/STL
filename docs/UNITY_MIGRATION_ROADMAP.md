@@ -358,14 +358,15 @@ Avoid building a full NPC/quest system while the city importer, world streaming,
 
 ## 7. Immediate next actions
 
-The first implementation sequence should be:
+The next implementation sequence is:
 
-1. Adopt the modular survival-game architecture and define stable IDs, state ownership, dependency rules, persistence boundaries, and world-layer separation.
-2. Complete the Unity world package consumption profile against actual terrain, vector, identity, semantic, and citywide candidate artifacts; do not infer undocumented fields.
-3. Pin the Unity LTS release, render pipeline, input approach, package set, and minimum Windows hardware target.
-4. Define the versioned world consumption profile and machine-readable package/identity validation report.
-5. Create the Unity project skeleton, assembly boundaries, CI/test assemblies, and coordinate-proof scene.
-6. Implement the first importer for terrain, buildings, and roads using one contiguous downtown test area.
-7. Validate feature counts, persistent identity mapping, coordinates, visual alignment, deterministic reimport, and performance before expanding importer coverage.
+1. Allow the post-merge source workflow to complete, then let the candidate workflow build a fresh citywide package from that exact successful main-branch snapshot.
+2. Independently inspect the resulting archive: verify every asset/checksum, the JCS build ID, schema versions, terrain registration and datum, downtown override bindings, identity continuity, address-search exclusion, and actual package status.
+3. Resolve the remaining OSM POI summary discrepancy and audit the 13,818 OSM-linked Microsoft building semantic associations before accepting the identity/semantic layer.
+4. Complete a contiguous downtown visual fixture that proves terrain-to-road/building alignment, correct city orientation, recognizable density and landmark relationships, and deterministic reimport.
+5. Define the gameplay overlay schema separately from immutable source geography, and complete the citywide building appearance contract (height confidence, archetypes, roof/facade profiles, and conservative fallbacks).
+6. Pin the Unity LTS release, render pipeline, input approach, package set, and minimum Windows hardware target using the no-cost development constraint.
+7. Only after those gates pass, create the Unity project skeleton, assembly/test boundaries, local package importer/cache, and first streaming vertical slice for terrain, buildings, and roads.
+8. Measure actual memory, CPU/GPU, draw-call, streaming, and frame-time budgets on the target hardware before expanding to additional world layers and gameplay systems.
 
 No broad rewrite of the current Three.js runtime should be undertaken while these steps are in progress. The existing browser build remains a reference until the Unity vertical slice passes its acceptance gate.
