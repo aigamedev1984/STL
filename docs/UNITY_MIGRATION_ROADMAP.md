@@ -28,6 +28,7 @@ Completed:
 - Reconciled road continuity: 3,695 of 3,930 previous OSM road aliases match and preserve 2,637 existing road identities; 235 unmatched aliases and 349 unmatched prior road identities are retained.
 - The business package's OSM POI summary discrepancy was traced to name/category-based suppression of distinct real-world places. PR #317 changed deduplication to exact source identity only and added fail-closed building-assignment validation. This is a non-blocking semantic-data refinement, not a Unity architecture or survival-game gate.
 - Merged the terrain coordinate and sample-registration contract in [PR #314](https://github.com/aigamedev1984/STL/pull/314): preview schema 0.2.0 / citywide schema 1.1.0 explicitly declare pixel-centre registration, north-to-south rows, west-to-east columns, C-order samples, and signed sample steps.
+- Implemented the separate `STLGameplayWorldOverlay` schema 1.0.0 reference builder/validator and regression fixtures. It binds authored definitions to the exact world release and identity registry, validates typed stable IDs and parent links, and keeps immutable authored content separate from module-owned runtime/save state.
 
 Still open:
 - OSM POI deduplication now preserves distinct source identities, even where names/categories match; further source-data refinements are tracked separately and do not block the survival-game architecture.
@@ -36,7 +37,7 @@ Still open:
 - Rebuild the production candidate from fresh successful source and business artifacts generated from the same main-branch commit under terrain schema 1.1.0, then independently inspect the final archive and coordinate metadata. The previously retained candidate uses the old terrain header and is not suitable for Unity import. PR #316 synchronized the pipeline and PR #318 fixed the verified source-artifact run-ID handoff; the first post-fix candidate build is currently being validated.
 - Use the adopted HAER Gateway Arch site-level locator as the stable game coordinate datum; the source compiler and validator now record/check the exact coordinate operation, transform-grid hash, pyproj/PROJ versions, transform accuracy and EPSG:5703 vertical reference. This is a game datum, not survey control.
 - The package contract marks terrain-to-downtown visual alignment as pending a Unity fixture. Complete the independent downtown fixture validator and import report before creating the Unity project/importer.
-- Define the separate gameplay overlay schema and the visual building appearance contract (height confidence, archetypes, roof/facade profiles and controlled unknown-data fallbacks).
+- Extend the gameplay overlay with only the next justified authored record types as content needs emerge; the initial schema and validator are implemented. Define the visual building appearance contract (height confidence, archetypes, roof/facade profiles and controlled unknown-data fallbacks).
 - Complete the independent downtown fixture validator and import report before creating the Unity project/importer.
 
 No Unity importer or gameplay runtime has been created yet. This is intentional: the package and persistence seams are being established before Unity code depends on them.
