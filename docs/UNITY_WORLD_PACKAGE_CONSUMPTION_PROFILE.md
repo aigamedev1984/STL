@@ -219,6 +219,7 @@ The current validators enforce:
 - Browser preview assets: bounded per-asset and aggregate compressed/decompressed reads, safe flat paths, symlink rejection, and terrain dimension limits.
 - Citywide identity build: bounded compressed/decompressed inputs, tile/record/manifest/feature counts, safe paths, and deterministic output.
 - All runtime asset references, component dependencies, dependency cycles, checksums, schema versions, identity bindings, coordinate provenance, and address-search exclusions are validated.
+- JSON inputs reject duplicate object keys, non-finite numeric constants, and nesting deeper than 64 levels. Package validation rejects symlinks anywhere in the package tree, not only at the final referenced file.
 
 The finalizer also reopens the generated ZIP and verifies exact path inventory before decompressing members, canonical Windows-safe paths, no duplicate/case-colliding entries, no symlinks or encrypted members, approved compression methods, per-entry and aggregate uncompressed limits, compression-ratio bounds, byte counts, CRC/decompression integrity, and SHA-256 equality against the package directory. The Unity importer must independently repeat the same checks at the untrusted package boundary; build-time verification is not a substitute for runtime validation.
 
