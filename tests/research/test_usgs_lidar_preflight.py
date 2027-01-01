@@ -128,50 +128,90 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertEqual(metadata["queryStrategy"], "TNMAccess products API with offset pagination")
         request.assert_called_once()
 
-    def test_fetch_features_prefers_tnm_access_and_records_fallback_if_needed(self):
+    def test_fetch_features_uses_arcgis_metadata_and_tnm_product_search(self):
         product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
-        with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"service": TNM_API_URL})) as tnm, patch("scripts.research.query_usgs_lidar.fetch_features_arcgis") as arcgis:
-            features, metadata = fetch_features(self.ring)
-        self.assertEqual(features, product_features)
-        self.assertEqual(metadata["service"], TNM_API_URL)
-        tnm.assert_called_once_with(self.ring)
-        arcgis.assert_not_called()
-
-    def test_fetch_features_falls_back_to_arcgis_when_tnm_access_fails(self):
-        fallback_features = [{"attributes": {"OBJECTID": 1}}]
-        with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM unavailable")), patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(fallback_features, {"service": API_URL})):
-            features, metadata = fetch_features(self.ring)
-        self.assertEqual(features, fallback_features)
-        self.assertEqual(metadata["fallback"]["primaryService"], TNM_API_URL)
-        self.assertEqual(metadata["fallback"]["fallbackService"], API_URL)
-
-    def test_fetch_features_falls_back_when_tnm_returns_no_products(self):
+        workunit_features = [
+            {
+                "attributes": {
+                    "OBJECTID": 1,
+                    "project": "MO_Saint_Louis_Lidar_2017",
+                    "workunit": "MO_Saint_Louis_Lidar_2017_B17",
+                    "horiz_crs": "EPSG:26915",
+                    "vert_crs": "NAVD88",
+                    "geoid": "GEOID18",
+                    "lpc_link": "https://example.test/point-cloud/",
+                }
+            }
+        ]
         with (
-            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=([], {"totalProducts": 0})),
-            patch(
-                "scripts.research.query_usgs_lidar.fetch_features_arcgis",
-                return_value=([{"attributes": {"OBJECTID": 7}}], {"queryStrategy": "id-first"}),
-            ) as fallback,
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"totalProducts": 1, "pages": [{"returned": 1}]})) as tnm,
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(workunit_features, {"queryStrategy": "id-first"})) as arcgis,
         ):
             features, metadata = fetch_features(self.ring)
-        self.assertEqual(len(features), 1)
-        self.assertIn("fallback", metadata)
-        self.assertIn("no matching products", metadata["fallback"]["primaryError"])
-        fallback.assert_called_once_with(self.ring)
+        self.assertEqual(features, workunit_features)
+        self.assertEqual(metadata["service"], API_URL)
+        self.assertEqual(metadata["productSearch"]["totalProducts"], 1)
+        self.assertEqual(metadata["productSearch"]["status"], "success")
+        tnm.assert_called_once_with(self.ring)
+        arcgis.assert_called_once_with(self.ring)
+
+    def test_fetch_features_continues_with_arcgis_when_tnm_returns_no_products(self):
+        workunit_features = [{"attributes": {"OBJECTID": 7, "horiz_crs": "EPSG:26915", "vert_crs": "NAVD88", "geoid": "GEOID18"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=([], {"totalProducts": 0, "pages": []})),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(workunit_features, {"queryStrategy": "id-first"})) as arcgis,
+        ):
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(features, workunit_features)
+        self.assertEqual(metadata["productSearch"]["totalProducts"], 0)
+        self.assertEqual(metadata["productSearch"]["status"], "success")
+        arcgis.assert_called_once_with(self.ring)
+
+    def test_fetch_features_uses_arcgis_when_tnm_access_fails(self):
+        workunit_features = [{"attributes": {"OBJECTID": 1, "horiz_crs": "EPSG:26915", "vert_crs": "NAVD88", "geoid": "GEOID18"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM unavailable")),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(workunit_features, {"queryStrategy": "id-first"})),
+        ):
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(features, workunit_features)
+        self.assertEqual(metadata["productSearch"]["status"], "unavailable")
+        self.assertIn("TNM unavailable", metadata["productSearch"]["error"])
+
+    def test_fetch_features_rejects_tnm_products_without_arcgis_metadata(self):
+        product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"totalProducts": 1})),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=([], {"queryStrategy": "id-first"})),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "ArcGIS work-unit metadata query returned no records"):
+                fetch_features(self.ring)
+
+    def test_fetch_features_fails_closed_when_arcgis_metadata_is_unavailable(self):
+        product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"totalProducts": 1})),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", side_effect=RuntimeError("ArcGIS offline")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "cannot supply the required horizontal CRS"):
+                fetch_features(self.ring)
 
     def test_fetch_features_does_not_hide_programming_errors(self):
-        with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=NameError("missing constant")) as tnm, patch("scripts.research.query_usgs_lidar.fetch_features_arcgis") as arcgis:
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=NameError("missing constant")) as tnm,
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis") as arcgis,
+        ):
             with self.assertRaisesRegex(NameError, "missing constant"):
                 fetch_features(self.ring)
         tnm.assert_called_once_with(self.ring)
         arcgis.assert_not_called()
 
-    def test_fetch_features_fails_closed_when_both_services_fail(self):
+    def test_fetch_features_fails_closed_when_both_sources_fail(self):
         with (
             patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM offline")),
             patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", side_effect=RuntimeError("ArcGIS offline")),
         ):
-            with self.assertRaisesRegex(RuntimeError, "Both USGS discovery services failed"):
+            with self.assertRaisesRegex(RuntimeError, "USGS ArcGIS work-unit metadata query failed"):
                 fetch_features(self.ring)
 
     def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
