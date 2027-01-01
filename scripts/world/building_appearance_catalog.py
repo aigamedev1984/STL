@@ -131,7 +131,7 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
         raise BuildingAppearanceError(f"{label} must be an object")
     allowed = {
         "profile_id", "schema_version", "world_identity_id", "evidence_status", "provenance",
-        "archetype_id", "height_basis", "height_confidence", "height_m", "height_uncertainty_m",
+        "archetype_id", "height_basis", "height_confidence", "height_m", "height_uncertainty_m", "floor_count_estimate",
         "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id",
         "landmark_override_id", "variant_seed",
     }
@@ -198,6 +198,12 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
         raise BuildingAppearanceError(f"{label} estimated height requires source/inferred evidence and low/medium confidence")
     if basis == "contextual_massing" and (evidence not in {"authored", "inferred"} or confidence != "low"):
         raise BuildingAppearanceError(f"{label} contextual_massing must be authored/inferred with low confidence")
+    floor_count = profile.get("floor_count_estimate")
+    if basis == "floor_count_estimate":
+        if type(floor_count) is not int or not 1 <= floor_count <= 200:
+            raise BuildingAppearanceError(f"{label}.floor_count_estimate must be an integer in [1, 200]")
+    elif floor_count is not None:
+        raise BuildingAppearanceError(f"{label}.floor_count_estimate is only valid for floor_count_estimate height basis")
     if uncertainty is not None:
         if not isinstance(uncertainty, list) or len(uncertainty) != 2 or height is None:
             raise BuildingAppearanceError(f"{label}.height_uncertainty_m must be [min, max] when height_m exists")
@@ -283,7 +289,7 @@ def build_building_appearance_catalog(
             raise BuildingAppearanceError(f"{label} must be an object")
         source_fields = {
             "stable_key", "world_identity_id", "evidence_status", "provenance", "archetype_id",
-            "height_basis", "height_confidence", "height_m", "height_uncertainty_m",
+            "height_basis", "height_confidence", "height_m", "height_uncertainty_m", "floor_count_estimate",
             "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id",
             "landmark_override_id", "variant_seed",
         }
@@ -304,7 +310,7 @@ def build_building_appearance_catalog(
             "height_confidence": source.get("height_confidence", "unknown"),
             "variant_seed": source.get("variant_seed"),
         }
-        for field in ("height_m", "height_uncertainty_m", "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id", "landmark_override_id"):
+        for field in ("height_m", "height_uncertainty_m", "floor_count_estimate", "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id", "landmark_override_id"):
             if field in source:
                 profile[field] = source[field]
         if profile["variant_seed"] is None:
