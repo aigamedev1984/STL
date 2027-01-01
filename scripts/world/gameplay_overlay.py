@@ -224,8 +224,6 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
         evidence = record.get("evidence_status")
         if evidence not in EVIDENCE_STATUSES:
             raise GameplayOverlayError(f"{label}.evidence_status is invalid")
-        if evidence == "source_verified" and not record.get("provenance"):
-            raise GameplayOverlayError(f"{label} source_verified record requires provenance")
         provenance = _normalize_provenance(record.get("provenance"), f"{label}.provenance")
         if evidence == "source_verified" and not provenance:
             raise GameplayOverlayError(f"{label} source_verified record requires provenance")
@@ -262,6 +260,8 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
                 raise GameplayOverlayError("parent_record_id relationships contain a cycle")
             visited.add(current)
             current = parent_map[current]
+    if [record["record_id"] for record in records] != sorted(record_ids):
+        raise GameplayOverlayError("records must be sorted by record_id for canonical content identity")
     if len(record_ids) != len(records):
         raise GameplayOverlayError("record identity reconciliation failed")
     build_id = overlay.get("build_id")
