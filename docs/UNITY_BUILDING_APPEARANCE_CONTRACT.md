@@ -1,6 +1,6 @@
 # Unity Building Appearance Contract
 
-**Status:** Phase 1 architecture contract; implementation is deliberately staged after the current world-package and overlay validators.  
+**Status:** Phase 1 contract and engine-neutral Python reference builder/validator implemented in `scripts/world/building_appearance_catalog.py`, with regression fixtures in `tests/world/test_building_appearance_catalog.py`. Unity presentation/import remains future work.  
 **Scope:** believable, recognizable Saint Louis building appearance at playable game scale. This is not a survey reconstruction, address system, or claim that unknown building details are known.  
 **Depends on:** [Unity Survival Game Architecture](UNITY_SURVIVAL_GAME_ARCHITECTURE.md), [Unity World Package Consumption Profile](UNITY_WORLD_PACKAGE_CONSUMPTION_PROFILE.md), and [Building Height Recovery Plan](../research/BUILDING_HEIGHT_RECOVERY_PLAN.md).
 
@@ -46,22 +46,40 @@ The source hierarchy and known limitations are governed by [Building Height Reco
 
 ## 4. Appearance profile
 
-An authored profile is keyed by persistent `WorldFeatureId`, not a tile, mesh, source row offset, or GameObject. The proposed renderer-independent profile contains:
+An authored profile is keyed by persistent `world_identity_id`, not a tile, mesh, source row offset, or GameObject. The implemented `STLBuildingAppearanceCatalog` schema 1.0.0 contains a release-bound catalog manifest, controlled content-definition ID lists, and profiles with:
 
-- `appearance_profile_id`: stable authored profile identity;
-- `world_feature_id`: persistent building identity;
-- `profile_version`: explicit schema/content version;
-- `evidence_status`: `source_verified`, `authored`, `inferred`, or `unknown`;
-- `massing_archetype_id`: controlled catalog reference;
+- `profile_id`: stable UUIDv5 authored profile identity, namespaced by catalog key and stable authoring key;
+- `world_identity_id`: persistent building identity;
+- `schema_version`: explicit profile schema version;
+- `appearance_evidence_status` and `appearance_provenance`: evidence for archetype/roof/facade/material choices;
+- `archetype_id`: controlled massing catalog reference;
+- `height_basis`, `height_evidence_status`, `height_confidence`, `height_provenance`, optional `height_m` and `height_uncertainty_m`; heights are metres above local ground;
+- optional `floor_count_estimate`, required whenever the height basis is `floor_count_estimate`;
 - `roof_profile_id`: controlled roof-family reference, optional;
 - `facade_profile_id`: controlled facade-family reference, optional;
 - `material_palette_id`: controlled palette reference, optional;
 - `frontage_profile_id`: rhythm/lot treatment reference, optional;
 - `landmark_override_id`: curated landmark asset/profile, optional;
-- `variant_seed`: deterministic seed derived from stable identity and content version, unless deliberately authored;
+- `variant_seed`: deterministic safe 53-bit integer derived from stable identity and appearance schema version, unless deliberately authored;
 - no enterability, door state, interior template, loot, or other survival-game state. Those belong to the separately versioned gameplay overlay and their owning gameplay modules.
 
 Profile references resolve through a versioned content catalog. Unknown profile IDs are rejected or quarantined with a report; Unity must not silently choose an unrelated asset. The profile does not contain executable scripts or arbitrary asset paths.
+
+### 4.1 Reference catalog implementation
+
+The reference builder/validator enforces:
+- one catalog bound to an exact `release_id` and `registry_id`, with deterministic `catalog_id` and RFC 8785 SHA-256 `build_id`;
+- six controlled, sorted definition groups: archetypes, roofs, facades, material palettes, frontage profiles, and landmarks;
+- only building identities may receive appearance profiles, with at most one profile per building in a catalog;
+- every profile archetype and optional roof/facade/palette/frontage/landmark ID must resolve in its controlled group;
+- deterministic variant seeds derived from persistent building identity and appearance schema version, not tile order or load order;
+- explicit height reference `above_local_ground` and metre units;
+- appearance evidence and height evidence/provenance are separate, so an authored archetype can coexist with a source-verified height without conflating their confidence; source-derived height bases require height provenance, and confidence/evidence combinations are constrained. Import reports expose appearance and height source-verification counts separately;
+- unknown height has no numeric value; contextual massing is explicitly authored/inferred and low-confidence;
+- uncertainty intervals must contain the displayed height; non-finite, boolean, negative, and implausible values are rejected;
+- gameplay fields such as enterability are not accepted in appearance profiles.
+
+The catalog schema currently stores controlled content IDs, not Unity asset paths or binary assets. A future Unity content catalog resolves those IDs to licensed assets. Missing references fail validation rather than silently substituting an unrelated asset.
 
 ### 4.1 Controlled massing archetypes
 
