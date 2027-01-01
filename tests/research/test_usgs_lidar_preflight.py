@@ -154,7 +154,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
                     ]
                 },
             ]
-            features, metadata = fetch_features(self.ring)
+            features, metadata = fetch_features_arcgis(self.ring)
         self.assertEqual(
             [feature["attributes"]["OBJECTID"] for feature in features],
             [1, 2],
