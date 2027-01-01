@@ -615,6 +615,9 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         or origin.get("source") != "Library of Congress HAER MO-40"
         or origin.get("precision_class") != "site_level_locator"
         or origin.get("survey_control") is not False
+        or origin.get("vertical_normalization_only") is not True
+        or origin.get("source_terrain_schema_version") not in {"1.0.0", "1.1.0"}
+        or origin.get("source_frame_status") not in {"provisional_not_production_world_origin", "adopted_game_coordinate_datum"}
         or origin.get("vertical_base") not in {"relative_to_anchor_elevation_metres", "relative_to_game_coordinate_datum_elevation"}
         or frame.get("origin_status") not in {"provisional_game_coordinate_datum", "adopted_game_coordinate_datum"}
     ):
@@ -761,6 +764,10 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         or terrain_manifest.get("coordinate_reference", {}).get("vertical") != frame.get("vertical_crs")
         or terrain_datum.get("vertical_base") != origin.get("vertical_base")
         or terrain_datum.get("origin_status") != frame.get("origin_status")
+        or terrain_datum.get("schema_version") != origin.get("source_terrain_schema_version")
+        or terrain_frame.get("status") != origin.get("source_frame_status")
+        or terrain_datum.get("vertical_normalization_only") is not origin.get("vertical_normalization_only")
+        or terrain_datum.get("limitations") != origin.get("limitations")
         or terrain_datum.get("precision_class") != origin.get("precision_class")
         or terrain_datum.get("survey_control") is not origin.get("survey_control")
         or not math.isclose(terrain_datum.get("easting_m", float("nan")), float(origin.get("projected_easting_m", float("nan"))), abs_tol=0.01)
