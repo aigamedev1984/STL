@@ -227,7 +227,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
             [feature["attributes"]["OBJECTID"] for feature in features],
             [1, 2],
         )
-        self.assertEqual(metadata["matchedObjectIdCount"], 2)
+        self.assertEqual(metadata["catalogObjectIdCount"], 2)
         self.assertEqual(metadata["queryStrategy"], "full-work-unit-catalog-object-ids-then-batched-attribute-fetch")
         self.assertEqual(request.call_count, 2)
 
