@@ -188,7 +188,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies required by repository-wide unit tests
-        run: python3 -m pip install --disable-pip-version-check numpy==2.5.5 scipy==1.17.0 rasterio==1.5.2 Pillow==13.0.0 shapely==2.2.0 laspy==2.7.0 lazrs==0.8.2 pyshp==2.3.1 pytest==9.2.0 -r requirements-research-projection.txt
+        run: |
+          python3 -m pip install --disable-pip-version-check numpy==2.5.5 scipy==1.17.0 rasterio==1.5.2 Pillow==13.0.0 shapely==2.2.0 laspy==2.7.0 lazrs==0.8.2 pyshp==2.3.1 pytest==9.2.0 -r requirements-research-projection.txt
           python3 -m pip install --require-hashes -r requirements-world-package.txt
 
       - name: Run repository-wide unit tests
