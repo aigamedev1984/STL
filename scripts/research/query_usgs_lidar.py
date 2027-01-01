@@ -308,28 +308,49 @@ def fetch_tnm_products(ring: list[list[float]]) -> tuple[list[dict], dict]:
 
 
 def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
+    # TNM Access supplies downloadable-product discovery, but not the
+    # work-unit horizontal/vertical CRS and geoid fields required to validate
+    # a point-cloud source. The ArcGIS query view remains authoritative for
+    # those technical attributes, so query it even when TNM returns products.
     try:
-        features, metadata = fetch_tnm_products(ring)
-        if features:
-            return features, metadata
-        tnm_error = "TNM Access returned no matching products for the AOI bounding box."
+        tnm_features, tnm_metadata = fetch_tnm_products(ring)
+        tnm_error = None
     except RuntimeError as error:
+        tnm_features, tnm_metadata = [], None
         tnm_error = str(error)
 
     try:
-        features, metadata = fetch_features_arcgis(ring)
-    except Exception as arcgis_error:
+        arcgis_features, arcgis_metadata = fetch_features_arcgis(ring)
+    except RuntimeError as arcgis_error:
+        detail = (
+            "TNM Access found {} product(s), but cannot supply the required "
+            "horizontal CRS, vertical CRS, and geoid metadata. ".format(len(tnm_features))
+        )
+        if tnm_error:
+            detail += "TNM Access error: {}. ".format(tnm_error)
         raise RuntimeError(
-            "Both USGS discovery services failed. "
-            f"TNM Access: {tnm_error}; ArcGIS fallback: {arcgis_error}"
+            detail + "USGS ArcGIS work-unit metadata query failed: {}".format(arcgis_error)
         ) from arcgis_error
-    metadata["fallback"] = {
-        "primaryService": TNM_API_URL,
-        "primaryError": tnm_error,
-        "fallbackService": API_URL,
-        "fallbackStrategy": "ArcGIS query-view layer-24 ID-first query",
+
+    if tnm_features and not arcgis_features:
+        raise RuntimeError(
+            "TNM Access found downloadable products, but the ArcGIS work-unit "
+            "metadata query returned no records. Refusing to treat incomplete "
+            "product metadata as a validated LiDAR source."
+        )
+
+    metadata = dict(arcgis_metadata)
+    metadata["service"] = API_URL
+    metadata["productSearch"] = {
+        "service": TNM_API_URL,
+        "dataset": TNM_DATASET,
+        "formats": TNM_FORMATS.split(","),
+        "totalProducts": (tnm_metadata or {}).get("totalProducts", 0),
+        "pages": (tnm_metadata or {}).get("pages", []),
+        "status": "success" if tnm_metadata is not None else "unavailable",
+        "error": tnm_error,
     }
-    return features, metadata
+    return arcgis_features, metadata
 
 
 def normalized_text(value: object) -> str:
@@ -424,7 +445,7 @@ def create_report(aoi_path: Path) -> dict:
         "source": {
             "provider": "U.S. Geological Survey 3D Elevation Program",
             "service": query_metadata.get("service", API_URL),
-            "layer": query_metadata.get("layer", "Lidar Point Cloud (MapServer layer 8)"),
+            "layer": query_metadata.get("layer", "Lidar Point Cloud (query-view MapServer layer 24)"),
         },
         "aoi": {
             "file": str(aoi_path),
