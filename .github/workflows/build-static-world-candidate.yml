@@ -13,6 +13,63 @@ on:
       - "requirements-world-package.txt"
       - "public/data/**"
       - "research/results/residential-gap-estimated-attributes.manifest.json"
+      - ".github/workflows/microsoft-residential-context.yml"
+      - "scripts/research/analyze_microsoft_residential_context.py"
+      - "scripts/research/export_microsoft_citywide_buildings.py"
+      - "scripts/research/export_citywide_osm.py"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "scripts/research/validate_citywide_osm_export.py"
+      - "tests/research/test_microsoft_residential_context.py"
+      - "tests/research/test_microsoft_building_footprints.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "tests/research/test_export_citywide_osm.py"
+      - "tests/research/test_validate_citywide_osm_export.py"
+      - "scripts/world/compile_citywide_microsoft_building_tiles.py"
+      - "scripts/world/compile_citywide_osm_road_tiles.py"
+      - "scripts/world/compile_citywide_osm_green_space_tiles.py"
+      - "scripts/world/compile_citywide_osm_water_tiles.py"
+      - "scripts/world/compile_citywide_osm_bridge_inventory.py"
+      - "tests/world/test_citywide_osm_green_space_tiles.py"
+      - "tests/world/test_citywide_osm_water_tiles.py"
+      - "tests/world/test_citywide_osm_bridge_inventory.py"
+      - "scripts/world/validate_citywide_osm_road_tiles.py"
+      - "tests/world/test_citywide_osm_road_tiles.py"
+      - "scripts/world/validate_citywide_microsoft_building_tiles.py"
+      - "tests/world/test_citywide_microsoft_building_tiles.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
+      - "tests/world/test_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain_validator.py"
+      - "requirements-research-citywide.txt"
+      - "requirements-research-osm.txt"
+      - "requirements-research-terrain.txt"
+      - ".github/workflows/citywide-commercial-business-semantics.yml"
+      - "scripts/research/export_citywide_overture_places.py"
+      - "tests/research/test_overture_places_export.py"
+      - "scripts/world/compile_citywide_business_building_semantics.py"
+      - "tests/world/test_citywide_business_building_semantics.py"
+      - "scripts/world/address_matching.py"
+      - "tests/world/test_address_matching.py"
+      - "scripts/research/export_city_assessor_parcel_uses.py"
+      - "tests/research/test_city_assessor_parcel_uses.py"
+      - "scripts/research/export_city_assessor_parcel_polygons.py"
+      - "tests/research/test_city_assessor_parcel_polygons.py"
+      - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
+      - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
+      - "scripts/world/build_citywide_identity_registry.py"
+      - "tests/world/test_citywide_identity_registry.py"
+      - "scripts/world/semantic_identity.py"
+      - "tests/world/test_semantic_identity.py"
+      - "scripts/world/validate_map_assets.py"
+      - "scripts/world/package_map_assets.py"
+      - "scripts/world/build_preview_identity_registry.py"
+      - "tests/world/test_preview_identity_registry.py"
+      - "scripts/world/compare_citywide_downtown_terrain.py"
+      - "tests/world/test_compare_citywide_downtown_terrain.py"
+      - "tests/world/test_citywide_residential_estimate_tiles.py"
+      - "scripts/world/compile_citywide_residential_estimate_tiles.py"
   pull_request:
     paths:
       - ".github/workflows/build-static-world-candidate.yml"
@@ -22,9 +79,20 @@ on:
       - "tests/world/test_static_world_release.py"
       - "tests/world/test_world_package_manifest.py"
       - "requirements-world-package.txt"
-  workflow_run:
-    workflows: ["Microsoft residential semantic context (research)"]
-    types: [completed]
+      - "public/data/**"
+      - "research/results/residential-gap-estimated-attributes.manifest.json"
+      - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
+      - "scripts/world/build_citywide_identity_registry.py"
+      - "tests/world/test_citywide_identity_registry.py"
+      - "scripts/world/semantic_identity.py"
+      - "tests/world/test_semantic_identity.py"
+      - "scripts/world/validate_map_assets.py"
+      - "scripts/world/package_map_assets.py"
+      - "scripts/world/build_preview_identity_registry.py"
+      - "tests/world/test_preview_identity_registry.py"
+      - "scripts/world/compare_citywide_downtown_terrain.py"
+      - "tests/world/test_compare_citywide_downtown_terrain.py"
+      - "tests/world/test_citywide_residential_estimate_tiles.py"
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -32,7 +100,7 @@ on:
         required: true
         type: string
       business_run_id:
-        description: Exact successful business semantics workflow run ID (compatibility audit only)
+        description: Exact successful business semantics workflow run ID for the selected source commit
         required: true
         type: string
       release_id:
@@ -45,8 +113,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: stl-static-world-candidate
-  cancel-in-progress: false
+  group: stl-static-world-candidate-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -66,14 +134,14 @@ jobs:
         run: python -m unittest tests.world.test_world_package_manifest -v
 
   package:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
-      SOURCE_RUN_ID: ${{ inputs.source_run_id || github.event.workflow_run.id }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || '' }}
       BUSINESS_RUN_ID: ${{ inputs.business_run_id || '' }}
-      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}-attempt-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) }}
+      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}-attempt-{1}', github.run_id, github.run_attempt) }}
     steps:
       - name: Check out application and packager
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -88,29 +156,76 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -z "${SOURCE_RUN_ID}" ]; then
+            SOURCE_WORKFLOW_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/microsoft-residential-context.yml" --jq '.id')
+            echo "Waiting for the successful main-branch source snapshot for commit ${GITHUB_SHA}."
+            for attempt in $(seq 1 120); do
+              gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${SOURCE_WORKFLOW_ID}/runs?branch=main&head_sha=${GITHUB_SHA}&per_page=20" > source-runs.json
+              SOURCE_STATE=$(python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          runs = json.loads(Path("source-runs.json").read_text()).get("workflow_runs", [])
+          matches = [run for run in runs if run.get("head_sha") == os.environ["GITHUB_SHA"] and run.get("head_branch") == "main"]
+          if not matches:
+              print("waiting")
+          else:
+              run = sorted(matches, key=lambda item: (item.get("run_number", 0), item.get("id", 0)), reverse=True)[0]
+              if run.get("status") != "completed":
+                  print("running")
+              elif run.get("conclusion") == "success":
+                  print(run["id"])
+              else:
+                  raise SystemExit(f"Main-branch source workflow completed with conclusion {run.get('conclusion')!r}.")
+          PY
+              )
+              if [ "${SOURCE_STATE}" != "waiting" ] && [ "${SOURCE_STATE}" != "running" ]; then
+                SOURCE_RUN_ID="${SOURCE_STATE}"
+                break
+              fi
+              sleep 15
+            done
+            if [ -z "${SOURCE_RUN_ID}" ]; then
+              echo "Timed out waiting for a successful source snapshot for ${GITHUB_SHA}." >&2
+              exit 1
+            fi
+          fi
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" > source-run.json
           if [ -z "${BUSINESS_RUN_ID}" ]; then
-            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows?per_page=100" > workflows.json
-            BUSINESS_WORKFLOW_ID=$(python - <<'PY'
+            BUSINESS_WORKFLOW_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/citywide-commercial-business-semantics.yml" --jq '.id')
+            SOURCE_HEAD_SHA=$(python -c 'import json; from pathlib import Path; print(json.loads(Path("source-run.json").read_text())["head_sha"])')
+            export SOURCE_HEAD_SHA
+            echo "Waiting for the successful business-semantics snapshot for source commit ${SOURCE_HEAD_SHA}."
+            for attempt in $(seq 1 120); do
+              gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${BUSINESS_WORKFLOW_ID}/runs?branch=main&head_sha=${SOURCE_HEAD_SHA}&per_page=20" > business-runs.json
+              BUSINESS_STATE=$(python - <<'PY'
           import json
-          from pathlib import Path
-          workflows = json.loads(Path("workflows.json").read_text()).get("workflows", [])
-          matches = [item for item in workflows if item.get("name") == "Citywide commercial business semantics research" and item.get("state") == "active"]
-          if len(matches) != 1:
-              raise SystemExit("Expected exactly one active citywide business semantics workflow.")
-          print(matches[0]["id"])
-          PY
-            )
-            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${BUSINESS_WORKFLOW_ID}/runs?branch=main&status=success&per_page=1" > business-runs.json
-            BUSINESS_RUN_ID=$(python - <<'PY'
-          import json
+          import os
           from pathlib import Path
           runs = json.loads(Path("business-runs.json").read_text()).get("workflow_runs", [])
-          if not runs:
-              raise SystemExit("No successful main-branch business semantics snapshot is available.")
-          print(runs[0]["id"])
+          matches = [run for run in runs if run.get("head_sha") == os.environ["SOURCE_HEAD_SHA"] and run.get("head_branch") == "main"]
+          if not matches:
+              print("waiting")
+          else:
+              run = sorted(matches, key=lambda item: (item.get("run_number", 0), item.get("id", 0)), reverse=True)[0]
+              if run.get("status") != "completed":
+                  print("running")
+              elif run.get("conclusion") == "success":
+                  print(run["id"])
+              else:
+                  raise SystemExit(f"Main-branch business workflow completed with conclusion {run.get('conclusion')!r}.")
           PY
-            )
+              )
+              if [ "${BUSINESS_STATE}" != "waiting" ] && [ "${BUSINESS_STATE}" != "running" ]; then
+                BUSINESS_RUN_ID="${BUSINESS_STATE}"
+                break
+              fi
+              sleep 15
+            done
+            if [ -z "${BUSINESS_RUN_ID}" ]; then
+              echo "Timed out waiting for the business-semantics snapshot for ${SOURCE_HEAD_SHA}." >&2
+              exit 1
+            fi
           fi
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUSINESS_RUN_ID}" > business-run.json
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}/artifacts?per_page=100" > source-artifacts.json
@@ -129,6 +244,7 @@ jobs:
           assert business["name"] == "Citywide commercial business semantics research"
           assert business["head_branch"] == "main"
           assert source["head_sha"] and business["head_sha"]
+          assert business["head_sha"] == source["head_sha"], "Source and business snapshots must use the same main-branch commit."
           for label, filename, expected_name in (
               ("source", "source-artifacts.json", "stl-microsoft-osm-residential-context"),
               ("business", "business-artifacts.json", "stl-citywide-commercial-business-semantics"),

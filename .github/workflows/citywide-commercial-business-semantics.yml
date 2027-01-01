@@ -2,17 +2,50 @@ name: Citywide commercial business semantics research
 
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows:
-      - Microsoft residential semantic context (research)
-    types:
-      - completed
-    branches:
-      - main
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
+      - ".github/workflows/build-static-world-candidate.yml"
+      - "scripts/world/package_static_world_release.py"
+      - "scripts/world/build_unified_world_package.py"
+      - "scripts/world/world_package_manifest.py"
+      - "tests/world/test_static_world_release.py"
+      - "tests/world/test_world_package_manifest.py"
+      - "requirements-world-package.txt"
+      - "public/data/**"
+      - "research/results/residential-gap-estimated-attributes.manifest.json"
+      - ".github/workflows/microsoft-residential-context.yml"
+      - "scripts/research/analyze_microsoft_residential_context.py"
+      - "scripts/research/export_microsoft_citywide_buildings.py"
+      - "scripts/research/export_citywide_osm.py"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "scripts/research/validate_citywide_osm_export.py"
+      - "tests/research/test_microsoft_residential_context.py"
+      - "tests/research/test_microsoft_building_footprints.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "tests/research/test_export_citywide_osm.py"
+      - "tests/research/test_validate_citywide_osm_export.py"
+      - "scripts/world/compile_citywide_microsoft_building_tiles.py"
+      - "scripts/world/compile_citywide_osm_road_tiles.py"
+      - "scripts/world/compile_citywide_osm_green_space_tiles.py"
+      - "scripts/world/compile_citywide_osm_water_tiles.py"
+      - "scripts/world/compile_citywide_osm_bridge_inventory.py"
+      - "tests/world/test_citywide_osm_green_space_tiles.py"
+      - "tests/world/test_citywide_osm_water_tiles.py"
+      - "tests/world/test_citywide_osm_bridge_inventory.py"
+      - "scripts/world/validate_citywide_osm_road_tiles.py"
+      - "tests/world/test_citywide_osm_road_tiles.py"
+      - "scripts/world/validate_citywide_microsoft_building_tiles.py"
+      - "tests/world/test_citywide_microsoft_building_tiles.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
+      - "tests/world/test_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain_validator.py"
+      - "requirements-research-citywide.txt"
+      - "requirements-research-osm.txt"
+      - "requirements-research-terrain.txt"
       - ".github/workflows/citywide-commercial-business-semantics.yml"
       - "scripts/research/export_citywide_overture_places.py"
       - "tests/research/test_overture_places_export.py"
@@ -24,10 +57,20 @@ on:
       - "tests/research/test_city_assessor_parcel_uses.py"
       - "scripts/research/export_city_assessor_parcel_polygons.py"
       - "tests/research/test_city_assessor_parcel_polygons.py"
-      - "scripts/research/export_citywide_osm.py"
-      - "tests/research/test_export_citywide_osm.py"
       - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
-      - "requirements-research-citywide.txt"
+      - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
+      - "scripts/world/build_citywide_identity_registry.py"
+      - "tests/world/test_citywide_identity_registry.py"
+      - "scripts/world/semantic_identity.py"
+      - "tests/world/test_semantic_identity.py"
+      - "scripts/world/validate_map_assets.py"
+      - "scripts/world/package_map_assets.py"
+      - "scripts/world/build_preview_identity_registry.py"
+      - "tests/world/test_preview_identity_registry.py"
+      - "scripts/world/compare_citywide_downtown_terrain.py"
+      - "tests/world/test_compare_citywide_downtown_terrain.py"
+      - "tests/world/test_citywide_residential_estimate_tiles.py"
+      - "scripts/world/compile_citywide_residential_estimate_tiles.py"
   pull_request:
     branches:
       - main
@@ -53,17 +96,11 @@ permissions:
   actions: read
 
 concurrency:
-  group: stl-citywide-commercial-business-semantics
+  group: stl-citywide-commercial-business-semantics-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   export-and-validate:
-    if: >-
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
-      (github.event_name != 'push' || (
-        !contains(github.event.head_commit.modified, 'scripts/research/export_citywide_osm.py') &&
-        !contains(github.event.head_commit.modified, 'scripts/world/address_matching.py')
-      ))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -81,17 +118,44 @@ jobs:
           python -m pip install -r requirements-research-citywide.txt
           python -m pip check
 
-      - name: Download matching citywide building and OSM source package
+      - name: Download the exact successful citywide building and OSM source package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
-            RUN_ID="${{ github.event.workflow_run.id }}"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            SOURCE_WORKFLOW_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/microsoft-residential-context.yml" --jq '.id')
+            RUN_ID=""
+            for attempt in $(seq 1 120); do
+              gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${SOURCE_WORKFLOW_ID}/runs?branch=main&head_sha=${GITHUB_SHA}&per_page=20" > source-runs.json
+              SOURCE_STATE=$(python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          runs = json.loads(Path("source-runs.json").read_text()).get("workflow_runs", [])
+          matches = [run for run in runs if run.get("head_sha") == os.environ["GITHUB_SHA"] and run.get("head_branch") == "main"]
+          if not matches:
+              print("waiting")
+          else:
+              run = sorted(matches, key=lambda item: (item.get("run_number", 0), item.get("id", 0)), reverse=True)[0]
+              if run.get("status") != "completed":
+                  print("running")
+              elif run.get("conclusion") == "success":
+                  print(run["id"])
+              else:
+                  raise SystemExit(f"Main-branch source workflow completed with conclusion {run.get('conclusion')!r}.")
+          PY
+              )
+              if [ "$SOURCE_STATE" != "waiting" ] && [ "$SOURCE_STATE" != "running" ]; then
+                RUN_ID="$SOURCE_STATE"
+                break
+              fi
+              sleep 15
+            done
           else
             RUN_ID=$(gh run list --workflow microsoft-residential-context.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           fi
           if [ -z "$RUN_ID" ]; then
-            echo "::error::No successful citywide building/OSM source package is available."
+            echo "::error::No successful citywide building/OSM source package exists for this commit."
             exit 1
           fi
           echo "Using source workflow run $RUN_ID"
