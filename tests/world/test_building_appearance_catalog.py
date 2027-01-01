@@ -91,6 +91,25 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
         report = validate_building_appearance_catalog(catalog, registry)
         self.assertEqual(report["contextual_massing_count"], 1)
 
+    def test_floor_count_estimate_retains_its_source_count(self):
+        registry, ids = sample_registry()
+        profile = {
+            "stable_key": "building-b",
+            "world_identity_id": ids["b-b"],
+            "evidence_status": "inferred",
+            "provenance": [{"provider": "osm", "dataset": "building-levels", "source_id": "way-2", "method": "tagged_levels"}],
+            "archetype_id": "stl:appearance:archetype:commercial-midrise",
+            "height_basis": "floor_count_estimate",
+            "height_confidence": "medium",
+            "height_m": 15.0,
+            "floor_count_estimate": 4,
+        }
+        catalog = build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
+        self.assertEqual(catalog["profiles"][0]["floor_count_estimate"], 4)
+        profile.pop("floor_count_estimate")
+        with self.assertRaisesRegex(BuildingAppearanceError, "floor_count_estimate must be an integer"):
+            build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
+
     def test_unknown_height_has_no_numeric_value(self):
         registry, ids = sample_registry()
         profile = {
