@@ -177,27 +177,33 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(summary["occupant_count"], 2)
         self.assertTrue(summary["multi_place"])
 
-    def test_osm_named_category_dedup_reports_materialization_separately(self):
+    def test_osm_poi_dedup_uses_exact_source_identity_not_name_or_category(self):
         building = {"places": [{
             "place_id": "osm:node:1",
-            "name": "Example Pharmacy",
-            "game_category": "healthcare",
+            "name": "UMB Bank",
+            "game_category": "professional_services",
             "source_type": "osm",
+            "sources": [{
+                "source": "OpenStreetMap",
+                "source_feature_id": "osm:node:1",
+                "license": "ODbL-1.0",
+            }],
         }]}
-        duplicate = {
-            "source_feature_id": "osm:node:2",
-            "tags": {"name": "EXAMPLE PHARMACY", "shop": "chemist"},
+        exact_duplicate = {
+            "source_feature_id": "osm:node:1",
+            "tags": {"name": "UMB Bank", "amenity": "atm"},
         }
-        self.assertFalse(append_osm_place_if_unique(building, duplicate, "healthcare"))
+        self.assertFalse(append_osm_place_if_unique(building, exact_duplicate, "professional_services"))
         self.assertEqual(len(building["places"]), 1)
 
-        distinct = {
-            "source_feature_id": "osm:node:3",
-            "tags": {"name": "Example Clinic", "amenity": "clinic"},
+        distinct_bank_and_atm = {
+            "source_feature_id": "osm:node:2",
+            "tags": {"name": "UMB Bank", "amenity": "bank"},
         }
-        self.assertTrue(append_osm_place_if_unique(building, distinct, "healthcare"))
+        self.assertTrue(append_osm_place_if_unique(building, distinct_bank_and_atm, "professional_services"))
         self.assertEqual(len(building["places"]), 2)
-        self.assertEqual(building["places"][-1]["place_id"], "osm:node:3")
+        self.assertEqual(building["places"][-1]["place_id"], "osm:node:2")
+
 
     def test_assessor_parcel_use_fills_building_category_without_a_place(self):
         parcel_use = summarize_parcel_use([{
