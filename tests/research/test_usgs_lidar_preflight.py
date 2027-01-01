@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from scripts.research.query_usgs_lidar import (
@@ -8,6 +9,7 @@ from scripts.research.query_usgs_lidar import (
     FIELDS,
     build_feature_params,
     build_query_params,
+    fetch_features,
     is_st_louis_2017_candidate,
     load_aoi,
     summarize_projects,
@@ -72,6 +74,26 @@ class UsgsLidarPreflightTests(unittest.TestCase):
             params["geometry"],
             "-10040572.791590,4666672.711604,-10038068.103047,4669379.989081",
         )
+
+    def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
+        with patch("scripts.research.query_usgs_lidar.request_page") as request:
+            request.side_effect = [
+                {"objectIds": [2, 1]},
+                {
+                    "features": [
+                        {"attributes": {"OBJECTID": 2, "project": "second"}},
+                        {"attributes": {"OBJECTID": 1, "project": "first"}},
+                    ]
+                },
+            ]
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(
+            [feature["attributes"]["OBJECTID"] for feature in features],
+            [1, 2],
+        )
+        self.assertEqual(metadata["matchedObjectIdCount"], 2)
+        self.assertEqual(metadata["spatialRelation"], "esriSpatialRelIndexIntersects")
+        self.assertEqual(request.call_count, 2)
 
     def test_builds_bounded_object_id_fetch(self):
         params = build_feature_params([12, 34, 56])
