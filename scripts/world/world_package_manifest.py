@@ -622,6 +622,9 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         or frame.get("origin_status") not in {"provisional_game_coordinate_datum", "adopted_game_coordinate_datum"}
     ):
         raise WorldPackageManifestError("World package coordinate frame is invalid")
+    quality_gates = manifest.get("quality_gates", {})
+    if quality_gates.get("coordinate_frame_status") != frame.get("origin_status") or quality_gates.get("coordinate_registration") != "requires_independent_row_progression_and_pixel_registration_validation":
+        raise WorldPackageManifestError("World package coordinate quality gates do not match the coordinate frame status")
     if not isinstance(origin.get("transform_operation"), str) or not origin["transform_operation"].strip():
         raise WorldPackageManifestError("World package coordinate transform operation is missing")
     if not isinstance(origin.get("transform_grid_manifest_sha256"), str) or not SHA256_RE.fullmatch(origin["transform_grid_manifest_sha256"]):
