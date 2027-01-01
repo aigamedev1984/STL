@@ -32,6 +32,7 @@ HEIGHT_BASES = {
 }
 CONFIDENCE = {"high", "medium", "low", "unknown"}
 EVIDENCE = {"source_verified", "authored", "inferred", "unknown"}
+HEIGHT_EVIDENCE = {"source_verified", "inferred", "authored", "unknown"}
 DEFINITION_KINDS = ("archetypes", "roofs", "facades", "material_palettes", "frontages", "landmarks")
 ID_PREFIXES = {
     "archetypes": "stl:appearance:archetype:",
@@ -130,7 +131,8 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
     if not isinstance(profile, dict):
         raise BuildingAppearanceError(f"{label} must be an object")
     allowed = {
-        "profile_id", "schema_version", "world_identity_id", "evidence_status", "provenance",
+        "profile_id", "schema_version", "world_identity_id", "appearance_evidence_status", "appearance_provenance",
+        "height_evidence_status", "height_provenance",
         "archetype_id", "height_basis", "height_confidence", "height_m", "height_uncertainty_m", "floor_count_estimate",
         "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id",
         "landmark_override_id", "variant_seed",
@@ -148,14 +150,20 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
         raise BuildingAppearanceError(f"{label} references an unknown world identity")
     if identity.get("entity_type") != "building":
         raise BuildingAppearanceError(f"{label} must reference a building identity")
-    evidence = profile.get("evidence_status")
-    if evidence not in EVIDENCE:
-        raise BuildingAppearanceError(f"{label}.evidence_status is invalid")
-    provenance = _normalize_provenance(profile.get("provenance"), f"{label}.provenance")
-    if profile.get("provenance") != provenance:
-        raise BuildingAppearanceError(f"{label}.provenance must be canonically sorted")
-    if evidence == "source_verified" and not provenance:
-        raise BuildingAppearanceError(f"{label} source_verified profile requires provenance")
+    appearance_evidence = profile.get("appearance_evidence_status")
+    if appearance_evidence not in EVIDENCE:
+        raise BuildingAppearanceError(f"{label}.appearance_evidence_status is invalid")
+    appearance_provenance = _normalize_provenance(profile.get("appearance_provenance"), f"{label}.appearance_provenance")
+    if profile.get("appearance_provenance") != appearance_provenance:
+        raise BuildingAppearanceError(f"{label}.appearance_provenance must be canonically sorted")
+    if appearance_evidence == "source_verified" and not appearance_provenance:
+        raise BuildingAppearanceError(f"{label} source_verified appearance requires appearance_provenance")
+    height_evidence = profile.get("height_evidence_status")
+    if height_evidence not in HEIGHT_EVIDENCE:
+        raise BuildingAppearanceError(f"{label}.height_evidence_status is invalid")
+    height_provenance = _normalize_provenance(profile.get("height_provenance"), f"{label}.height_provenance")
+    if profile.get("height_provenance") != height_provenance:
+        raise BuildingAppearanceError(f"{label}.height_provenance must be canonically sorted")
     archetype = _text(profile.get("archetype_id"), f"{label}.archetype_id")
     if archetype not in definitions["archetypes"]:
         raise BuildingAppearanceError(f"{label}.archetype_id does not resolve in the catalog")
@@ -178,26 +186,28 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
     height = profile.get("height_m")
     uncertainty = profile.get("height_uncertainty_m")
     if basis == "unknown":
-        if height is not None or confidence != "unknown" or evidence != "unknown":
-            raise BuildingAppearanceError(f"{label} unknown height must have no height_m, unknown confidence, and unknown evidence")
+        if height is not None or confidence != "unknown" or height_evidence != "unknown" or height_provenance:
+            raise BuildingAppearanceError(f"{label} unknown height must have no height_m, unknown confidence/evidence, and no height provenance")
     else:
         if height is None:
             raise BuildingAppearanceError(f"{label} height basis requires height_m")
         height = _number(height, f"{label}.height_m")
         if not 0 < height <= 500:
             raise BuildingAppearanceError(f"{label}.height_m must be within (0, 500] metres")
-    if basis in {"accepted_measurement", "validated_source_tag", "unvalidated_source_tag", "imagery_estimate", "floor_count_estimate"} and not provenance:
-        raise BuildingAppearanceError(f"{label} source-derived height basis requires provenance")
-    if basis == "accepted_measurement" and (evidence != "source_verified" or confidence not in {"high", "medium"}):
-        raise BuildingAppearanceError(f"{label} accepted_measurement requires source_verified evidence and high/medium confidence")
-    if basis == "validated_source_tag" and (evidence != "source_verified" or confidence not in {"high", "medium"}):
-        raise BuildingAppearanceError(f"{label} validated_source_tag requires source_verified evidence and high/medium confidence")
-    if basis == "unvalidated_source_tag" and (evidence != "source_verified" or confidence not in {"low", "unknown"}):
-        raise BuildingAppearanceError(f"{label} unvalidated_source_tag requires source_verified evidence and low/unknown confidence")
-    if basis in {"imagery_estimate", "floor_count_estimate"} and (evidence not in {"source_verified", "inferred"} or confidence not in {"low", "medium"}):
-        raise BuildingAppearanceError(f"{label} estimated height requires source/inferred evidence and low/medium confidence")
-    if basis == "contextual_massing" and (evidence not in {"authored", "inferred"} or confidence != "low"):
-        raise BuildingAppearanceError(f"{label} contextual_massing must be authored/inferred with low confidence")
+    if basis in {"accepted_measurement", "validated_source_tag", "unvalidated_source_tag"} and (height_evidence != "source_verified" or not height_provenance):
+        raise BuildingAppearanceError(f"{label} source-tagged/measured height requires source_verified height evidence and height_provenance")
+    if basis in {"imagery_estimate", "floor_count_estimate"} and (height_evidence != "inferred" or not height_provenance):
+        raise BuildingAppearanceError(f"{label} estimated height requires inferred height evidence and height_provenance")
+    if basis == "accepted_measurement" and confidence not in {"high", "medium"}:
+        raise BuildingAppearanceError(f"{label} accepted_measurement requires high/medium confidence")
+    if basis == "validated_source_tag" and confidence not in {"high", "medium"}:
+        raise BuildingAppearanceError(f"{label} validated_source_tag requires high/medium confidence")
+    if basis == "unvalidated_source_tag" and confidence not in {"low", "unknown"}:
+        raise BuildingAppearanceError(f"{label} unvalidated_source_tag requires low/unknown confidence")
+    if basis in {"imagery_estimate", "floor_count_estimate"} and confidence not in {"low", "medium"}:
+        raise BuildingAppearanceError(f"{label} estimated height requires low/medium confidence")
+    if basis == "contextual_massing" and (height_evidence not in {"authored", "inferred"} or confidence != "low" or height_provenance):
+        raise BuildingAppearanceError(f"{label} contextual_massing must be authored/inferred, low-confidence, and have no source height provenance")
     floor_count = profile.get("floor_count_estimate")
     if basis == "floor_count_estimate":
         if type(floor_count) is not int or not 1 <= floor_count <= 200:
@@ -263,7 +273,7 @@ def validate_building_appearance_catalog(catalog: Any, registry: dict[str, Any],
     return {
         "profile_count": len(profiles),
         "building_count": len(seen_world_ids),
-        "source_verified_count": sum(p["evidence_status"] == "source_verified" for p in profiles),
+        "source_verified_count": sum(p["height_evidence_status"] == "source_verified" or p["appearance_evidence_status"] == "source_verified" for p in profiles),
         "contextual_massing_count": sum(p["height_basis"] == "contextual_massing" for p in profiles),
         "unknown_height_count": sum(p["height_basis"] == "unknown" for p in profiles),
     }
@@ -288,7 +298,8 @@ def build_building_appearance_catalog(
         if not isinstance(source, dict):
             raise BuildingAppearanceError(f"{label} must be an object")
         source_fields = {
-            "stable_key", "world_identity_id", "evidence_status", "provenance", "archetype_id",
+            "stable_key", "world_identity_id", "appearance_evidence_status", "appearance_provenance",
+            "height_evidence_status", "height_provenance", "archetype_id",
             "height_basis", "height_confidence", "height_m", "height_uncertainty_m", "floor_count_estimate",
             "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id",
             "landmark_override_id", "variant_seed",
