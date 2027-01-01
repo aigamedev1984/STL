@@ -162,7 +162,7 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
     def test_rejects_modified_catalog_content_hash(self):
         registry, ids = sample_registry()
         catalog = build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[measured_profile(ids["b-a"])])
-        catalog["profiles"][0]["height_m"] = 99
+        catalog["profiles"][0]["height_m"] = 12.8
         with self.assertRaisesRegex(BuildingAppearanceError, "build_id"):
             validate_building_appearance_catalog(catalog, registry)
 
