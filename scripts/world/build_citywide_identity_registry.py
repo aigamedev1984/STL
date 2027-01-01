@@ -292,32 +292,41 @@ def load_places(root: Path, budget: DecompressionBudget | None = None) -> list[d
 
 def reconcile_osm_poi_summary(summary: dict[str, Any], actual_materialized_count: int) -> dict[str, Any]:
     """Reconcile source-point candidates separately from materialized place identities."""
-    categorized_count = summary.get("osm_poi_categorized_inside_building_count")
-    materialized_count = summary.get("osm_poi_materialized_place_count")
-    deduplicated_count = summary.get("osm_poi_deduplicated_named_category_point_count")
+    if type(actual_materialized_count) is not int or actual_materialized_count < 0:
+        raise PackageError("Invalid actual materialized OSM POI count.")
+
+    def optional_count(key: str) -> int | None:
+        value = summary.get(key)
+        if value is not None and (type(value) is not int or value < 0):
+            raise PackageError(f"Invalid {key} in business summary.")
+        return value
+
+    categorized_count = optional_count("osm_poi_categorized_inside_building_count")
+    materialized_count = optional_count("osm_poi_materialized_place_count")
+    deduplicated_count = optional_count("osm_poi_deduplicated_named_category_point_count")
+
     if materialized_count is None:
         # Older manifests only recorded candidates before named/category deduplication.
         # Do not mislabel that legacy comparison as a data-integrity failure.
         return {
             "reported_osm_poi_categorized_inside_building_count": categorized_count,
             "reported_osm_poi_materialized_place_count": None,
-            "reported_osm_poi_deduplicated_named_category_point_count": None,
+            "reported_osm_poi_deduplicated_named_category_point_count": deduplicated_count,
             "materialized_osm_poi_place_identity_count": actual_materialized_count,
             "osm_poi_count_difference": None,
             "osm_poi_candidate_to_materialized_difference": None,
             "osm_poi_summary_status": "legacy_materialized_count_not_reported",
         }
-    if not isinstance(materialized_count, int) or materialized_count < 0:
-        raise PackageError("Invalid materialized OSM POI count in business summary.")
-    if deduplicated_count is not None and (
-        not isinstance(deduplicated_count, int) or deduplicated_count < 0
-    ):
-        raise PackageError("Invalid deduplicated OSM POI count in business summary.")
+
+    candidate_difference = None
+    if categorized_count is not None:
+        candidate_difference = categorized_count - materialized_count
+        if candidate_difference < 0:
+            raise PackageError("Materialized OSM POI count exceeds categorized candidate count.")
+        if deduplicated_count is not None and candidate_difference != deduplicated_count:
+            raise PackageError("OSM POI candidate, materialized, and deduplicated counts do not reconcile.")
+
     difference = actual_materialized_count - materialized_count
-    candidate_difference = (
-        categorized_count - materialized_count
-        if isinstance(categorized_count, int) else None
-    )
     return {
         "reported_osm_poi_categorized_inside_building_count": categorized_count,
         "reported_osm_poi_materialized_place_count": materialized_count,
