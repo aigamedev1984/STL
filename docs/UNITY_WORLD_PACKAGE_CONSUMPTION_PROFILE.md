@@ -203,7 +203,7 @@ The envelope declares `address_lookup=false`, `gameplay_overlay_included=false`,
 
 - World package schema and persistent identity schema are explicit.
 - Saves must record the exact `release_id` and `build_id`; loading against a different package requires a reviewed, tested identity/content migration.
-- Unknown required component schemas are hard errors. Optional components may be skipped only when their declared contract explicitly permits it.
+- Unknown required component schemas are hard errors. A future unknown component is skippable only when it declares `kind=optional_extension`, `required=false`, and `skip_if_unsupported=true`; otherwise it is rejected.
 - The current importer status is `not_implemented`. This manifest is a tested data contract, not a claim that a Unity importer already exists.
 - The package remains `candidate_incomplete` and `deployable=false` until the outstanding source reconciliation, vertical-datum, visual fixture, and performance gates are closed.
 
