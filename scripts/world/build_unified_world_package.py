@@ -263,6 +263,7 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
     _run_citywide_identity_builder(root)
     build_world_package_manifest(root)
     validation = validate_world_package(root)
+    _reject_symlinks(root)
     _write_checksums(root)
     _verify_checksums(root)
     release_manifest = json.loads((root / "world-release.json").read_text(encoding="utf-8"))
