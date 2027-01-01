@@ -68,6 +68,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertEqual(params["inSR"], "102100")
         self.assertNotIn("outSR", params)
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
+        self.assertEqual(params["spatialRel"], "esriSpatialRelIndexIntersects")
         self.assertEqual(params["resultOffset"], "0")
         self.assertEqual(params["returnIdsOnly"], "true")
         self.assertNotIn("orderByFields", params)
