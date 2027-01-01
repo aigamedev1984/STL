@@ -189,6 +189,22 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
         self.assertEqual(report["osm_poi_summary_status"], "legacy_materialized_count_not_reported")
         self.assertIsNone(report["osm_poi_count_difference"])
 
+    def test_osm_poi_candidate_and_dedup_counts_must_reconcile(self) -> None:
+        with self.assertRaisesRegex(PackageError, "do not reconcile"):
+            reconcile_osm_poi_summary({
+                "osm_poi_categorized_inside_building_count": 1128,
+                "osm_poi_materialized_place_count": 1127,
+                "osm_poi_deduplicated_named_category_point_count": 0,
+            }, 1127)
+
+    def test_osm_poi_counts_reject_negative_and_boolean_values(self) -> None:
+        for value in (-1, True):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(PackageError, "Invalid osm_poi_materialized_place_count"):
+                    reconcile_osm_poi_summary({
+                        "osm_poi_materialized_place_count": value,
+                    }, 0)
+
     def test_osm_poi_materialized_count_mismatch_remains_a_failure_signal(self) -> None:
         report = reconcile_osm_poi_summary({
             "osm_poi_categorized_inside_building_count": 1128,
