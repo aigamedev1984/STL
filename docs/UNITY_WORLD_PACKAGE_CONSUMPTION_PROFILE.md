@@ -7,7 +7,7 @@
 ## 1. Executive decisions
 
 1. **The Python pipeline remains authoritative for geographic preparation.** Unity does not reacquire public datasets, perform source normalization, assign geographic identities, or silently repair source geometry at runtime.
-2. **The current citywide static-world candidate is not directly importable as the final production world package.** It has independently verified internal asset integrity, but it uses separate layer-specific 500 m indexes in a preview-only frame; the citywide identity registry now exists as a separate build product but is not yet integrated into the candidate release, and the layer manifests do not declare independent LOD resources.
+2. **The current citywide static-world candidate is not directly importable as the final production world package.** The canonical `STLWorldPackageManifest` schema 1.0.0 now integrates the citywide identity registry and references the real layer-specific packages. However, the current layer packages still use separate 500 m indexes and do not provide the normalized owner-tile/independent-LOD contract. The first fresh post-pipeline-fix candidate must be independently inspected before it can be accepted.
 3. **The normalized owner-tile contract is the engine-neutral reference format.** It defines a global EPSG:6344 metre grid, canonical feature ownership, cross-tile fragments, independently checksummed LOD resources, and a spatial index. It is a contract reference, not proof that a production citywide package already exists in this exact form.
 4. **A new release-level world-package manifest must bind the existing layer contracts together.** It should reference existing versioned manifests and sidecars rather than duplicate their data or force a speculative monolithic binary format.
 5. **Persistent identity is mandatory before gameplay persistence is bound to citywide features.** Citywide source feature IDs are package-local identifiers. The citywide identity registry must be generated/reconciled from source provenance and include explicit feature bindings.
@@ -267,7 +267,7 @@ Contracts must return explicit result/error types. Distinguish missing tile, out
 
 Canonical geography is immutable for a world release. Gameplay overlays are separate, versioned, and keyed by persistent world identity.
 
-Propose STLGameplayWorldOverlay schema 1.0.0 with records for:
+Adopt `STLGameplayWorldOverlay` schema 1.0.0 as a separate authored-content package. It is bound to one exact `release_id` and `registry_id`; it must never silently float across a changed geography release. Its stable authored records describe:
 - building gameplay profile (enterability state, evidence/authoring status, archetype/content definition);
 - entrance (stable EntranceId, parent BuildingId, exterior anchor, orientation, accessibility and validation status);
 - interior instance/template (InteriorId, parent BuildingId, generation seed, generator/content version, layout graph reference);
@@ -276,9 +276,14 @@ Propose STLGameplayWorldOverlay schema 1.0.0 with records for:
 - construction/ownership/damage records and player-created structures;
 - authored gameplay tags/encounter/quest hooks where required.
 
-Every record includes its own schema version, stable ID, parent references, source/authoring provenance, and lifecycle/persistence policy. Unknown or inferred entrances/interiors must not be labelled source-verified. Procedural interiors retain generator version and seed so they can be regenerated consistently where appropriate.
+The overlay manifest has its own schema version, `overlay_id`, content-derived `build_id`, exact target `release_id`, exact `registry_id`, and checksummed record/content assets. Every record has a typed stable `record_id`, record schema version, lifecycle status, authoring/evidence status, and explicit provenance. World-feature references must resolve to the bound identity registry and satisfy entity-type constraints. Parent/child references must resolve within the same overlay; cycles are rejected except where a future record type explicitly defines a graph. Unknown or inferred entrances/interiors must not be labelled source-verified. Procedural interiors retain generator ID/version and seed so regeneration is deterministic.
 
-Overlay records are not embedded into source building geometry or the tile payload. Runtime queries can join them through persistent IDs. Save data stores only mutable state and stable IDs; static authored overlay definitions remain in versioned content.
+Separate three kinds of data:
+- **Authored definitions:** static building profiles, entrance placement, interior templates, resource definitions/placement, encounter anchors, and authored ownership defaults. These ship in the versioned overlay/content package.
+- **Runtime state:** current door/container/resource state, damage, ownership changes, NPC occupancy, and generated interior instances. These are owned by their gameplay modules and are not written back into the immutable overlay.
+- **Save state:** only mutable deltas and stable record/world IDs, module schema versions, deterministic generation inputs, and migration metadata. Never persist tile IDs, mesh indices, scene paths, or GameObject instance IDs as identity.
+
+Overlay records are not embedded into source building geometry or tile payloads. Runtime queries join them through persistent IDs. An overlay built for another release/registry is rejected unless an explicit, tested migration maps all referenced identities. Do not make NPC schedules, quest progress, inventory, or player-created construction part of the static geographic overlay merely because they have a world location; their owning gameplay modules persist their own state.
 
 ## 7. Terrain and vertical data
 
