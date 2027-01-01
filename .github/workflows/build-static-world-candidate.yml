@@ -157,17 +157,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "${SOURCE_RUN_ID}" ]; then
-            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows?per_page=100" > workflows.json
-            SOURCE_WORKFLOW_ID=$(python - <<'PY'
-          import json
-          from pathlib import Path
-          workflows = json.loads(Path("workflows.json").read_text()).get("workflows", [])
-          matches = [item for item in workflows if item.get("name") == "Microsoft residential semantic context (research)" and item.get("state") == "active"]
-          if len(matches) != 1:
-              raise SystemExit("Expected exactly one active Microsoft/OSM citywide source workflow.")
-          print(matches[0]["id"])
-          PY
-            )
+            SOURCE_WORKFLOW_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/microsoft-residential-context.yml" --jq '.id')
             echo "Waiting for the successful main-branch source snapshot for commit ${GITHUB_SHA}."
             for attempt in $(seq 1 120); do
               gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${SOURCE_WORKFLOW_ID}/runs?branch=main&head_sha=${GITHUB_SHA}&per_page=20" > source-runs.json
@@ -202,17 +192,7 @@ jobs:
           fi
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" > source-run.json
           if [ -z "${BUSINESS_RUN_ID}" ]; then
-            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows?per_page=100" > workflows.json
-            BUSINESS_WORKFLOW_ID=$(python - <<'PY'
-          import json
-          from pathlib import Path
-          workflows = json.loads(Path("workflows.json").read_text()).get("workflows", [])
-          matches = [item for item in workflows if item.get("name") == "Citywide commercial business semantics research" and item.get("state") == "active"]
-          if len(matches) != 1:
-              raise SystemExit("Expected exactly one active citywide business semantics workflow.")
-          print(matches[0]["id"])
-          PY
-            )
+            BUSINESS_WORKFLOW_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/citywide-commercial-business-semantics.yml" --jq '.id')
             SOURCE_HEAD_SHA=$(python -c 'import json; from pathlib import Path; print(json.loads(Path("source-run.json").read_text())["head_sha"])')
             export SOURCE_HEAD_SHA
             echo "Waiting for the successful business-semantics snapshot for source commit ${SOURCE_HEAD_SHA}."
