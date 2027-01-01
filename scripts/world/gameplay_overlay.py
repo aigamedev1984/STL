@@ -33,6 +33,15 @@ RECORD_TYPES = {
 }
 EVIDENCE_STATUSES = {"source_verified", "authored", "inferred", "unknown"}
 RECORD_STATUSES = {"active", "deprecated"}
+PARENT_TYPES = {
+    "building_profile": set(),
+    "entrance": {"building_profile"},
+    "interior_template": {"building_profile"},
+    "resource_node": {"building_profile", "interior_template"},
+    "searchable_container": {"building_profile", "interior_template"},
+    "encounter_anchor": {"building_profile", "interior_template"},
+    "authored_location": {"building_profile", "interior_template"},
+}
 ID_RE = re.compile(r"^stl:gameplay:([a-z_]+):([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 OVERLAY_ID_RE = re.compile(r"^stl:overlay:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -52,9 +61,15 @@ def _text(value: Any, label: str) -> str:
 
 
 def _finite_number(value: Any, label: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise GameplayOverlayError(f"{label} must be a finite number")
-    return float(value)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        raise GameplayOverlayError(f"{label} must be a finite number") from None
+    if not math.isfinite(number):
+        raise GameplayOverlayError(f"{label} must be a finite number")
+    return number
 
 
 def _anchor(value: Any, label: str) -> list[float]:
@@ -129,6 +144,8 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
     validate_identity_registry(registry)
     if not isinstance(overlay, dict) or overlay.get("type") != "STLGameplayWorldOverlay":
         raise GameplayOverlayError("root.type must be STLGameplayWorldOverlay")
+    if set(overlay) != {"type", "schema_version", "overlay_id", "release_id", "registry_id", "coordinate_frame_id", "units", "records", "build_id"}:
+        raise GameplayOverlayError("overlay contains missing or unsupported root fields")
     if overlay.get("schema_version") != SCHEMA_VERSION:
         raise GameplayOverlayError("unsupported gameplay overlay schema_version")
     release_id = _text(overlay.get("release_id"), "release_id")
@@ -155,6 +172,9 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
         label = f"records[{index}]"
         if not isinstance(record, dict):
             raise GameplayOverlayError(f"{label} must be an object")
+        allowed_record_fields = {"record_id", "record_type", "schema_version", "status", "evidence_status", "world_identity_id", "parent_record_id", "provenance", "payload"}
+        if set(record) - allowed_record_fields or not allowed_record_fields - {"parent_record_id"} <= set(record):
+            raise GameplayOverlayError(f"{label} contains missing or unsupported fields")
         record_type = record.get("record_type")
         if record_type not in RECORD_TYPES:
             raise GameplayOverlayError(f"{label}.record_type is unsupported")
@@ -194,11 +214,28 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
             parent_id = _text(parent_id, f"{label}.parent_record_id")
             pending_parents.append((record_id, parent_id))
         _validate_payload(record_type, record.get("payload"), label)
+    records_by_id = {record["record_id"]: record for record in records}
+    parent_map: dict[str, str] = {}
     for record_id, parent_id in pending_parents:
         if parent_id not in record_ids:
             raise GameplayOverlayError(f"record {record_id} references unknown parent_record_id {parent_id}")
+        child = records_by_id[record_id]
+        parent = records_by_id[parent_id]
         if parent_id == record_id:
             raise GameplayOverlayError(f"record {record_id} cannot parent itself")
+        if parent["record_type"] not in PARENT_TYPES[child["record_type"]]:
+            raise GameplayOverlayError(f"record {record_id} has an incompatible parent record type")
+        if parent["world_identity_id"] != child["world_identity_id"]:
+            raise GameplayOverlayError(f"record {record_id} and its parent must reference the same world identity")
+        parent_map[record_id] = parent_id
+    for start_id in parent_map:
+        visited: set[str] = set()
+        current = start_id
+        while current in parent_map:
+            if current in visited:
+                raise GameplayOverlayError("parent_record_id relationships contain a cycle")
+            visited.add(current)
+            current = parent_map[current]
     if len(record_ids) != len(records):
         raise GameplayOverlayError("record identity reconciliation failed")
     build_id = overlay.get("build_id")
