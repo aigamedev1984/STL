@@ -107,6 +107,8 @@ jobs:
             )
           fi
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUSINESS_RUN_ID}" > business-run.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}/artifacts?per_page=100" > source-artifacts.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUSINESS_RUN_ID}/artifacts?per_page=100" > business-artifacts.json
           python - <<'PY'
           import json
           import os
@@ -120,6 +122,15 @@ jobs:
           assert business["name"] == "Citywide commercial business semantics research"
           assert business["head_branch"] == "main"
           assert source["head_sha"] and business["head_sha"]
+          for label, filename, expected_name in (
+              ("source", "source-artifacts.json", "stl-microsoft-osm-residential-context"),
+              ("business", "business-artifacts.json", "stl-citywide-commercial-business-semantics"),
+          ):
+              artifacts = json.loads(Path(filename).read_text()).get("artifacts", [])
+              matches = [item for item in artifacts if item.get("name") == expected_name and not item.get("expired")]
+              assert len(matches) == 1, f"{label} run is missing its single unexpired {expected_name} artifact"
+          if not __import__("re").fullmatch(r"stl-world-[a-z0-9]+(?:-[a-z0-9]+)*", os.environ["WORLD_RELEASE_ID"]):
+              raise SystemExit("Candidate release ID must use the stl-world- lowercase kebab-case format.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"source_head_sha={source['head_sha']}\n")
               output.write(f"business_head_sha={business['head_sha']}\n")
