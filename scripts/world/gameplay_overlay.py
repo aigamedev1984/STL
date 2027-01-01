@@ -23,7 +23,7 @@ from scripts.world.semantic_identity import IDENTITY_NAMESPACE, IdentityError, v
 SCHEMA_VERSION = "1.0.0"
 OVERLAY_NAMESPACE = uuid.uuid5(IDENTITY_NAMESPACE, "stl-gameplay-overlay-v1")
 RECORD_TYPES = {
-    "building_profile": {"building"},
+    "building_gameplay_profile": {"building"},
     "entrance": {"building"},
     "interior_template": {"building"},
     "resource_node": {"building", "place", "vegetation"},
@@ -34,13 +34,13 @@ RECORD_TYPES = {
 EVIDENCE_STATUSES = {"source_verified", "authored", "inferred", "unknown"}
 RECORD_STATUSES = {"active", "deprecated"}
 PARENT_TYPES = {
-    "building_profile": set(),
-    "entrance": {"building_profile"},
-    "interior_template": {"building_profile"},
-    "resource_node": {"building_profile", "interior_template"},
-    "searchable_container": {"building_profile", "interior_template"},
-    "encounter_anchor": {"building_profile", "interior_template"},
-    "authored_location": {"building_profile", "interior_template"},
+    "building_gameplay_profile": set(),
+    "entrance": {"building_gameplay_profile"},
+    "interior_template": {"building_gameplay_profile"},
+    "resource_node": {"building_gameplay_profile", "interior_template"},
+    "searchable_container": {"building_gameplay_profile", "interior_template"},
+    "encounter_anchor": {"building_gameplay_profile", "interior_template"},
+    "authored_location": {"building_gameplay_profile", "interior_template"},
 }
 ID_RE = re.compile(r"^stl:gameplay:([a-z_]+):([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
 OVERLAY_ID_RE = re.compile(r"^stl:overlay:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
@@ -119,17 +119,11 @@ def _canonical_hash(document: dict[str, Any]) -> str:
 def _validate_payload(record_type: str, payload: Any, label: str) -> None:
     if not isinstance(payload, dict):
         raise GameplayOverlayError(f"{label}.payload must be an object")
-    if record_type == "building_profile":
-        if set(payload) - {"archetype_id", "enterability", "height_override_m", "roof_profile_id", "facade_profile_id"}:
-            raise GameplayOverlayError(f"{label}.payload contains unsupported building-profile fields")
-        _text(payload.get("archetype_id"), f"{label}.payload.archetype_id")
+    if record_type == "building_gameplay_profile":
+        if set(payload) != {"enterability"}:
+            raise GameplayOverlayError(f"{label}.payload must contain only the gameplay enterability policy")
         if payload.get("enterability") not in {"unknown", "enterable", "not_enterable"}:
             raise GameplayOverlayError(f"{label}.payload.enterability is invalid")
-        if "height_override_m" in payload and _finite_number(payload["height_override_m"], f"{label}.payload.height_override_m") < 0:
-            raise GameplayOverlayError(f"{label}.payload.height_override_m cannot be negative")
-        for key in ("roof_profile_id", "facade_profile_id"):
-            if key in payload:
-                _text(payload[key], f"{label}.payload.{key}")
     elif record_type == "entrance":
         if set(payload) - {"anchor_enu_m", "yaw_degrees", "accessibility", "door_definition_id"}:
             raise GameplayOverlayError(f"{label}.payload contains unsupported entrance fields")
