@@ -9,7 +9,9 @@ import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+import stat
+import zipfile
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from scripts.world.package_static_world_release import _write_deterministic_zip
@@ -20,6 +22,8 @@ from scripts.world.world_package_manifest import (
     _terrain_datum_contract,
     _read_json,
     _safe_path,
+    MAX_ASSET_BYTES,
+    MAX_TOTAL_ASSET_BYTES,
 )
 
 
@@ -35,15 +39,26 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
     path.write_text(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+MAX_ARCHIVE_TOTAL_BYTES = 3 * 1024 * 1024 * 1024
+MAX_ARCHIVE_COMPRESSION_RATIO = 1000
+
+
+def _reject_symlinks(root: Path) -> None:
+    if root.is_symlink():
+        raise WorldPackageManifestError("Release root cannot be a symlink")
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise WorldPackageManifestError(f"Symlink is not allowed in release package: {path.relative_to(root)}")
+
+
 def _asset_inventory(root: Path) -> list[dict[str, Any]]:
     excluded = {
         "world-release.json", "world-release.sha256", "world-package.json",
         "world-package.sha256", "SHA256SUMS.txt",
     }
     records: list[dict[str, Any]] = []
+    _reject_symlinks(root)
     for path in sorted(item for item in root.rglob("*") if item.is_file()):
-        if path.is_symlink():
-            raise WorldPackageManifestError(f"Symlink is not allowed in release package: {path}")
         if path.name in excluded:
             continue
         relative = path.relative_to(root).as_posix()
@@ -153,10 +168,67 @@ def _verify_checksums(root: Path) -> None:
             raise WorldPackageManifestError(f"SHA256SUMS.txt integrity mismatch: {relative}")
 
 
+def _verify_archive(root: Path, archive_path: Path) -> None:
+    expected_paths = {
+        item.relative_to(root).as_posix()
+        for item in root.rglob("*")
+        if item.is_file()
+    }
+    observed_paths: set[str] = set()
+    casefold_paths: dict[str, str] = {}
+    total_uncompressed = 0
+    try:
+        with zipfile.ZipFile(archive_path, "r") as archive:
+            for info in archive.infolist():
+                if info.is_dir() or info.flag_bits & 0x1:
+                    raise WorldPackageManifestError("Final archive contains a directory entry or encrypted member")
+                relative = _safe_path(info.filename, "archive member path")
+                if relative != info.filename or relative in observed_paths:
+                    raise WorldPackageManifestError("Final archive contains a duplicate or non-canonical member path")
+                folded = relative.casefold()
+                if folded in casefold_paths and casefold_paths[folded] != relative:
+                    raise WorldPackageManifestError("Final archive contains case-colliding member paths")
+                casefold_paths[folded] = relative
+                observed_paths.add(relative)
+                mode = (info.external_attr >> 16) & 0xFFFF
+                if stat.S_ISLNK(mode):
+                    raise WorldPackageManifestError("Final archive contains a symbolic link")
+                if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                    raise WorldPackageManifestError("Final archive uses an unsupported compression method")
+                if info.file_size < 0 or info.file_size > MAX_ASSET_BYTES:
+                    raise WorldPackageManifestError(f"Final archive member exceeds the per-file limit: {relative}")
+                total_uncompressed += info.file_size
+                if total_uncompressed > MAX_ARCHIVE_TOTAL_BYTES:
+                    raise WorldPackageManifestError("Final archive exceeds the total uncompressed-size limit")
+                if info.file_size and (info.compress_size <= 0 or info.file_size / info.compress_size > MAX_ARCHIVE_COMPRESSION_RATIO):
+                    raise WorldPackageManifestError(f"Final archive member has an unsafe compression ratio: {relative}")
+                digest = hashlib.sha256()
+                observed_bytes = 0
+                with archive.open(info, "r") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        observed_bytes += len(chunk)
+                        if observed_bytes > info.file_size or observed_bytes > MAX_ASSET_BYTES:
+                            raise WorldPackageManifestError(f"Final archive member expanded beyond its declared size: {relative}")
+                        digest.update(chunk)
+                if observed_bytes != info.file_size:
+                    raise WorldPackageManifestError(f"Final archive member byte count mismatch: {relative}")
+                if digest.hexdigest() != _sha256(root / relative):
+                    raise WorldPackageManifestError(f"Final archive content mismatch: {relative}")
+            if observed_paths != expected_paths:
+                missing = sorted(expected_paths - observed_paths)
+                extra = sorted(observed_paths - expected_paths)
+                raise WorldPackageManifestError(f"Final archive file inventory mismatch; missing={missing[:5]}, extra={extra[:5]}")
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError) as error:
+        raise WorldPackageManifestError(f"Final archive failed integrity validation: {error}") from error
+
+
 def build_unified_world_package(root: Path, archive_path: Path | None = None) -> dict[str, Any]:
+    if root.is_symlink():
+        raise WorldPackageManifestError("Release root cannot be a symlink")
     root = root.resolve()
     if not root.is_dir():
         raise WorldPackageManifestError(f"Release root does not exist: {root}")
+    _reject_symlinks(root)
     _refresh_base_release_manifest(root)
     _run_citywide_identity_builder(root)
     build_world_package_manifest(root)
@@ -167,12 +239,20 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
 
     if archive_path is None:
         archive_path = root.parent / f"stl-world-package-{validation['release_id']}.zip"
-    archive_path = archive_path.resolve()
+    if archive_path.is_symlink():
+        raise WorldPackageManifestError("Final archive output cannot be a symlink")
+    archive_name = archive_path.name
+    if not archive_name or archive_name in (".", ".."):
+        raise WorldPackageManifestError("Final archive output filename is invalid")
+    archive_path = archive_path.parent.resolve() / archive_name
     if archive_path == root or root in archive_path.parents:
         raise WorldPackageManifestError("Final archive must be outside the release root")
     if archive_path.exists():
+        if not archive_path.is_file():
+            raise WorldPackageManifestError("Final archive output path exists and is not a regular file")
         archive_path.unlink()
     _write_deterministic_zip(root, archive_path)
+    _verify_archive(root, archive_path)
     return {
         **validation,
         "archive_path": str(archive_path),
