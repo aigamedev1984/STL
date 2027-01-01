@@ -15,6 +15,8 @@ import os
 import platform
 import re
 import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -181,7 +183,9 @@ def _write_deterministic_zip(source_dir: Path, archive_path: Path) -> None:
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            info.file_size = path.stat().st_size
+            with path.open("rb") as source, archive.open(info, "w") as destination:
+                shutil.copyfileobj(source, destination, length=1024 * 1024)
 
 
 def _validate_open_business_semantics(
@@ -285,75 +289,6 @@ def _validate_open_business_semantics(
     }
 
 
-def _validate_address_search_package(
-    package_dir: Path,
-    expected_osm_snapshot_sha: str,
-    expected_osm_manifest_sha: str,
-) -> dict[str, Any]:
-    manifest = _read_json(package_dir / "manifest.json", "static address-search manifest")
-    asset = manifest.get("assets", {}).get("index", {})
-    relative = Path(str(asset.get("file", "")))
-    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
-        raise StaticWorldPackageError("Static address-search index path is unsafe.")
-    index_path = package_dir / relative
-    if not index_path.is_file():
-        raise StaticWorldPackageError("Static address-search index asset is missing.")
-    compressed = index_path.read_bytes()
-    if len(compressed) != asset.get("bytes") or _sha256_bytes(compressed) != asset.get("sha256"):
-        raise StaticWorldPackageError("Static address-search compressed checksum mismatch.")
-    try:
-        raw = compressed
-        index = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise StaticWorldPackageError("Static address-search index is corrupt.") from error
-    if len(raw) != asset.get("uncompressed_bytes") or hashlib.sha256(raw).hexdigest() != asset.get("uncompressed_sha256"):
-        raise StaticWorldPackageError("Static address-search uncompressed checksum mismatch.")
-    source = manifest.get("source", {})
-    if (
-        manifest.get("type") != "STLCitywideAddressSearchPackage"
-        or manifest.get("schema_version") != "1.0.0"
-        or source.get("license") != "ODbL-1.0"
-        or source.get("source_snapshot_sha256") != expected_osm_snapshot_sha
-        or source.get("osm_manifest_sha256") != expected_osm_manifest_sha
-    ):
-        raise StaticWorldPackageError("Static address-search provenance does not match the pinned OSM snapshot.")
-    if manifest.get("privacy_policy", {}).get("raw_addresses_included") is not False:
-        raise StaticWorldPackageError("Static address-search package does not satisfy the raw-address exclusion policy.")
-    if (
-        index.get("type") != "STLCitywideAddressSearchIndex"
-        or index.get("source") != source
-        or index.get("summary") != manifest.get("summary")
-        or manifest.get("coordinate_reference", {}).get("coordinates") != "OGC:CRS84"
-        or manifest.get("coordinate_reference", {}).get("axis_order") != ["longitude", "latitude"]
-        or index.get("coordinate_reference") != manifest.get("coordinate_reference")
-    ):
-        raise StaticWorldPackageError("Static address-search payload provenance or coordinate contract is inconsistent.")
-    records = index.get("records")
-    if not isinstance(records, list) or len(records) != manifest.get("summary", {}).get("record_count"):
-        raise StaticWorldPackageError("Static address-search record count mismatch.")
-    for record in records:
-        if (
-            not re.fullmatch(r"[0-9a-f]{64}", str(record.get("base_key_sha256", "")))
-            or (record.get("unit_key_sha256") is not None and not re.fullmatch(r"[0-9a-f]{64}", str(record["unit_key_sha256"])))
-            or not isinstance(record.get("source_feature_id"), str)
-            or not record["source_feature_id"].startswith("osm:")
-            or record.get("geometry_role") not in ("area", "point")
-        ):
-            raise StaticWorldPackageError("Static address-search record has invalid identity/hash fields.")
-        if any(key in record for key in ("address", "street", "house_number", "name", "phone", "owner")):
-            raise StaticWorldPackageError("Static address-search record contains raw address or contact data.")
-    return {
-        "manifest": manifest,
-        "summary": manifest.get("summary", {}),
-        "file_count": sum(1 for path in package_dir.rglob("*") if path.is_file()),
-        "bytes": sum(path.stat().st_size for path in package_dir.rglob("*") if path.is_file()),
-    }
-
-
-def _sha256_bytes(value: bytes) -> str:
-    return hashlib.sha256(value).hexdigest()
-
-
 def package_static_world_release(
     *,
     preview_data_dir: Path,
@@ -363,7 +298,6 @@ def package_static_world_release(
     places_root: Path,
     residential_estimates_manifest: Path,
     residential_estimates_dir: Path,
-    address_search_dir: Path,
     output_dir: Path,
     archive_path: Path,
     release_id: str,
@@ -435,13 +369,6 @@ def package_static_world_release(
     }
     if len(osm_hashes) != 1 or "" in osm_hashes:
         raise StaticWorldPackageError("OSM-derived layers do not share one pinned source snapshot.")
-    address_report = _validate_address_search_package(
-        address_search_dir,
-        next(iter(osm_hashes)),
-        _sha256(osm_manifest_path),
-    )
-    _copy_tree(address_search_dir, output_dir / "citywide-address-search", "static address-search index")
-
     assets = _asset_inventory(output_dir)
     total_bytes = sum(item["bytes"] for item in assets)
     release_manifest = {
@@ -510,12 +437,8 @@ def package_static_world_release(
                 "summary": residential_package_manifest.get("summary", {}),
             },
             "address_search": {
-                "status": "included_static_privacy_preserving_hash_index",
-                "directory": "citywide-address-search",
-                "manifest": "manifest.json",
-                "summary": address_report["summary"],
-                "file_count": address_report["file_count"],
-                "bytes": address_report["bytes"],
+                "status": "excluded_from_game_package",
+                "reason": "Address lookup is not a game capability; no address index is generated or shipped.",
             },
             **WITHHELD_LAYERS,
         },
@@ -525,7 +448,8 @@ def package_static_world_release(
         "exclusions": [
             "Raw Microsoft, OSM, Overture, municipal, and terrain source downloads are not included.",
             "Temporary source-workflow intermediate files are not included.",
-            "The candidate is not deployable until all withheld-layer and provider-independence gates pass.",
+            "Address lookup is not part of the game package; no address index is generated or shipped.",
+            "The candidate is not deployable until all remaining source, coordinate, visual, and performance gates pass.",
         ],
     }
     manifest_path = output_dir / "world-release.json"
@@ -550,7 +474,7 @@ def package_static_world_release(
         "business_semantics_withheld": False,
         "assessor_enrichment_withheld": True,
         "residential_estimates_withheld": False,
-        "address_search_withheld": False,
+        "address_search_withheld": True,
     }
 
 
@@ -563,7 +487,6 @@ def main() -> None:
     parser.add_argument("--places-root", type=Path, required=True)
     parser.add_argument("--residential-estimates-manifest", type=Path, required=True)
     parser.add_argument("--residential-estimates-dir", type=Path, required=True)
-    parser.add_argument("--address-search-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--archive-path", type=Path, required=True)
     parser.add_argument("--release-id", required=True)
@@ -571,6 +494,7 @@ def main() -> None:
     parser.add_argument("--business-run-id", required=True)
     parser.add_argument("--source-run-sha", required=True)
     parser.add_argument("--business-run-sha", required=True)
+    parser.add_argument("--legacy-only", action="store_true", help="Build only the legacy audit candidate; production workflow should use the unified package finalizer.")
     args = parser.parse_args()
     result = package_static_world_release(
         preview_data_dir=args.preview_data_dir,
@@ -580,7 +504,6 @@ def main() -> None:
         places_root=args.places_root,
         residential_estimates_manifest=args.residential_estimates_manifest,
         residential_estimates_dir=args.residential_estimates_dir,
-        address_search_dir=args.address_search_dir,
         output_dir=args.output_dir,
         archive_path=args.archive_path,
         release_id=args.release_id,
@@ -589,6 +512,17 @@ def main() -> None:
         source_run_sha=args.source_run_sha,
         business_run_sha=args.business_run_sha,
     )
+    if not args.legacy_only:
+        repository_root = Path(__file__).resolve().parents[2]
+        command = [
+            sys.executable, "-m", "scripts.world.build_unified_world_package",
+            str(args.output_dir), "--archive-path", str(args.archive_path),
+        ]
+        finalized = subprocess.run(command, cwd=repository_root, capture_output=True, text=True, check=False)
+        if finalized.returncode != 0:
+            detail = (finalized.stderr or finalized.stdout or "unified world package finalization failed").strip()
+            raise StaticWorldPackageError(detail)
+        result.update(json.loads(finalized.stdout.strip().splitlines()[-1]))
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

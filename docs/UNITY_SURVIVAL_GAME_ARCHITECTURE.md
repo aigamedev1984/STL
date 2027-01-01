@@ -272,6 +272,22 @@ For distant simulation, explicitly define what advances and at what cadence. Do 
 
 World packages, save files, and authored content are data inputs, not executable extensions. Never execute code, load assemblies, or permit package-provided scripts/shaders as part of world import. Validate manifests and checksums before parsing; reject path traversal, absolute paths, symlinks, duplicate paths, unsupported encodings, invalid geometry, and inconsistent references. Enforce configurable compressed/uncompressed byte, entry-count, geometry-count, nesting-depth, and allocation limits before allocating large buffers. Checksums detect corruption but do not prove publisher authenticity; production distribution must also establish a trusted release source/signature or equivalent authenticated release process. Fail with actionable diagnostics rather than partially importing a package.
 
+### Local package import and generated-content cache
+
+The world package is installed locally and is immutable during a running session. The Unity Editor importer/runtime must:
+
+1. Validate the ZIP central directory before extraction: canonical relative paths, no duplicate or case-colliding entries, no symlinks or encrypted entries, only approved compression methods, bounded per-entry and aggregate uncompressed sizes, bounded compression ratios, and exact inventory agreement with the package manifest.
+2. Stream each entry to a staging directory while checking actual byte counts, CRC, and SHA-256. Never trust central-directory size declarations alone. Reject the entire import on any discrepancy.
+3. Validate the engine-neutral package and all source component schemas before generating Unity assets.
+4. Generate an immutable local cache keyed by the package `build_id`, importer/schema version, Unity editor/runtime version, target platform, render-pipeline version, and import settings. Build in a temporary cache location, validate outputs, then atomically promote it; never mutate a cache currently in use.
+5. Keep authored Unity assets (prefabs, materials, audio, animation, UI) separate from generated geographic data. The package contains data, not executable extensions.
+6. Stream world tiles from local storage through bounded asynchronous IO/decode/build queues. Use component tile indexes and explicit dependencies; prioritize visible/nearby content, prefetch in the direction of travel, apply hysteresis to avoid load/unload thrashing, and unload only when no active consumer retains the tile.
+7. Keep the source package and generated cache independently removable/rebuildable. A cache miss or importer upgrade must never modify player saves or canonical source data.
+
+Do not make Addressables or a remote content host a prerequisite for geographic streaming. This project has a no-cost deployment constraint and a locally installed base world. Start with a purpose-built local tile cache/streamer. Addressables may be evaluated later for authored Unity assets or optional content updates, with groups based on assets that are loaded and unloaded together; remote hosting is not assumed. Avoid placing the entire city in `Resources`.
+
+The build ID must be a content identity, not merely a source-run label: it is the SHA-256 of the RFC 8785 JSON Canonicalization Scheme (JCS) serialization of the package manifest with the `build_id` field omitted, including component descriptors, runtime asset hashes, coordinate contract, provenance, and audit bindings. Python and Unity/C# must use the same JCS rules; any content or contract change must therefore produce a different build ID.
+
 ## 9. Time, deterministic simulation, and gameplay transactions
 
 Create one authoritative WorldClock contract with explicit simulation time, pause/speed policy, save/restore, and fixed-step/tick scheduling. Presentation may interpolate clock state; it does not own it.
@@ -345,6 +361,17 @@ Every new module/feature must supply:
 CI should progressively enforce clean Unity batch-mode compile/import with pinned editor/package versions; asmdef dependency graph and forbidden-reference checks; EditMode and domain unit tests; package schema and fixture validation; deterministic import/output checks where expected; save migration and round-trip tests; PlayMode smoke tests; and build artifact/license/provenance checks.
 
 No new cyclic dependency; no persistent state tied to Unity objects; no direct module-internal writes; no unbounded per-frame work; no silent schema fallback; no global singleton without an explicit decision record.
+
+### External engineering references
+
+These are implementation references, not blanket instructions to adopt every Unity subsystem:
+
+- [Unity: Scaling Workflows for Medium To Large Projects](https://unity.com/blog/scaling-workflows-lessons-from-medium-to-large-projects) — focused building blocks, loose coupling, assembly definitions, dependency-cycle prevention, and automated asset standards.
+- [Unity: ScriptableObjects best practices](https://unity.com/how-to/get-started-with-scriptableobjects-demo) — modular authored data, custom Editor tooling, and the distinction between reusable definitions and mutable save-game state.
+- [Unity: Addressables planning and best practices](https://unity.com/blog/engine-platform/addressables-planning-and-best-practices) — group content around what loads/unloads together and balance bundle size against catalog overhead. This informs future authored-content delivery but does not justify a paid or remote service dependency for the local world package.
+- [Unity: Runtime asset management](https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/assets-managing-runtime/introduction) — select direct references, content directories, AssetBundles, or Addressables according to actual content lifetime and update needs.
+- [RFC 8785: JSON Canonicalization Scheme](https://www.rfc-editor.org/rfc/rfc8785.html) — portable canonical serialization for content hashes; the Unity importer can reproduce the package build ID without depending on Python's JSON formatting.
+- [OWASP: Path Traversal Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Path_Traversal_Prevention_Cheat_Sheet.html) — archive path validation, symlink rejection, Windows path edge cases, and extraction containment.
 
 ## 14. Decisions and implementation order
 

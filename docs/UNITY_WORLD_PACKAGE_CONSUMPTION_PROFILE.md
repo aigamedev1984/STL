@@ -143,62 +143,87 @@ Current candidate citywide packages have separate layer-specific indexes/manifes
 
 Do not silently rewrite the candidate coordinates into the generic global grid, fabricate missing LOD descriptors, or treat the downtown identity registry as citywide. Any conversion/rebake must be deterministic, versioned, independently validated, and traceable to exact source snapshots.
 
-## 4. Target release package envelope
+## 4. Canonical world package envelope
 
-Introduce a release-level contract named STLWorldPackageManifest, proposed schema 1.0.0. This is a new envelope; it does not replace or redefine the existing nested schemas.
+The canonical engine-neutral release root is `STLWorldPackageManifest`, schema `1.0.0`, written to `world-package.json`. It is a new envelope around the actual component packages; it does not invent a generic citywide tile manifest, spatial index, or LOD resource set that the current data does not provide.
 
-The envelope must bind:
-- package type and schema version;
-- immutable release ID and build ID;
-- world coverage ID and explicit geographic scope (City of St. Louis plus separately identified context-only coverage);
-- horizontal CRS, vertical CRS, units, axis order, coordinate frame ID and resolved origin evidence;
-- source snapshot lineage and application/pipeline versions;
-- references to the tile manifest, tile spatial index, terrain manifest/resources, persistent identity registry, semantic graph, attribution/license manifest and optional gameplay overlay;
-- SHA-256 and byte count for every referenced file/resource;
-- compatibility requirements and optional/required layer declarations;
-- deterministic build settings, including tile size, geometry/LOD policy and content versions.
+The production packaging CLI performs these steps in order:
 
-Conceptual example only; exact field names and required/optional policy are to be frozen after validating the current source assets:
+1. Builds the legacy static candidate and its `world-release.json` audit inventory.
+2. Removes the standalone citywide address-search directory. Address lookup is not a game capability and is not part of the Unity package.
+3. Builds the citywide `STLWorldIdentityRegistry` schema `1.3.0`, preserving the existing downtown identities and adding citywide building, road, green-space, water, and place identities.
+4. Writes `downtown-detail.json`, a component descriptor for the downtown regional-detail geometry. It uses the unified identity registry and citywide terrain; the embedded preview identity and terrain assets are audit-only.
+5. Writes `world-package.json`, refreshes the legacy audit manifest and checksums, validates the package, and deterministically rebuilds the archive.
 
-    {
-      "type": "STLWorldPackageManifest",
-      "schema_version": "1.0.0",
-      "release_id": "stl-world-city-<release>",
-      "build_id": "<sha256>",
-      "coverage": {
-        "scope_id": "stl-city-of-st-louis",
-        "boundary_ref": "coverage/city-boundary.geojson",
-        "context_policy": "explicitly-marked-context-only"
-      },
-      "coordinate_reference": {
-        "horizontal": "EPSG:6344",
-        "vertical": "EPSG:5703",
-        "linear_unit": "metre",
-        "axis_order": ["east", "north", "up"],
-        "frame_id": "stl-gateway-arch-local-v1",
-        "origin_status": "resolved",
-        "origin_evidence_ref": "provenance/origin-evidence.json"
-      },
-      "components": {
-        "tile_manifest": { "path": "world/tile-manifest.json", "schema_version": "1.0.0", "sha256": "...", "byte_count": 0 },
-        "tile_spatial_index": { "path": "world/tile-spatial-index.json", "schema_version": "1.0.0", "sha256": "...", "byte_count": 0 },
-        "identity_registry": { "path": "identity/world-identities.json.gz", "schema_version": "1.3.0", "sha256": "...", "byte_count": 0 },
-        "semantic_graph": { "path": "semantics/world-semantic-graph.json.gz", "schema_version": "1.1.0", "sha256": "...", "byte_count": 0 },
-        "terrain": { "manifest": "terrain/terrain-manifest.json", "schema_version": "1.0.0" }
-      }
-    }
+### 4.1 Package identity and coordinate frame
 
-The example is illustrative, not an accepted production payload. Terrain schema and exact component descriptor schema require the source-artifact inspection listed in Section 11.
+The envelope binds:
 
-### 4.1 Content addressing and safe paths
+- Stable `package_id`, `world_id`, immutable `release_id`, and a deterministic `build_id` derived from source-artifact lineage and pipeline provenance.
+- Coverage scope `stl-city-of-st-louis`, explicitly described as playable source coverage represented by component indexes—not a legal boundary or a metropolitan coverage claim.
+- Horizontal CRS EPSG:6344, vertical CRS EPSG:5703, metre units, east/north/up axis order, and a stable frame ID.
+- A status-bearing Gateway Arch site-level HAER coordinate datum. The current schema 1.0.0 terrain source is explicitly provisional; schema 1.1.0 may declare the game datum adopted after its source contract is present. The package envelope preserves that status and the source limitations; it never promotes provisional data to adopted.
+- Source, projected coordinates, vertical normalization elevation, transform operation, transform-grid SHA-256, pyproj/PROJ versions, and known transform accuracy. The HAER locator is site-level reference information, not survey control.
+- The distinction between the coordinate datum and each terrain grid's first sample origin. The citywide terrain schema 1.1.0 validator now enforces pixel-centre registration, row/column orientation, C-order samples, and signed sample steps. The package records this as a validated source-data contract while separately keeping `terrain_downtown_alignment=pending_unity_visual_fixture`; the Unity visual fixture must still verify terrain-to-downtown geometry alignment.
 
-- Every component and payload is addressed by a relative POSIX path under the package root.
-- Reject absolute paths, parent traversal, symlinks escaping the package root, duplicate paths, duplicate IDs, unsupported compression, oversized declared resources and path case collisions.
-- Verify SHA-256 and byte count before parsing/allocating expensive runtime resources.
-- Parse only declared schema versions. Unknown required schema/version is a hard error; unknown optional extension may be skipped only if the schema explicitly allows it.
-- Never trust a path, count, bounds, or content type supplied by a package without validation.
-- The release manifest itself has a recorded digest in the external release record/lock. Avoid a self-referential hash field inside the file being hashed.
-- No runtime network access is required. The package is installed locally and immutable for the lifetime of a running session.
+### 4.2 Component contract
+
+Components are declared as an array of independently versioned packages. Each entry carries a stable ID, kind, role, required/optional status, runtime priority, schema version, manifest path, asset paths, dependencies, source provenance, summary, and runtime policy.
+
+The initial component set is:
+
+| Component | Responsibility | Runtime policy |
+|---|---|---|
+| `terrain` | Citywide terrain grid | Required base terrain; schema 1.1.0 |
+| `buildings` | Citywide building footprints | Required base geometry |
+| `roads` | Citywide road features | Required base geometry; not assumed to be a fully routable graph |
+| `green_space` | Green-space features | Required base geometry |
+| `water` | Water features | Required base geometry |
+| `bridges` | Bridge inventory | Optional road-linked metadata, not independent verified bridge geometry |
+| `business_semantics` | Places and business categories | Optional semantic overlay; no address/contact fields |
+| `residential_estimates` | Estimated residential building context | Optional, approximate and non-authoritative |
+| `downtown_detail` | Higher-detail downtown buildings, roads, connectors and semantic graph | Optional regional detail override; uses unified identities and citywide terrain |
+| `persistent_identities` | Citywide identity registry | Required identity authority; schema 1.3.0 |
+
+The downtown detail component is a regional overlay with higher priority than citywide building/road geometry within its derived feature coverage. Its source manifest remains an audit artifact. The component manifest explicitly ignores the embedded preview identity registry and preview terrain; it resolves feature IDs through `persistent_identities` and uses the citywide `terrain` component.
+
+Each citywide component retains its own tile index, tile scheme, schema, and coverage metadata. There is no single generic global tile manifest in the current candidate. The package envelope does not flatten or rewrite those component-specific contracts.
+
+The `build_id` is the SHA-256 of the complete package manifest serialized with RFC 8785 JSON Canonicalization Scheme (JCS), with only the `build_id` field omitted. This makes the content identity independently reproducible in Python and Unity/C# without relying on language-specific JSON formatting. It changes when any component descriptor, runtime asset checksum, coordinate contract, provenance record, compatibility rule, or audit binding changes; it is not merely a source-workflow label.
+
+### 4.3 Runtime assets, audit artifacts, and exclusions
+
+- `assets` is the exact union of runtime component asset paths, with relative POSIX path, byte count, and SHA-256 for every asset.
+- `audit_artifacts` records the legacy `world-release.json`, identity build report, downtown preview source manifest, and superseded preview identity/terrain files. These are not runtime component assets.
+- `excluded_runtime_artifacts` explicitly excludes the address-search directory and the superseded preview identity/terrain payloads.
+- The legacy release manifest is retained for audit and migration traceability; Unity reads `world-package.json` as the canonical root and must not infer runtime components from the legacy manifest.
+- Gameplay overlays are deliberately separate and are not included in this base geography package.
+- No executable code, scripts, assemblies, shaders, or runtime network dependency is permitted in package content.
+
+The envelope declares `address_lookup=false`, `gameplay_overlay_included=false`, `executable_content_included=false`, and `multiplayer_included=false`. The retained pre-PR #314 candidate still has `coordinate_frame.origin_status=provisional_game_coordinate_datum`; the new citywide terrain schema 1.1.0 contract adopts the site-level game datum and explicit sample registration. The old candidate must be rebuilt from a fresh successful source run before the new package can be evaluated. The package remains non-deployable until that rebuild and the remaining Phase 1 gates are closed. No address search UI or address lookup system is part of the game.
+
+### 4.4 Compatibility and readiness
+
+- World package schema and persistent identity schema are explicit. The terrain component accepts the existing provisional 1.0.0 contract or the explicit adopted 1.1.0 contract, and the envelope records which one is present.
+- Saves must record the exact `release_id` and `build_id`; loading against a different package requires a reviewed, tested identity/content migration.
+- Unknown required component schemas are hard errors. A future unknown component is skippable only when it declares `kind=optional_extension`, `required=false`, and `skip_if_unsupported=true`; otherwise it is rejected.
+- The current importer status is `not_implemented`. This manifest is a tested data contract, not a claim that a Unity importer already exists.
+- The package remains `candidate_incomplete` and `deployable=false` until the outstanding source reconciliation, vertical-datum, visual fixture, and performance gates are closed.
+
+### 4.5 Current executable safety limits
+
+The current validators enforce:
+
+- World package: maximum 10,000 runtime assets, 512 MiB per asset, 2 GiB total runtime assets, 16 MiB package manifest, and 512 MiB identity registry.
+- Citywide terrain: maximum 2,048 × 2,048 Float32 samples, 32 MiB compressed payload, 1 MiB header, bounded decompression, integrity checks, and symlink rejection. The canonical package builder and validator invoke this terrain validator directly, so they verify the actual compressed/uncompressed payload and sample statistics rather than trusting header declarations alone.
+- Browser preview assets: bounded per-asset and aggregate compressed/decompressed reads, safe flat paths, symlink rejection, and terrain dimension limits.
+- Citywide identity build: bounded compressed/decompressed inputs, tile/record/manifest/feature counts, safe paths, and deterministic output.
+- All runtime asset references, component dependencies, dependency cycles, checksums, schema versions, identity bindings, coordinate provenance, and address-search exclusions are validated.
+- JSON inputs reject duplicate object keys, non-finite numeric constants, and nesting deeper than 64 levels. Package validation rejects symlinks anywhere in the package tree, not only at the final referenced file.
+
+The finalizer also reopens the generated ZIP and verifies exact path inventory before decompressing members, canonical Windows-safe paths, no duplicate/case-colliding entries, no symlinks or encrypted members, approved compression methods, per-entry and aggregate uncompressed limits, compression-ratio bounds, byte counts, CRC/decompression integrity, and SHA-256 equality against the package directory. The Unity importer must independently repeat the same checks at the untrusted package boundary; build-time verification is not a substitute for runtime validation.
+
+Geometry vertex/face complexity, Unity mesh allocation budgets, and runtime GPU/CPU budgets remain separate acceptance gates. These must be measured and enforced by the importer/runtime; the package envelope alone cannot prove them.
 
 ## 5. Unity runtime consumption boundary
 
@@ -267,7 +292,7 @@ The current candidate citywide terrain grid is schema 1.0.0 and has width/height
 - source release, acquisition/processing provenance, checksums and byte counts;
 - edge sample continuity and alignment with vector tiles.
 
-Do not guess terrain sample spacing or raster registration from image dimensions. The candidate terrain validator currently checks binary integrity and sample statistics but does not enforce sample spacing/registration/orientation. The exact header fields and source artifact must be inspected, and explicit tests added, before freezing those fields in the release envelope. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
+Do not guess terrain sample spacing or raster registration from image dimensions. Citywide terrain schema 1.1.0 and its validator now enforce pixel-centre registration at sample [row 0, column 0], north-to-south row progression, west-to-east columns, C-order row-major samples, positive eastward sample step, negative northing row step, and matching spacing magnitudes. The package validator independently repeats those header-contract checks. Schema 1.0.0 is accepted only as explicitly provisional legacy input and cannot be promoted to an adopted datum. The retained candidate still predates schema 1.1.0 and must be rebuilt. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
 
 ## 8. Import validation and reconciliation report
 

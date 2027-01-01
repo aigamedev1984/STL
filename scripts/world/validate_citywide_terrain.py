@@ -110,7 +110,7 @@ def validate_citywide_terrain(root: Path) -> dict:
             raise CitywideTerrainValidationError("terrain game datum source is invalid")
         operation = frame.get("anchor_transform_operation")
         grid_hash = frame.get("anchor_transform_grid_manifest_sha256")
-        pyproj_version = frame.get("pyproj_version")
+        pyproj_version = frame.get("anchor_transform_pyproj_version")
         if not isinstance(operation, str) or not operation.strip():
             raise CitywideTerrainValidationError("terrain coordinate operation provenance is missing")
         if not isinstance(grid_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", grid_hash):

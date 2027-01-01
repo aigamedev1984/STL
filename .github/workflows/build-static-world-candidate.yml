@@ -6,18 +6,29 @@ on:
     paths:
       - ".github/workflows/build-static-world-candidate.yml"
       - "scripts/world/package_static_world_release.py"
+      - "scripts/world/build_unified_world_package.py"
+      - "scripts/world/world_package_manifest.py"
       - "tests/world/test_static_world_release.py"
+      - "tests/world/test_world_package_manifest.py"
+      - "requirements-world-package.txt"
       - "public/data/**"
       - "research/results/residential-gap-estimated-attributes.manifest.json"
   pull_request:
     paths:
       - ".github/workflows/build-static-world-candidate.yml"
       - "scripts/world/package_static_world_release.py"
+      - "scripts/world/build_unified_world_package.py"
+      - "scripts/world/world_package_manifest.py"
       - "tests/world/test_static_world_release.py"
+      - "tests/world/test_world_package_manifest.py"
+      - "requirements-world-package.txt"
+  workflow_run:
+    workflows: ["Microsoft residential semantic context (research)"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: Exact successful citywide geometry workflow run ID
+        description: Exact successful Microsoft/OSM citywide source artifact workflow run ID
         required: true
         type: string
       business_run_id:
@@ -47,18 +58,22 @@ jobs:
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
+      - name: Install pinned world-package dependencies
+        run: python -m pip install --require-hashes -r requirements-world-package.txt
       - name: Run static-world package regressions
         run: python -m unittest tests.world.test_static_world_release -v
+      - name: Run canonical world-package contract and security regressions
+        run: python -m unittest tests.world.test_world_package_manifest -v
 
   package:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SOURCE_RUN_ID: ${{ inputs.source_run_id || '52967941266' }}
-      BUSINESS_RUN_ID: ${{ inputs.business_run_id || '52992509787' }}
-      WORLD_RELEASE_ID: ${{ inputs.release_id || 'stl-world-2026-12-31-snapshot-a' }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || github.event.workflow_run.id }}
+      BUSINESS_RUN_ID: ${{ inputs.business_run_id || '' }}
+      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}-attempt-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) }}
     steps:
       - name: Check out application and packager
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -74,22 +89,60 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" > source-run.json
+          if [ -z "${BUSINESS_RUN_ID}" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows?per_page=100" > workflows.json
+            BUSINESS_WORKFLOW_ID=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          workflows = json.loads(Path("workflows.json").read_text()).get("workflows", [])
+          matches = [item for item in workflows if item.get("name") == "Citywide commercial business semantics research" and item.get("state") == "active"]
+          if len(matches) != 1:
+              raise SystemExit("Expected exactly one active citywide business semantics workflow.")
+          print(matches[0]["id"])
+          PY
+            )
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${BUSINESS_WORKFLOW_ID}/runs?branch=main&status=success&per_page=1" > business-runs.json
+            BUSINESS_RUN_ID=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          runs = json.loads(Path("business-runs.json").read_text()).get("workflow_runs", [])
+          if not runs:
+              raise SystemExit("No successful main-branch business semantics snapshot is available.")
+          print(runs[0]["id"])
+          PY
+            )
+          fi
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUSINESS_RUN_ID}" > business-run.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}/artifacts?per_page=100" > source-artifacts.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUSINESS_RUN_ID}/artifacts?per_page=100" > business-artifacts.json
           python - <<'PY'
           import json
           import os
+          import re
           from pathlib import Path
           source = json.loads(Path("source-run.json").read_text())
           business = json.loads(Path("business-run.json").read_text())
           assert source["conclusion"] == "success"
           assert source["name"] == "Microsoft residential semantic context (research)"
+          assert source["head_branch"] == "main"
           assert business["conclusion"] == "success"
           assert business["name"] == "Citywide commercial business semantics research"
+          assert business["head_branch"] == "main"
           assert source["head_sha"] and business["head_sha"]
+          for label, filename, expected_name in (
+              ("source", "source-artifacts.json", "stl-microsoft-osm-residential-context"),
+              ("business", "business-artifacts.json", "stl-citywide-commercial-business-semantics"),
+          ):
+              artifacts = json.loads(Path(filename).read_text()).get("artifacts", [])
+              matches = [item for item in artifacts if item.get("name") == expected_name and not item.get("expired")]
+              assert len(matches) == 1, f"{label} run is missing its single unexpired {expected_name} artifact"
+          if not re.fullmatch(r"stl-world-[a-z0-9]+(?:-[a-z0-9]+)*", os.environ["WORLD_RELEASE_ID"]):
+              raise SystemExit("Candidate release ID must use the stl-world- lowercase kebab-case format.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"source_head_sha={source['head_sha']}\n")
               output.write(f"business_head_sha={business['head_sha']}\n")
               output.write(f"business_created_at={business['created_at']}\n")
+              output.write(f"business_run_id={business['id']}\n")
           PY
 
       - name: Download exact successful citywide geometry snapshot
@@ -107,11 +160,13 @@ jobs:
           name: stl-citywide-commercial-business-semantics
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ env.BUSINESS_RUN_ID }}
+          run-id: ${{ steps.source-provenance.outputs.business_run_id }}
           path: artifacts/business-semantics
 
       - name: Install pinned geometry validation dependencies
-        run: python -m pip install shapely==2.2.0 pyproj==3.8.0
+        run: |
+          python -m pip install shapely==2.2.0 pyproj==3.8.0
+          python -m pip install --require-hashes -r requirements-world-package.txt
 
       - name: Compile Overture and OSM-only business semantics (no Assessor inputs)
         run: |
@@ -131,15 +186,6 @@ jobs:
             --input research/results/residential-gap-estimated-attributes.geojsonl.gz \
             --input-manifest research/results/residential-gap-estimated-attributes.manifest.json \
             --output-dir artifacts/citywide-residential-estimates --validate-only
-
-      - name: Compile and validate privacy-preserving local address search
-        run: |
-          python -m scripts.world.compile_citywide_address_search_index \
-            --input-dir artifacts/citywide-source/source/osm \
-            --output-dir artifacts/citywide-address-search
-          python -m scripts.world.compile_citywide_address_search_index \
-            --input-dir artifacts/citywide-source/source/osm \
-            --output-dir artifacts/citywide-address-search --validate-only
 
       - name: Revalidate baked source packages without reacquiring source data
         run: |
@@ -171,12 +217,11 @@ jobs:
             --places-root artifacts/business-semantics/citywide-overture-places \
             --residential-estimates-manifest research/results/residential-gap-estimated-attributes.manifest.json \
             --residential-estimates-dir artifacts/citywide-residential-estimates \
-            --address-search-dir artifacts/citywide-address-search \
             --output-dir artifacts/static-world-release \
             --archive-path artifacts/stl-world-release-${{ env.WORLD_RELEASE_ID }}.zip \
             --release-id "${{ env.WORLD_RELEASE_ID }}" \
             --source-run-id "${{ env.SOURCE_RUN_ID }}" \
-            --business-run-id "${{ env.BUSINESS_RUN_ID }}" \
+            --business-run-id "${{ steps.source-provenance.outputs.business_run_id }}" \
             --source-run-sha "${{ steps.source-provenance.outputs.source_head_sha }}" \
             --business-run-sha "${{ steps.source-provenance.outputs.business_head_sha }}"
 
