@@ -673,6 +673,24 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("Runtime identity registry schema, world, or release identity mismatch")
     if identity_component.get("asset_sha256") != asset_map[identity_component["manifest_path"]]["sha256"]:
         raise WorldPackageManifestError("Runtime identity registry component checksum binding is inconsistent")
+    terrain_component = component_map["terrain"]
+    terrain_manifest = _read_json(root, terrain_component["manifest_path"], "runtime citywide terrain manifest")
+    terrain_frame = terrain_manifest.get("preview_frame", {})
+    terrain_anchor = terrain_frame.get("anchor", {})
+    if (
+        terrain_manifest.get("coordinate_reference", {}).get("horizontal") != frame.get("horizontal_crs")
+        or terrain_manifest.get("coordinate_reference", {}).get("vertical") != frame.get("vertical_crs")
+        or terrain_manifest.get("vertical_base") != origin.get("vertical_base")
+        or not math.isclose(float(terrain_frame.get("anchor_easting", float("nan"))), float(origin.get("projected_easting_m", float("nan"))), abs_tol=0.01)
+        or not math.isclose(float(terrain_frame.get("anchor_northing", float("nan"))), float(origin.get("projected_northing_m", float("nan"))), abs_tol=0.01)
+        or not math.isclose(float(terrain_manifest.get("anchor_elevation_metres", float("nan"))), float(origin.get("vertical_normalization_elevation_m", float("nan"))), abs_tol=0.001)
+        or terrain_frame.get("anchor_transform_operation") != origin.get("transform_operation")
+        or terrain_frame.get("anchor_transform_grid_manifest_sha256") != origin.get("transform_grid_manifest_sha256")
+        or terrain_frame.get("anchor_transform_pyproj_version") != origin.get("pyproj_version")
+        or terrain_frame.get("anchor_transform_proj_version") != origin.get("proj_version")
+        or terrain_anchor.get("source") != origin.get("source")
+    ):
+        raise WorldPackageManifestError("World package coordinate frame does not match the citywide terrain header")
     detail_component = component_map["downtown_detail"]
     if detail_component.get("manifest_path") != "downtown-detail.json" or "persistent_identities" not in detail_component.get("depends_on", []):
         raise WorldPackageManifestError("Downtown detail must use the unified persistent identity registry")
@@ -731,6 +749,11 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     release_manifest = _read_json(root, "world-release.json", "legacy release audit manifest")
     if release_manifest.get("release_id") != manifest.get("release_id") or release_manifest.get("status") != "candidate_incomplete":
         raise WorldPackageManifestError("World package and legacy release manifest identities/status disagree")
+    if (
+        release_manifest.get("coordinate_reference", {}).get("world_origin_status") != "adopted_game_coordinate_datum_not_survey_control"
+        or release_manifest.get("layers", {}).get("address_search", {}).get("status") != "excluded_from_game_package"
+    ):
+        raise WorldPackageManifestError("Legacy release audit manifest does not reflect the adopted datum and address-search exclusion")
     report = _read_json(root, "citywide-identity-build-report.json", "citywide identity build report")
     if report.get("release_id") != manifest.get("release_id") or report.get("validation", {}).get("identity_registry_valid") is not True:
         raise WorldPackageManifestError("Citywide identity audit report is invalid or belongs to another release")
