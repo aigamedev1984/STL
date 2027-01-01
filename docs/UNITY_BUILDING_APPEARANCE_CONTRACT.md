@@ -51,9 +51,9 @@ An authored profile is keyed by persistent `world_identity_id`, not a tile, mesh
 - `profile_id`: stable UUIDv5 authored profile identity, namespaced by catalog key and stable authoring key;
 - `world_identity_id`: persistent building identity;
 - `schema_version`: explicit profile schema version;
-- `evidence_status`: `source_verified`, `authored`, `inferred`, or `unknown`;
+- `appearance_evidence_status` and `appearance_provenance`: evidence for archetype/roof/facade/material choices;
 - `archetype_id`: controlled massing catalog reference;
-- `height_basis`, `height_confidence`, optional `height_m` and `height_uncertainty_m`; heights are metres above local ground;
+- `height_basis`, `height_evidence_status`, `height_confidence`, `height_provenance`, optional `height_m` and `height_uncertainty_m`; heights are metres above local ground;
 - optional `floor_count_estimate`, required whenever the height basis is `floor_count_estimate`;
 - `roof_profile_id`: controlled roof-family reference, optional;
 - `facade_profile_id`: controlled facade-family reference, optional;
@@ -74,7 +74,7 @@ The reference builder/validator enforces:
 - every profile archetype and optional roof/facade/palette/frontage/landmark ID must resolve in its controlled group;
 - deterministic variant seeds derived from persistent building identity and appearance schema version, not tile order or load order;
 - explicit height reference `above_local_ground` and metre units;
-- source-derived height bases require provenance, and confidence/evidence combinations are constrained;
+- appearance evidence and height evidence/provenance are separate, so an authored archetype can coexist with a source-verified height without conflating their confidence; source-derived height bases require height provenance, and confidence/evidence combinations are constrained;
 - unknown height has no numeric value; contextual massing is explicitly authored/inferred and low-confidence;
 - uncertainty intervals must contain the displayed height; non-finite, boolean, negative, and implausible values are rejected;
 - gameplay fields such as enterability are not accepted in appearance profiles.
