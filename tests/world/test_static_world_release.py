@@ -36,7 +36,6 @@ class StaticWorldReleaseTests(unittest.TestCase):
         self.places = self.root / "places"
         self.residential_manifest = self.root / "residential.json"
         self.residential_dir = self.root / "residential-package"
-        self.address_dir = self.root / "address-package"
         self._build_fixture()
 
     def tearDown(self) -> None:
@@ -244,54 +243,6 @@ class StaticWorldReleaseTests(unittest.TestCase):
             "runtime_height_policy": "estimated_residential heights are low-confidence rendering priors, not measured building heights",
             "index_sha256": hashlib.sha256(residential_index_bytes).hexdigest(),
         })
-        self.address_dir.mkdir()
-        address_source = {
-            "provider": "OpenStreetMap",
-            "source_snapshot_sha256": OSM_SHA,
-            "osm_manifest_sha256": osm_manifest_sha,
-            "license": "ODbL-1.0",
-            "attribution": "© OpenStreetMap contributors",
-        }
-        address_index = {
-            "type": "STLCitywideAddressSearchIndex",
-            "schema_version": "1.0.0",
-            "source": address_source,
-            "coordinate_reference": {
-                "coordinates": "OGC:CRS84",
-                "axis_order": ["longitude", "latitude"],
-            },
-            "summary": {"record_count": 1},
-            "records": [{
-                "base_key_sha256": "f" * 64,
-                "unit_key_sha256": None,
-                "source_feature_id": "osm:way:77",
-                "geometry_role": "area",
-                "boundary_relation": "inside",
-                "longitude": -90.2,
-                "latitude": 38.6,
-            }],
-        }
-        address_raw = (json.dumps(address_index, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
-        (self.address_dir / "address-search-index.json").write_bytes(address_raw)
-        write_json(self.address_dir / "manifest.json", {
-            "type": "STLCitywideAddressSearchPackage",
-            "schema_version": "1.0.0",
-            "source": address_source,
-            "coordinate_reference": {
-                "coordinates": "OGC:CRS84",
-                "axis_order": ["longitude", "latitude"],
-            },
-            "summary": {"record_count": 1},
-            "assets": {"index": {
-                "file": "address-search-index.json",
-                "bytes": len(address_raw),
-                "sha256": hashlib.sha256(address_raw).hexdigest(),
-                "uncompressed_bytes": len(address_raw),
-                "uncompressed_sha256": hashlib.sha256(address_raw).hexdigest(),
-                "compression": "none",
-            }},
-            "privacy_policy": {"raw_addresses_included": False},
-        })
 
 
     def _package(self, suffix: str = "one") -> tuple[Path, Path, dict]:
@@ -305,7 +256,6 @@ class StaticWorldReleaseTests(unittest.TestCase):
             places_root=self.places,
             residential_estimates_manifest=self.residential_manifest,
             residential_estimates_dir=self.residential_dir,
-            address_search_dir=self.address_dir,
             output_dir=output,
             archive_path=archive,
             release_id="stl-world-2026-12-31-test",
@@ -332,12 +282,15 @@ class StaticWorldReleaseTests(unittest.TestCase):
         self.assertEqual(release["layers"]["business_semantics"]["status"], "included_partial_open_sources")
         self.assertEqual(release["layers"]["assessor_enrichment"]["status"], "withheld_pending_redistribution_review")
         self.assertEqual(release["layers"]["residential_estimates"]["status"], "included_non_authoritative_estimate")
-        self.assertEqual(release["layers"]["address_search"]["status"], "included_static_privacy_preserving_hash_index")
+        self.assertEqual(release["layers"]["address_search"]["status"], "excluded_from_game_package")
+        self.assertFalse((output / "citywide-address-search").exists())
+        self.assertTrue(result["address_search_withheld"])
         with zipfile.ZipFile(archive) as package:
             names = set(package.namelist())
             self.assertNotIn("source/osm/missouri.osm.pbf", names)
             self.assertIn("world-release.json", names)
             self.assertIn("citywide-road-tiles/manifest.json", names)
+            self.assertFalse(any(name.startswith("citywide-address-search/") for name in names))
 
     def test_rejects_business_semantics_from_different_building_snapshot(self) -> None:
         write_json(self.business / "manifest.json", {
