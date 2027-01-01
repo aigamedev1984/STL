@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from scripts.research.query_usgs_lidar import (
+    API_URL,
     build_query_params,
     is_st_louis_2017_candidate,
     load_aoi,
@@ -58,6 +59,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
                 load_aoi(path)
 
     def test_builds_wgs84_arcgis_query(self):
+        self.assertTrue(API_URL.endswith("/MapServer/24/query"))
         params = build_query_params(self.ring, 0)
         self.assertEqual(params["inSR"], "4326")
         self.assertNotIn("outSR", params)
