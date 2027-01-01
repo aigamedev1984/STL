@@ -51,16 +51,16 @@ def _reject_symlinks(root: Path) -> None:
 
 
 def _asset_inventory(root: Path) -> list[dict[str, Any]]:
-    excluded = {
+    excluded_root_paths = {
         "world-release.json", "world-release.sha256", "world-package.json",
         "world-package.sha256", "SHA256SUMS.txt",
     }
     records: list[dict[str, Any]] = []
     _reject_symlinks(root)
     for path in sorted(item for item in root.rglob("*") if item.is_file()):
-        if path.name in excluded:
-            continue
         relative = path.relative_to(root).as_posix()
+        if relative in excluded_root_paths:
+            continue
         records.append({"path": relative, "bytes": path.stat().st_size, "sha256": _sha256(path)})
     return records
 
@@ -149,7 +149,7 @@ def _verify_checksums(root: Path) -> None:
     expected_paths = {
         item.relative_to(root).as_posix()
         for item in root.rglob("*")
-        if item.is_file() and item.name != "SHA256SUMS.txt"
+        if item.is_file() and item.relative_to(root).as_posix() != "SHA256SUMS.txt"
     }
     observed: dict[str, str] = {}
     for line in checksum_path.read_text(encoding="ascii").splitlines():
