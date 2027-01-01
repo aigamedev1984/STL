@@ -94,19 +94,21 @@ def build_query_params(ring: list[list[float]]) -> dict[str, str]:
     web_mercator = [wgs84_to_web_mercator(longitude, latitude) for longitude, latitude in ring]
     eastings = [coordinate[0] for coordinate in web_mercator]
     northings = [coordinate[1] for coordinate in web_mercator]
-    geometry = {
-        "xmin": min(eastings),
-        "ymin": min(northings),
-        "xmax": max(eastings),
-        "ymax": max(northings),
-        "spatialReference": {"wkid": 102100},
-    }
+    geometry = ",".join(
+        f"{value:.6f}"
+        for value in (
+            min(eastings),
+            min(northings),
+            max(eastings),
+            max(northings),
+        )
+    )
     return {
         "where": "1=1",
-        "geometry": json.dumps(geometry, separators=(",", ":")),
+        "geometry": geometry,
         "geometryType": "esriGeometryEnvelope",
         "inSR": "102100",
-        "spatialRel": "esriSpatialRelIndexIntersects",
+        "spatialRel": "esriSpatialRelIntersects",
         "returnIdsOnly": "true",
         "f": "json",
     }
@@ -219,7 +221,7 @@ def fetch_features_arcgis(ring: list[list[float]]) -> tuple[list[dict], dict]:
         "matchedObjectIdCount": len(object_ids),
         "pages": page_metadata,
         "queryStrategy": "spatial-object-ids-then-batched-object-id-fetch",
-        "spatialRelation": "esriSpatialRelIndexIntersects",
+        "spatialRelation": "esriSpatialRelIntersects",
         "spatialFilterUse": "candidate_discovery_only_may_include_false_positives",
     }
     return features, metadata
