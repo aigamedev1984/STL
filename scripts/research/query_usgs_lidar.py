@@ -22,6 +22,10 @@ API_URL = (
     "3DEPElevationIndex/MapServer/24/query"
 )
 PAGE_SIZE = 1000
+TNM_API_URL = "https://tnmaccess.nationalmap.gov/api/v1/products"
+TNM_DATASET = "Lidar Point Cloud (LPC)"
+TNM_FORMATS = "LAS,LAZ"
+TNM_PAGE_SIZE = 1000
 FIELDS = ",".join(
     [
         "OBJECTID",
@@ -298,22 +302,27 @@ def fetch_tnm_products(ring: list[list[float]]) -> tuple[list[dict], dict]:
 
 def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
     try:
-        return fetch_tnm_products(ring)
-    except Exception as tnm_error:
-        try:
-            features, metadata = fetch_features_arcgis(ring)
-        except Exception as arcgis_error:
-            raise RuntimeError(
-                "Both USGS discovery services failed. "
-                f"TNM Access: {tnm_error}; ArcGIS fallback: {arcgis_error}"
-            ) from arcgis_error
-        metadata["fallback"] = {
-            "primaryService": TNM_API_URL,
-            "primaryError": str(tnm_error),
-            "fallbackService": API_URL,
-            "fallbackStrategy": "ArcGIS layer-8 ID-first query",
-        }
-        return features, metadata
+        features, metadata = fetch_tnm_products(ring)
+        if features:
+            return features, metadata
+        tnm_error = "TNM Access returned no matching products for the AOI bounding box."
+    except Exception as error:
+        tnm_error = str(error)
+
+    try:
+        features, metadata = fetch_features_arcgis(ring)
+    except Exception as arcgis_error:
+        raise RuntimeError(
+            "Both USGS discovery services failed. "
+            f"TNM Access: {tnm_error}; ArcGIS fallback: {arcgis_error}"
+        ) from arcgis_error
+    metadata["fallback"] = {
+        "primaryService": TNM_API_URL,
+        "primaryError": tnm_error,
+        "fallbackService": API_URL,
+        "fallbackStrategy": "ArcGIS query-view layer-24 ID-first query",
+    }
+    return features, metadata
 
 
 def normalized_text(value: object) -> str:
