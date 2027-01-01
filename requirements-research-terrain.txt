@@ -1,2 +1,2 @@
 numpy==2.5.5
-rasterio==1.4.3
+rasterio==1.5.1
