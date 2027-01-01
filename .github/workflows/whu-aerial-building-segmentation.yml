@@ -42,12 +42,18 @@ jobs:
             segmentation-models-pytorch==0.5.0 \
             huggingface-hub==0.34.4 \
             rasterio==1.4.3 \
+            affine==2.4.0 \
             pyproj==3.8.0 \
             shapely==2.2.0 \
             numpy==1.26.4 \
             Pillow==11.1.0
       - name: Run segmentation utility tests
         run: python -m unittest tests.research.test_whu_building_segmentation tests.research.test_usa_maskrcnn_buildings -v
+      - name: Fail on deprecations in aerial segmentation geometry tests
+        run: |
+          python -W error::DeprecationWarning -W error::PendingDeprecationWarning -m unittest \
+            tests.research.test_whu_building_segmentation \
+            tests.research.test_usa_maskrcnn_buildings -v
       - name: Resolve latest successful main aerial address-audit artifact
         id: audit
         env:
