@@ -6,10 +6,16 @@ from pathlib import Path
 
 from scripts.research.query_usgs_lidar import (
     API_URL,
+    TNM_API_URL,
+    TNM_DATASET,
+    TNM_FORMATS,
     FIELDS,
     build_feature_params,
     build_query_params,
+    build_tnm_params,
     fetch_features,
+    fetch_features_arcgis,
+    fetch_tnm_products,
     is_st_louis_2017_candidate,
     load_aoi,
     summarize_projects,
@@ -63,19 +69,79 @@ class UsgsLidarPreflightTests(unittest.TestCase):
                 load_aoi(path)
 
     def test_builds_wgs84_arcgis_query(self):
-        self.assertTrue(API_URL.endswith("/MapServer/24/query"))
+        self.assertTrue(API_URL.endswith("/MapServer/8/query"))
         params = build_query_params(self.ring)
         self.assertEqual(params["where"], "1=1")
         self.assertEqual(params["inSR"], "102100")
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
         self.assertEqual(params["spatialRel"], "esriSpatialRelIndexIntersects")
         self.assertEqual(params["returnIdsOnly"], "true")
-        geometry = json.loads(params["geometry"])
-        self.assertEqual(geometry["spatialReference"], {"wkid": 102100})
-        self.assertAlmostEqual(geometry["xmin"], -10040572.791590102, places=3)
-        self.assertAlmostEqual(geometry["ymin"], 4666672.711603978, places=3)
-        self.assertAlmostEqual(geometry["xmax"], -10038068.103047254, places=3)
-        self.assertAlmostEqual(geometry["ymax"], 4669379.989081253, places=3)
+        self.assertEqual(
+            params["geometry"],
+            "-10040572.791590,4666672.711604,-10038068.103047,4669379.989081",
+        )
+
+    def test_builds_tnm_access_product_search(self):
+        self.assertEqual(TNM_API_URL, "https://tnmaccess.nationalmap.gov/api/v1/products")
+        params = build_tnm_params(self.ring, 0)
+        self.assertEqual(params["bbox"], "-90.196000,38.615000,-90.173500,38.634000")
+        self.assertEqual(params["datasets"], TNM_DATASET)
+        self.assertEqual(params["prodFormats"], TNM_FORMATS)
+        self.assertEqual(params["max"], "500")
+        self.assertEqual(params["offset"], "0")
+        self.assertEqual(params["outputFormat"], "JSON")
+
+    def test_fetch_tnm_products_normalizes_and_sorts_source_products(self):
+        products = [
+            {
+                "sourceId": "source-b",
+                "title": "MO Saint Louis 2017 tile B",
+                "dataset": TNM_DATASET,
+                "format": "LAZ",
+                "downloadURL": "https://example.test/b.laz",
+                "vendorMetaUrl": "https://example.test/b.xml",
+                "publicationDate": "2018-04-01",
+                "boundingBox": {"minX": -90.19, "minY": 38.61, "maxX": -90.18, "maxY": 38.62},
+            },
+            {
+                "sourceId": "source-a",
+                "title": "MO Saint Louis 2017 tile A",
+                "dataset": TNM_DATASET,
+                "format": "LAZ",
+                "downloadURL": "https://example.test/a.laz",
+                "metaUrl": "https://example.test/a.xml",
+                "publicationDate": "2018-04-01",
+                "boundingBox": {"minX": -90.19, "minY": 38.61, "maxX": -90.18, "maxY": 38.62},
+            },
+        ]
+        with patch("scripts.research.query_usgs_lidar.request_tnm_page", return_value={"total": 2, "items": products}) as request:
+            features, metadata = fetch_tnm_products(self.ring)
+        self.assertEqual(
+            [feature["attributes"]["sourceId"] for feature in features],
+            ["source-a", "source-b"],
+        )
+        self.assertEqual(features[0]["attributes"]["lpc_link"], "https://example.test/a.laz")
+        self.assertEqual(features[0]["attributes"]["metadata_link"], "https://example.test/a.xml")
+        self.assertEqual(metadata["totalProducts"], 2)
+        self.assertEqual(metadata["queryStrategy"], "TNMAccess products API with offset pagination")
+        request.assert_called_once()
+
+    def test_fetch_features_prefers_tnm_access_and_records_fallback_if_needed(self):
+        product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
+        with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"service": TNM_API_URL})) as tnm, patch("scripts.research.query_usgs_lidar.fetch_features_arcgis") as arcgis:
+            features, metadata = fetch_features_arcgis(self.ring)
+        self.assertEqual(features, product_features)
+        self.assertEqual(metadata["service"], TNM_API_URL)
+        tnm.assert_called_once_with(self.ring)
+        arcgis.assert_not_called()
+
+    def test_fetch_features_falls_back_to_arcgis_when_tnm_access_fails(self):
+        fallback_features = [{"attributes": {"OBJECTID": 1}}]
+        with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM unavailable")), patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(fallback_features, {"service": API_URL})):
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(features, fallback_features)
+        self.assertEqual(metadata["fallback"]["primaryService"], TNM_API_URL)
+        self.assertEqual(metadata["fallback"]["fallbackService"], API_URL)
 
     def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
         with patch("scripts.research.query_usgs_lidar.request_page") as request:
