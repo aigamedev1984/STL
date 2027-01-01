@@ -86,6 +86,55 @@ def _safe_path(value: Any, label: str) -> str:
     return path.as_posix()
 
 
+MAX_JSON_NESTING_DEPTH = 64
+
+
+def _strict_json_loads(source: str) -> Any:
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in source:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+            continue
+        if character == '"':
+            in_string = True
+        elif character in "{[":
+            depth += 1
+            if depth > MAX_JSON_NESTING_DEPTH:
+                raise ValueError(f"JSON nesting exceeds {MAX_JSON_NESTING_DEPTH} levels")
+        elif character in "}]":
+            depth -= 1
+
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate JSON object key: {key}")
+            result[key] = value
+        return result
+
+    def reject_non_finite(value: str) -> None:
+        raise ValueError(f"Non-finite JSON number is not permitted: {value}")
+
+    return json.loads(source, object_pairs_hook=reject_duplicate_keys, parse_constant=reject_non_finite)
+
+
+def _reject_symlink_tree(root: Path) -> None:
+    if root.is_symlink():
+        raise WorldPackageManifestError("World package root cannot be a symlink")
+    if not root.is_dir():
+        raise WorldPackageManifestError("World package root must be a directory")
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise WorldPackageManifestError(f"World package contains a symlink: {path.relative_to(root)}")
+
+
 def _read_json(root: Path, relative: str, label: str, maximum: int = MAX_MANIFEST_BYTES) -> dict[str, Any]:
     relative = _safe_path(relative, label + " path")
     path = root / relative
@@ -94,10 +143,10 @@ def _read_json(root: Path, relative: str, label: str, maximum: int = MAX_MANIFES
             raise WorldPackageManifestError(f"{label} is missing or symlinked: {relative}")
         if path.stat().st_size > maximum:
             raise WorldPackageManifestError(f"{label} exceeds its {maximum}-byte read limit")
-        value = json.loads(path.read_text(encoding="utf-8"))
+        value = _strict_json_loads(path.read_text(encoding="utf-8"))
     except WorldPackageManifestError:
         raise
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as error:
         raise WorldPackageManifestError(f"Unable to read {label}: {error}") from error
     if not isinstance(value, dict):
         raise WorldPackageManifestError(f"{label} root must be a JSON object")
@@ -280,6 +329,7 @@ def _component(
 
 def build_world_package_manifest(root: Path) -> dict[str, Any]:
     """Create the canonical runtime manifest and refresh the legacy audit manifest."""
+    _reject_symlink_tree(root)
     root = root.resolve()
     release = _read_json(root, "world-release.json", "static world release manifest")
     if release.get("type") != "STLStaticWorldRelease" or release.get("schema_version") != "1.0.0":
@@ -314,9 +364,9 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
     if identity_path_obj.is_symlink() or not identity_path_obj.is_file() or identity_path_obj.stat().st_size > MAX_IDENTITY_BYTES:
         raise WorldPackageManifestError("Citywide persistent identity registry is missing, symlinked, or oversized")
     try:
-        identity_registry = json.loads(identity_path_obj.read_text(encoding="utf-8"))
+        identity_registry = _strict_json_loads(identity_path_obj.read_text(encoding="utf-8"))
         validate_identity_registry(identity_registry)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, IdentityError) as error:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError, IdentityError) as error:
         raise WorldPackageManifestError(f"Citywide persistent identity registry is invalid: {error}") from error
     if (
         identity_registry.get("type") != "STLWorldIdentityRegistry"
@@ -612,6 +662,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
 
 
 def validate_world_package(root: Path) -> dict[str, Any]:
+    _reject_symlink_tree(root)
     root = root.resolve()
     manifest = _read_json(root, "world-package.json", "world package manifest")
     if manifest.get("type") != PACKAGE_TYPE or manifest.get("schema_version") != PACKAGE_SCHEMA:
