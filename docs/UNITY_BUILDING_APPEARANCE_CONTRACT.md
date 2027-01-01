@@ -52,7 +52,9 @@ An authored profile is keyed by persistent `world_identity_id`, not a tile, mesh
 - `world_identity_id`: persistent building identity;
 - `schema_version`: explicit profile schema version;
 - `evidence_status`: `source_verified`, `authored`, `inferred`, or `unknown`;
-- `massing_archetype_id`: controlled catalog reference;
+- `archetype_id`: controlled massing catalog reference;
+- `height_basis`, `height_confidence`, optional `height_m` and `height_uncertainty_m`; heights are metres above local ground;
+- optional `floor_count_estimate`, required whenever the height basis is `floor_count_estimate`;
 - `roof_profile_id`: controlled roof-family reference, optional;
 - `facade_profile_id`: controlled facade-family reference, optional;
 - `material_palette_id`: controlled palette reference, optional;
