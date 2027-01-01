@@ -79,7 +79,7 @@ def _profile_id(catalog_key: str, stable_key: str) -> str:
 
 def _variant_seed(world_identity_id: str) -> int:
     digest = hashlib.sha256((world_identity_id + "|building-appearance|" + SCHEMA_VERSION).encode("utf-8")).digest()
-    return int.from_bytes(digest[:8], "big") & (2**63 - 1)
+    return int.from_bytes(digest[:8], "big") & (2**53 - 1)
 
 
 def _hash(catalog: dict[str, Any]) -> str:
@@ -222,8 +222,8 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
             raise BuildingAppearanceError(f"{label}.height_uncertainty_m must contain height_m within [0, 500]")
 
     seed = profile.get("variant_seed")
-    if type(seed) is not int or not 0 <= seed <= 2**63 - 1:
-        raise BuildingAppearanceError(f"{label}.variant_seed must be a non-negative signed 64-bit integer")
+    if type(seed) is not int or not 0 <= seed <= 2**53 - 1:
+        raise BuildingAppearanceError(f"{label}.variant_seed must be a non-negative safe 53-bit integer")
 
 
 def validate_building_appearance_catalog(catalog: Any, registry: dict[str, Any], *, expected_release_id: str | None = None) -> dict[str, int]:
