@@ -24,6 +24,7 @@ from scripts.world.world_package_manifest import (
     _safe_path,
     _strict_json_loads,
     MAX_ASSET_BYTES,
+    MAX_ASSET_COUNT,
 )
 
 
@@ -39,7 +40,9 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
     path.write_text(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ARCHIVE_TOTAL_BYTES = 3 * 1024 * 1024 * 1024
+MAX_ARCHIVE_ENTRIES = MAX_ASSET_COUNT + 64
 MAX_ARCHIVE_COMPRESSION_RATIO = 1000
 
 
@@ -177,9 +180,18 @@ def _verify_archive(root: Path, archive_path: Path) -> None:
     observed_paths: set[str] = set()
     casefold_paths: dict[str, str] = {}
     total_uncompressed = 0
+    if archive_path.stat().st_size > MAX_ARCHIVE_BYTES:
+        raise WorldPackageManifestError("Final archive exceeds the compressed-size limit")
     try:
         with zipfile.ZipFile(archive_path, "r") as archive:
-            for info in archive.infolist():
+            infos = archive.infolist()
+            if len(infos) > MAX_ARCHIVE_ENTRIES:
+                raise WorldPackageManifestError("Final archive exceeds the entry-count limit")
+            if sum(info.compress_size for info in infos) > MAX_ARCHIVE_BYTES:
+                raise WorldPackageManifestError("Final archive exceeds the aggregate compressed-size limit")
+            for info in infos:
+                if len(info.filename) > 4096 or any(len(part) > 255 for part in PurePosixPath(info.filename).parts):
+                    raise WorldPackageManifestError("Final archive contains an overlong member path")
                 if info.is_dir() or info.flag_bits & 0x1:
                     raise WorldPackageManifestError("Final archive contains a directory entry or encrypted member")
                 relative = _safe_path(info.filename, "archive member path")
@@ -208,7 +220,7 @@ def _verify_archive(root: Path, archive_path: Path) -> None:
                 raise WorldPackageManifestError(f"Final archive file inventory mismatch; missing={missing[:5]}, extra={extra[:5]}")
             # Only read/decompress members after the complete path inventory has
             # been proven to match the trusted package directory exactly.
-            for info in archive.infolist():
+            for info in infos:
                 relative = info.filename
                 digest = hashlib.sha256()
                 observed_bytes = 0
