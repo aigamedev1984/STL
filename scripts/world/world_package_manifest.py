@@ -567,7 +567,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             item.relative_to(root).as_posix()
             for item in root.rglob("*")
             if item.is_file() and not item.is_symlink()
-            and item.name not in {"world-release.json", "world-release.sha256", "SHA256SUMS.txt", "world-package.json", "world-package.sha256"}
+            and item.relative_to(root).as_posix() not in {"world-release.json", "world-release.sha256", "SHA256SUMS.txt", "world-package.json", "world-package.sha256"}
         )
     ]
     release["asset_count"] = len(release["assets"])
