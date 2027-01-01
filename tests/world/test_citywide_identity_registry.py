@@ -194,7 +194,7 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
             reconcile_osm_poi_summary({
                 "osm_poi_categorized_inside_building_count": 1128,
                 "osm_poi_materialized_place_count": 1127,
-                "osm_poi_deduplicated_source_feature_count": 1,
+                "osm_poi_deduplicated_source_feature_count": 0,
             }, 1127)
 
     def test_osm_poi_counts_reject_negative_and_boolean_values(self) -> None:
