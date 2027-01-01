@@ -364,7 +364,7 @@ class WorldPackageManifestTests(unittest.TestCase):
                 validate_world_package(root)
 
     def test_strict_json_rejects_duplicate_keys_nonfinite_values_and_excessive_depth(self):
-        for payload in ('{"a":1,"a":2}', '{"value":NaN}', "[" * 65 + "0" + "]" * 65):
+        for payload in ('{"a":1,"a":2}', '{"value":NaN}', '{"value":1e999}', "[" * 65 + "0" + "]" * 65):
             with self.subTest(payload=payload[:40]):
                 with self.assertRaises(ValueError):
                     _strict_json_loads(payload)
