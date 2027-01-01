@@ -97,7 +97,8 @@ def vectorize_instance_masks(
     from pyproj import Transformer
     from rasterio.features import shapes
     from shapely.geometry import mapping, shape
-    from shapely.ops import transform as shapely_transform, unary_union
+    from shapely import transform as shapely_transform
+    from shapely.ops import unary_union
 
     transformer = Transformer.from_crs(26915, 4326, always_xy=True, allow_ballpark=False)
     features = []
@@ -128,7 +129,7 @@ def vectorize_instance_masks(
             continue
         centroid = geometry.centroid
         lon, lat = transformer.transform(centroid.x, centroid.y)
-        geographic = shapely_transform(transformer.transform, geometry)
+        geographic = shapely_transform(geometry, transformer.transform, interleaved=False)
         features.append({
             "type": "Feature",
             "id": "usa-maskrcnn:" + str(index),

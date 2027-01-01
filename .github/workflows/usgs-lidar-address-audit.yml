@@ -44,9 +44,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Install pinned LiDAR inspection dependencies
@@ -74,7 +74,7 @@ jobs:
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "Using residential address-audit workflow run $run_id"
       - name: Download address audit coordinates for temporary source discovery
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: fema-usa-structures-address-audit
           path: audit-package
@@ -102,7 +102,7 @@ jobs:
       - name: Print sanitized LiDAR coverage summary
         run: cat artifacts/usgs-2017-lidar-address-audit/summary.json
       - name: Retain sanitized aggregate report only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: usgs-2017-lidar-residential-address-audit
           path: |

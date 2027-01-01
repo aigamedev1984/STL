@@ -19,7 +19,7 @@ from typing import Any
 from pyproj import CRS, Transformer
 from shapely.affinity import translate
 from shapely.geometry import mapping, shape
-from shapely.ops import transform as geometry_transform
+from shapely import transform as geometry_transform
 
 PREVIEW_ANCHOR = {
     "longitude": -90.184914,
@@ -145,7 +145,7 @@ def _feature_record(
             raise CitywideBuildingTileError(f"{feature_id} has invalid source geometry")
         if source_geometry.geom_type not in {"Polygon", "MultiPolygon"}:
             raise CitywideBuildingTileError(f"{feature_id} has unsupported geometry type")
-        projected = geometry_transform(transformer.transform, source_geometry)
+        projected = geometry_transform(source_geometry, transformer.transform, interleaved=False)
         if projected.is_empty or not projected.is_valid:
             raise CitywideBuildingTileError(f"{feature_id} became invalid after projection")
         local = translate(projected, xoff=-anchor_e, yoff=-anchor_n)

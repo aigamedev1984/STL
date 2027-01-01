@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Install pinned CPU PyTorch
@@ -42,12 +42,18 @@ jobs:
             segmentation-models-pytorch==0.5.0 \
             huggingface-hub==0.34.4 \
             rasterio==1.4.3 \
+            affine==2.4.0 \
             pyproj==3.8.0 \
             shapely==2.2.0 \
             numpy==1.26.4 \
             Pillow==11.1.0
       - name: Run segmentation utility tests
         run: python -m unittest tests.research.test_whu_building_segmentation tests.research.test_usa_maskrcnn_buildings -v
+      - name: Fail on deprecations in aerial segmentation geometry tests
+        run: |
+          python -W error::DeprecationWarning -W error::PendingDeprecationWarning -m unittest \
+            tests.research.test_whu_building_segmentation \
+            tests.research.test_usa_maskrcnn_buildings -v
       - name: Resolve latest successful main aerial address-audit artifact
         id: audit
         env:
@@ -61,7 +67,7 @@ jobs:
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "Using aerial address-audit workflow run $run_id"
       - name: Download the high-resolution MSDIS address chip
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: fema-usa-structures-address-audit
           path: audit-package
@@ -70,7 +76,7 @@ jobs:
       - name: Run pinned WHU U-Net++ building segmentation
         run: |
           python -m scripts.research.run_whu_building_segmentation \
-            --image-png audit-package/clifton-6inch-aerial.png \
+            --image-png audit-package/residential-qa-6inch-aerial.png \
             --audit-json audit-package/audit.json \
             --output-dir artifacts/whu-building-segmentation
       - name: Run US Mask R-CNN building extraction comparison
@@ -80,7 +86,7 @@ jobs:
             --audit-json audit-package/audit.json \
             --output-dir artifacts/usa-maskrcnn-building-segmentation
       - name: Retain research-only segmentation candidates
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: building-segmentation-model-comparison-address-audit
           path: |

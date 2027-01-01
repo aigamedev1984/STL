@@ -120,26 +120,29 @@ class AddressLidarCoverageTests(unittest.TestCase):
         self.assertEqual(result["geoid"], "GEOID12B")
         self.assertTrue(result["pointCloudLink"].startswith("https://rockyweb.usgs.gov/"))
 
-    def test_extracts_minimal_2017_workunit_fields_from_preflight(self):
-        preflight = {
-            "candidate2017StLouisFeatures": [{
-                "attributes": {
-                    "project": "MO_Saint_Louis_Lidar_2017_B17",
-                    "workunit": "MO_StLouis_2017",
-                    "horiz_crs": "EPSG:6344",
-                    "vert_crs": "NAVD88",
-                    "geoid": "GEOID12B",
-                    "lpc_link": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/x/y",
-                },
-            }],
+    def test_selects_most_complete_catalog_workunit(self):
+        incomplete = {
+            "attributes": {
+                "project": "MO_Saint_Louis_Lidar_2017_B17",
+                "workunit": "A_incomplete",
+                "lpc_link": "https://example.test/incomplete",
+            }
         }
-        result = MODULE.candidate_from_preflight(preflight)
-        self.assertEqual(result["project"], "MO_Saint_Louis_Lidar_2017_B17")
-        self.assertEqual(result["workunit"], "MO_StLouis_2017")
+        complete = {
+            "attributes": {
+                "project": "MO_Saint_Louis_Lidar_2017_B17",
+                "workunit": "B_complete",
+                "horiz_crs": "EPSG:6344",
+                "vert_crs": "NAVD88",
+                "geoid": "GEOID12B",
+                "lpc_link": "https://example.test/complete",
+            }
+        }
+        result = MODULE.candidate_from_preflight(
+            {"candidate2017StLouisFeatures": [incomplete, complete]}
+        )
+        self.assertEqual(result["workunit"], "B_complete")
         self.assertEqual(result["horizontalCRS"], "EPSG:6344")
-        self.assertEqual(result["verticalCRS"], "NAVD88")
-        self.assertEqual(result["geoid"], "GEOID12B")
-        self.assertTrue(result["pointCloudLink"].startswith("https://rockyweb.usgs.gov/"))
 
     def test_prefers_public_s3_vpc_mirror_before_rockyweb(self):
         candidate = {

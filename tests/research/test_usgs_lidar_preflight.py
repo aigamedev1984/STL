@@ -1,10 +1,21 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from scripts.research.query_usgs_lidar import (
+    API_URL,
+    TNM_API_URL,
+    TNM_DATASET,
+    TNM_FORMATS,
+    FIELDS,
+    build_count_params,
     build_query_params,
+    build_tnm_params,
+    fetch_features,
+    fetch_features_arcgis,
+    fetch_tnm_products,
     is_st_louis_2017_candidate,
     load_aoi,
     summarize_projects,
@@ -57,16 +68,178 @@ class UsgsLidarPreflightTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_aoi(path)
 
-    def test_builds_wgs84_arcgis_query(self):
-        params = build_query_params(self.ring, 0)
-        self.assertEqual(params["inSR"], "4326")
-        self.assertEqual(params["outSR"], "4326")
-        self.assertEqual(params["geometryType"], "esriGeometryPolygon")
-        self.assertEqual(params["resultOffset"], "0")
-        self.assertIn("horiz_crs", params["outFields"])
-        self.assertIn("geoid", params["outFields"])
-        geometry = json.loads(params["geometry"])
-        self.assertEqual(geometry["rings"], [self.ring])
+    def test_builds_arcgis_count_and_paged_catalog_queries(self):
+        self.assertTrue(API_URL.endswith("/MapServer/24/query"))
+        count_params = build_count_params()
+        self.assertEqual(count_params["where"], "1=1")
+        self.assertEqual(count_params["returnCountOnly"], "true")
+        self.assertEqual(count_params["f"], "json")
+
+        page_params = build_query_params(2000)
+        self.assertEqual(page_params["where"], "1=1")
+        self.assertEqual(page_params["outFields"], FIELDS)
+        self.assertEqual(page_params["returnGeometry"], "false")
+        self.assertEqual(page_params["orderByFields"], "OBJECTID ASC")
+        self.assertEqual(page_params["resultOffset"], "2000")
+        self.assertEqual(page_params["resultRecordCount"], "1000")
+        self.assertEqual(page_params["f"], "json")
+        self.assertNotIn("geometry", page_params)
+    def test_builds_tnm_access_product_search(self):
+        self.assertEqual(TNM_API_URL, "https://tnmaccess.nationalmap.gov/api/v1/products")
+        params = build_tnm_params(self.ring, 0)
+        self.assertEqual(params["bbox"], "-90.196000,38.615000,-90.173500,38.634000")
+        self.assertEqual(params["datasets"], TNM_DATASET)
+        self.assertEqual(params["prodFormats"], TNM_FORMATS)
+        self.assertEqual(params["max"], "1000")
+        self.assertEqual(params["offset"], "0")
+        self.assertEqual(params["outputFormat"], "JSON")
+
+    def test_fetch_tnm_products_normalizes_and_sorts_source_products(self):
+        products = [
+            {
+                "sourceId": "source-b",
+                "title": "MO Saint Louis 2017 tile B",
+                "dataset": TNM_DATASET,
+                "format": "LAZ",
+                "downloadURL": "https://example.test/b.laz",
+                "vendorMetaUrl": "https://example.test/b.xml",
+                "publicationDate": "2018-04-01",
+                "boundingBox": {"minX": -90.19, "minY": 38.61, "maxX": -90.18, "maxY": 38.62},
+            },
+            {
+                "sourceId": "source-a",
+                "title": "MO Saint Louis 2017 tile A",
+                "dataset": TNM_DATASET,
+                "format": "LAZ",
+                "downloadURL": "https://example.test/a.laz",
+                "metaUrl": "https://example.test/a.xml",
+                "publicationDate": "2018-04-01",
+                "boundingBox": {"minX": -90.19, "minY": 38.61, "maxX": -90.18, "maxY": 38.62},
+            },
+        ]
+        with patch("scripts.research.query_usgs_lidar.request_tnm_page", return_value={"total": 2, "items": products}) as request:
+            features, metadata = fetch_tnm_products(self.ring)
+        self.assertEqual(
+            [feature["attributes"]["sourceId"] for feature in features],
+            ["source-a", "source-b"],
+        )
+        self.assertEqual(features[0]["attributes"]["lpc_link"], "https://example.test/a.laz")
+        self.assertEqual(features[0]["attributes"]["metadata_link"], "https://example.test/a.xml")
+        self.assertEqual(metadata["totalProducts"], 2)
+        self.assertEqual(metadata["queryStrategy"], "TNMAccess products API with offset pagination")
+        request.assert_called_once()
+
+    def test_fetch_features_uses_arcgis_metadata_and_tnm_product_search(self):
+        product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
+        workunit_features = [
+            {
+                "attributes": {
+                    "OBJECTID": 1,
+                    "project": "MO_Saint_Louis_Lidar_2017",
+                    "workunit": "MO_Saint_Louis_Lidar_2017_B17",
+                    "horiz_crs": "EPSG:26915",
+                    "vert_crs": "NAVD88",
+                    "geoid": "GEOID18",
+                    "lpc_link": "https://example.test/point-cloud/",
+                }
+            }
+        ]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"totalProducts": 1, "pages": [{"returned": 1}]})) as tnm,
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(workunit_features, {"queryStrategy": "id-first"})) as arcgis,
+        ):
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(features, workunit_features)
+        self.assertEqual(metadata["service"], API_URL)
+        self.assertEqual(metadata["productSearch"]["totalProducts"], 1)
+        self.assertEqual(metadata["productSearch"]["status"], "success")
+        tnm.assert_called_once_with(self.ring)
+        arcgis.assert_called_once_with()
+
+    def test_fetch_features_continues_with_arcgis_when_tnm_returns_no_products(self):
+        workunit_features = [{"attributes": {"OBJECTID": 7, "horiz_crs": "EPSG:26915", "vert_crs": "NAVD88", "geoid": "GEOID18"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=([], {"totalProducts": 0, "pages": []})),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(workunit_features, {"queryStrategy": "id-first"})) as arcgis,
+        ):
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(features, workunit_features)
+        self.assertEqual(metadata["productSearch"]["totalProducts"], 0)
+        self.assertEqual(metadata["productSearch"]["status"], "success")
+        arcgis.assert_called_once_with()
+
+    def test_fetch_features_uses_arcgis_when_tnm_access_fails(self):
+        workunit_features = [{"attributes": {"OBJECTID": 1, "horiz_crs": "EPSG:26915", "vert_crs": "NAVD88", "geoid": "GEOID18"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM unavailable")),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(workunit_features, {"queryStrategy": "id-first"})),
+        ):
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(features, workunit_features)
+        self.assertEqual(metadata["productSearch"]["status"], "unavailable")
+        self.assertIn("TNM unavailable", metadata["productSearch"]["error"])
+
+    def test_fetch_features_rejects_tnm_products_without_arcgis_metadata(self):
+        product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"totalProducts": 1})),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=([], {"queryStrategy": "id-first"})),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "ArcGIS work-unit metadata query returned no records"):
+                fetch_features(self.ring)
+
+    def test_fetch_features_fails_closed_when_arcgis_metadata_is_unavailable(self):
+        product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"totalProducts": 1})),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", side_effect=RuntimeError("ArcGIS offline")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "cannot supply the required horizontal CRS"):
+                fetch_features(self.ring)
+
+    def test_fetch_features_does_not_hide_programming_errors(self):
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=NameError("missing constant")) as tnm,
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis") as arcgis,
+        ):
+            with self.assertRaisesRegex(NameError, "missing constant"):
+                fetch_features(self.ring)
+        tnm.assert_called_once_with(self.ring)
+        arcgis.assert_not_called()
+
+    def test_fetch_features_fails_closed_when_both_sources_fail(self):
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM offline")),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", side_effect=RuntimeError("ArcGIS offline")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "USGS ArcGIS work-unit metadata query failed"):
+                fetch_features(self.ring)
+
+
+    def test_fetch_features_uses_count_driven_ordered_pagination(self):
+        with patch("scripts.research.query_usgs_lidar.request_page") as request, patch(
+            "scripts.research.query_usgs_lidar.PAGE_SIZE", 2
+        ):
+            request.side_effect = [
+                {"count": 3},
+                {
+                    "features": [
+                        {"attributes": {"OBJECTID": 2, "project": "second"}},
+                        {"attributes": {"OBJECTID": 1, "project": "first"}},
+                    ]
+                },
+                {"features": [{"attributes": {"OBJECTID": 3, "project": "third"}}]},
+            ]
+            features, metadata = fetch_features_arcgis()
+        self.assertEqual(
+            [feature["attributes"]["OBJECTID"] for feature in features],
+            [1, 2, 3],
+        )
+        self.assertEqual(metadata["catalogFeatureCount"], 3)
+        self.assertEqual(metadata["catalogCountReported"], 3)
+        self.assertEqual(metadata["queryStrategy"], "count-driven-ordered-attribute-pagination")
+        self.assertEqual(len(metadata["pages"]), 2)
+        self.assertEqual(request.call_count, 3)
 
     def test_identifies_2017_st_louis_work_unit(self):
         feature = {

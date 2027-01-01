@@ -94,8 +94,19 @@ def candidate_from_preflight(preflight: dict) -> dict:
     """Extract the small set of fields needed to locate the 2017 VPC catalog."""
     candidates = preflight.get("candidate2017StLouisFeatures") or []
     if not candidates:
-        raise RuntimeError("No 2017 St. Louis work unit intersects the address discovery AOI.")
-    attributes = candidates[0].get("attributes") or {}
+        raise RuntimeError("No 2017 St. Louis work unit was found in the USGS work-unit catalog.")
+
+    def completeness(feature: dict) -> tuple[int, str, str]:
+        attributes = feature.get("attributes") or {}
+        required = ("project", "workunit", "horiz_crs", "vert_crs", "geoid", "lpc_link")
+        missing_count = sum(not attributes.get(key) for key in required)
+        return (
+            missing_count,
+            str(attributes.get("project") or ""),
+            str(attributes.get("workunit") or ""),
+        )
+
+    attributes = min(candidates, key=completeness).get("attributes") or {}
     candidate = {
         "project": attributes.get("project"),
         "workunit": attributes.get("workunit"),
@@ -425,13 +436,13 @@ def run_audit(audit_json: Path, output_dir: Path, radius_m: float = 150.0, chunk
             report = {
                 "schemaVersion": "1.0.0",
                 "generatedAt": datetime.now(timezone.utc).isoformat(),
-                "status": "no-2017-st-louis-workunit-intersection-found",
+                "status": "no-2017-st-louis-workunit-catalog-match",
                 "query": {"radiusMeters": radius_m, "coordinatesOmitted": True},
                 "preflightFeatureCount": preflight.get("featureCount"),
-                "candidate2017StLouisFeatureCount": preflight.get("candidate2017StLouisFeatureCount"),
+                "candidate2017StLouisWorkUnitCount": preflight.get("candidate2017StLouisWorkUnitCount"),
                 "projectSummaries": preflight.get("projectSummaries", []),
                 "warnings": preflight.get("warnings", []),
-                "interpretation": "No candidate 2017 St. Louis work unit intersected this discovery AOI. Other intersecting projects, if any, must be evaluated before concluding that no useful LiDAR coverage exists.",
+                "interpretation": "No 2017 St. Louis work-unit record was found in the full USGS catalog inventory. This is not a geographic coverage conclusion; the TNM product search and downstream tile-footprint inspection provide separate evidence.",
             }
             (output_dir / "summary.json").write_text(
                 json.dumps(report, indent=2, sort_keys=True) + "\n",

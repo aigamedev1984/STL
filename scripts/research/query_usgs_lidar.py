@@ -13,14 +13,19 @@ import sys
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 API_URL = (
     "https://index.nationalmap.gov/arcgis/rest/services/"
-    "3DEPElevationIndex/MapServer/8/query"
+    "3DEPElevationIndex/MapServer/24/query"
 )
-PAGE_SIZE = 2000
+PAGE_SIZE = 1000
+TNM_API_URL = "https://tnmaccess.nationalmap.gov/api/v1/products"
+TNM_DATASET = "Lidar Point Cloud (LPC)"
+TNM_FORMATS = "LAS,LAZ"
+TNM_PAGE_SIZE = 1000
 FIELDS = ",".join(
     [
         "OBJECTID",
@@ -72,25 +77,66 @@ def load_aoi(path: Path) -> tuple[list[list[float]], dict]:
     return ring, feature.get("properties") or {}
 
 
-def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
-    geometry = {
-        "rings": [ring],
-        "spatialReference": {"wkid": 4326},
-    }
+def build_count_params() -> dict[str, str]:
     return {
         "where": "1=1",
-        "geometry": json.dumps(geometry, separators=(",", ":")),
-        "geometryType": "esriGeometryPolygon",
-        "inSR": "4326",
-        "spatialRel": "esriSpatialRelIntersects",
+        "returnCountOnly": "true",
+        "f": "json",
+    }
+
+
+def build_query_params(offset: int) -> dict[str, str]:
+    return {
+        "where": "1=1",
         "outFields": FIELDS,
-        "returnGeometry": "true",
-        "outSR": "4326",
-        "orderByFields": "project,workunit",
+        "returnGeometry": "false",
+        "orderByFields": "OBJECTID ASC",
         "resultOffset": str(offset),
         "resultRecordCount": str(PAGE_SIZE),
         "f": "json",
     }
+
+
+def build_tnm_params(ring: list[list[float]], offset: int) -> dict[str, str]:
+    longitudes = [coordinate[0] for coordinate in ring]
+    latitudes = [coordinate[1] for coordinate in ring]
+    bbox = ",".join(
+        f"{value:.6f}"
+        for value in (
+            min(longitudes),
+            min(latitudes),
+            max(longitudes),
+            max(latitudes),
+        )
+    )
+    return {
+        "bbox": bbox,
+        "datasets": TNM_DATASET,
+        "prodFormats": TNM_FORMATS,
+        "max": str(TNM_PAGE_SIZE),
+        "offset": str(offset),
+        "outputFormat": "JSON",
+    }
+
+
+def request_tnm_page(params: dict[str, str]) -> dict:
+    url = TNM_API_URL + "?" + urlencode(params)
+    request = Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "STL-3D-Explorer-Research/1.0",
+        },
+    )
+    try:
+        with urlopen(request, timeout=60) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"USGS TNM Access request failed: {error}") from error
+    errors = payload.get("errors") or []
+    if errors:
+        raise RuntimeError("USGS TNM Access query failed: " + json.dumps(errors, sort_keys=True))
+    return payload
 
 
 def request_page(params: dict[str, str]) -> dict:
@@ -102,44 +148,233 @@ def request_page(params: dict[str, str]) -> dict:
             "User-Agent": "STL-3D-Explorer-Research/1.0",
         },
     )
-    with urlopen(request, timeout=60) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    try:
+        with urlopen(request, timeout=60) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"USGS ArcGIS query request failed: {error}") from error
     if "error" in payload:
         error = payload["error"]
         raise RuntimeError("USGS ArcGIS query failed: " + json.dumps(error, sort_keys=True))
     return payload
 
 
-def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
+def diagnose_arcgis_page_query() -> dict:
+    """Isolate which non-spatial MapServer page parameter causes a query error."""
+    base = {"where": "1=1", "returnGeometry": "false", "f": "json"}
+    probes = {
+        "objectid_fields_only": {**base, "outFields": "OBJECTID"},
+        "objectid_fields_with_limit": {**base, "outFields": "OBJECTID", "resultRecordCount": str(PAGE_SIZE)},
+        "objectid_fields_with_offset": {**base, "outFields": "OBJECTID", "resultRecordCount": str(PAGE_SIZE), "resultOffset": "0"},
+        "objectid_fields_ordered": {**base, "outFields": "OBJECTID", "resultRecordCount": str(PAGE_SIZE), "resultOffset": "0", "orderByFields": "OBJECTID ASC"},
+        "all_fields_without_pagination": {**base, "outFields": FIELDS},
+        "all_fields_with_pagination": build_query_params(0),
+    }
+    results = {}
+    for name, params in probes.items():
+        try:
+            payload = request_page(params)
+            results[name] = {
+                "success": True,
+                "featureCount": len(payload.get("features", [])),
+                "exceededTransferLimit": bool(payload.get("exceededTransferLimit", False)),
+            }
+        except RuntimeError as error:
+            results[name] = {"success": False, "error": str(error)}
+    return results
+
+
+def fetch_features_arcgis() -> tuple[list[dict], dict]:
+    count_payload = request_page(build_count_params())
+    try:
+        total_count = int(count_payload.get("count"))
+    except (TypeError, ValueError) as error:
+        raise RuntimeError("USGS ArcGIS catalog count query returned an invalid count.") from error
+    if total_count < 0:
+        raise RuntimeError("USGS ArcGIS catalog count query returned a negative count.")
+
     features: list[dict] = []
     page_metadata: list[dict] = []
-    offset = 0
-
-    for _ in range(100):
-        payload = request_page(build_query_params(ring, offset))
+    for offset in range(0, total_count, PAGE_SIZE):
+        try:
+            payload = request_page(build_query_params(offset))
+        except RuntimeError as error:
+            diagnostics = diagnose_arcgis_page_query() if offset == 0 else {}
+            raise RuntimeError(
+                "USGS ArcGIS attribute page failed at offset {}: {}; query diagnostics: {}".format(
+                    offset, error, json.dumps(diagnostics, sort_keys=True)
+                )
+            ) from error
         page = payload.get("features", [])
+        if not isinstance(page, list):
+            raise RuntimeError("USGS ArcGIS catalog page did not return a features array.")
+        expected_count = min(PAGE_SIZE, total_count - offset)
+        if len(page) != expected_count:
+            raise RuntimeError(
+                "USGS ArcGIS catalog pagination returned {} features at offset {}; expected {}.".format(
+                    len(page), offset, expected_count
+                )
+            )
         features.extend(page)
         page_metadata.append(
             {
                 "offset": offset,
+                "requested": PAGE_SIZE,
                 "returned": len(page),
                 "exceededTransferLimit": bool(payload.get("exceededTransferLimit", False)),
             }
         )
-        if not payload.get("exceededTransferLimit", False):
-            break
-        if not page:
-            raise RuntimeError("USGS index reported more records but returned an empty page.")
-        offset += len(page)
-    else:
-        raise RuntimeError("USGS index pagination exceeded the 100-page safety limit.")
+        if payload.get("exceededTransferLimit", False):
+            raise RuntimeError(
+                "USGS ArcGIS catalog page exceeded the transfer limit; reduce PAGE_SIZE."
+            )
 
+    features.sort(key=_feature_sort_key)
+    object_ids = [
+        (feature.get("attributes") or {}).get("OBJECTID")
+        for feature in features
+    ]
+    if len(object_ids) != len(set(object_ids)):
+        raise RuntimeError("USGS ArcGIS catalog pagination returned duplicate OBJECTIDs.")
     metadata = {
-        "spatialReference": payload.get("spatialReference"),
+        "service": API_URL,
         "fieldsRequested": FIELDS.split(","),
+        "catalogFeatureCount": len(features),
+        "catalogCountReported": total_count,
         "pages": page_metadata,
+        "queryStrategy": "count-driven-ordered-attribute-pagination",
+        "spatialFilterUse": "none; AOI validation is performed against VPC and metadata tile footprints",
+        "candidateDiscovery": "project-name-and-collection-year-filtered-locally",
     }
     return features, metadata
+
+
+def _feature_sort_key(feature: dict) -> tuple[int, object]:
+    attributes = feature.get("attributes") or {}
+    object_id = attributes.get("OBJECTID")
+    if isinstance(object_id, (int, float)) and not isinstance(object_id, bool):
+        return (0, int(object_id))
+    return (
+        1,
+        str(
+            attributes.get("sourceId")
+            or attributes.get("workunit_id")
+            or attributes.get("project_id")
+            or attributes.get("project")
+            or ""
+        ),
+    )
+
+
+def fetch_tnm_products(ring: list[list[float]]) -> tuple[list[dict], dict]:
+    features: list[dict] = []
+    pages: list[dict] = []
+    offset = 0
+    total = 0
+    bbox = build_tnm_params(ring, 0)["bbox"]
+
+    while True:
+        payload = request_tnm_page(build_tnm_params(ring, offset))
+        items = payload.get("items") or []
+        try:
+            total = int(payload.get("total", 0))
+        except (TypeError, ValueError) as error:
+            raise RuntimeError("USGS TNM Access returned a non-numeric total count.") from error
+
+        for item in items:
+            source_id = item.get("sourceId")
+            title = item.get("title") or "Unknown USGS lidar product"
+            features.append(
+                {
+                    "attributes": {
+                        "project": title,
+                        "project_id": source_id,
+                        "workunit": title,
+                        "workunit_id": source_id,
+                        "sourceId": source_id,
+                        "title": title,
+                        "dataset": item.get("dataset") or TNM_DATASET,
+                        "format": item.get("format"),
+                        "lpc_link": item.get("downloadURL"),
+                        "metadata_link": item.get("vendorMetaUrl") or item.get("metaUrl"),
+                        "lpc_pub_date": item.get("publicationDate"),
+                        "boundingBox": item.get("boundingBox"),
+                    }
+                }
+            )
+
+        pages.append(
+            {
+                "offset": offset,
+                "requested": TNM_PAGE_SIZE,
+                "returned": len(items),
+                "total": total,
+            }
+        )
+        if not items:
+            break
+        offset += len(items)
+        if offset >= total:
+            break
+
+    features.sort(key=_feature_sort_key)
+    metadata = {
+        "service": TNM_API_URL,
+        "layer": "Lidar Point Cloud (LPC) downloadable products",
+        "dataset": TNM_DATASET,
+        "formats": TNM_FORMATS.split(","),
+        "bboxWgs84": bbox,
+        "totalProducts": total,
+        "pages": pages,
+        "queryStrategy": "TNMAccess products API with offset pagination",
+    }
+    return features, metadata
+
+
+def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
+    # TNM Access supplies downloadable-product discovery, but not the
+    # work-unit horizontal/vertical CRS and geoid fields required to validate
+    # a point-cloud source. The ArcGIS query view remains authoritative for
+    # those technical attributes, so query it even when TNM returns products.
+    try:
+        tnm_features, tnm_metadata = fetch_tnm_products(ring)
+        tnm_error = None
+    except RuntimeError as error:
+        tnm_features, tnm_metadata = [], None
+        tnm_error = str(error)
+
+    try:
+        arcgis_features, arcgis_metadata = fetch_features_arcgis()
+    except RuntimeError as arcgis_error:
+        detail = (
+            "TNM Access found {} product(s), but cannot supply the required "
+            "horizontal CRS, vertical CRS, and geoid metadata. ".format(len(tnm_features))
+        )
+        if tnm_error:
+            detail += "TNM Access error: {}. ".format(tnm_error)
+        raise RuntimeError(
+            detail + "USGS ArcGIS work-unit metadata query failed: {}".format(arcgis_error)
+        ) from arcgis_error
+
+    if tnm_features and not arcgis_features:
+        raise RuntimeError(
+            "TNM Access found downloadable products, but the ArcGIS work-unit "
+            "metadata query returned no records. Refusing to treat incomplete "
+            "product metadata as a validated LiDAR source."
+        )
+
+    metadata = dict(arcgis_metadata)
+    metadata["service"] = API_URL
+    metadata["productSearch"] = {
+        "service": TNM_API_URL,
+        "dataset": TNM_DATASET,
+        "formats": TNM_FORMATS.split(","),
+        "totalProducts": (tnm_metadata or {}).get("totalProducts", 0),
+        "pages": (tnm_metadata or {}).get("pages", []),
+        "status": "success" if tnm_metadata is not None else "unavailable",
+        "error": tnm_error,
+    }
+    return arcgis_features, metadata
 
 
 def normalized_text(value: object) -> str:
@@ -217,8 +452,8 @@ def create_report(aoi_path: Path) -> dict:
     warnings = []
     if not candidate_features:
         warnings.append(
-            "No 2017 St. Louis candidate work unit was identified in the provisional AOI. "
-            "Review all returned projects and AOI geometry before concluding that coverage is absent."
+            "No 2017 St. Louis candidate work unit was identified in the work-unit catalog. "
+            "Review the TNM product search and source metadata before concluding that no matching project is available."
         )
     if features and not any(
         (feature.get("attributes") or {}).get("horiz_crs") for feature in features
@@ -233,8 +468,8 @@ def create_report(aoi_path: Path) -> dict:
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "source": {
             "provider": "U.S. Geological Survey 3D Elevation Program",
-            "service": API_URL,
-            "layer": "Lidar Point Cloud (MapServer layer 8)",
+            "service": query_metadata.get("service", API_URL),
+            "layer": query_metadata.get("layer", "Lidar Point Cloud (query-view MapServer layer 24; full work-unit catalog)"),
         },
         "aoi": {
             "file": str(aoi_path),
@@ -245,13 +480,14 @@ def create_report(aoi_path: Path) -> dict:
         },
         "query": query_metadata,
         "featureCount": len(features),
-        "candidate2017StLouisFeatureCount": len(candidate_features),
+        "candidate2017StLouisWorkUnitCount": len(candidate_features),
         "projectSummaries": summarize_projects(features),
         "candidate2017StLouisFeatures": candidate_features,
-        "allIntersectingFeatures": features,
+        "allCatalogWorkUnits": features,
         "warnings": warnings,
         "interpretation": (
-            "Index-footprint intersection is evidence of catalog coverage only. "
+            "The ArcGIS work-unit catalog is inventoried without a spatial filter; "
+            "it is not proof of exact footprint intersection or usable data coverage. "
             "Before baking, inspect the linked source metadata and original LAS/DEM headers, "
             "verify vertical geoid and checkpoint accuracy, and confirm actual valid point returns."
         ),
