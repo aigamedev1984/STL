@@ -111,7 +111,7 @@ on:
       - "requirements-research-terrain.txt"
       - "tests/world/test_static_world_release.py"
       - "tests/world/test_world_package_manifest.py"
-      - "public/data/**
+      - "public/data/**"
       # Keep the complete release inputs on one source snapshot commit.
       - ".github/workflows/citywide-commercial-business-semantics.yml"
       - "scripts/research/export_citywide_overture_places.py"
