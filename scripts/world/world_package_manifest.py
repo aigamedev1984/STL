@@ -149,6 +149,81 @@ def _asset_ref_from_preview(root: Path, preview_assets: dict[str, Any], key: str
     }
 
 
+def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
+    if terrain.get("type") != "STLCitywideTerrainGrid":
+        raise WorldPackageManifestError("Unsupported citywide terrain package type")
+    schema_version = terrain.get("schema_version")
+    frame = terrain.get("preview_frame", {})
+    anchor = frame.get("anchor", {})
+    anchor_source = frame.get("anchor_source") or anchor.get("source")
+    if anchor_source != "Library of Congress HAER MO-40" or anchor.get("source") != anchor_source:
+        raise WorldPackageManifestError("Terrain datum must retain the Gateway Arch HAER site-level source")
+    if schema_version == "1.0.0":
+        if frame.get("status") != "provisional_not_production_world_origin":
+            raise WorldPackageManifestError("Terrain schema 1.0.0 must remain explicitly provisional")
+        if terrain.get("anchor_elevation_is_vertical_normalization_only") is not True:
+            raise WorldPackageManifestError("Terrain schema 1.0.0 must identify its anchor elevation as normalization only")
+        limitations = terrain.get("limitations", [])
+        if not isinstance(limitations, list) or not any(
+            isinstance(item, str) and "provisional HAER site locator" in item and "not the surveyed Arch midpoint" in item
+            for item in limitations
+        ):
+            raise WorldPackageManifestError("Provisional terrain must retain its non-survey limitation")
+        origin_status = "provisional_game_coordinate_datum"
+        precision_class = "site_level_locator"
+        survey_control = False
+        vertical_base = "relative_to_anchor_elevation_metres"
+        vertical_normalization_only = True
+    elif schema_version == "1.1.0":
+        if frame.get("status") != "adopted_game_coordinate_datum":
+            raise WorldPackageManifestError("Terrain schema 1.1.0 must explicitly declare its adopted game datum")
+        precision_class = frame.get("anchor_precision_class")
+        survey_control = frame.get("survey_control")
+        vertical_base = terrain.get("vertical_base")
+        if precision_class != "site_level_locator" or survey_control is not False or vertical_base != "relative_to_game_coordinate_datum_elevation":
+            raise WorldPackageManifestError("Adopted terrain datum precision/survey/vertical contract is invalid")
+        origin_status = "adopted_game_coordinate_datum"
+        vertical_normalization_only = True
+    else:
+        raise WorldPackageManifestError("Unsupported citywide terrain schema version")
+    accuracy = frame.get("anchor_transform_accuracy_m")
+    if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
+        raise WorldPackageManifestError("Terrain coordinate transform accuracy must be known and no worse than 5 m")
+    operation = frame.get("anchor_transform_operation")
+    grid_hash = frame.get("anchor_transform_grid_manifest_sha256")
+    pyproj_version = frame.get("anchor_transform_pyproj_version")
+    proj_version = frame.get("anchor_transform_proj_version")
+    easting, northing = frame.get("anchor_easting"), frame.get("anchor_northing")
+    elevation = terrain.get("anchor_elevation_metres")
+    for label, value in (("easting", easting), ("northing", northing), ("anchor elevation", elevation)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise WorldPackageManifestError(f"Terrain {label} is missing or invalid")
+    if not isinstance(operation, str) or not operation.strip():
+        raise WorldPackageManifestError("Terrain coordinate operation provenance is missing")
+    if not isinstance(grid_hash, str) or not SHA256_RE.fullmatch(grid_hash):
+        raise WorldPackageManifestError("Terrain transform grid manifest SHA-256 is invalid")
+    if not isinstance(pyproj_version, str) or not pyproj_version.strip() or not isinstance(proj_version, str) or not proj_version.strip():
+        raise WorldPackageManifestError("Terrain pyproj/PROJ version provenance is missing")
+    return {
+        "schema_version": schema_version,
+        "origin_status": origin_status,
+        "precision_class": precision_class,
+        "survey_control": survey_control,
+        "vertical_base": vertical_base,
+        "vertical_normalization_only": vertical_normalization_only,
+        "accuracy_m": float(accuracy),
+        "operation": operation,
+        "grid_manifest_sha256": grid_hash,
+        "pyproj_version": pyproj_version,
+        "proj_version": proj_version,
+        "easting_m": float(easting),
+        "northing_m": float(northing),
+        "elevation_m": float(elevation),
+        "anchor": anchor,
+        "limitations": list(terrain.get("limitations", [])),
+    }
+
+
 def _component(
     *,
     component_id: str,
