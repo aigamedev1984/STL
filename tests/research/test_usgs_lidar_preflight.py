@@ -61,12 +61,23 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         params = build_query_params(self.ring, 0)
         self.assertEqual(params["inSR"], "4326")
         self.assertEqual(params["outSR"], "4326")
-        self.assertEqual(params["geometryType"], "esriGeometryPolygon")
+        self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
         self.assertEqual(params["resultOffset"], "0")
+        self.assertEqual(params["returnGeometry"], "false")
+        self.assertNotIn("outSR", params)
         self.assertIn("horiz_crs", params["outFields"])
         self.assertIn("geoid", params["outFields"])
         geometry = json.loads(params["geometry"])
-        self.assertEqual(geometry["rings"], [self.ring])
+        self.assertEqual(
+            geometry,
+            {
+                "xmin": -90.1960,
+                "ymin": 38.6150,
+                "xmax": -90.1735,
+                "ymax": 38.6340,
+                "spatialReference": {"wkid": 4326},
+            },
+        )
 
     def test_identifies_2017_st_louis_work_unit(self):
         feature = {
