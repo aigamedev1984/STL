@@ -286,7 +286,7 @@ The world package is installed locally and is immutable during a running session
 
 Do not make Addressables or a remote content host a prerequisite for geographic streaming. This project has a no-cost deployment constraint and a locally installed base world. Start with a purpose-built local tile cache/streamer. Addressables may be evaluated later for authored Unity assets or optional content updates, with groups based on assets that are loaded and unloaded together; remote hosting is not assumed. Avoid placing the entire city in `Resources`.
 
-The build ID must be a content identity, not merely a source-run label: it is the SHA-256 of the canonical package manifest with the `build_id` field omitted, including component descriptors, runtime asset hashes, coordinate contract, provenance, and audit bindings. Any content or contract change must therefore produce a different build ID.
+The build ID must be a content identity, not merely a source-run label: it is the SHA-256 of the RFC 8785 JSON Canonicalization Scheme (JCS) serialization of the package manifest with the `build_id` field omitted, including component descriptors, runtime asset hashes, coordinate contract, provenance, and audit bindings. Python and Unity/C# must use the same JCS rules; any content or contract change must therefore produce a different build ID.
 
 ## 9. Time, deterministic simulation, and gameplay transactions
 
@@ -370,6 +370,7 @@ These are implementation references, not blanket instructions to adopt every Uni
 - [Unity: ScriptableObjects best practices](https://unity.com/how-to/get-started-with-scriptableobjects-demo) — modular authored data, custom Editor tooling, and the distinction between reusable definitions and mutable save-game state.
 - [Unity: Addressables planning and best practices](https://unity.com/blog/engine-platform/addressables-planning-and-best-practices) — group content around what loads/unloads together and balance bundle size against catalog overhead. This informs future authored-content delivery but does not justify a paid or remote service dependency for the local world package.
 - [Unity: Runtime asset management](https://docs.unity.com/en-us/engine/6000.6/manual/assets-and-media/assets-managing-runtime/introduction) — select direct references, content directories, AssetBundles, or Addressables according to actual content lifetime and update needs.
+- [RFC 8785: JSON Canonicalization Scheme](https://www.rfc-editor.org/rfc/rfc8785.html) — portable canonical serialization for content hashes; the Unity importer can reproduce the package build ID without depending on Python's JSON formatting.
 - [OWASP: Path Traversal Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Path_Traversal_Prevention_Cheat_Sheet.html) — archive path validation, symlink rejection, Windows path edge cases, and extraction containment.
 
 ## 14. Decisions and implementation order
