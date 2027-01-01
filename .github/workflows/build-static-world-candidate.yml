@@ -113,8 +113,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: stl-static-world-candidate
-  cancel-in-progress: false
+  group: stl-static-world-candidate-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
