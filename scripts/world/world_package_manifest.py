@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -66,11 +67,22 @@ def _sha256_file(path: Path) -> str:
 
 
 def _safe_path(value: Any, label: str) -> str:
-    if not isinstance(value, str) or not value or "\\" in value or "\x00" in value or ":" in value:
-        raise WorldPackageManifestError(f"{label} must be a non-empty relative POSIX path")
+    if (
+        not isinstance(value, str) or not value
+        or "\\" in value or "\x00" in value or ":" in value
+        or any(ord(character) < 32 or character in '<>:"|?*' for character in value)
+        or unicodedata.normalize("NFC", value) != value
+    ):
+        raise WorldPackageManifestError(f"{label} must be a non-empty canonical relative POSIX path safe on Windows")
     path = PurePosixPath(value)
     if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts) or path.as_posix() != value:
         raise WorldPackageManifestError(f"{label} contains an unsafe or non-canonical path")
+    for part in path.parts:
+        if part.endswith((".", " ")):
+            raise WorldPackageManifestError(f"{label} contains a Windows-invalid trailing dot or space")
+        device_name = part.split(".", 1)[0].upper()
+        if device_name in {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} or re.fullmatch(r"(?:COM|LPT)[1-9]", device_name):
+            raise WorldPackageManifestError(f"{label} contains a reserved Windows device name")
     return path.as_posix()
 
 
