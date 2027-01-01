@@ -6,6 +6,8 @@ from pathlib import Path
 
 from scripts.research.query_usgs_lidar import (
     API_URL,
+    FIELDS,
+    build_feature_params,
     build_query_params,
     is_st_louis_2017_candidate,
     load_aoi,
@@ -62,13 +64,15 @@ class UsgsLidarPreflightTests(unittest.TestCase):
 
     def test_builds_wgs84_arcgis_query(self):
         self.assertTrue(API_URL.endswith("/MapServer/24/query"))
-        params = build_query_params(self.ring, 0)
+        params = build_query_params(self.ring)
         self.assertEqual(params["inSR"], "102100")
         self.assertNotIn("outSR", params)
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
         self.assertEqual(params["resultOffset"], "0")
-        self.assertEqual(params["orderByFields"], "OBJECTID ASC")
-        self.assertEqual(params["resultRecordCount"], "1000")
+        self.assertEqual(params["returnIdsOnly"], "true")
+        self.assertNotIn("orderByFields", params)
+        self.assertNotIn("resultOffset", params)
+        self.assertNotIn("resultRecordCount", params)
         self.assertEqual(params["returnGeometry"], "false")
         self.assertEqual(params["spatialRel"], "esriSpatialRelIndexIntersects")
         self.assertNotIn("outSR", params)
@@ -81,6 +85,13 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertAlmostEqual(geometry["xmax"], -10038068.103047254, places=3)
         self.assertAlmostEqual(geometry["ymax"], 4669379.989081253, places=3)
         self.assertTrue(math.isfinite(wgs84_to_web_mercator(-90.1960, 38.6150)[0]))
+
+    def test_builds_bounded_object_id_fetch(self):
+        params = build_feature_params([12, 34, 56])
+        self.assertEqual(params["objectIds"], "12,34,56")
+        self.assertEqual(params["outFields"], FIELDS)
+        self.assertEqual(params["returnGeometry"], "false")
+        self.assertEqual(params["f"], "json")
 
     def test_identifies_2017_st_louis_work_unit(self):
         feature = {
