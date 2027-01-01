@@ -77,48 +77,23 @@ def load_aoi(path: Path) -> tuple[list[list[float]], dict]:
     return ring, feature.get("properties") or {}
 
 
-def build_query_params() -> dict[str, str]:
-    # The USGS query layer exposes a bounded work-unit catalog. Retrieve its
-    # metadata inventory by object ID,
-    # then identify St. Louis 2017 projects locally. Exact AOI coverage is
-    # checked later against VPC and metadata tile footprints.
+def build_count_params() -> dict[str, str]:
     return {
         "where": "1=1",
-        "returnIdsOnly": "true",
+        "returnCountOnly": "true",
         "f": "json",
     }
 
 
-def build_feature_params(object_ids: list[int]) -> dict[str, str]:
-    if not object_ids:
-        raise ValueError("At least one USGS object ID is required.")
+def build_query_params(offset: int) -> dict[str, str]:
     return {
-        "objectIds": ",".join(str(object_id) for object_id in object_ids),
+        "where": "1=1",
         "outFields": FIELDS,
         "returnGeometry": "false",
+        "orderByFields": "OBJECTID ASC",
+        "resultOffset": str(offset),
+        "resultRecordCount": str(PAGE_SIZE),
         "f": "json",
-    }
-
-
-def build_tnm_params(ring: list[list[float]], offset: int) -> dict[str, str]:
-    longitudes = [coordinate[0] for coordinate in ring]
-    latitudes = [coordinate[1] for coordinate in ring]
-    bbox = ",".join(
-        f"{value:.6f}"
-        for value in (
-            min(longitudes),
-            min(latitudes),
-            max(longitudes),
-            max(latitudes),
-        )
-    )
-    return {
-        "bbox": bbox,
-        "datasets": TNM_DATASET,
-        "prodFormats": TNM_FORMATS,
-        "max": str(TNM_PAGE_SIZE),
-        "offset": str(offset),
-        "outputFormat": "JSON",
     }
 
 
@@ -163,39 +138,56 @@ def request_page(params: dict[str, str]) -> dict:
 
 
 def fetch_features_arcgis() -> tuple[list[dict], dict]:
-    id_payload = request_page(build_query_params())
-    object_ids = id_payload.get("objectIds")
-    if not isinstance(object_ids, list):
-        raise RuntimeError("USGS ArcGIS catalog query did not return an objectIds array.")
-    object_ids = sorted({int(object_id) for object_id in object_ids})
+    count_payload = request_page(build_count_params())
+    try:
+        total_count = int(count_payload.get("count"))
+    except (TypeError, ValueError) as error:
+        raise RuntimeError("USGS ArcGIS catalog count query returned an invalid count.") from error
+    if total_count < 0:
+        raise RuntimeError("USGS ArcGIS catalog count query returned a negative count.")
+
     features: list[dict] = []
     page_metadata: list[dict] = []
-
-    for batch_index, start in enumerate(range(0, len(object_ids), PAGE_SIZE)):
-        batch_ids = object_ids[start : start + PAGE_SIZE]
-        payload = request_page(build_feature_params(batch_ids))
+    for offset in range(0, total_count, PAGE_SIZE):
+        payload = request_page(build_query_params(offset))
         page = payload.get("features", [])
+        if not isinstance(page, list):
+            raise RuntimeError("USGS ArcGIS catalog page did not return a features array.")
+        expected_count = min(PAGE_SIZE, total_count - offset)
+        if len(page) != expected_count:
+            raise RuntimeError(
+                "USGS ArcGIS catalog pagination returned {} features at offset {}; expected {}.".format(
+                    len(page), offset, expected_count
+                )
+            )
         features.extend(page)
         page_metadata.append(
             {
-                "batch": batch_index,
-                "requestedObjectIds": len(batch_ids),
+                "offset": offset,
+                "requested": PAGE_SIZE,
                 "returned": len(page),
                 "exceededTransferLimit": bool(payload.get("exceededTransferLimit", False)),
             }
         )
         if payload.get("exceededTransferLimit", False):
             raise RuntimeError(
-                "USGS object-ID batch exceeded the transfer limit; reduce PAGE_SIZE."
+                "USGS ArcGIS catalog page exceeded the transfer limit; reduce PAGE_SIZE."
             )
 
     features.sort(key=_feature_sort_key)
+    object_ids = [
+        (feature.get("attributes") or {}).get("OBJECTID")
+        for feature in features
+    ]
+    if len(object_ids) != len(set(object_ids)):
+        raise RuntimeError("USGS ArcGIS catalog pagination returned duplicate OBJECTIDs.")
     metadata = {
         "service": API_URL,
         "fieldsRequested": FIELDS.split(","),
-        "catalogObjectIdCount": len(object_ids),
+        "catalogFeatureCount": len(features),
+        "catalogCountReported": total_count,
         "pages": page_metadata,
-        "queryStrategy": "full-work-unit-catalog-object-ids-then-batched-attribute-fetch",
+        "queryStrategy": "count-driven-ordered-attribute-pagination",
         "spatialFilterUse": "none; AOI validation is performed against VPC and metadata tile footprints",
         "candidateDiscovery": "project-name-and-collection-year-filtered-locally",
     }
