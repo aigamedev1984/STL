@@ -14,6 +14,7 @@ from scripts.world.build_citywide_identity_registry import (
     load_residential_estimates,
     load_roads,
     merge_feature_bindings,
+    reconcile_osm_poi_summary,
     safe_asset,
     verify_release,
     write_json_atomic,
@@ -169,6 +170,33 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
             "tiles": [{"asset": {"file": "tiles/a.json.gz"}}]})
         with self.assertRaisesRegex(PackageError, "Conflicting source metadata"):
             load_fragment_layer(self.root, "citywide-water-tiles", "water-tile-index.json", "water", "upstream:water")
+
+    def test_osm_poi_summary_reconciles_materialized_places_after_deduplication(self) -> None:
+        report = reconcile_osm_poi_summary({
+            "osm_poi_categorized_inside_building_count": 1128,
+            "osm_poi_materialized_place_count": 1127,
+            "osm_poi_deduplicated_named_category_point_count": 1,
+        }, 1127)
+        self.assertEqual(report["osm_poi_summary_status"], "matches")
+        self.assertEqual(report["osm_poi_count_difference"], 0)
+        self.assertEqual(report["osm_poi_candidate_to_materialized_difference"], 1)
+        self.assertEqual(report["reported_osm_poi_deduplicated_named_category_point_count"], 1)
+
+    def test_legacy_osm_poi_summary_does_not_claim_a_materialized_count(self) -> None:
+        report = reconcile_osm_poi_summary({
+            "osm_poi_categorized_inside_building_count": 1128,
+        }, 1127)
+        self.assertEqual(report["osm_poi_summary_status"], "legacy_materialized_count_not_reported")
+        self.assertIsNone(report["osm_poi_count_difference"])
+
+    def test_osm_poi_materialized_count_mismatch_remains_a_failure_signal(self) -> None:
+        report = reconcile_osm_poi_summary({
+            "osm_poi_categorized_inside_building_count": 1128,
+            "osm_poi_materialized_place_count": 1127,
+            "osm_poi_deduplicated_named_category_point_count": 1,
+        }, 1126)
+        self.assertEqual(report["osm_poi_summary_status"], "unresolved_materialized_place_discrepancy")
+        self.assertEqual(report["osm_poi_count_difference"], -1)
 
     def test_assigned_unassigned_and_ambiguous_places_keep_distinct_place_identities(self) -> None:
         folder = self.root / "citywide-business-semantics"
