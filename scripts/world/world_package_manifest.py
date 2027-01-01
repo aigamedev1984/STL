@@ -13,10 +13,10 @@ import json
 import math
 import re
 import unicodedata
-from pathlib
-
-import rfc8785 import Path, PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
+
+import rfc8785
 
 from scripts.world.semantic_identity import IdentityError, validate_identity_registry
 
