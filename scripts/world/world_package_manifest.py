@@ -252,6 +252,7 @@ def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
         survey_control = False
         vertical_base = "relative_to_anchor_elevation_metres"
         vertical_normalization_only = True
+        registration_status = "legacy_registration_unstated"
     elif schema_version == "1.1.0":
         if frame.get("status") != "adopted_game_coordinate_datum":
             raise WorldPackageManifestError("Terrain schema 1.1.0 must explicitly declare its adopted game datum")
@@ -260,8 +261,32 @@ def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
         vertical_base = terrain.get("vertical_base")
         if precision_class != "site_level_locator" or survey_control is not False or vertical_base != "relative_to_game_coordinate_datum_elevation":
             raise WorldPackageManifestError("Adopted terrain datum precision/survey/vertical contract is invalid")
+        expected_registration = {
+            "grid_registration": "pixel_center",
+            "origin_reference": "centre_of_sample_at_row_0_column_0",
+            "row_order": "north_to_south",
+            "column_order": "west_to_east",
+            "array_order": "C_row_major",
+        }
+        for key, expected in expected_registration.items():
+            if terrain.get(key) != expected:
+                raise WorldPackageManifestError(f"Adopted terrain {key} must be {expected}")
+        column_step = terrain.get("column_step_east_m")
+        row_step = terrain.get("row_step_north_m")
+        spacing_east = terrain.get("spacing_east")
+        spacing_north = terrain.get("spacing_north")
+        if any(
+            isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0
+            for value in (column_step, spacing_east, spacing_north)
+        ):
+            raise WorldPackageManifestError("Adopted terrain eastward step and spacing magnitudes must be finite and positive")
+        if isinstance(row_step, bool) or not isinstance(row_step, (int, float)) or not math.isfinite(row_step) or row_step >= 0:
+            raise WorldPackageManifestError("Adopted terrain northing row step must be finite and negative")
+        if not math.isclose(float(spacing_east), float(column_step), rel_tol=0, abs_tol=1e-9) or not math.isclose(float(spacing_north), abs(float(row_step)), rel_tol=0, abs_tol=1e-9):
+            raise WorldPackageManifestError("Adopted terrain spacing magnitudes disagree with signed sample steps")
         origin_status = "adopted_game_coordinate_datum"
         vertical_normalization_only = True
+        registration_status = "validated_pixel_center_north_to_south_c_row_major"
     else:
         raise WorldPackageManifestError("Unsupported citywide terrain schema version")
     accuracy = frame.get("anchor_transform_accuracy_m")
@@ -289,6 +314,7 @@ def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
         "survey_control": survey_control,
         "vertical_base": vertical_base,
         "vertical_normalization_only": vertical_normalization_only,
+        "registration_status": registration_status,
         "accuracy_m": float(accuracy),
         "operation": operation,
         "grid_manifest_sha256": grid_hash,
@@ -608,7 +634,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             "deployable": False,
             "identity_registry_valid": True,
             "coordinate_frame_status": datum["origin_status"],
-            "coordinate_registration": "requires_independent_row_progression_and_pixel_registration_validation",
+            "coordinate_registration": datum["registration_status"],
             "osm_poi_summary_reconciliation": identity_report.get("summary_reconciliation", {}),
             "road_identity_continuity": identity_report.get("road_continuity", {}),
             "building_cross_source_aliasing": "withheld_pending_match_method_confidence_and_uniqueness_evidence",
@@ -708,8 +734,9 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     ):
         raise WorldPackageManifestError("World package coordinate frame is invalid")
     quality_gates = manifest.get("quality_gates", {})
-    if quality_gates.get("coordinate_frame_status") != frame.get("origin_status") or quality_gates.get("coordinate_registration") != "requires_independent_row_progression_and_pixel_registration_validation":
-        raise WorldPackageManifestError("World package coordinate quality gates do not match the coordinate frame status")
+    expected_registration_status = "validated_pixel_center_north_to_south_c_row_major" if origin.get("source_terrain_schema_version") == "1.1.0" else "legacy_registration_unstated"
+    if quality_gates.get("coordinate_frame_status") != frame.get("origin_status") or quality_gates.get("coordinate_registration") != expected_registration_status:
+        raise WorldPackageManifestError("World package coordinate quality gates do not match the source terrain registration contract")
     if not isinstance(origin.get("transform_operation"), str) or not origin["transform_operation"].strip():
         raise WorldPackageManifestError("World package coordinate transform operation is missing")
     if not isinstance(origin.get("transform_grid_manifest_sha256"), str) or not SHA256_RE.fullmatch(origin["transform_grid_manifest_sha256"]):
@@ -855,6 +882,7 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         or terrain_datum.get("schema_version") != origin.get("source_terrain_schema_version")
         or terrain_frame.get("status") != origin.get("source_frame_status")
         or terrain_datum.get("vertical_normalization_only") is not origin.get("vertical_normalization_only")
+        or terrain_datum.get("registration_status") != quality_gates.get("coordinate_registration")
         or terrain_datum.get("limitations") != origin.get("limitations")
         or terrain_datum.get("precision_class") != origin.get("precision_class")
         or terrain_datum.get("survey_control") is not origin.get("survey_control")
