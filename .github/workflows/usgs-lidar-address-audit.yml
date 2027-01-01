@@ -74,7 +74,7 @@ jobs:
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "Using residential address-audit workflow run $run_id"
       - name: Download address audit coordinates for temporary source discovery
-        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: fema-usa-structures-address-audit
           path: audit-package
