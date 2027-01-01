@@ -35,8 +35,9 @@ def measured_profile(world_id):
     return {
         "stable_key": "building-a",
         "world_identity_id": world_id,
-        "evidence_status": "source_verified",
-        "provenance": [{"provider": "survey", "dataset": "building-heights", "source_id": "height-1", "method": "reviewed_measurement"}],
+        "appearance_evidence_status": "authored",
+        "height_evidence_status": "source_verified",
+        "height_provenance": [{"provider": "survey", "dataset": "building-heights", "source_id": "height-1", "method": "reviewed_measurement"}],
         "archetype_id": "stl:appearance:archetype:residential-detached",
         "height_basis": "accepted_measurement",
         "height_confidence": "high",
@@ -81,7 +82,8 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
         profile = {
             "stable_key": "building-b",
             "world_identity_id": ids["b-b"],
-            "evidence_status": "inferred",
+            "appearance_evidence_status": "inferred",
+            "height_evidence_status": "inferred",
             "archetype_id": "stl:appearance:archetype:commercial-midrise",
             "height_basis": "contextual_massing",
             "height_confidence": "low",
@@ -96,8 +98,9 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
         profile = {
             "stable_key": "building-b",
             "world_identity_id": ids["b-b"],
-            "evidence_status": "inferred",
-            "provenance": [{"provider": "osm", "dataset": "building-levels", "source_id": "way-2", "method": "tagged_levels"}],
+            "appearance_evidence_status": "authored",
+            "height_evidence_status": "inferred",
+            "height_provenance": [{"provider": "osm", "dataset": "building-levels", "source_id": "way-2", "method": "tagged_levels"}],
             "archetype_id": "stl:appearance:archetype:commercial-midrise",
             "height_basis": "floor_count_estimate",
             "height_confidence": "medium",
@@ -115,7 +118,8 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
         profile = {
             "stable_key": "building-a",
             "world_identity_id": ids["b-a"],
-            "evidence_status": "unknown",
+            "appearance_evidence_status": "inferred",
+            "height_evidence_status": "unknown",
             "archetype_id": "stl:appearance:archetype:residential-detached",
             "height_basis": "unknown",
             "height_confidence": "unknown",
@@ -131,7 +135,8 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
             "archetype_id": "stl:appearance:archetype:residential-detached",
         }
         catalog = build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
-        self.assertEqual(catalog["profiles"][0]["evidence_status"], "unknown")
+        self.assertEqual(catalog["profiles"][0]["appearance_evidence_status"], "authored")
+        self.assertEqual(catalog["profiles"][0]["height_evidence_status"], "unknown")
         self.assertEqual(catalog["profiles"][0]["height_basis"], "unknown")
         self.assertEqual(catalog["profiles"][0]["height_confidence"], "unknown")
 
@@ -139,6 +144,14 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
         registry, ids = sample_registry()
         profile = measured_profile(ids["p-a"])
         with self.assertRaisesRegex(BuildingAppearanceError, "must reference a building"):
+            build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
+
+    def test_source_verified_appearance_requires_its_own_provenance(self):
+        registry, ids = sample_registry()
+        profile = measured_profile(ids["b-a"])
+        profile["appearance_evidence_status"] = "source_verified"
+        profile["appearance_provenance"] = []
+        with self.assertRaisesRegex(BuildingAppearanceError, "appearance_provenance"):
             build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
 
     def test_rejects_missing_catalog_definition(self):
@@ -168,8 +181,8 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
     def test_rejects_source_height_without_provenance(self):
         registry, ids = sample_registry()
         profile = measured_profile(ids["b-a"])
-        profile["provenance"] = []
-        with self.assertRaisesRegex(BuildingAppearanceError, "requires provenance"):
+        profile["height_provenance"] = []
+        with self.assertRaisesRegex(BuildingAppearanceError, "height_provenance"):
             build_building_appearance_catalog(registry, release_id="r1", catalog_key="stl-base", definitions=DEFINITIONS, profiles=[profile])
 
     def test_rejects_duplicate_building_profiles(self):
