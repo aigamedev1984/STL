@@ -135,7 +135,7 @@ def _write_checksums(root: Path) -> None:
     (root / "world-release.sha256").write_text(f"{_sha256(release_path)}  world-release.json\n", encoding="utf-8")
     (root / "world-package.sha256").write_text(f"{_sha256(package_path)}  world-package.json\n", encoding="utf-8")
     lines = []
-    for path in sorted(item for item in root.rglob("*") if item.is_file() and item.name != "SHA256SUMS.txt"):
+    for path in sorted(item for item in root.rglob("*") if item.is_file() and item.relative_to(root).as_posix() != "SHA256SUMS.txt"):
         lines.append(f"{_sha256(path)}  {path.relative_to(root).as_posix()}")
     (root / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
