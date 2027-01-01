@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 
 API_URL = (
     "https://index.nationalmap.gov/arcgis/rest/services/"
-    "3DEPElevationIndex/MapServer/24/query"
+    "3DEPElevationIndex/MapServer/8/query"
 )
 PAGE_SIZE = 1000
 FIELDS = ",".join(
@@ -101,7 +101,7 @@ def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
     }
     return {
         "where": "1=1",
-        "geometry": json.dumps(geometry, separators=(",", ":")),
+        "geometry": ",".join(f"{geometry[key]:.6f}" for key in ("xmin", "ymin", "xmax", "ymax")),
         "geometryType": "esriGeometryEnvelope",
         "inSR": "102100",
         "spatialRel": "esriSpatialRelIndexIntersects",
