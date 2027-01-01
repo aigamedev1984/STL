@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Install pinned CPU PyTorch
@@ -80,7 +80,7 @@ jobs:
             --audit-json audit-package/audit.json \
             --output-dir artifacts/usa-maskrcnn-building-segmentation
       - name: Retain research-only segmentation candidates
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: building-segmentation-model-comparison-address-audit
           path: |
