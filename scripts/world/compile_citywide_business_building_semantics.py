@@ -241,7 +241,9 @@ def append_osm_place_if_unique(
         tags.get(key) for key in ("shop", "amenity", "office", "craft", "tourism", "leisure", "historic")
         if tags.get(key)
     ), None)
-    source_feature_id = address_feature["source_feature_id"]
+    source_feature_id = address_feature.get("source_feature_id")
+    if not isinstance(source_feature_id, str) or not source_feature_id.startswith("osm:"):
+        raise BusinessSemanticError("OSM POI is missing a valid persistent source feature ID")
     duplicate = any(
         existing.get("place_id") == source_feature_id
         or any(
