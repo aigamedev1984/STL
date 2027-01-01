@@ -60,7 +60,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
     def test_builds_wgs84_arcgis_query(self):
         params = build_query_params(self.ring, 0)
         self.assertEqual(params["inSR"], "4326")
-        self.assertEqual(params["outSR"], "4326")
+        self.assertNotIn("outSR", params)
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
         self.assertEqual(params["resultOffset"], "0")
         self.assertEqual(params["returnGeometry"], "false")
