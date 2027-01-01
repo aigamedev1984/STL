@@ -14,6 +14,7 @@ from scripts.research.query_usgs_lidar import (
     build_query_params,
     build_tnm_params,
     fetch_features,
+    diagnose_arcgis_query,
     fetch_features_arcgis,
     fetch_tnm_products,
     is_st_louis_2017_candidate,
@@ -211,6 +212,21 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "USGS ArcGIS work-unit metadata query failed"):
                 fetch_features(self.ring)
+
+    def test_diagnoses_arcgis_query_parameters_with_bounded_probes(self):
+        with patch("scripts.research.query_usgs_lidar.request_page") as request:
+            request.side_effect = [
+                {"count": 42},
+                RuntimeError("envelope rejected"),
+                {"count": 3},
+                {"objectIds": [1, 2, 3]},
+            ]
+            results = diagnose_arcgis_query(self.ring)
+        self.assertTrue(results["where_only_count"]["success"])
+        self.assertFalse(results["envelope_count"]["success"])
+        self.assertTrue(results["envelope_intersects_count"]["success"])
+        self.assertEqual(results["envelope_ids"]["objectIdCount"], 3)
+        self.assertEqual(request.call_count, 4)
 
     def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
         with patch("scripts.research.query_usgs_lidar.request_page") as request:
