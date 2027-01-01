@@ -189,7 +189,7 @@ The downtown detail component is a regional overlay with higher priority than ci
 
 Each citywide component retains its own tile index, tile scheme, schema, and coverage metadata. There is no single generic global tile manifest in the current candidate. The package envelope does not flatten or rewrite those component-specific contracts.
 
-The `build_id` is the SHA-256 of the complete canonical package manifest with only the `build_id` field omitted. It therefore changes when any component descriptor, runtime asset checksum, coordinate contract, provenance record, compatibility rule, or audit binding changes; it is not merely a source-workflow label.
+The `build_id` is the SHA-256 of the complete package manifest serialized with RFC 8785 JSON Canonicalization Scheme (JCS), with only the `build_id` field omitted. This makes the content identity independently reproducible in Python and Unity/C# without relying on language-specific JSON formatting. It changes when any component descriptor, runtime asset checksum, coordinate contract, provenance record, compatibility rule, or audit binding changes; it is not merely a source-workflow label.
 
 ### 4.3 Runtime assets, audit artifacts, and exclusions
 
