@@ -78,6 +78,31 @@ def _anchor(value: Any, label: str) -> list[float]:
     return [_finite_number(v, f"{label}[{i}]") for i, v in enumerate(value)]
 
 
+def _normalize_provenance(value: Any, label: str) -> list[dict[str, Any]]:
+    if not isinstance(value, list):
+        raise GameplayOverlayError(f"{label} must be an array")
+    normalized: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str, str]] = set()
+    for index, item in enumerate(value):
+        item_label = f"{label}[{index}]"
+        if not isinstance(item, dict):
+            raise GameplayOverlayError(f"{item_label} must be an object")
+        copied = dict(item)
+        provider = _text(copied.get("provider"), f"{item_label}.provider")
+        dataset = _text(copied.get("dataset"), f"{item_label}.dataset")
+        source_id = _text(copied.get("source_id"), f"{item_label}.source_id")
+        method = _text(copied.get("method"), f"{item_label}.method")
+        copied.update({"provider": provider, "dataset": dataset, "source_id": source_id, "method": method})
+        token = (provider.casefold(), dataset.casefold(), source_id, method)
+        if token in seen:
+            raise GameplayOverlayError(f"{label} contains duplicate provenance records")
+        seen.add(token)
+        normalized.append(copied)
+    return sorted(normalized, key=lambda item: (
+        item["provider"].casefold(), item["dataset"].casefold(), item["source_id"], item["method"]
+    ))
+
+
 def _record_id(record_type: str, stable_key: str, overlay_key: str = "world") -> str:
     return f"stl:gameplay:{record_type}:{uuid.uuid5(OVERLAY_NAMESPACE, overlay_key + '|' + record_type + '|' + stable_key)}"
 
@@ -201,15 +226,9 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
             raise GameplayOverlayError(f"{label}.evidence_status is invalid")
         if evidence == "source_verified" and not record.get("provenance"):
             raise GameplayOverlayError(f"{label} source_verified record requires provenance")
-        provenance = record.get("provenance")
-        if not isinstance(provenance, list):
-            raise GameplayOverlayError(f"{label}.provenance must be an array")
-        for p_index, item in enumerate(provenance):
-            p_label = f"{label}.provenance[{p_index}]"
-            if not isinstance(item, dict):
-                raise GameplayOverlayError(f"{p_label} must be an object")
-            for key in ("provider", "dataset", "source_id", "method"):
-                _text(item.get(key), f"{p_label}.{key}")
+        provenance = _normalize_provenance(record.get("provenance"), f"{label}.provenance")
+        if evidence == "source_verified" and not provenance:
+            raise GameplayOverlayError(f"{label} source_verified record requires provenance")
         world_id = _text(record.get("world_identity_id"), f"{label}.world_identity_id")
         entry = registry_entries.get(world_id)
         if entry is None:
@@ -282,7 +301,7 @@ def build_gameplay_overlay(registry: dict[str, Any], *, release_id: str, records
             "evidence_status": source.get("evidence_status", "authored"),
             "world_identity_id": source.get("world_identity_id"),
             "parent_record_id": source.get("parent_record_id"),
-            "provenance": source.get("provenance", []),
+            "provenance": _normalize_provenance(source.get("provenance", []), f"{label}.provenance"),
             "payload": source.get("payload"),
         }
         if record["parent_record_id"] is None:
