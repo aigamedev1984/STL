@@ -1,0 +1,3 @@
+# Cross-language content-addressing for the engine-neutral world package.
+# Pure Python, no runtime service or transitive dependencies; Apache-2.0.
+rfc8785==0.1.4
