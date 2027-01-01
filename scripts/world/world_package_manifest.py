@@ -272,7 +272,8 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("Downtown detail anchor does not match the adopted HAER game datum")
 
     preview_assets = preview.get("assets", {})
-    preview_terrain_header = _read_json(root, _safe_path(preview_assets.get("terrain_header", {}).get("file"), "preview terrain header path"), "downtown preview terrain header")
+    preview_terrain_ref = _asset_ref_from_preview(root, preview_assets, "terrain_header")
+    preview_terrain_header = _read_json(root, preview_terrain_ref["path"], "downtown preview terrain header")
     preview_terrain_frame = preview_terrain_header.get("preview_frame", {})
     preview_anchor_easting = preview_terrain_frame.get("anchor_easting")
     preview_anchor_northing = preview_terrain_frame.get("anchor_northing")
@@ -405,11 +406,11 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
     release_audit_record = _file_record(root, "world-release.json")
     report_record = _file_record(root, "citywide-identity-build-report.json")
     preview_manifest_record = _file_record(root, "map-manifest.json")
-    preview_ignored_records = [
-        _file_record(root, preview_assets[key]["file"])
+    preview_ignored_refs = [
+        _asset_ref_from_preview(root, preview_assets, key)
         for key in ("identities", "terrain_header", "terrain_data")
-        if isinstance(preview_assets.get(key), dict)
     ]
+    preview_ignored_records = [_file_record(root, item["path"]) for item in preview_ignored_refs]
     audit_artifacts = [release_audit_record, report_record, preview_manifest_record, *preview_ignored_records]
     # The report and old preview sidecars are audit-only, never runtime components.
     audit_artifacts = {item["path"]: item for item in audit_artifacts}
