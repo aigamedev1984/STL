@@ -14,7 +14,6 @@ from scripts.research.query_usgs_lidar import (
     build_query_params,
     build_tnm_params,
     fetch_features,
-    diagnose_arcgis_query,
     fetch_features_arcgis,
     fetch_tnm_products,
     is_st_louis_2017_candidate,
@@ -69,18 +68,16 @@ class UsgsLidarPreflightTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_aoi(path)
 
-    def test_builds_wgs84_arcgis_query(self):
+    def test_builds_arcgis_full_catalog_id_query(self):
         self.assertTrue(API_URL.endswith("/MapServer/24/query"))
-        params = build_query_params(self.ring)
+        params = build_query_params()
         self.assertEqual(params["where"], "1=1")
-        self.assertEqual(params["inSR"], "102100")
-        self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
-        self.assertEqual(params["spatialRel"], "esriSpatialRelIntersects")
         self.assertEqual(params["returnIdsOnly"], "true")
-        self.assertEqual(
-            params["geometry"],
-            "-10040572.791590,4666672.711604,-10038068.103047,4669379.989081",
-        )
+        self.assertEqual(params["f"], "json")
+        self.assertNotIn("geometry", params)
+        self.assertNotIn("geometryType", params)
+        self.assertNotIn("inSR", params)
+        self.assertNotIn("spatialRel", params)
 
     def test_builds_tnm_access_product_search(self):
         self.assertEqual(TNM_API_URL, "https://tnmaccess.nationalmap.gov/api/v1/products")
@@ -152,7 +149,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertEqual(metadata["productSearch"]["totalProducts"], 1)
         self.assertEqual(metadata["productSearch"]["status"], "success")
         tnm.assert_called_once_with(self.ring)
-        arcgis.assert_called_once_with(self.ring)
+        arcgis.assert_called_once_with()
 
     def test_fetch_features_continues_with_arcgis_when_tnm_returns_no_products(self):
         workunit_features = [{"attributes": {"OBJECTID": 7, "horiz_crs": "EPSG:26915", "vert_crs": "NAVD88", "geoid": "GEOID18"}}]
@@ -213,30 +210,6 @@ class UsgsLidarPreflightTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "USGS ArcGIS work-unit metadata query failed"):
                 fetch_features(self.ring)
 
-    def test_diagnoses_arcgis_query_parameters_with_bounded_probes(self):
-        with patch("scripts.research.query_usgs_lidar.request_page") as request:
-            request.side_effect = [
-                {"count": 42},
-                RuntimeError("native envelope rejected"),
-                {"count": 7},
-                RuntimeError("3857 envelope rejected"),
-                RuntimeError("JSON envelope rejected"),
-                {"count": 3},
-                RuntimeError("WGS84 polygon rejected"),
-                {"count": 2},
-                {"objectIds": [1, 2, 3]},
-            ]
-            results = diagnose_arcgis_query(self.ring)
-        self.assertTrue(results["where_only_count"]["success"])
-        self.assertFalse(results["envelope_count"]["success"])
-        self.assertTrue(results["envelope_no_in_sr_count"]["success"])
-        self.assertFalse(results["web_mercator_3857_count"]["success"])
-        self.assertFalse(results["json_envelope_no_in_sr_count"]["success"])
-        self.assertTrue(results["wgs84_envelope_count"]["success"])
-        self.assertFalse(results["wgs84_polygon_count"]["success"])
-        self.assertTrue(results["envelope_intersects_count"]["success"])
-        self.assertEqual(results["envelope_ids"]["objectIdCount"], 3)
-        self.assertEqual(request.call_count, 9)
 
     def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
         with patch("scripts.research.query_usgs_lidar.request_page") as request:
@@ -249,13 +222,13 @@ class UsgsLidarPreflightTests(unittest.TestCase):
                     ]
                 },
             ]
-            features, metadata = fetch_features_arcgis(self.ring)
+            features, metadata = fetch_features_arcgis()
         self.assertEqual(
             [feature["attributes"]["OBJECTID"] for feature in features],
             [1, 2],
         )
         self.assertEqual(metadata["matchedObjectIdCount"], 2)
-        self.assertEqual(metadata["spatialRelation"], "esriSpatialRelIntersects")
+        self.assertEqual(metadata["queryStrategy"], "full-work-unit-catalog-object-ids-then-batched-attribute-fetch")
         self.assertEqual(request.call_count, 2)
 
     def test_builds_bounded_object_id_fetch(self):
