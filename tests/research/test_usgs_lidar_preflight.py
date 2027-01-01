@@ -63,6 +63,8 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertNotIn("outSR", params)
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
         self.assertEqual(params["resultOffset"], "0")
+        self.assertEqual(params["orderByFields"], "OBJECTID ASC")
+        self.assertEqual(params["resultRecordCount"], "1000")
         self.assertEqual(params["returnGeometry"], "false")
         self.assertNotIn("outSR", params)
         self.assertIn("horiz_crs", params["outFields"])
