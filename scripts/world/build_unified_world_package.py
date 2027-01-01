@@ -228,16 +228,12 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
     if not root.is_dir():
         raise WorldPackageManifestError(f"Release root does not exist: {root}")
     _reject_symlinks(root)
-    _refresh_base_release_manifest(root)
-    _run_citywide_identity_builder(root)
-    build_world_package_manifest(root)
-    validation = validate_world_package(root)
-    _write_checksums(root)
-    _verify_checksums(root)
-    release_manifest = json.loads((root / "world-release.json").read_text(encoding="utf-8"))
-
     if archive_path is None:
-        archive_path = root.parent / f"stl-world-package-{validation['release_id']}.zip"
+        base_release = _read_json(root, "world-release.json", "base static-world release manifest")
+        release_id = base_release.get("release_id")
+        if not isinstance(release_id, str) or not release_id.strip():
+            raise WorldPackageManifestError("Base static-world release has no valid release ID")
+        archive_path = root.parent / f"stl-world-package-{release_id}.zip"
     if archive_path.is_symlink():
         raise WorldPackageManifestError("Final archive output cannot be a symlink")
     archive_name = archive_path.name
@@ -246,6 +242,14 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
     archive_path = archive_path.parent.resolve() / archive_name
     if archive_path == root or root in archive_path.parents:
         raise WorldPackageManifestError("Final archive must be outside the release root")
+    _refresh_base_release_manifest(root)
+    _run_citywide_identity_builder(root)
+    build_world_package_manifest(root)
+    validation = validate_world_package(root)
+    _write_checksums(root)
+    _verify_checksums(root)
+    release_manifest = json.loads((root / "world-release.json").read_text(encoding="utf-8"))
+
     if archive_path.exists():
         if not archive_path.is_file():
             raise WorldPackageManifestError("Final archive output path exists and is not a regular file")
