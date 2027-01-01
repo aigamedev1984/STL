@@ -187,8 +187,49 @@ def request_page(params: dict[str, str]) -> dict:
     return payload
 
 
+def diagnose_arcgis_query(ring: list[list[float]]) -> dict:
+    """Run bounded read-only probes to isolate ArcGIS query parameter failures."""
+    full = build_query_params(ring)
+    probes = {
+        "where_only_count": {
+            "where": "1=1",
+            "returnCountOnly": "true",
+            "f": "json",
+        },
+        "envelope_count": {
+            key: full[key]
+            for key in ("where", "geometry", "geometryType", "inSR")
+        } | {"returnCountOnly": "true", "f": "json"},
+        "envelope_intersects_count": {
+            key: full[key]
+            for key in ("where", "geometry", "geometryType", "inSR", "spatialRel")
+        } | {"returnCountOnly": "true", "f": "json"},
+        "envelope_ids": full,
+    }
+    results = {}
+    for name, params in probes.items():
+        try:
+            payload = request_page(params)
+            results[name] = {
+                "success": True,
+                "count": payload.get("count"),
+                "objectIdCount": len(payload.get("objectIds", [])),
+            }
+        except RuntimeError as error:
+            results[name] = {"success": False, "error": str(error)}
+    return results
+
+
 def fetch_features_arcgis(ring: list[list[float]]) -> tuple[list[dict], dict]:
-    id_payload = request_page(build_query_params(ring))
+    try:
+        id_payload = request_page(build_query_params(ring))
+    except RuntimeError as error:
+        diagnostics = diagnose_arcgis_query(ring)
+        raise RuntimeError(
+            "USGS ArcGIS spatial ID query failed: {}; bounded query diagnostics: {}".format(
+                error, json.dumps(diagnostics, sort_keys=True)
+            )
+        ) from error
     object_ids = id_payload.get("objectIds")
     if not isinstance(object_ids, list):
         raise RuntimeError("USGS ArcGIS ID query did not return an objectIds array.")
