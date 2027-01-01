@@ -169,7 +169,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stl-microsoft-residential-context
+  group: stl-microsoft-residential-context-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
