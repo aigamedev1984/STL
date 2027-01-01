@@ -23,7 +23,6 @@ from scripts.world.world_package_manifest import (
     _read_json,
     _safe_path,
     MAX_ASSET_BYTES,
-    MAX_TOTAL_ASSET_BYTES,
 )
 
 
