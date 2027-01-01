@@ -174,13 +174,13 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
     def test_osm_poi_summary_reconciles_materialized_places_after_deduplication(self) -> None:
         report = reconcile_osm_poi_summary({
             "osm_poi_categorized_inside_building_count": 1128,
-            "osm_poi_materialized_place_count": 1127,
-            "osm_poi_deduplicated_named_category_point_count": 1,
-        }, 1127)
+            "osm_poi_materialized_place_count": 1128,
+            "osm_poi_deduplicated_source_feature_count": 0,
+        }, 1128)
         self.assertEqual(report["osm_poi_summary_status"], "matches")
         self.assertEqual(report["osm_poi_count_difference"], 0)
-        self.assertEqual(report["osm_poi_candidate_to_materialized_difference"], 1)
-        self.assertEqual(report["reported_osm_poi_deduplicated_named_category_point_count"], 1)
+        self.assertEqual(report["osm_poi_candidate_to_materialized_difference"], 0)
+        self.assertEqual(report["reported_osm_poi_deduplicated_source_feature_count"], 0)
 
     def test_legacy_osm_poi_summary_does_not_claim_a_materialized_count(self) -> None:
         report = reconcile_osm_poi_summary({
@@ -194,7 +194,7 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
             reconcile_osm_poi_summary({
                 "osm_poi_categorized_inside_building_count": 1128,
                 "osm_poi_materialized_place_count": 1127,
-                "osm_poi_deduplicated_named_category_point_count": 0,
+                "osm_poi_deduplicated_source_feature_count": 1,
             }, 1127)
 
     def test_osm_poi_counts_reject_negative_and_boolean_values(self) -> None:
@@ -209,7 +209,7 @@ class CitywideIdentityAdapterTests(unittest.TestCase):
         report = reconcile_osm_poi_summary({
             "osm_poi_categorized_inside_building_count": 1128,
             "osm_poi_materialized_place_count": 1127,
-            "osm_poi_deduplicated_named_category_point_count": 1,
+            "osm_poi_deduplicated_source_feature_count": 1,
         }, 1126)
         self.assertEqual(report["osm_poi_summary_status"], "unresolved_materialized_place_discrepancy")
         self.assertEqual(report["osm_poi_count_difference"], -1)
