@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 
 API_URL = (
     "https://index.nationalmap.gov/arcgis/rest/services/"
-    "3DEPElevationIndex/MapServer/8/query"
+    "3DEPElevationIndex/MapServer/24/query"
 )
 PAGE_SIZE = 1000
 FIELDS = ",".join(
