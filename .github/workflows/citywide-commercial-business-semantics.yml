@@ -96,7 +96,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: stl-citywide-commercial-business-semantics
+  group: stl-citywide-commercial-business-semantics-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
