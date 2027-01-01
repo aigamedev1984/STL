@@ -16,6 +16,7 @@ from scripts.world.world_package_manifest import (
     validate_world_package,
     _safe_path,
     _canonical_hash,
+    _strict_json_loads,
 )
 
 
@@ -360,6 +361,28 @@ class WorldPackageManifestTests(unittest.TestCase):
             })
             write_json(root / "world-package.json", manifest)
             with self.assertRaisesRegex(WorldPackageManifestError, "skippable optional extension"):
+                validate_world_package(root)
+
+    def test_strict_json_rejects_duplicate_keys_nonfinite_values_and_excessive_depth(self):
+        for payload in ('{"a":1,"a":2}', '{"value":NaN}', "[" * 65 + "0" + "]" * 65):
+            with self.subTest(payload=payload[:40]):
+                with self.assertRaises(ValueError):
+                    _strict_json_loads(payload)
+
+    def test_validator_rejects_symlinked_directories(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "release"
+            root.mkdir()
+            make_package(root)
+            outside = Path(temporary) / "outside"
+            outside.mkdir()
+            (outside / "secret.json").write_text('{"secret":true}', encoding="utf-8")
+            link = root / "linked-directory"
+            try:
+                link.symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Directory symlinks are unavailable on this runner")
+            with self.assertRaisesRegex(WorldPackageManifestError, "symlink"):
                 validate_world_package(root)
 
     def test_rejects_windows_invalid_and_noncanonical_asset_paths(self):
