@@ -196,6 +196,7 @@ jobs:
           assert business["name"] == "Citywide commercial business semantics research"
           assert business["head_branch"] == "main"
           assert source["head_sha"] and business["head_sha"]
+          assert business["head_sha"] == source["head_sha"], "Source and business snapshots must use the same main-branch commit."
           for label, filename, expected_name in (
               ("source", "source-artifacts.json", "stl-microsoft-osm-residential-context"),
               ("business", "business-artifacts.json", "stl-citywide-commercial-business-semantics"),
