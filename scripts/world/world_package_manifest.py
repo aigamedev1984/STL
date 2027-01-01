@@ -635,6 +635,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             "identity_registry_valid": True,
             "coordinate_frame_status": datum["origin_status"],
             "coordinate_registration": datum["registration_status"],
+            "terrain_downtown_alignment": "pending_unity_visual_fixture",
             "osm_poi_summary_reconciliation": identity_report.get("summary_reconciliation", {}),
             "road_identity_continuity": identity_report.get("road_continuity", {}),
             "building_cross_source_aliasing": "withheld_pending_match_method_confidence_and_uniqueness_evidence",
@@ -735,7 +736,11 @@ def validate_world_package(root: Path) -> dict[str, Any]:
         raise WorldPackageManifestError("World package coordinate frame is invalid")
     quality_gates = manifest.get("quality_gates", {})
     expected_registration_status = "validated_pixel_center_north_to_south_c_row_major" if origin.get("source_terrain_schema_version") == "1.1.0" else "legacy_registration_unstated"
-    if quality_gates.get("coordinate_frame_status") != frame.get("origin_status") or quality_gates.get("coordinate_registration") != expected_registration_status:
+    if (
+        quality_gates.get("coordinate_frame_status") != frame.get("origin_status")
+        or quality_gates.get("coordinate_registration") != expected_registration_status
+        or quality_gates.get("terrain_downtown_alignment") != "pending_unity_visual_fixture"
+    ):
         raise WorldPackageManifestError("World package coordinate quality gates do not match the source terrain registration contract")
     if not isinstance(origin.get("transform_operation"), str) or not origin["transform_operation"].strip():
         raise WorldPackageManifestError("World package coordinate transform operation is missing")
