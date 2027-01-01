@@ -190,6 +190,30 @@ def request_page(params: dict[str, str]) -> dict:
 def diagnose_arcgis_query(ring: list[list[float]]) -> dict:
     """Run bounded read-only probes to isolate ArcGIS query parameter failures."""
     full = build_query_params(ring)
+    web_mercator = [wgs84_to_web_mercator(longitude, latitude) for longitude, latitude in ring]
+    eastings = [coordinate[0] for coordinate in web_mercator]
+    northings = [coordinate[1] for coordinate in web_mercator]
+    compact_envelope = ",".join(
+        f"{value:.6f}"
+        for value in (min(eastings), min(northings), max(eastings), max(northings))
+    )
+    longitudes = [coordinate[0] for coordinate in ring]
+    latitudes = [coordinate[1] for coordinate in ring]
+    wgs84_envelope = ",".join(
+        f"{value:.8f}"
+        for value in (min(longitudes), min(latitudes), max(longitudes), max(latitudes))
+    )
+    wgs84_polygon = {
+        "rings": [ring],
+        "spatialReference": {"wkid": 4326},
+    }
+    web_mercator_json = {
+        "xmin": min(eastings),
+        "ymin": min(northings),
+        "xmax": max(eastings),
+        "ymax": max(northings),
+        "spatialReference": {"wkid": 102100},
+    }
     probes = {
         "where_only_count": {
             "where": "1=1",
@@ -200,6 +224,44 @@ def diagnose_arcgis_query(ring: list[list[float]]) -> dict:
             key: full[key]
             for key in ("where", "geometry", "geometryType", "inSR")
         } | {"returnCountOnly": "true", "f": "json"},
+        "envelope_no_in_sr_count": {
+            "where": "1=1",
+            "geometry": compact_envelope,
+            "geometryType": "esriGeometryEnvelope",
+            "returnCountOnly": "true",
+            "f": "json",
+        },
+        "web_mercator_3857_count": {
+            "where": "1=1",
+            "geometry": compact_envelope,
+            "geometryType": "esriGeometryEnvelope",
+            "inSR": "3857",
+            "returnCountOnly": "true",
+            "f": "json",
+        },
+        "json_envelope_no_in_sr_count": {
+            "where": "1=1",
+            "geometry": json.dumps(web_mercator_json, separators=(",", ":")),
+            "geometryType": "esriGeometryEnvelope",
+            "returnCountOnly": "true",
+            "f": "json",
+        },
+        "wgs84_envelope_count": {
+            "where": "1=1",
+            "geometry": wgs84_envelope,
+            "geometryType": "esriGeometryEnvelope",
+            "inSR": "4326",
+            "returnCountOnly": "true",
+            "f": "json",
+        },
+        "wgs84_polygon_count": {
+            "where": "1=1",
+            "geometry": json.dumps(wgs84_polygon, separators=(",", ":")),
+            "geometryType": "esriGeometryPolygon",
+            "inSR": "4326",
+            "returnCountOnly": "true",
+            "f": "json",
+        },
         "envelope_intersects_count": {
             key: full[key]
             for key in ("where", "geometry", "geometryType", "inSR", "spatialRel")
