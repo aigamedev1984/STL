@@ -164,7 +164,7 @@ The envelope binds:
 - Horizontal CRS EPSG:6344, vertical CRS EPSG:5703, metre units, east/north/up axis order, and a stable frame ID.
 - A status-bearing Gateway Arch site-level HAER coordinate datum. The current schema 1.0.0 terrain source is explicitly provisional; schema 1.1.0 may declare the game datum adopted after its source contract is present. The package envelope preserves that status and the source limitations; it never promotes provisional data to adopted.
 - Source, projected coordinates, vertical normalization elevation, transform operation, transform-grid SHA-256, pyproj/PROJ versions, and known transform accuracy. The HAER locator is site-level reference information, not survey control.
-- The distinction between the coordinate datum and each terrain grid's first sample origin. The citywide terrain schema 1.1.0 validator now enforces pixel-centre registration, row/column orientation, C-order samples, and signed sample steps. A separate Unity visual fixture must still verify terrain-to-downtown geometry alignment.
+- The distinction between the coordinate datum and each terrain grid's first sample origin. The citywide terrain schema 1.1.0 validator now enforces pixel-centre registration, row/column orientation, C-order samples, and signed sample steps. The package records this as a validated source-data contract while separately keeping `terrain_downtown_alignment=pending_unity_visual_fixture`; the Unity visual fixture must still verify terrain-to-downtown geometry alignment.
 
 ### 4.2 Component contract
 
