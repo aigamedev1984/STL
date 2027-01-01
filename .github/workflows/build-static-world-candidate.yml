@@ -255,6 +255,7 @@ jobs:
           if not re.fullmatch(r"stl-world-[a-z0-9]+(?:-[a-z0-9]+)*", os.environ["WORLD_RELEASE_ID"]):
               raise SystemExit("Candidate release ID must use the stl-world- lowercase kebab-case format.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"source_run_id={source['id']}\n")
               output.write(f"source_head_sha={source['head_sha']}\n")
               output.write(f"business_head_sha={business['head_sha']}\n")
               output.write(f"business_created_at={business['created_at']}\n")
@@ -267,7 +268,7 @@ jobs:
           name: stl-microsoft-osm-residential-context
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ env.SOURCE_RUN_ID }}
+          run-id: ${{ steps.source-provenance.outputs.source_run_id }}
           path: artifacts/citywide-source
 
       - name: Download matching business semantics snapshot for compatibility audit
