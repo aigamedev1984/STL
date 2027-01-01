@@ -225,6 +225,8 @@ def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expecte
         if evidence not in EVIDENCE_STATUSES:
             raise GameplayOverlayError(f"{label}.evidence_status is invalid")
         provenance = _normalize_provenance(record.get("provenance"), f"{label}.provenance")
+        if record.get("provenance") != provenance:
+            raise GameplayOverlayError(f"{label}.provenance must be canonically sorted")
         if evidence == "source_verified" and not provenance:
             raise GameplayOverlayError(f"{label} source_verified record requires provenance")
         world_id = _text(record.get("world_identity_id"), f"{label}.world_identity_id")
