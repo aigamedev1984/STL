@@ -277,33 +277,19 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
     terrain_directory = _safe_path(terrain_layer.get("directory"), "terrain directory")
     terrain_manifest_path = f"{terrain_directory}/{_safe_path(terrain_layer.get('manifest'), 'terrain manifest')}"
     terrain = _read_json(root, terrain_manifest_path, "citywide terrain manifest")
-    if terrain.get("type") != "STLCitywideTerrainGrid" or terrain.get("schema_version") != "1.1.0":
-        raise WorldPackageManifestError("Unified world package requires citywide terrain schema 1.1.0")
+    datum = _terrain_datum_contract(terrain)
     frame = terrain.get("preview_frame", {})
     coordinate_reference = terrain.get("coordinate_reference", {})
     if (
-        frame.get("status") != "adopted_game_coordinate_datum"
-        or frame.get("anchor_precision_class") != "site_level_locator"
-        or frame.get("survey_control") is not False
-        or frame.get("anchor_source") != "Library of Congress HAER MO-40"
-        or coordinate_reference.get("horizontal") != "EPSG:6344"
+        coordinate_reference.get("horizontal") != "EPSG:6344"
         or coordinate_reference.get("vertical") != "EPSG:5703"
         or coordinate_reference.get("horizontal_axis_order") != ["east", "north"]
-        or terrain.get("vertical_base") != "relative_to_game_coordinate_datum_elevation"
     ):
-        raise WorldPackageManifestError("Terrain coordinate frame does not satisfy the adopted game-datum contract")
-    accuracy = frame.get("anchor_transform_accuracy_m")
-    if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
-        raise WorldPackageManifestError("Terrain coordinate transform accuracy must be known and no worse than 5 m")
-    operation = frame.get("anchor_transform_operation")
-    grid_hash = frame.get("anchor_transform_grid_manifest_sha256")
-    pyproj_version = frame.get("anchor_transform_pyproj_version")
-    if not isinstance(operation, str) or not operation.strip():
-        raise WorldPackageManifestError("Terrain coordinate operation provenance is missing")
-    if not isinstance(grid_hash, str) or not SHA256_RE.fullmatch(grid_hash):
-        raise WorldPackageManifestError("Terrain transform grid manifest SHA-256 is invalid")
-    if not isinstance(pyproj_version, str) or not pyproj_version.strip():
-        raise WorldPackageManifestError("Terrain pyproj version provenance is missing")
+        raise WorldPackageManifestError("Terrain coordinate reference system or axis order is invalid")
+    accuracy = datum["accuracy_m"]
+    operation = datum["operation"]
+    grid_hash = datum["grid_manifest_sha256"]
+    pyproj_version = datum["pyproj_version"]
 
     identity_path = "citywide-identities.json"
     identity_path_obj = root / identity_path
