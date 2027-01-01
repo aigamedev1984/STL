@@ -3,6 +3,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -253,6 +254,61 @@ class WorldPackageManifestTests(unittest.TestCase):
             self.assertTrue((root / "world-package.sha256").is_file())
             self.assertTrue((root / "world-release.sha256").is_file())
             self.assertTrue(validate_world_package(root)["valid"])
+
+    def test_finalizer_archive_is_deterministic_and_verified(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "release"
+            root.mkdir()
+            make_package(root)
+
+            def fake_identity_builder(release_root: Path) -> None:
+                registry = build_identity_registry([{
+                    "id": "building:microsoft:test-building-1",
+                    "kind": "building",
+                    "provenance": [{
+                        "provider": "Microsoft Global ML Building Footprints",
+                        "dataset": "building_footprints",
+                        "source_id": "test-building-1",
+                        "license": "CDLA-Permissive-2.0",
+                    }],
+                }], release_id="stl-test-release")
+                write_json(release_root / "citywide-identities.json", registry)
+                write_json(release_root / "citywide-identity-build-report.json", {
+                    "type": "STLCitywideIdentityBuildReport",
+                    "release_id": "stl-test-release",
+                    "validation": {"identity_registry_valid": True},
+                    "summary_reconciliation": {},
+                })
+
+            archive = Path(temporary) / "verified.zip"
+            with patch.object(unified_builder, "_run_citywide_identity_builder", side_effect=fake_identity_builder):
+                first = unified_builder.build_unified_world_package(root, archive)
+                first_bytes = archive.read_bytes()
+                second = unified_builder.build_unified_world_package(root, archive)
+            self.assertEqual(first["archive_sha256"], second["archive_sha256"])
+            self.assertEqual(first_bytes, archive.read_bytes())
+            unified_builder._verify_archive(root, archive)
+
+            with zipfile.ZipFile(archive, "a") as damaged:
+                damaged.writestr("unexpected.txt", b"unmanifested")
+            with self.assertRaisesRegex(WorldPackageManifestError, "inventory mismatch"):
+                unified_builder._verify_archive(root, archive)
+
+    def test_rejects_symlinked_archive_output(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "release"
+            root.mkdir()
+            make_package(root)
+            target = Path(temporary) / "protected.txt"
+            target.write_text("keep", encoding="utf-8")
+            link = Path(temporary) / "archive.zip"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable on this runner")
+            with self.assertRaisesRegex(WorldPackageManifestError, "cannot be a symlink"):
+                unified_builder.build_unified_world_package(root, link)
+            self.assertEqual(target.read_text(encoding="utf-8"), "keep")
 
     def test_allows_explicitly_skippable_optional_extension_component(self):
         with tempfile.TemporaryDirectory() as temporary:
