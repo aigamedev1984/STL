@@ -13,6 +13,7 @@ from scripts.world.compile_citywide_business_building_semantics import (
     _associate_building_to_parcels,
     _associate_point,
     _business_license_metadata,
+    append_osm_place_if_unique,
     _load_parcel_polygons,
     _load_osm_building_tags,
     _resolve_address_building,
@@ -175,6 +176,28 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(summary["game_categories"], ["food_and_drink", "generic_commercial", "retail"])
         self.assertEqual(summary["occupant_count"], 2)
         self.assertTrue(summary["multi_place"])
+
+    def test_osm_named_category_dedup_reports_materialization_separately(self):
+        building = {"places": [{
+            "place_id": "osm:node:1",
+            "name": "Example Pharmacy",
+            "game_category": "healthcare",
+            "source_type": "osm",
+        }]}
+        duplicate = {
+            "source_feature_id": "osm:node:2",
+            "tags": {"name": "EXAMPLE PHARMACY", "shop": "chemist"},
+        }
+        self.assertFalse(append_osm_place_if_unique(building, duplicate, "healthcare"))
+        self.assertEqual(len(building["places"]), 1)
+
+        distinct = {
+            "source_feature_id": "osm:node:3",
+            "tags": {"name": "Example Clinic", "amenity": "clinic"},
+        }
+        self.assertTrue(append_osm_place_if_unique(building, distinct, "healthcare"))
+        self.assertEqual(len(building["places"]), 2)
+        self.assertEqual(building["places"][-1]["place_id"], "osm:node:3")
 
     def test_assessor_parcel_use_fills_building_category_without_a_place(self):
         parcel_use = summarize_parcel_use([{
