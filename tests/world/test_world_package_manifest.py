@@ -73,6 +73,17 @@ def make_package(root: Path, terrain_schema: str = "1.0.0") -> None:
         terrain_frame["anchor_precision_class"] = "site_level_locator"
         terrain_frame["survey_control"] = False
         terrain["vertical_base"] = "relative_to_game_coordinate_datum_elevation"
+        terrain.update({
+            "grid_registration": "pixel_center",
+            "origin_reference": "centre_of_sample_at_row_0_column_0",
+            "row_order": "north_to_south",
+            "column_order": "west_to_east",
+            "array_order": "C_row_major",
+            "column_step_east_m": 20.0,
+            "row_step_north_m": -20.0,
+            "spacing_east": 20.0,
+            "spacing_north": 20.0,
+        })
     write_json(root / "citywide-terrain" / "terrain-citywide.json", terrain)
     (root / "citywide-terrain" / "terrain-citywide.bin.gz").write_bytes(gzip.compress(b"terrain-fixture", mtime=0))
 
@@ -189,7 +200,19 @@ class WorldPackageManifestTests(unittest.TestCase):
             make_package(root, terrain_schema="1.1.0")
             manifest = build_world_package_manifest(root)
             self.assertEqual(manifest["coordinate_frame"]["origin_status"], "adopted_game_coordinate_datum")
+            self.assertEqual(manifest["quality_gates"]["coordinate_registration"], "validated_pixel_center_north_to_south_c_row_major")
             self.assertTrue(validate_world_package(root)["valid"])
+
+    def test_rejects_inconsistent_adopted_terrain_row_registration(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root, terrain_schema="1.1.0")
+            terrain_path = root / "citywide-terrain" / "terrain-citywide.json"
+            terrain = json.loads(terrain_path.read_text(encoding="utf-8"))
+            terrain["row_order"] = "south_to_north"
+            write_json(terrain_path, terrain)
+            with self.assertRaisesRegex(WorldPackageManifestError, "row_order"):
+                build_world_package_manifest(root)
 
     def test_rejects_address_search_runtime_assets(self):
         with tempfile.TemporaryDirectory() as temporary:
