@@ -274,6 +274,8 @@ def validate_building_appearance_catalog(catalog: Any, registry: dict[str, Any],
         "profile_count": len(profiles),
         "building_count": len(seen_world_ids),
         "source_verified_count": sum(p["height_evidence_status"] == "source_verified" or p["appearance_evidence_status"] == "source_verified" for p in profiles),
+        "appearance_source_verified_count": sum(p["appearance_evidence_status"] == "source_verified" for p in profiles),
+        "height_source_verified_count": sum(p["height_evidence_status"] == "source_verified" for p in profiles),
         "contextual_massing_count": sum(p["height_basis"] == "contextual_massing" for p in profiles),
         "unknown_height_count": sum(p["height_basis"] == "unknown" for p in profiles),
     }
