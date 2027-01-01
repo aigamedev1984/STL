@@ -281,6 +281,14 @@ def build_building_appearance_catalog(
         label = f"profiles[{index}]"
         if not isinstance(source, dict):
             raise BuildingAppearanceError(f"{label} must be an object")
+        source_fields = {
+            "stable_key", "world_identity_id", "evidence_status", "provenance", "archetype_id",
+            "height_basis", "height_confidence", "height_m", "height_uncertainty_m",
+            "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id",
+            "landmark_override_id", "variant_seed",
+        }
+        if set(source) - source_fields:
+            raise BuildingAppearanceError(f"{label} contains unsupported source fields")
         stable_key = _text(source.get("stable_key"), f"{label}.stable_key")
         if stable_key in seen_keys:
             raise BuildingAppearanceError(f"duplicate stable profile key: {stable_key}")
