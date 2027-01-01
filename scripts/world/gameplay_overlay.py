@@ -277,6 +277,7 @@ def build_gameplay_overlay(registry: dict[str, Any], *, release_id: str, records
         }
         if record["parent_record_id"] is None:
             del record["parent_record_id"]
+        _validate_payload(record_type, record["payload"], label)
         built_records.append(record)
     built_records.sort(key=lambda item: item["record_id"])
     overlay: dict[str, Any] = {
