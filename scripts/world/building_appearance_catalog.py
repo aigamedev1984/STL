@@ -135,7 +135,7 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
         "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id",
         "landmark_override_id", "variant_seed",
     }
-    if set(profile) - allowed or not allowed - {"height_m", "height_uncertainty_m", "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id", "landmark_override_id"} <= set(profile):
+    if set(profile) - allowed or not allowed - {"height_m", "height_uncertainty_m", "floor_count_estimate", "roof_profile_id", "facade_profile_id", "material_palette_id", "frontage_profile_id", "landmark_override_id"} <= set(profile):
         raise BuildingAppearanceError(f"{label} contains missing or unsupported fields")
     profile_id = _text(profile.get("profile_id"), f"{label}.profile_id")
     if not PROFILE_ID_RE.fullmatch(profile_id):
