@@ -531,7 +531,7 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     if not isinstance(manifest.get("release_id"), str) or not manifest["release_id"] or not isinstance(manifest.get("build_id"), str) or not SHA256_RE.fullmatch(manifest["build_id"]):
         raise WorldPackageManifestError("World package release/build identity is invalid")
     features = manifest.get("features", {})
-    if features.get("address_lookup") is not False or features.get("gameplay_overlay_included") is not False or features.get("executable_content_included") is not False:
+    if features.get("address_lookup") is not False or features.get("gameplay_overlay_included") is not False or features.get("executable_content_included") is not False or features.get("multiplayer_included") is not False:
         raise WorldPackageManifestError("Address lookup, gameplay overlays, and executable content must remain outside this base package")
     if (root / "citywide-address-search").exists():
         raise WorldPackageManifestError("Address-search files must be removed from the Unity package archive")
@@ -559,6 +559,9 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     if isinstance(accuracy, bool) or not isinstance(accuracy, (int, float)) or not math.isfinite(accuracy) or not 0 <= accuracy <= 5:
         raise WorldPackageManifestError("World package coordinate transform accuracy is invalid")
 
+    compatibility = manifest.get("compatibility", {})
+    if compatibility.get("importer_status") != "not_implemented" or compatibility.get("minimum_importer_version") is not None or compatibility.get("identity_registry_schema") != "1.3.0":
+        raise WorldPackageManifestError("World package importer/compatibility contract is inconsistent")
     assets = manifest.get("assets")
     if not isinstance(assets, list) or len(assets) > MAX_ASSET_COUNT or len(assets) != manifest.get("asset_count"):
         raise WorldPackageManifestError("World package asset inventory is invalid")
