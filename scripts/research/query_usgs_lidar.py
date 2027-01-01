@@ -162,6 +162,9 @@ def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
                 "USGS object-ID batch exceeded the transfer limit; reduce PAGE_SIZE."
             )
 
+    features.sort(
+        key=lambda feature: int((feature.get("attributes") or {}).get("OBJECTID", 0))
+    )
     metadata = {
         "spatialReference": id_payload.get("spatialReference"),
         "fieldsRequested": FIELDS.split(","),
