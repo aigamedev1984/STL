@@ -76,6 +76,11 @@ def _profile_id(catalog_key: str, stable_key: str) -> str:
     return f"stl:appearance-profile:{uuid.uuid5(NAMESPACE, catalog_key + '|' + stable_key)}"
 
 
+def _variant_seed(world_identity_id: str) -> int:
+    digest = hashlib.sha256((world_identity_id + "|building-appearance|" + SCHEMA_VERSION).encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") & (2**63 - 1)
+
+
 def _hash(catalog: dict[str, Any]) -> str:
     return hashlib.sha256(rfc8785.dumps({k: v for k, v in catalog.items() if k != "build_id"})).hexdigest()
 
@@ -295,9 +300,16 @@ def build_building_appearance_catalog(
             if field in source:
                 profile[field] = source[field]
         if profile["variant_seed"] is None:
-            profile["variant_seed"] = uuid.UUID(profile["profile_id"].rsplit(":", 1)[1]).int & (2**63 - 1)
+            profile["variant_seed"] = _variant_seed(_text(profile["world_identity_id"], f"{label}.world_identity_id"))
         built.append(profile)
     built.sort(key=lambda item: item["profile_id"])
+    registry_entries = {entry["identity_id"]: entry for entry in registry["entries"]}
+    seen_world_ids: set[str] = set()
+    for index, profile in enumerate(built):
+        _validate_profile(profile, index, registry_entries, normalized_definitions)
+        if profile["world_identity_id"] in seen_world_ids:
+            raise BuildingAppearanceError(f"multiple active appearance profiles for building {profile['world_identity_id']}")
+        seen_world_ids.add(profile["world_identity_id"])
     catalog: dict[str, Any] = {
         "type": "STLBuildingAppearanceCatalog",
         "schema_version": SCHEMA_VERSION,
