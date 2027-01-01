@@ -26,10 +26,10 @@ RECORD_TYPES = {
     "building_profile": {"building"},
     "entrance": {"building"},
     "interior_template": {"building"},
-    "resource_node": {"building", "place", "green_space"},
+    "resource_node": {"building", "place", "vegetation"},
     "searchable_container": {"building", "place"},
-    "encounter_anchor": {"building", "place", "green_space"},
-    "authored_location": {"building", "place", "road", "green_space"},
+    "encounter_anchor": {"building", "place", "vegetation"},
+    "authored_location": {"building", "place", "road", "vegetation"},
 }
 EVIDENCE_STATUSES = {"source_verified", "authored", "inferred", "unknown"}
 RECORD_STATUSES = {"active", "deprecated"}
