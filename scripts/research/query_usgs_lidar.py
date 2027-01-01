@@ -73,19 +73,28 @@ def load_aoi(path: Path) -> tuple[list[list[float]], dict]:
 
 
 def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
+    # The discovery AOI is rectangular. Use an ArcGIS envelope rather than
+    # serializing a polygon, and do not request source feature geometry: the
+    # downstream audit needs source attributes and the AOI bounds only. This
+    # avoids failing the entire query when an indexed source feature contains
+    # a geometry that the ArcGIS service cannot serialize.
+    longitudes = [coordinate[0] for coordinate in ring]
+    latitudes = [coordinate[1] for coordinate in ring]
     geometry = {
-        "rings": [ring],
+        "xmin": min(longitudes),
+        "ymin": min(latitudes),
+        "xmax": max(longitudes),
+        "ymax": max(latitudes),
         "spatialReference": {"wkid": 4326},
     }
     return {
         "where": "1=1",
         "geometry": json.dumps(geometry, separators=(",", ":")),
-        "geometryType": "esriGeometryPolygon",
+        "geometryType": "esriGeometryEnvelope",
         "inSR": "4326",
         "spatialRel": "esriSpatialRelIntersects",
         "outFields": FIELDS,
-        "returnGeometry": "true",
-        "outSR": "4326",
+        "returnGeometry": "false",
         "orderByFields": "project,workunit",
         "resultOffset": str(offset),
         "resultRecordCount": str(PAGE_SIZE),
