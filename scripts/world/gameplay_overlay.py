@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Build and validate versioned, engine-neutral authored gameplay world overlays.
+
+The overlay contains authored definitions and placements only. Mutable runtime
+state and save data belong to their gameplay capability modules.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import unicodedata
+import uuid
+from pathlib import Path
+from typing import Any
+
+import rfc8785
+
+from scripts.world.semantic_identity import IDENTITY_NAMESPACE, IdentityError, validate_identity_registry
+
+SCHEMA_VERSION = "1.0.0"
+OVERLAY_NAMESPACE = uuid.uuid5(IDENTITY_NAMESPACE, "stl-gameplay-overlay-v1")
+RECORD_TYPES = {
+    "building_profile": {"building"},
+    "entrance": {"building"},
+    "interior_template": {"building"},
+    "resource_node": {"building", "place", "green_space"},
+    "searchable_container": {"building", "place"},
+    "encounter_anchor": {"building", "place", "green_space"},
+    "authored_location": {"building", "place", "road", "green_space"},
+}
+EVIDENCE_STATUSES = {"source_verified", "authored", "inferred", "unknown"}
+RECORD_STATUSES = {"active", "deprecated"}
+ID_RE = re.compile(r"^stl:gameplay:([a-z_]+):([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
+OVERLAY_ID_RE = re.compile(r"^stl:overlay:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+class GameplayOverlayError(ValueError):
+    """Raised when a gameplay overlay violates its versioned contract."""
+
+
+def _text(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise GameplayOverlayError(f"{label} must be a non-empty string")
+    normalized = unicodedata.normalize("NFC", value.strip())
+    if len(normalized) > 512:
+        raise GameplayOverlayError(f"{label} exceeds 512 characters")
+    return normalized
+
+
+def _finite_number(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise GameplayOverlayError(f"{label} must be a finite number")
+    return float(value)
+
+
+def _anchor(value: Any, label: str) -> list[float]:
+    if not isinstance(value, list) or len(value) != 3:
+        raise GameplayOverlayError(f"{label} must be [east, north, up] in metres")
+    return [_finite_number(v, f"{label}[{i}]") for i, v in enumerate(value)]
+
+
+def _record_id(record_type: str, stable_key: str) -> str:
+    return f"stl:gameplay:{record_type}:{uuid.uuid5(OVERLAY_NAMESPACE, record_type + '|' + stable_key)}"
+
+
+def _canonical_hash(document: dict[str, Any]) -> str:
+    unsigned = {key: value for key, value in document.items() if key != "build_id"}
+    return hashlib.sha256(rfc8785.dumps(unsigned)).hexdigest()
+
+
+def _validate_payload(record_type: str, payload: Any, label: str) -> None:
+    if not isinstance(payload, dict):
+        raise GameplayOverlayError(f"{label}.payload must be an object")
+    if record_type == "building_profile":
+        if set(payload) - {"archetype_id", "enterability", "height_override_m", "roof_profile_id", "facade_profile_id"}:
+            raise GameplayOverlayError(f"{label}.payload contains unsupported building-profile fields")
+        _text(payload.get("archetype_id"), f"{label}.payload.archetype_id")
+        if payload.get("enterability") not in {"unknown", "enterable", "not_enterable"}:
+            raise GameplayOverlayError(f"{label}.payload.enterability is invalid")
+        if "height_override_m" in payload and _finite_number(payload["height_override_m"], f"{label}.payload.height_override_m") < 0:
+            raise GameplayOverlayError(f"{label}.payload.height_override_m cannot be negative")
+        for key in ("roof_profile_id", "facade_profile_id"):
+            if key in payload:
+                _text(payload[key], f"{label}.payload.{key}")
+    elif record_type == "entrance":
+        if set(payload) - {"anchor_enu_m", "yaw_degrees", "accessibility", "door_definition_id"}:
+            raise GameplayOverlayError(f"{label}.payload contains unsupported entrance fields")
+        _anchor(payload.get("anchor_enu_m"), f"{label}.payload.anchor_enu_m")
+        yaw = _finite_number(payload.get("yaw_degrees"), f"{label}.payload.yaw_degrees")
+        if not -360.0 <= yaw <= 360.0:
+            raise GameplayOverlayError(f"{label}.payload.yaw_degrees is outside [-360, 360]")
+        if payload.get("accessibility") not in {"unknown", "accessible", "restricted", "inaccessible"}:
+            raise GameplayOverlayError(f"{label}.payload.accessibility is invalid")
+        if "door_definition_id" in payload:
+            _text(payload["door_definition_id"], f"{label}.payload.door_definition_id")
+    elif record_type == "interior_template":
+        for key in ("template_id", "generator_id", "generator_version"):
+            _text(payload.get(key), f"{label}.payload.{key}")
+        seed = payload.get("seed")
+        if type(seed) is not int or not 0 <= seed <= 2**63 - 1:
+            raise GameplayOverlayError(f"{label}.payload.seed must be a non-negative signed 64-bit integer")
+        if set(payload) - {"template_id", "generator_id", "generator_version", "seed"}:
+            raise GameplayOverlayError(f"{label}.payload contains unsupported interior-template fields")
+    elif record_type in {"resource_node", "searchable_container"}:
+        _text(payload.get("definition_id"), f"{label}.payload.definition_id")
+        _anchor(payload.get("anchor_enu_m"), f"{label}.payload.anchor_enu_m")
+        if payload.get("respawn_policy") not in {"none", "timed", "world_reset", "module_managed"}:
+            raise GameplayOverlayError(f"{label}.payload.respawn_policy is invalid")
+        if set(payload) - {"definition_id", "anchor_enu_m", "respawn_policy"}:
+            raise GameplayOverlayError(f"{label}.payload contains unsupported {record_type} fields")
+    elif record_type == "encounter_anchor":
+        _text(payload.get("encounter_profile_id"), f"{label}.payload.encounter_profile_id")
+        _anchor(payload.get("anchor_enu_m"), f"{label}.payload.anchor_enu_m")
+        if set(payload) - {"encounter_profile_id", "anchor_enu_m"}:
+            raise GameplayOverlayError(f"{label}.payload contains unsupported encounter-anchor fields")
+    elif record_type == "authored_location":
+        _text(payload.get("location_definition_id"), f"{label}.payload.location_definition_id")
+        _anchor(payload.get("anchor_enu_m"), f"{label}.payload.anchor_enu_m")
+        if set(payload) - {"location_definition_id", "anchor_enu_m"}:
+            raise GameplayOverlayError(f"{label}.payload contains unsupported authored-location fields")
+
+
+def validate_gameplay_overlay(overlay: Any, registry: dict[str, Any], *, expected_release_id: str | None = None) -> dict[str, int]:
+    """Validate overlay IDs, release binding, references, payloads and content hash."""
+    validate_identity_registry(registry)
+    if not isinstance(overlay, dict) or overlay.get("type") != "STLGameplayWorldOverlay":
+        raise GameplayOverlayError("root.type must be STLGameplayWorldOverlay")
+    if overlay.get("schema_version") != SCHEMA_VERSION:
+        raise GameplayOverlayError("unsupported gameplay overlay schema_version")
+    release_id = _text(overlay.get("release_id"), "release_id")
+    if expected_release_id is not None and release_id != expected_release_id:
+        raise GameplayOverlayError("overlay release_id does not match the expected world release")
+    if overlay.get("registry_id") != registry.get("registry_id"):
+        raise GameplayOverlayError("overlay registry_id does not match the supplied identity registry")
+    overlay_id = _text(overlay.get("overlay_id"), "overlay_id")
+    if not OVERLAY_ID_RE.fullmatch(overlay_id):
+        raise GameplayOverlayError("overlay_id is invalid")
+    if overlay_id != f"stl:overlay:{uuid.uuid5(OVERLAY_NAMESPACE, release_id)}":
+        raise GameplayOverlayError("overlay_id is not deterministic for its release")
+    if overlay.get("coordinate_frame_id") != "stl:epsg6344:haer-site-game-datum:v1":
+        raise GameplayOverlayError("overlay coordinate_frame_id is unsupported")
+    if overlay.get("units") != {"horizontal": "metre", "vertical": "metre", "angles": "degree"}:
+        raise GameplayOverlayError("overlay units are invalid")
+    registry_entries = {entry["identity_id"]: entry for entry in registry["entries"]}
+    records = overlay.get("records")
+    if not isinstance(records, list):
+        raise GameplayOverlayError("records must be an array")
+    record_ids: set[str] = set()
+    pending_parents: list[tuple[str, str]] = []
+    for index, record in enumerate(records):
+        label = f"records[{index}]"
+        if not isinstance(record, dict):
+            raise GameplayOverlayError(f"{label} must be an object")
+        record_type = record.get("record_type")
+        if record_type not in RECORD_TYPES:
+            raise GameplayOverlayError(f"{label}.record_type is unsupported")
+        record_id = _text(record.get("record_id"), f"{label}.record_id")
+        match = ID_RE.fullmatch(record_id)
+        if not match or match.group(1) != record_type:
+            raise GameplayOverlayError(f"{label}.record_id does not match record_type")
+        if record_id in record_ids:
+            raise GameplayOverlayError(f"duplicate record_id: {record_id}")
+        record_ids.add(record_id)
+        if record.get("schema_version") != SCHEMA_VERSION:
+            raise GameplayOverlayError(f"{label}.schema_version is unsupported")
+        if record.get("status") not in RECORD_STATUSES:
+            raise GameplayOverlayError(f"{label}.status is invalid")
+        evidence = record.get("evidence_status")
+        if evidence not in EVIDENCE_STATUSES:
+            raise GameplayOverlayError(f"{label}.evidence_status is invalid")
+        if evidence == "source_verified" and not record.get("provenance"):
+            raise GameplayOverlayError(f"{label} source_verified record requires provenance")
+        provenance = record.get("provenance")
+        if not isinstance(provenance, list):
+            raise GameplayOverlayError(f"{label}.provenance must be an array")
+        for p_index, item in enumerate(provenance):
+            p_label = f"{label}.provenance[{p_index}]"
+            if not isinstance(item, dict):
+                raise GameplayOverlayError(f"{p_label} must be an object")
+            for key in ("provider", "dataset", "source_id", "method"):
+                _text(item.get(key), f"{p_label}.{key}")
+        world_id = _text(record.get("world_identity_id"), f"{label}.world_identity_id")
+        entry = registry_entries.get(world_id)
+        if entry is None:
+            raise GameplayOverlayError(f"{label} references an unknown world identity")
+        if entry.get("entity_type") not in RECORD_TYPES[record_type]:
+            raise GameplayOverlayError(f"{label} references an incompatible world identity type")
+        parent_id = record.get("parent_record_id")
+        if parent_id is not None:
+            parent_id = _text(parent_id, f"{label}.parent_record_id")
+            pending_parents.append((record_id, parent_id))
+        _validate_payload(record_type, record.get("payload"), label)
+    for record_id, parent_id in pending_parents:
+        if parent_id not in record_ids:
+            raise GameplayOverlayError(f"record {record_id} references unknown parent_record_id {parent_id}")
+        if parent_id == record_id:
+            raise GameplayOverlayError(f"record {record_id} cannot parent itself")
+    if len(record_ids) != len(records):
+        raise GameplayOverlayError("record identity reconciliation failed")
+    build_id = overlay.get("build_id")
+    if not isinstance(build_id, str) or not SHA256_RE.fullmatch(build_id) or build_id != _canonical_hash(overlay):
+        raise GameplayOverlayError("gameplay overlay build_id does not match canonical content")
+    return {"record_count": len(records), "source_verified_count": sum(r["evidence_status"] == "source_verified" for r in records), "authored_count": sum(r["evidence_status"] == "authored" for r in records), "inferred_count": sum(r["evidence_status"] == "inferred" for r in records), "unknown_count": sum(r["evidence_status"] == "unknown" for r in records)}
+
+
+def build_gameplay_overlay(registry: dict[str, Any], *, release_id: str, records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build a deterministic overlay from records with stable authoring keys."""
+    validate_identity_registry(registry)
+    release = _text(release_id, "release_id")
+    if not isinstance(records, list):
+        raise GameplayOverlayError("records must be an array")
+    built_records = []
+    seen_keys: set[tuple[str, str]] = set()
+    for index, source in enumerate(records):
+        label = f"records[{index}]"
+        if not isinstance(source, dict):
+            raise GameplayOverlayError(f"{label} must be an object")
+        record_type = source.get("record_type")
+        if record_type not in RECORD_TYPES:
+            raise GameplayOverlayError(f"{label}.record_type is unsupported")
+        stable_key = _text(source.get("stable_key"), f"{label}.stable_key")
+        key = (record_type, stable_key)
+        if key in seen_keys:
+            raise GameplayOverlayError(f"duplicate stable authoring key: {record_type}/{stable_key}")
+        seen_keys.add(key)
+        record = {
+            "record_id": _record_id(record_type, stable_key),
+            "record_type": record_type,
+            "schema_version": SCHEMA_VERSION,
+            "status": source.get("status", "active"),
+            "evidence_status": source.get("evidence_status", "authored"),
+            "world_identity_id": source.get("world_identity_id"),
+            "parent_record_id": source.get("parent_record_id"),
+            "provenance": source.get("provenance", []),
+            "payload": source.get("payload"),
+        }
+        if record["parent_record_id"] is None:
+            del record["parent_record_id"]
+        built_records.append(record)
+    built_records.sort(key=lambda item: item["record_id"])
+    overlay: dict[str, Any] = {
+        "type": "STLGameplayWorldOverlay",
+        "schema_version": SCHEMA_VERSION,
+        "overlay_id": f"stl:overlay:{uuid.uuid5(OVERLAY_NAMESPACE, release)}",
+        "release_id": release,
+        "registry_id": registry["registry_id"],
+        "coordinate_frame_id": "stl:epsg6344:haer-site-game-datum:v1",
+        "units": {"horizontal": "metre", "vertical": "metre", "angles": "degree"},
+        "records": built_records,
+    }
+    overlay["build_id"] = _canonical_hash(overlay)
+    validate_gameplay_overlay(overlay, registry, expected_release_id=release)
+    return overlay
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("registry", type=Path)
+    parser.add_argument("overlay", type=Path)
+    parser.add_argument("--release-id", required=True)
+    args = parser.parse_args()
+    try:
+        registry = json.loads(args.registry.read_text(encoding="utf-8"))
+        overlay = json.loads(args.overlay.read_text(encoding="utf-8"))
+        report = validate_gameplay_overlay(overlay, registry, expected_release_id=args.release_id)
+    except (OSError, json.JSONDecodeError, IdentityError, GameplayOverlayError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
