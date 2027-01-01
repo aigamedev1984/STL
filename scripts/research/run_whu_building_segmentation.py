@@ -270,7 +270,7 @@ def vectorize_predictions(
     from pyproj import Transformer
     from rasterio.features import geometry_mask, shapes
     from shapely.geometry import shape, mapping
-    from shapely.ops import transform as shapely_transform
+    from shapely import transform as shapely_transform
 
     with rasterio.open(mask_tif) as mask_ds:
         mask = mask_ds.read(1)
@@ -309,7 +309,7 @@ def vectorize_predictions(
         mean_probability = float(np.mean(probabilities[inside])) if np.any(inside) else None
         centroid = geometry.centroid
         centroid_lon, centroid_lat = transformer.transform(centroid.x, centroid.y)
-        geographic = shapely_transform(transformer.transform, geometry)
+        geographic = shapely_transform(geometry, transformer.transform, interleaved=False)
         features.append({
             "type": "Feature",
             "id": "whu-segmentation:" + str(len(features)),
@@ -372,7 +372,7 @@ def compare_with_fema_candidates(
     """Correlate image-derived roof masks with nearby FEMA/ORNL source polygons."""
     from pyproj import Transformer
     from shapely.geometry import Point, shape
-    from shapely.ops import transform as shapely_transform
+    from shapely import transform as shapely_transform
 
     audit = json.loads(audit_json.read_text(encoding="utf-8"))
     query = audit.get("query") or {}
@@ -393,7 +393,7 @@ def compare_with_fema_candidates(
         geometry = shape(geometry_json)
         if geometry.is_empty or not geometry.is_valid:
             continue
-        projected = shapely_transform(to_projected.transform, geometry)
+        projected = shapely_transform(geometry, to_projected.transform, interleaved=False)
         if projected.is_empty or not projected.is_valid:
             continue
         attributes = feature.get("attributes") or {}
@@ -414,7 +414,7 @@ def compare_with_fema_candidates(
     comparisons = []
     for feature in collection.get("features") or []:
         geometry = shape(feature["geometry"])
-        projected = shapely_transform(to_projected.transform, geometry)
+        projected = shapely_transform(geometry, to_projected.transform, interleaved=False)
         best_iou = 0.0
         best_iou_attributes = {}
         nearest_distance = float("inf")
