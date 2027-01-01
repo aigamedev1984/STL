@@ -38,7 +38,7 @@ LAYER_KINDS = {
     "residential_estimates": "residential_estimates",
 }
 LAYER_POLICIES = {
-    "terrain": ("base_terrain", True, 0, [], "Base terrain; elevations are relative to the adopted game datum."),
+    "terrain": ("base_terrain", True, 0, [], "Base terrain; elevation normalization and datum status are taken from the terrain manifest without promoting provisional source data."),
     "buildings": ("base_geometry", True, 0, ["persistent_identities"], "Citywide building footprints; appearance/height quality is carried by source and estimate metadata."),
     "roads": ("base_geometry", True, 0, ["persistent_identities"], "Citywide road features; not a validated routable graph or surveyed pavement edge."),
     "green_space": ("base_geometry", True, 0, ["persistent_identities"], "Citywide green-space features; source fragments resolve to persistent feature identities."),
