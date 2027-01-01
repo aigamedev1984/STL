@@ -74,14 +74,12 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertEqual(params["where"], "1=1")
         self.assertEqual(params["inSR"], "102100")
         self.assertEqual(params["geometryType"], "esriGeometryEnvelope")
-        self.assertEqual(params["spatialRel"], "esriSpatialRelIndexIntersects")
+        self.assertEqual(params["spatialRel"], "esriSpatialRelIntersects")
         self.assertEqual(params["returnIdsOnly"], "true")
-        geometry = json.loads(params["geometry"])
-        self.assertEqual(geometry["spatialReference"], {"wkid": 102100})
-        self.assertAlmostEqual(geometry["xmin"], -10040572.791590102, places=3)
-        self.assertAlmostEqual(geometry["ymin"], 4666672.711603978, places=3)
-        self.assertAlmostEqual(geometry["xmax"], -10038068.103047254, places=3)
-        self.assertAlmostEqual(geometry["ymax"], 4669379.989081253, places=3)
+        self.assertEqual(
+            params["geometry"],
+            "-10040572.791590,4666672.711604,-10038068.103047,4669379.989081",
+        )
 
     def test_builds_tnm_access_product_search(self):
         self.assertEqual(TNM_API_URL, "https://tnmaccess.nationalmap.gov/api/v1/products")
@@ -231,7 +229,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
             [1, 2],
         )
         self.assertEqual(metadata["matchedObjectIdCount"], 2)
-        self.assertEqual(metadata["spatialRelation"], "esriSpatialRelIndexIntersects")
+        self.assertEqual(metadata["spatialRelation"], "esriSpatialRelIntersects")
         self.assertEqual(request.call_count, 2)
 
     def test_builds_bounded_object_id_fetch(self):
