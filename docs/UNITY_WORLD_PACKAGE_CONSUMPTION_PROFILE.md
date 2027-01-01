@@ -164,7 +164,7 @@ The envelope binds:
 - Horizontal CRS EPSG:6344, vertical CRS EPSG:5703, metre units, east/north/up axis order, and a stable frame ID.
 - A status-bearing Gateway Arch site-level HAER coordinate datum. The current schema 1.0.0 terrain source is explicitly provisional; schema 1.1.0 may declare the game datum adopted after its source contract is present. The package envelope preserves that status and the source limitations; it never promotes provisional data to adopted.
 - Source, projected coordinates, vertical normalization elevation, transform operation, transform-grid SHA-256, pyproj/PROJ versions, and known transform accuracy. The HAER locator is site-level reference information, not survey control.
-- The distinction between the coordinate datum and each terrain grid's first sample origin. Row progression and pixel-centre registration remain an independent validation gate.
+- The distinction between the coordinate datum and each terrain grid's first sample origin. The citywide terrain schema 1.1.0 validator now enforces pixel-centre registration, row/column orientation, C-order samples, and signed sample steps. A separate Unity visual fixture must still verify terrain-to-downtown geometry alignment.
 
 ### 4.2 Component contract
 
@@ -200,7 +200,7 @@ The `build_id` is the SHA-256 of the complete canonical package manifest with on
 - Gameplay overlays are deliberately separate and are not included in this base geography package.
 - No executable code, scripts, assemblies, shaders, or runtime network dependency is permitted in package content.
 
-The envelope declares `address_lookup=false`, `gameplay_overlay_included=false`, `executable_content_included=false`, and `multiplayer_included=false`. The current candidate's `coordinate_frame.origin_status` is `provisional_game_coordinate_datum`; the package remains non-deployable until coordinate registration and other Phase 1 gates are closed. No address search UI or address lookup system is part of the game.
+The envelope declares `address_lookup=false`, `gameplay_overlay_included=false`, `executable_content_included=false`, and `multiplayer_included=false`. The retained pre-PR #314 candidate still has `coordinate_frame.origin_status=provisional_game_coordinate_datum`; the new citywide terrain schema 1.1.0 contract adopts the site-level game datum and explicit sample registration. The old candidate must be rebuilt from a fresh successful source run before the new package can be evaluated. The package remains non-deployable until that rebuild and the remaining Phase 1 gates are closed. No address search UI or address lookup system is part of the game.
 
 ### 4.4 Compatibility and readiness
 
@@ -292,7 +292,7 @@ The current candidate citywide terrain grid is schema 1.0.0 and has width/height
 - source release, acquisition/processing provenance, checksums and byte counts;
 - edge sample continuity and alignment with vector tiles.
 
-Do not guess terrain sample spacing or raster registration from image dimensions. The candidate terrain validator currently checks binary integrity and sample statistics but does not enforce sample spacing/registration/orientation. The exact header fields and source artifact must be inspected, and explicit tests added, before freezing those fields in the release envelope. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
+Do not guess terrain sample spacing or raster registration from image dimensions. Citywide terrain schema 1.1.0 and its validator now enforce pixel-centre registration at sample [row 0, column 0], north-to-south row progression, west-to-east columns, C-order row-major samples, positive eastward sample step, negative northing row step, and matching spacing magnitudes. The package validator independently repeats those header-contract checks. Schema 1.0.0 is accepted only as explicitly provisional legacy input and cannot be promoted to an adopted datum. The retained candidate still predates schema 1.1.0 and must be rebuilt. The renderer may derive Unity Terrain or chunked meshes, but canonical samples remain engine-neutral.
 
 ## 8. Import validation and reconciliation report
 
