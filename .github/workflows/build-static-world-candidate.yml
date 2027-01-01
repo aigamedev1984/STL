@@ -79,6 +79,17 @@ on:
       - "tests/world/test_static_world_release.py"
       - "tests/world/test_world_package_manifest.py"
       - "requirements-world-package.txt"
+      - "scripts/world/build_citywide_identity_registry.py"
+      - "tests/world/test_citywide_identity_registry.py"
+      - "scripts/world/semantic_identity.py"
+      - "tests/world/test_semantic_identity.py"
+      - "scripts/world/validate_map_assets.py"
+      - "scripts/world/package_map_assets.py"
+      - "scripts/world/build_preview_identity_registry.py"
+      - "tests/world/test_preview_identity_registry.py"
+      - "scripts/world/compare_citywide_downtown_terrain.py"
+      - "tests/world/test_compare_citywide_downtown_terrain.py"
+      - "tests/world/test_citywide_residential_estimate_tiles.py"
   workflow_dispatch:
     inputs:
       source_run_id:
