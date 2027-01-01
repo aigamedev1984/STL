@@ -145,16 +145,38 @@ jobs:
           print(matches[0]["id"])
           PY
             )
-            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${BUSINESS_WORKFLOW_ID}/runs?branch=main&status=success&per_page=1" > business-runs.json
-            BUSINESS_RUN_ID=$(python - <<'PY'
+            SOURCE_HEAD_SHA=$(python -c 'import json; from pathlib import Path; print(json.loads(Path("source-run.json").read_text())["head_sha"])')
+            echo "Waiting for the successful business-semantics snapshot for source commit ${SOURCE_HEAD_SHA}."
+            for attempt in $(seq 1 120); do
+              gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${BUSINESS_WORKFLOW_ID}/runs?branch=main&head_sha=${SOURCE_HEAD_SHA}&per_page=20" > business-runs.json
+              BUSINESS_STATE=$(python - <<'PY'
           import json
+          import os
           from pathlib import Path
           runs = json.loads(Path("business-runs.json").read_text()).get("workflow_runs", [])
-          if not runs:
-              raise SystemExit("No successful main-branch business semantics snapshot is available.")
-          print(runs[0]["id"])
+          matches = [run for run in runs if run.get("head_sha") == os.environ["SOURCE_HEAD_SHA"] and run.get("head_branch") == "main"]
+          if not matches:
+              print("waiting")
+          else:
+              run = sorted(matches, key=lambda item: (item.get("run_number", 0), item.get("id", 0)), reverse=True)[0]
+              if run.get("status") != "completed":
+                  print("running")
+              elif run.get("conclusion") == "success":
+                  print(run["id"])
+              else:
+                  raise SystemExit(f"Main-branch business workflow completed with conclusion {run.get('conclusion')!r}.")
           PY
-            )
+              )
+              if [ "${BUSINESS_STATE}" != "waiting" ] && [ "${BUSINESS_STATE}" != "running" ]; then
+                BUSINESS_RUN_ID="${BUSINESS_STATE}"
+                break
+              fi
+              sleep 15
+            done
+            if [ -z "${BUSINESS_RUN_ID}" ]; then
+              echo "Timed out waiting for the business-semantics snapshot for ${SOURCE_HEAD_SHA}." >&2
+              exit 1
+            fi
           fi
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUSINESS_RUN_ID}" > business-run.json
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}/artifacts?per_page=100" > source-artifacts.json
