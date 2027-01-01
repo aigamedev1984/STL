@@ -192,7 +192,7 @@ def _verify_archive(root: Path, archive_path: Path) -> None:
             for info in infos:
                 if len(info.filename) > 4096 or any(len(part) > 255 for part in PurePosixPath(info.filename).parts):
                     raise WorldPackageManifestError("Final archive contains an overlong member path")
-                if info.is_dir() or info.flag_bits & 0x1:
+                if info.is_dir() or info.flag_bits & 0x41:
                     raise WorldPackageManifestError("Final archive contains a directory entry or encrypted member")
                 relative = _safe_path(info.filename, "archive member path")
                 if relative != info.filename or relative in observed_paths:
@@ -203,8 +203,11 @@ def _verify_archive(root: Path, archive_path: Path) -> None:
                 casefold_paths[folded] = relative
                 observed_paths.add(relative)
                 mode = (info.external_attr >> 16) & 0xFFFF
+                file_type = stat.S_IFMT(mode)
                 if stat.S_ISLNK(mode):
                     raise WorldPackageManifestError("Final archive contains a symbolic link")
+                if file_type not in (0, stat.S_IFREG):
+                    raise WorldPackageManifestError("Final archive contains a non-regular filesystem entry")
                 if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                     raise WorldPackageManifestError("Final archive uses an unsupported compression method")
                 if info.file_size < 0 or info.file_size > MAX_ASSET_BYTES:
