@@ -1,6 +1,6 @@
 # Unity World Package Consumption Profile — Version 1
 
-**Status:** Phase 1 contract proposal; no Unity importer is claimed to exist.  
+**Status:** Phase 1 world-package contract and gameplay-overlay reference validator implemented; no Unity importer is claimed to exist.  
 **Depends on:** [Unity Survival Game Architecture](UNITY_SURVIVAL_GAME_ARCHITECTURE.md), the engine-neutral world schemas in scripts/world, and the Phase 0 inventory.  
 **Purpose:** specify how the future Unity runtime consumes Saint Louis geography without coupling gameplay to package internals or weakening geographic identity/provenance.
 
