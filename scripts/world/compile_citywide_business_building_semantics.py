@@ -230,11 +230,10 @@ def append_osm_place_if_unique(
     address_feature: dict[str, Any],
     category: str,
 ) -> bool:
-    """Append one categorized OSM POI unless the same named category is already represented.
+    """Append one categorized OSM POI unless the exact OSM source identity already exists.
 
-    Returns True only when a place identity is materialized. Candidate-point counts
-    must be tracked separately because this intentional deduplication can suppress
-    a second source point without suppressing its candidate-count observation.
+    Similar names or categories are not sufficient evidence that two POIs are the
+    same real-world place. Distinct OSM source IDs must remain distinct identities.
     """
     tags = address_feature.get("tags", {})
     name = tags.get("name") or tags.get("brand")
@@ -242,15 +241,19 @@ def append_osm_place_if_unique(
         tags.get(key) for key in ("shop", "amenity", "office", "craft", "tourism", "leisure", "historic")
         if tags.get(key)
     ), None)
-    duplicate = bool(name) and any(
-        str(existing.get("name") or "").casefold() == str(name).casefold()
-        and existing.get("game_category") == category
+    source_feature_id = address_feature["source_feature_id"]
+    duplicate = any(
+        existing.get("place_id") == source_feature_id
+        or any(
+            source.get("source_feature_id") == source_feature_id
+            for source in existing.get("sources", [])
+        )
         for existing in building.get("places", [])
     )
     if duplicate:
         return False
     building.setdefault("places", []).append({
-        "place_id": address_feature["source_feature_id"],
+        "place_id": source_feature_id,
         "name": name,
         "brand": tags.get("brand"),
         "basic_category": basic_category,
@@ -260,7 +263,7 @@ def append_osm_place_if_unique(
         "confidence": "explicit_osm_tag",
         "sources": [{
             "source": "OpenStreetMap",
-            "source_feature_id": address_feature["source_feature_id"],
+            "source_feature_id": source_feature_id,
             "license": "ODbL-1.0",
         }],
         "source_type": "osm",
@@ -1031,7 +1034,7 @@ def compile_business_semantics(
                     if materialized:
                         osm_poi_point_counts["materialized_places_inside_buildings"] += 1
                     else:
-                        osm_poi_point_counts["deduplicated_named_category_points_inside_buildings"] += 1
+                        osm_poi_point_counts["deduplicated_source_feature_points_inside_buildings"] += 1
             elif association["method"] == "ambiguous_multiple_footprints":
                 osm_point_counts["ambiguous_points"] += 1
             else:
@@ -1293,7 +1296,7 @@ def compile_business_semantics(
             "osm_point_outside_building_count": osm_point_counts["points_outside_buildings"],
             "osm_poi_categorized_inside_building_count": osm_poi_point_counts["categorized_points_inside_buildings"],
             "osm_poi_materialized_place_count": osm_poi_point_counts["materialized_places_inside_buildings"],
-            "osm_poi_deduplicated_named_category_point_count": osm_poi_point_counts["deduplicated_named_category_points_inside_buildings"],
+            "osm_poi_deduplicated_source_feature_count": osm_poi_point_counts["deduplicated_source_feature_points_inside_buildings"],
             "invalid_building_geometry_count": invalid_geometry_count,
             "place_count": len(places),
             **dict(assignment_counts),
