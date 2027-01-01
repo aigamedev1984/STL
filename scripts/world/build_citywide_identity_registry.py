@@ -306,12 +306,12 @@ def reconcile_osm_poi_summary(summary: dict[str, Any], actual_materialized_count
     deduplicated_count = optional_count("osm_poi_deduplicated_source_feature_count")
 
     if materialized_count is None:
-        # Older manifests only recorded candidates before named/category deduplication.
+        # Older manifests only recorded categorized candidates before materialized-place counts were added.
         # Do not mislabel that legacy comparison as a data-integrity failure.
         return {
             "reported_osm_poi_categorized_inside_building_count": categorized_count,
             "reported_osm_poi_materialized_place_count": None,
-            "reported_osm_poi_deduplicated_named_category_point_count": deduplicated_count,
+            "reported_osm_poi_deduplicated_source_feature_count": deduplicated_count,
             "materialized_osm_poi_place_identity_count": actual_materialized_count,
             "osm_poi_count_difference": None,
             "osm_poi_candidate_to_materialized_difference": None,
@@ -330,7 +330,7 @@ def reconcile_osm_poi_summary(summary: dict[str, Any], actual_materialized_count
     return {
         "reported_osm_poi_categorized_inside_building_count": categorized_count,
         "reported_osm_poi_materialized_place_count": materialized_count,
-        "reported_osm_poi_deduplicated_named_category_point_count": deduplicated_count,
+        "reported_osm_poi_deduplicated_source_feature_count": deduplicated_count,
         "materialized_osm_poi_place_identity_count": actual_materialized_count,
         "osm_poi_count_difference": difference,
         "osm_poi_candidate_to_materialized_difference": candidate_difference,
