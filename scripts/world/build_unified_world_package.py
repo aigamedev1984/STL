@@ -201,6 +201,14 @@ def _verify_archive(root: Path, archive_path: Path) -> None:
                     raise WorldPackageManifestError("Final archive exceeds the total uncompressed-size limit")
                 if info.file_size and (info.compress_size <= 0 or info.file_size / info.compress_size > MAX_ARCHIVE_COMPRESSION_RATIO):
                     raise WorldPackageManifestError(f"Final archive member has an unsafe compression ratio: {relative}")
+            if observed_paths != expected_paths:
+                missing = sorted(expected_paths - observed_paths)
+                extra = sorted(observed_paths - expected_paths)
+                raise WorldPackageManifestError(f"Final archive file inventory mismatch; missing={missing[:5]}, extra={extra[:5]}")
+            # Only read/decompress members after the complete path inventory has
+            # been proven to match the trusted package directory exactly.
+            for info in archive.infolist():
+                relative = info.filename
                 digest = hashlib.sha256()
                 observed_bytes = 0
                 with archive.open(info, "r") as stream:
@@ -213,10 +221,6 @@ def _verify_archive(root: Path, archive_path: Path) -> None:
                     raise WorldPackageManifestError(f"Final archive member byte count mismatch: {relative}")
                 if digest.hexdigest() != _sha256(root / relative):
                     raise WorldPackageManifestError(f"Final archive content mismatch: {relative}")
-            if observed_paths != expected_paths:
-                missing = sorted(expected_paths - observed_paths)
-                extra = sorted(observed_paths - expected_paths)
-                raise WorldPackageManifestError(f"Final archive file inventory mismatch; missing={missing[:5]}, extra={extra[:5]}")
     except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError) as error:
         raise WorldPackageManifestError(f"Final archive failed integrity validation: {error}") from error
 
