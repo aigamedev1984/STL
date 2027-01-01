@@ -17,6 +17,7 @@ from scripts.world.world_package_manifest import (
     WorldPackageManifestError,
     build_world_package_manifest,
     validate_world_package,
+    _terrain_datum_contract,
 )
 
 
@@ -81,7 +82,14 @@ def _refresh_base_release_manifest(root: Path) -> dict[str, Any]:
     exclusion_note = "Address-search index excluded from the Unity world package; no address lookup capability is provided."
     if exclusion_note not in exclusions:
         exclusions.append(exclusion_note)
-    release.setdefault("coordinate_reference", {})["world_origin_status"] = "adopted_game_coordinate_datum_not_survey_control"
+    terrain_layer = release.get("layers", {}).get("terrain", {})
+    terrain_directory = terrain_layer.get("directory")
+    terrain_manifest_name = terrain_layer.get("manifest")
+    if not isinstance(terrain_directory, str) or not isinstance(terrain_manifest_name, str):
+        raise WorldPackageManifestError("Base release does not identify its citywide terrain manifest")
+    terrain_manifest = json.loads((root / terrain_directory / terrain_manifest_name).read_text(encoding="utf-8"))
+    datum = _terrain_datum_contract(terrain_manifest)
+    release.setdefault("coordinate_reference", {})["world_origin_status"] = datum["origin_status"]
     release["assets"] = _asset_inventory(root)
     release["asset_count"] = len(release["assets"])
     release["total_asset_bytes"] = sum(item["bytes"] for item in release["assets"])
