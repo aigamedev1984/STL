@@ -155,7 +155,7 @@ class GameplayOverlayTests(unittest.TestCase):
                 "stable_key": "entrance-b",
                 "record_type": "entrance",
                 "world_identity_id": ids["b-b"],
-                "parent_record_id": "stl:gameplay:building_profile:00000000-0000-5000-8000-000000000001",
+                "parent_record_id": _record_id("building_profile", "profile-a"),
                 "payload": {"anchor_enu_m": [0, 0, 0], "yaw_degrees": 0, "accessibility": "unknown"},
             },
         ]
@@ -179,7 +179,7 @@ class GameplayOverlayTests(unittest.TestCase):
                 "payload": {"anchor_enu_m": [1, 0, 0], "yaw_degrees": 90, "accessibility": "unknown"},
             },
         ]
-        with self.assertRaisesRegex(GameplayOverlayError, "unknown parent_record_id"):
+        with self.assertRaisesRegex(GameplayOverlayError, "incompatible parent record type"):
             build_gameplay_overlay(registry, release_id="release-a", records=records)
 
 
