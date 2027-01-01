@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Install pinned research query dependency
@@ -52,7 +52,7 @@ jobs:
             --output artifacts/fema-usa-structures/audit.json \
             --imagery-output artifacts/fema-usa-structures/residential-qa-6inch-aerial.png
       - name: Upload source audit report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: fema-usa-structures-address-audit
           path: artifacts/fema-usa-structures/
