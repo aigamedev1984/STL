@@ -20,7 +20,7 @@ API_URL = (
     "https://index.nationalmap.gov/arcgis/rest/services/"
     "3DEPElevationIndex/MapServer/8/query"
 )
-PAGE_SIZE = 2000
+PAGE_SIZE = 1000
 FIELDS = ",".join(
     [
         "OBJECTID",
@@ -95,7 +95,7 @@ def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
         "spatialRel": "esriSpatialRelIntersects",
         "outFields": FIELDS,
         "returnGeometry": "false",
-        "orderByFields": "project,workunit",
+        "orderByFields": "OBJECTID ASC",
         "resultOffset": str(offset),
         "resultRecordCount": str(PAGE_SIZE),
         "f": "json",
