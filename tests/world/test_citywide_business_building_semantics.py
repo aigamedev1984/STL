@@ -10,10 +10,12 @@ from shapely.strtree import STRtree
 
 from scripts.world.address_matching import address_match_keys
 from scripts.world.compile_citywide_business_building_semantics import (
+    BusinessSemanticError,
     _associate_building_to_parcels,
     _associate_point,
     _business_license_metadata,
     append_osm_place_if_unique,
+    register_osm_place_building_assignment,
     _load_parcel_polygons,
     _load_osm_building_tags,
     _resolve_address_building,
@@ -176,6 +178,13 @@ class CitywideBusinessSemanticTests(unittest.TestCase):
         self.assertEqual(summary["game_categories"], ["food_and_drink", "generic_commercial", "retail"])
         self.assertEqual(summary["occupant_count"], 2)
         self.assertTrue(summary["multi_place"])
+
+    def test_osm_place_source_identity_cannot_attach_to_multiple_buildings(self):
+        assignments = {}
+        register_osm_place_building_assignment(assignments, "osm:node:1", 7)
+        register_osm_place_building_assignment(assignments, "osm:node:1", 7)
+        with self.assertRaisesRegex(BusinessSemanticError, "multiple building footprints"):
+            register_osm_place_building_assignment(assignments, "osm:node:1", 8)
 
     def test_osm_poi_dedup_uses_exact_source_identity_not_name_or_category(self):
         building = {"places": [{
