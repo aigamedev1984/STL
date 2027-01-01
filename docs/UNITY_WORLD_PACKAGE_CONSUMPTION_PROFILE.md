@@ -268,7 +268,7 @@ Contracts must return explicit result/error types. Distinguish missing tile, out
 Canonical geography is immutable for a world release. Gameplay overlays are separate, versioned, and keyed by persistent world identity.
 
 Adopt `STLGameplayWorldOverlay` schema 1.0.0 as a separate authored-content package. It is bound to one exact `release_id` and `registry_id`; it must never silently float across a changed geography release. Its stable authored records describe:
-- building gameplay profile (enterability state, evidence/authoring status, archetype/content definition);
+- building gameplay profile (enterability policy only; appearance data belongs to a separate appearance catalog);
 - entrance (stable EntranceId, parent BuildingId, exterior anchor, orientation, accessibility and validation status);
 - interior instance/template (InteriorId, parent BuildingId, generation seed, generator/content version, layout graph reference);
 - resource node and searchable container (GameplayEntityId, parent world feature/building/interior/location, resource definition, respawn/persistence policy);
@@ -287,7 +287,7 @@ Overlay records are not embedded into source building geometry or tile payloads.
 
 ### 6.1 Version 1.0.0 contract implemented in the reference validator
 
-The reference contract is implemented in `scripts/world/gameplay_overlay.py` and covered by `tests/world/test_gameplay_overlay.py`. It currently defines typed records for building profiles, entrances, interior templates, resource nodes, searchable containers, encounter anchors, and authored locations. It deliberately does not define runtime NPC schedules, quests, inventory, or player-created construction.
+The reference contract is implemented in `scripts/world/gameplay_overlay.py` and covered by `tests/world/test_gameplay_overlay.py`. It currently defines typed records for building gameplay profiles, entrances, interior templates, resource nodes, searchable containers, encounter anchors, and authored locations. Visual archetypes, roof/facade families, and material palettes are deliberately excluded and are governed by the separate [Unity Building Appearance Contract](UNITY_BUILDING_APPEARANCE_CONTRACT.md). It deliberately does not define runtime NPC schedules, quests, inventory, or player-created construction.
 
 - Each independently versioned overlay has a stable lowercase `overlay_key` (for example, `buildings`, `interiors`, or `resource-placement`). Overlay and record UUIDv5 identities are namespaced by this key and the exact release, so independent content domains do not collide or require a monolithic overlay.
 - `build_id` is SHA-256 over RFC 8785 canonical JSON. Record IDs are UUIDv5-derived from a stable authoring key, record type, and overlay key; authoring keys are not runtime mutable state.
