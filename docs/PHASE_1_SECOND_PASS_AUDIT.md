@@ -79,3 +79,19 @@ These changes align with Unity's modular assembly/dependency guidance and conten
 ## 6. Decision
 
 **Do not start the Unity importer or gameplay runtime yet.** The architecture does not need a wholesale redesign. The correct next step is to finish the remaining Phase 1 data, coordinate, package, fixture, and validation gates above. This preserves the modular architecture while avoiding a Unity implementation built on provisional coordinates or incomplete identity/package contracts.
+
+
+## 7. CI warning and dependency compatibility audit (2026-12-31)
+
+A review of the latest world-pipeline logs separated actual failures from upstream deprecation noise:
+
+1. **RFC 8785 integer domain — project defect, corrected in PR #322.** Appearance variant seeds were 63-bit integers, but the canonical JSON implementation correctly rejects integers outside the interoperable IEEE-754 safe integer domain. Seeds are now constrained to 53 bits and remain deterministic from persistent building identity. The corrected 348-test world suite passed.
+2. **Shapely 2.2 transform deprecation — project defect, corrected in this change.** Three citywide geometry compilers used deprecated `shapely.ops.transform`. Shapely 2.2 recommends vectorized `shapely.transform(geometry, function, interleaved=False)` for functions such as `pyproj.Transformer.transform`. All three call sites now use the supported API. This preserves array-wise coordinate transformation and avoids a deprecated compatibility path. Reference: https://shapely.readthedocs.io/en/latest/manual.html#shapely.ops.transform
+3. **NumPy 2.5 array-shape deprecation — third-party dependency defect, corrected by dependency update.** The warning originated inside Rasterio's dataset-read implementation, not in the project's terrain code. Rasterio 1.5.1 explicitly fixes issue #3592 by reshaping views rather than mutating array shape attributes. The terrain research dependency is now pinned to 1.5.1. References: https://github.com/rasterio/rasterio/issues/3592 and https://github.com/rasterio/rasterio/releases
+4. **Node DEP0040 from artifact upload — upstream dependency defect, updated.** The previous upload-artifact v4 bundle carried an old `@actions/artifact` dependency that imported Node's deprecated core `punycode` module. The workflow now pins upload-artifact v7.0.2, whose dependency chain includes the upstream fix. The GitHub Pages upload action is also advanced to v5. Reference: https://github.com/actions/upload-artifact/issues/744
+5. **Node DEP0040 from deploy-pages — known upstream defect, deliberately not masked.** The current deploy-pages v5 bundle still pins the older artifact library and has an open upstream issue. We are not suppressing the warning or pretending it is fixed; the project will adopt a patched official release when one exists. Reference: https://github.com/actions/deploy-pages/issues/413
+6. **Workflow cancellations — expected concurrency behavior, not test failures.** The world-pipeline workflow intentionally cancels superseded runs on the same branch/PR. Rapid successive commits therefore produce cancelled runs; only the latest run's conclusion is authoritative. This matches GitHub's documented concurrency semantics: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+
+A dedicated CI step now runs the affected geometry and terrain test modules with Python deprecation warnings promoted to errors. This guards the specific APIs and dependency paths that emitted the reviewed warnings. The standard full test suite remains in place.
+
+The Rasterio upgrade changes its bundled GDAL/PROJ runtime libraries; CI must therefore pass the existing terrain, CRS, coordinate-operation, and package tests before merge. No map coordinates, source data, or runtime gameplay behavior are changed by these compatibility fixes.
