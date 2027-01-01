@@ -20,7 +20,7 @@ from typing import Any
 from pyproj import CRS
 from shapely.affinity import translate
 from shapely.geometry import GeometryCollection, LineString, MultiLineString, box, mapping, shape
-from shapely.ops import transform as geometry_transform
+from shapely import transform as geometry_transform
 
 from scripts.world.compile_citywide_microsoft_building_tiles import (
     DEFAULT_TILE_SIZE_M, PREVIEW_ANCHOR, TARGET_CRS, _transformer,
@@ -268,7 +268,7 @@ def compile_citywide_road_tiles(
             source_coordinates = _line_coordinates(source_geometry)
             if len(source_coordinates) != len(node_ids):
                 raise CitywideRoadTileError(f"{source_way_id} node IDs do not match source coordinate count")
-            projected = geometry_transform(transformer.transform, source_geometry)
+            projected = geometry_transform(source_geometry, transformer.transform, interleaved=False)
             local = translate(projected, xoff=-anchor_e, yoff=-anchor_n)
             if local.is_empty or not local.is_valid:
                 raise CitywideRoadTileError(f"{source_way_id} became invalid after projection")
@@ -805,7 +805,7 @@ def validate_citywide_road_tile_package(package_dir: Path, source_dir: Path | No
                 raise CitywideRoadTileError(f"{source_way_id} source object identity differs from feature catalog")
             source_geometry = shape(feature.get("geometry") or {})
             local_geometry = translate(
-                geometry_transform(source_transformer.transform, source_geometry),
+                geometry_transform(source_geometry, source_transformer.transform, interleaved=False),
                 xoff=-source_anchor_e, yoff=-source_anchor_n,
             )
             projected_nodes = _line_coordinates(local_geometry)
