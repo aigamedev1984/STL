@@ -1,11 +1,11 @@
 # Gameplay-scale procedural building archetypes
 
-**Status:** Initial runtime implementation in PR; awaiting automated validation.
+**Status:** Initial citywide browser-reference implementation merged and production-verified; this remains a massing prototype, not the final Unity building-appearance system.
 **Scope:** Recognizable game-map massing, not architectural survey reconstruction.
 
 ## Design
 
-The citywide building streamer now passes its existing building-use semantics into the runtime massing builder. Unknown-height footprints receive deterministic gameplay-scale heights based on footprint area and broad use archetype. Buildings with accepted imagery-derived height estimates continue to use those estimates. Quarantined outliers remain excluded.
+The citywide building streamer passes its existing building-use semantics into the browser-reference massing builder. Unknown-height footprints receive deterministic gameplay-scale heights based on footprint area and broad use archetype. Buildings with accepted imagery-derived height estimates continue to use those estimates. Quarantined outliers remain excluded.
 
 Initial visual archetypes:
 - Residential: low-rise massing, area-scaled within a conservative 4.5–12 m range.
@@ -24,4 +24,4 @@ Regression tests verify that unknown-height residential, retail, and education b
 
 ## Next progression
 
-After browser verification, expand archetypes with simple roof silhouettes and footprint-aware façade rhythm, then add a small manually curated landmark set. Keep the system data-driven so new categories can map to archetypes without modifying source geometry or semantic records.
+The next production-facing step is to define a renderer-independent building appearance profile that separates (1) footprint and height evidence, (2) semantic/use classification and confidence, (3) visual archetype selection, and (4) Unity mesh/material/LOD presentation. Add simple roof silhouettes and footprint-aware façade rhythm only after that contract is established, then add a small manually curated landmark set. Keep category-to-archetype mapping data-driven so new categories do not modify source geometry or semantic records. Preserve all measured/estimated/inferred/unknown distinctions; game-scale fallback heights are for visual massing only and must not become collision-clearance or navigation truth.
