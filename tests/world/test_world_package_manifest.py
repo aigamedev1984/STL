@@ -4,6 +4,8 @@ import json
 import tempfile
 import unittest
 import struct
+
+import rfc8785
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -437,6 +439,21 @@ class WorldPackageManifestTests(unittest.TestCase):
             write_json(root / "world-package.json", manifest)
             with self.assertRaisesRegex(WorldPackageManifestError, "skippable optional extension"):
                 validate_world_package(root)
+
+    def test_content_hash_uses_rfc8785_cross_language_canonicalization(self):
+        self.assertEqual(
+            rfc8785.dumps({"b": 1.0, "a": 1}),
+            b'{"a":1,"b":1}',
+        )
+        self.assertEqual(
+            _canonical_hash({"z": 1.0, "a": 0.000001}),
+            _canonical_hash({"a": 1e-6, "z": 1}),
+        )
+        # JCS property ordering uses UTF-16 code units, not Unicode code points.
+        self.assertEqual(
+            rfc8785.dumps({"\U0001f600": 1, "\ue000": 2}),
+            b'{"\xf0\x9f\x98\x80":1,"\xee\x80\x80":2}',
+        )
 
     def test_strict_json_rejects_duplicate_keys_nonfinite_values_and_excessive_depth(self):
         for payload in ('{"a":1,"a":2}', '{"value":NaN}', '{"value":1e999}', "[" * 65 + "0" + "]" * 65):
