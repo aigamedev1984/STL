@@ -548,11 +548,6 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             {"path": preview_assets["terrain_data"]["file"], "reason": "Superseded by the citywide terrain component."},
         ],
     }
-    # The build identity is content-addressed over the complete canonical manifest
-    # except for the build_id field itself. Source lineage alone is insufficient:
-    # a changed tile, identity, component policy, or audit artifact must change it.
-    manifest["build_id"] = _canonical_hash({key: value for key, value in manifest.items() if key != "build_id"})
-    _write_json(root / "world-package.json", manifest)
     # Refresh the legacy audit manifest after adding the identity and downtown-detail assets.
     release["assets"] = [
         _file_record(root, path)
@@ -591,6 +586,9 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         *preview_ignored_records,
     ]
     manifest["audit_artifacts"] = sorted({item["path"]: item for item in manifest["audit_artifacts"]}.values(), key=lambda item: item["path"])
+    # Hash only after every package field, including the refreshed legacy audit
+    # manifest digest and complete audit-artifact inventory, has reached its final value.
+    manifest["build_id"] = _canonical_hash({key: value for key, value in manifest.items() if key != "build_id"})
     _write_json(root / "world-package.json", manifest)
     return manifest
 
@@ -902,11 +900,7 @@ def validate_world_package(root: Path) -> dict[str, Any]:
     provenance = manifest.get("provenance")
     if not isinstance(provenance, dict):
         raise WorldPackageManifestError("World package build provenance is invalid")
-    expected_build_id = _canonical_hash({
-        "release_id": manifest.get("release_id"),
-        "source_artifacts": provenance.get("source_artifacts", {}),
-        "pipeline": provenance.get("pipeline", {}),
-    })
+    expected_build_id = _canonical_hash({key: value for key, value in manifest.items() if key != "build_id"})
     if expected_build_id != manifest.get("build_id"):
         raise WorldPackageManifestError("World package build ID does not match its provenance")
 
