@@ -9,25 +9,6 @@ on:
       - completed
     branches:
       - main
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/citywide-commercial-business-semantics.yml"
-      - "scripts/research/export_citywide_overture_places.py"
-      - "tests/research/test_overture_places_export.py"
-      - "scripts/world/compile_citywide_business_building_semantics.py"
-      - "tests/world/test_citywide_business_building_semantics.py"
-      - "scripts/world/address_matching.py"
-      - "tests/world/test_address_matching.py"
-      - "scripts/research/export_city_assessor_parcel_uses.py"
-      - "tests/research/test_city_assessor_parcel_uses.py"
-      - "scripts/research/export_city_assessor_parcel_polygons.py"
-      - "tests/research/test_city_assessor_parcel_polygons.py"
-      - "scripts/research/export_citywide_osm.py"
-      - "tests/research/test_export_citywide_osm.py"
-      - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
-      - "requirements-research-citywide.txt"
   pull_request:
     branches:
       - main
@@ -58,12 +39,7 @@ concurrency:
 
 jobs:
   export-and-validate:
-    if: >-
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
-      (github.event_name != 'push' || (
-        !contains(github.event.head_commit.modified, 'scripts/research/export_citywide_osm.py') &&
-        !contains(github.event.head_commit.modified, 'scripts/world/address_matching.py')
-      ))
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
