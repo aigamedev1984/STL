@@ -463,6 +463,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             "road_identity_continuity": identity_report.get("road_continuity", {}),
             "building_cross_source_aliasing": "withheld_pending_match_method_confidence_and_uniqueness_evidence",
             "residential_estimates": "approximate_non_authoritative",
+            "building_visual_appearance": "not_yet_packaged; source footprints and semantic context only, with no approved facade/roof/archetype profile contract yet",
             "bridge_inventory": "road_linked_metadata_not_independent_verified_geometry",
             "withheld_layers": {key: value for key, value in release.get("layers", {}).items() if isinstance(value, dict) and value.get("status", "").startswith("withheld")},
         },
