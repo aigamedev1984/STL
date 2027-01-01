@@ -20,6 +20,9 @@ on:
       - "scripts/world/world_package_manifest.py"
       - "tests/world/test_static_world_release.py"
       - "tests/world/test_world_package_manifest.py"
+  workflow_run:
+    workflows: ["Microsoft residential semantic context (research)"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -57,14 +60,14 @@ jobs:
         run: python -m unittest tests.world.test_static_world_release -v
 
   package:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SOURCE_RUN_ID: ${{ inputs.source_run_id || '52967941266' }}
-      BUSINESS_RUN_ID: ${{ inputs.business_run_id || '52992509787' }}
-      WORLD_RELEASE_ID: ${{ inputs.release_id || 'stl-world-2026-12-31-snapshot-a' }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || github.event.workflow_run.id }}
+      BUSINESS_RUN_ID: ${{ inputs.business_run_id || '' }}
+      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}', inputs.source_run_id || github.event.workflow_run.id) }}
     steps:
       - name: Check out application and packager
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -80,6 +83,25 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" > source-run.json
+          if [ -z "${BUSINESS_RUN_ID}" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" > workflow-runs.json
+            BUSINESS_RUN_ID=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          runs = json.loads(Path("workflow-runs.json").read_text()).get("workflow_runs", [])
+          candidates = [
+              run for run in runs
+              if run.get("name") == "Citywide commercial business semantics research"
+              and run.get("conclusion") == "success"
+              and run.get("head_branch") == "main"
+          ]
+          if not candidates:
+              raise SystemExit("No successful main-branch business semantics snapshot is available.")
+          latest = max(candidates, key=lambda run: run.get("created_at", ""))
+          print(latest["id"])
+          PY
+            )
+          fi
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BUSINESS_RUN_ID}" > business-run.json
           python - <<'PY'
           import json
@@ -89,13 +111,16 @@ jobs:
           business = json.loads(Path("business-run.json").read_text())
           assert source["conclusion"] == "success"
           assert source["name"] == "Microsoft residential semantic context (research)"
+          assert source["head_branch"] == "main"
           assert business["conclusion"] == "success"
           assert business["name"] == "Citywide commercial business semantics research"
+          assert business["head_branch"] == "main"
           assert source["head_sha"] and business["head_sha"]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"source_head_sha={source['head_sha']}\n")
               output.write(f"business_head_sha={business['head_sha']}\n")
               output.write(f"business_created_at={business['created_at']}\n")
+              output.write(f"business_run_id={business['id']}\n")
           PY
 
       - name: Download exact successful citywide geometry snapshot
@@ -113,7 +138,7 @@ jobs:
           name: stl-citywide-commercial-business-semantics
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ env.BUSINESS_RUN_ID }}
+          run-id: ${{ steps.source-provenance.outputs.business_run_id }}
           path: artifacts/business-semantics
 
       - name: Install pinned geometry validation dependencies
@@ -172,7 +197,7 @@ jobs:
             --archive-path artifacts/stl-world-release-${{ env.WORLD_RELEASE_ID }}.zip \
             --release-id "${{ env.WORLD_RELEASE_ID }}" \
             --source-run-id "${{ env.SOURCE_RUN_ID }}" \
-            --business-run-id "${{ env.BUSINESS_RUN_ID }}" \
+            --business-run-id "${{ steps.source-provenance.outputs.business_run_id }}" \
             --source-run-sha "${{ steps.source-provenance.outputs.source_head_sha }}" \
             --business-run-sha "${{ steps.source-provenance.outputs.business_head_sha }}"
 
