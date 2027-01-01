@@ -98,7 +98,7 @@ def build_query_params(ring: list[list[float]]) -> dict[str, str]:
     }
     return {
         "where": "1=1",
-        "geometry": json.dumps(geometry, separators=(",", ":")),
+        "geometry": ",".join(f"{geometry[key]:.6f}" for key in ("xmin", "ymin", "xmax", "ymax")),
         "geometryType": "esriGeometryEnvelope",
         "inSR": "102100",
         "spatialRel": "esriSpatialRelIndexIntersects",
@@ -264,7 +264,7 @@ def create_report(aoi_path: Path) -> dict:
         "source": {
             "provider": "U.S. Geological Survey 3D Elevation Program",
             "service": API_URL,
-            "layer": "Lidar Point Cloud (query-view MapServer layer 24)",
+            "layer": "Lidar Point Cloud (MapServer layer 8)",
         },
         "aoi": {
             "file": str(aoi_path),
