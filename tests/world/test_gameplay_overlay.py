@@ -60,6 +60,21 @@ class GameplayOverlayTests(unittest.TestCase):
         with self.assertRaisesRegex(GameplayOverlayError, "release_id"):
             validate_gameplay_overlay(first, registry, expected_release_id="release-b")
 
+    def test_overlay_domains_are_independently_namespaced(self):
+        registry, ids = sample_registry()
+        records = [{
+            "stable_key": "building-a-profile",
+            "record_type": "building_profile",
+            "world_identity_id": ids["b-a"],
+            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+        }]
+        buildings = build_gameplay_overlay(registry, release_id="release-a", records=records, overlay_key="buildings")
+        interiors = build_gameplay_overlay(registry, release_id="release-a", records=records, overlay_key="interiors")
+        self.assertNotEqual(buildings["overlay_id"], interiors["overlay_id"])
+        self.assertNotEqual(buildings["records"][0]["record_id"], interiors["records"][0]["record_id"])
+        self.assertEqual(buildings["overlay_key"], "buildings")
+        self.assertEqual(interiors["overlay_key"], "interiors")
+
     def test_rejects_identity_from_wrong_entity_type(self):
         registry, ids = sample_registry()
         records = [{
