@@ -263,7 +263,7 @@ jobs:
           PY
 
       - name: Download exact successful citywide geometry snapshot
-        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: stl-microsoft-osm-residential-context
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -272,7 +272,7 @@ jobs:
           path: artifacts/citywide-source
 
       - name: Download matching business semantics snapshot for compatibility audit
-        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: stl-citywide-commercial-business-semantics
           github-token: ${{ secrets.GITHUB_TOKEN }}
