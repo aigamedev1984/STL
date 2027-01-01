@@ -161,7 +161,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertEqual(features, workunit_features)
         self.assertEqual(metadata["productSearch"]["totalProducts"], 0)
         self.assertEqual(metadata["productSearch"]["status"], "success")
-        arcgis.assert_called_once_with(self.ring)
+        arcgis.assert_called_once_with()
 
     def test_fetch_features_uses_arcgis_when_tnm_access_fails(self):
         workunit_features = [{"attributes": {"OBJECTID": 1, "horiz_crs": "EPSG:26915", "vert_crs": "NAVD88", "geoid": "GEOID18"}}]
