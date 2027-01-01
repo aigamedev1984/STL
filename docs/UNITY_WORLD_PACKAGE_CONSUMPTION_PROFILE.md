@@ -294,7 +294,8 @@ The reference contract is implemented in `scripts/world/gameplay_overlay.py` and
 - Each record binds to an existing persistent world identity, with entity-type compatibility enforced.
 - Optional parent links are typed, same-world-identity links and are validated for missing references and cycles.
 - Anchors use the package's explicit `[east, north, up]` metre frame; angles are degrees. Booleans, non-finite numbers, and malformed coordinate tuples are rejected.
-- Source-verified claims require provenance. Authored, inferred, and unknown records remain explicitly distinguished.
+- Source-verified claims require provenance. Provenance records are validated, deduplicated, and canonically sorted. Authored, inferred, and unknown records remain explicitly distinguished.
+- Record arrays are canonically sorted before content hashing; validators reject noncanonical ordering.
 - Payload fields are type-specific and reject unknown keys; the overlay is data-only and cannot carry executable content.
 
 This is a deliberately small first schema, not a full content-authoring system. Add new record types through versioned schema evolution and migration tests rather than expanding a catch-all untyped payload.
