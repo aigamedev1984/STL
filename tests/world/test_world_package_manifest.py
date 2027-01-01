@@ -27,21 +27,18 @@ def write_bytes(path: Path, value: bytes) -> dict:
     return {"file": path.name, "bytes": len(value), "sha256": hashlib.sha256(value).hexdigest()}
 
 
-def make_package(root: Path) -> None:
+def make_package(root: Path, terrain_schema: str = "1.0.0") -> None:
     release_id = "stl-test-release"
     terrain_anchor = {
-        "name": "Gateway Arch site-level locator (game datum)",
+        "name": "Gateway Arch site-level locator",
         "source": "Library of Congress HAER MO-40",
         "source_url": "https://www.loc.gov/item/mo1124/",
         "latitude": 38.624523,
         "longitude": -90.184914,
     }
     terrain_frame = {
-        "status": "adopted_game_coordinate_datum",
+        "status": "provisional_not_production_world_origin" if terrain_schema == "1.0.0" else "adopted_game_coordinate_datum",
         "anchor": terrain_anchor,
-        "anchor_source": "Library of Congress HAER MO-40",
-        "anchor_precision_class": "site_level_locator",
-        "survey_control": False,
         "anchor_easting": 745068.2996751404,
         "anchor_northing": 4278870.558401982,
         "anchor_transform_accuracy_m": 2.0,
@@ -52,17 +49,26 @@ def make_package(root: Path) -> None:
     }
     terrain = {
         "type": "STLCitywideTerrainGrid",
-        "schema_version": "1.1.0",
+        "schema_version": terrain_schema,
         "coordinate_reference": {
             "horizontal": "EPSG:6344",
             "vertical": "EPSG:5703",
             "horizontal_axis_order": ["east", "north"],
         },
         "preview_frame": terrain_frame,
-        "vertical_base": "relative_to_game_coordinate_datum_elevation",
         "anchor_elevation_metres": 136.374,
         "data_file": "terrain-citywide.bin.gz",
     }
+    if terrain_schema == "1.0.0":
+        terrain["anchor_elevation_is_vertical_normalization_only"] = True
+        terrain["limitations"] = [
+            "Vertical coordinates are normalized to a provisional HAER site locator, not the surveyed Arch midpoint."
+        ]
+    else:
+        terrain_frame["anchor_source"] = "Library of Congress HAER MO-40"
+        terrain_frame["anchor_precision_class"] = "site_level_locator"
+        terrain_frame["survey_control"] = False
+        terrain["vertical_base"] = "relative_to_game_coordinate_datum_elevation"
     write_json(root / "citywide-terrain" / "terrain-citywide.json", terrain)
     (root / "citywide-terrain" / "terrain-citywide.bin.gz").write_bytes(gzip.compress(b"terrain-fixture", mtime=0))
 
@@ -162,6 +168,7 @@ class WorldPackageManifestTests(unittest.TestCase):
             manifest = build_world_package_manifest(root)
             result = validate_world_package(root)
             self.assertEqual(manifest["type"], "STLWorldPackageManifest")
+            self.assertEqual(manifest["coordinate_frame"]["origin_status"], "provisional_game_coordinate_datum")
             self.assertFalse(manifest["features"]["address_lookup"])
             self.assertFalse(manifest["features"]["gameplay_overlay_included"])
             self.assertIn("persistent_identities", {item["id"] for item in manifest["components"]})
@@ -171,6 +178,14 @@ class WorldPackageManifestTests(unittest.TestCase):
             self.assertNotIn("terrain-preview.bin.gz", runtime_paths)
             self.assertFalse(any(path.startswith("citywide-address-search/") for path in runtime_paths))
             self.assertTrue(result["valid"])
+
+    def test_supports_explicit_adopted_terrain_schema_1_1(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root, terrain_schema="1.1.0")
+            manifest = build_world_package_manifest(root)
+            self.assertEqual(manifest["coordinate_frame"]["origin_status"], "adopted_game_coordinate_datum")
+            self.assertTrue(validate_world_package(root)["valid"])
 
     def test_rejects_address_search_runtime_assets(self):
         with tempfile.TemporaryDirectory() as temporary:
