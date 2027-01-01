@@ -397,7 +397,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
     terrain_directory = _safe_path(terrain_layer.get("directory"), "terrain directory")
     terrain_manifest_path = f"{terrain_directory}/{_safe_path(terrain_layer.get('manifest'), 'terrain manifest')}"
     terrain = _read_json(root, terrain_manifest_path, "citywide terrain manifest")
-    _validate_terrain_package(root, terrain_directory.as_posix())
+    _validate_terrain_package(root, terrain_directory)
     datum = _terrain_datum_contract(terrain)
     frame = terrain.get("preview_frame", {})
     coordinate_reference = terrain.get("coordinate_reference", {})
