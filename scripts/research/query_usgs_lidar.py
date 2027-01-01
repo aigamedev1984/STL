@@ -168,6 +168,8 @@ def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
         "matchedObjectIdCount": len(object_ids),
         "pages": page_metadata,
         "queryStrategy": "spatial-object-ids-then-batched-object-id-fetch",
+        "spatialRelation": "esriSpatialRelIndexIntersects",
+        "spatialFilterUse": "candidate_discovery_only_may_include_false_positives",
     }
     return features, metadata
 
@@ -281,7 +283,8 @@ def create_report(aoi_path: Path) -> dict:
         "allIntersectingFeatures": features,
         "warnings": warnings,
         "interpretation": (
-            "Index-footprint intersection is evidence of catalog coverage only. "
+            "Spatial-index intersection is candidate discovery only and may include false positives; "
+            "it is not proof of exact footprint intersection or usable data coverage. "
             "Before baking, inspect the linked source metadata and original LAS/DEM headers, "
             "verify vertical geoid and checkpoint accuracy, and confirm actual valid point returns."
         ),
