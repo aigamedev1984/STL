@@ -59,7 +59,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pinned world-package dependencies
-        run: python -m pip install -r requirements-world-package.txt
+        run: python -m pip install --require-hashes -r requirements-world-package.txt
       - name: Run static-world package regressions
         run: python -m unittest tests.world.test_static_world_release -v
 
@@ -162,7 +162,9 @@ jobs:
           path: artifacts/business-semantics
 
       - name: Install pinned geometry validation dependencies
-        run: python -m pip install shapely==2.2.0 pyproj==3.8.0 -r requirements-world-package.txt
+        run: |
+          python -m pip install shapely==2.2.0 pyproj==3.8.0
+          python -m pip install --require-hashes -r requirements-world-package.txt
 
       - name: Compile Overture and OSM-only business semantics (no Assessor inputs)
         run: |
