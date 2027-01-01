@@ -75,7 +75,7 @@ on:
         required: true
         type: string
       business_run_id:
-        description: Exact successful business semantics workflow run ID (compatibility audit only)
+        description: Exact successful business semantics workflow run ID for the selected source commit
         required: true
         type: string
       release_id:
