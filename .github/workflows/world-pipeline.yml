@@ -15,6 +15,7 @@ on:
       - "requirements-research-projection.txt"
       - "research/NADCON5_GRID_MANIFEST.json"
       - "requirements-research-terrain.txt"
+      - "requirements-world-package.txt"
       - "requirements-research-citywide.txt"
       - "scripts/research/inspect_citywide_osm_pbf.py"
       - "tests/research/test_citywide_osm_pbf.py"
@@ -54,7 +55,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install pinned geometry and projection dependencies
-        run: python -m pip install shapely==2.2.0 pyproj==3.8.0 -r requirements-research-terrain.txt
+        run: python -m pip install shapely==2.2.0 pyproj==3.8.0 -r requirements-research-terrain.txt -r requirements-world-package.txt
 
       - name: Run world data contract and pipeline tests
         run: python -m unittest discover -s tests/world -v
