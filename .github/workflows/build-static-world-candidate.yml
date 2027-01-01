@@ -21,6 +21,7 @@ on:
       - "scripts/world/world_package_manifest.py"
       - "tests/world/test_static_world_release.py"
       - "tests/world/test_world_package_manifest.py"
+      - "requirements-world-package.txt"
   workflow_run:
     workflows: ["Microsoft residential semantic context (research)"]
     types: [completed]
