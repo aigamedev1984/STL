@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 
 API_URL = (
     "https://index.nationalmap.gov/arcgis/rest/services/"
-    "3DEPElevationIndex/MapServer/8/query"
+    "3DEPElevationIndex/MapServer/24/query"
 )
 PAGE_SIZE = 1000
 FIELDS = ",".join(
@@ -98,7 +98,7 @@ def build_query_params(ring: list[list[float]]) -> dict[str, str]:
     }
     return {
         "where": "1=1",
-        "geometry": ",".join(f"{geometry[key]:.6f}" for key in ("xmin", "ymin", "xmax", "ymax")),
+        "geometry": json.dumps(geometry, separators=(",", ":")),
         "geometryType": "esriGeometryEnvelope",
         "inSR": "102100",
         "spatialRel": "esriSpatialRelIndexIntersects",
@@ -269,7 +269,7 @@ def create_report(aoi_path: Path) -> dict:
         "source": {
             "provider": "U.S. Geological Survey 3D Elevation Program",
             "service": API_URL,
-            "layer": "Lidar Point Cloud (MapServer layer 8)",
+            "layer": "Lidar Point Cloud (query-view MapServer layer 24)",
         },
         "aoi": {
             "file": str(aoi_path),
