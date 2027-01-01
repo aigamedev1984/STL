@@ -28,16 +28,16 @@ def sample_records(ids):
     return [
         {
             "stable_key": "building-a-profile",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
             "evidence_status": "authored",
-            "payload": {"archetype_id": "stl:building:residential:detached", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         },
         {
             "stable_key": "building-a-front-door",
             "record_type": "entrance",
             "world_identity_id": ids["b-a"],
-            "parent_record_id": _record_id("building_profile", "profile-a"),
+            "parent_record_id": _record_id("building_gameplay_profile", "profile-a"),
             "evidence_status": "inferred",
             "payload": {"anchor_enu_m": [12.5, -8.0, 0.0], "yaw_degrees": 90, "accessibility": "unknown"},
         },
@@ -49,9 +49,9 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, ids = sample_registry()
         records = [{
             "stable_key": "building-a-profile",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
-            "payload": {"archetype_id": "stl:building:residential:detached", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }]
         first = build_gameplay_overlay(registry, release_id="release-a", records=records)
         second = build_gameplay_overlay(registry, release_id="release-a", records=records)
@@ -64,9 +64,9 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, ids = sample_registry()
         records = [{
             "stable_key": "building-a-profile",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
-            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }]
         buildings = build_gameplay_overlay(registry, release_id="release-a", records=records, overlay_key="buildings")
         interiors = build_gameplay_overlay(registry, release_id="release-a", records=records, overlay_key="interiors")
@@ -83,11 +83,11 @@ class GameplayOverlayTests(unittest.TestCase):
         ]
         record = {
             "stable_key": "verified-building",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
             "evidence_status": "source_verified",
             "provenance": provenance,
-            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }
         first = build_gameplay_overlay(registry, release_id="release-a", records=[record])
         second = build_gameplay_overlay(registry, release_id="release-a", records=[{
@@ -104,15 +104,15 @@ class GameplayOverlayTests(unittest.TestCase):
         overlay = build_gameplay_overlay(registry, release_id="release-a", records=[
             {
                 "stable_key": "profile-a",
-                "record_type": "building_profile",
+                "record_type": "building_gameplay_profile",
                 "world_identity_id": ids["b-a"],
-                "payload": {"archetype_id": "residential", "enterability": "unknown"},
+                "payload": {"enterability": "unknown"},
             },
             {
                 "stable_key": "profile-b",
-                "record_type": "building_profile",
+                "record_type": "building_gameplay_profile",
                 "world_identity_id": ids["b-b"],
-                "payload": {"archetype_id": "residential", "enterability": "unknown"},
+                "payload": {"enterability": "unknown"},
             },
         ])
         overlay["records"].reverse()
@@ -134,9 +134,9 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, _ = sample_registry()
         records = [{
             "stable_key": "bad-profile",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": "stl:building:00000000-0000-5000-8000-000000000000",
-            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }]
         with self.assertRaisesRegex(GameplayOverlayError, "unknown world identity"):
             build_gameplay_overlay(registry, release_id="release-a", records=records)
@@ -145,9 +145,9 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, ids = sample_registry()
         record = {
             "stable_key": "same",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
-            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }
         with self.assertRaisesRegex(GameplayOverlayError, "duplicate stable authoring key"):
             build_gameplay_overlay(registry, release_id="release-a", records=[record, record])
@@ -156,9 +156,9 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, ids = sample_registry()
         overlay = build_gameplay_overlay(registry, release_id="release-a", records=[{
             "stable_key": "building-a-profile",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
-            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }])
         overlay["records"][0]["payload"]["enterability"] = "enterable"
         with self.assertRaisesRegex(GameplayOverlayError, "build_id"):
@@ -168,10 +168,10 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, ids = sample_registry()
         records = [{
             "stable_key": "verified-profile",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
             "evidence_status": "source_verified",
-            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }]
         with self.assertRaisesRegex(GameplayOverlayError, "requires provenance"):
             build_gameplay_overlay(registry, release_id="release-a", records=records)
@@ -193,9 +193,9 @@ class GameplayOverlayTests(unittest.TestCase):
         registry, ids = sample_registry()
         overlay = build_gameplay_overlay(registry, release_id="release-a", records=[{
             "stable_key": "profile",
-            "record_type": "building_profile",
+            "record_type": "building_gameplay_profile",
             "world_identity_id": ids["b-a"],
-            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            "payload": {"enterability": "unknown"},
         }])
         overlay["debug"] = True
         with self.assertRaisesRegex(GameplayOverlayError, "unsupported root fields"):
@@ -206,15 +206,15 @@ class GameplayOverlayTests(unittest.TestCase):
         records = [
             {
                 "stable_key": "profile-a",
-                "record_type": "building_profile",
+                "record_type": "building_gameplay_profile",
                 "world_identity_id": ids["b-a"],
-                "payload": {"archetype_id": "residential", "enterability": "unknown"},
+                "payload": {"enterability": "unknown"},
             },
             {
                 "stable_key": "entrance-b",
                 "record_type": "entrance",
                 "world_identity_id": ids["b-b"],
-                "parent_record_id": _record_id("building_profile", "profile-a"),
+                "parent_record_id": _record_id("building_gameplay_profile", "profile-a"),
                 "payload": {"anchor_enu_m": [0, 0, 0], "yaw_degrees": 0, "accessibility": "unknown"},
             },
         ]
