@@ -84,6 +84,11 @@ def make_package(root: Path, terrain_schema: str = "1.0.0") -> None:
             "row_step_north_m": -20.0,
             "spacing_east": 20.0,
             "spacing_north": 20.0,
+            "origin_east": 100.0,
+            "origin_north": 200.0,
+            "origin_east_absolute": 745168.2996751404,
+            "origin_north_absolute": 4279070.558401982,
+            "data_encoding": "little-endian float32 C-order row-major",
         })
     raw_terrain = struct.pack("<4f", 0.0, 1.0, 2.0, 3.0)
     compressed_terrain = gzip.compress(raw_terrain, mtime=0)
