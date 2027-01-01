@@ -65,6 +65,8 @@ class BuildingAppearanceCatalogTests(unittest.TestCase):
         report = validate_building_appearance_catalog(first, registry, expected_release_id="release-a")
         self.assertEqual(report["profile_count"], 1)
         self.assertEqual(report["source_verified_count"], 1)
+        self.assertEqual(report["appearance_source_verified_count"], 0)
+        self.assertEqual(report["height_source_verified_count"], 1)
         with self.assertRaisesRegex(BuildingAppearanceError, "release_id"):
             validate_building_appearance_catalog(first, registry, expected_release_id="release-b")
 
