@@ -290,6 +290,45 @@ def load_places(root: Path, budget: DecompressionBudget | None = None) -> list[d
     return list(result.values())
 
 
+def reconcile_osm_poi_summary(summary: dict[str, Any], actual_materialized_count: int) -> dict[str, Any]:
+    """Reconcile source-point candidates separately from materialized place identities."""
+    categorized_count = summary.get("osm_poi_categorized_inside_building_count")
+    materialized_count = summary.get("osm_poi_materialized_place_count")
+    deduplicated_count = summary.get("osm_poi_deduplicated_named_category_point_count")
+    if materialized_count is None:
+        # Older manifests only recorded candidates before named/category deduplication.
+        # Do not mislabel that legacy comparison as a data-integrity failure.
+        return {
+            "reported_osm_poi_categorized_inside_building_count": categorized_count,
+            "reported_osm_poi_materialized_place_count": None,
+            "reported_osm_poi_deduplicated_named_category_point_count": None,
+            "materialized_osm_poi_place_identity_count": actual_materialized_count,
+            "osm_poi_count_difference": None,
+            "osm_poi_candidate_to_materialized_difference": None,
+            "osm_poi_summary_status": "legacy_materialized_count_not_reported",
+        }
+    if not isinstance(materialized_count, int) or materialized_count < 0:
+        raise PackageError("Invalid materialized OSM POI count in business summary.")
+    if deduplicated_count is not None and (
+        not isinstance(deduplicated_count, int) or deduplicated_count < 0
+    ):
+        raise PackageError("Invalid deduplicated OSM POI count in business summary.")
+    difference = actual_materialized_count - materialized_count
+    candidate_difference = (
+        categorized_count - materialized_count
+        if isinstance(categorized_count, int) else None
+    )
+    return {
+        "reported_osm_poi_categorized_inside_building_count": categorized_count,
+        "reported_osm_poi_materialized_place_count": materialized_count,
+        "reported_osm_poi_deduplicated_named_category_point_count": deduplicated_count,
+        "materialized_osm_poi_place_identity_count": actual_materialized_count,
+        "osm_poi_count_difference": difference,
+        "osm_poi_candidate_to_materialized_difference": candidate_difference,
+        "osm_poi_summary_status": "matches" if difference == 0 else "unresolved_materialized_place_discrepancy",
+    }
+
+
 def load_residential_estimates(root: Path, budget: DecompressionBudget | None = None) -> list[dict[str, Any]]:
     budget = budget or DecompressionBudget()
     folder = root / "citywide-residential-estimates"
@@ -379,8 +418,9 @@ def main() -> int:
     matched_road_aliases = prior_road_aliases & candidate_road_aliases
     matched_osm_road_aliases = prior_osm_road_aliases & candidate_road_aliases
     business_index = read_json(root / "citywide-business-semantics/business-tile-index.json")
-    reported_osm_poi_count = business_index.get("summary", {}).get("osm_poi_categorized_inside_building_count")
+    business_summary = business_index.get("summary", {})
     actual_osm_poi_count = sum(1 for feature in groups["places"] if feature["provenance"][0]["dataset"] == "upstream:place")
+    osm_poi_reconciliation = reconcile_osm_poi_summary(business_summary, actual_osm_poi_count)
     matched_road_identities = {e["identity_id"] for e in prior_roads if any(
         alias_key(a) in candidate_road_aliases for a in [e["canonical_source"], *e["source_aliases"]])}
     prior_binding_counts = Counter(b["feature_id"].split(":", 1)[0] for b in previous["feature_bindings"])
@@ -406,10 +446,7 @@ def main() -> int:
             "green_space_and_water": "fragment records deduplicated by source_feature_id",
             "bridges": "not separate physical identities; road-linked inventory remains metadata",
             "addresses": "excluded from identity and runtime output"},
-        "summary_reconciliation": {"reported_osm_poi_categorized_inside_building_count": reported_osm_poi_count,
-            "materialized_osm_poi_place_identity_count": actual_osm_poi_count,
-            "osm_poi_count_difference": None if reported_osm_poi_count is None else actual_osm_poi_count - reported_osm_poi_count,
-            "osm_poi_summary_status": "matches" if reported_osm_poi_count == actual_osm_poi_count else "unresolved_candidate_summary_discrepancy"},
+        "summary_reconciliation": osm_poi_reconciliation,
         "validation": {"identity_registry_valid": True, "release_assets_verified": len(release["assets"]),
             "decompressed_bytes": budget.total_bytes, "max_single_asset_decompressed_bytes": budget.max_asset_bytes,
             "max_total_decompressed_bytes": budget.max_total_bytes,
