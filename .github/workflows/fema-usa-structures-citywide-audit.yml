@@ -88,7 +88,7 @@ jobs:
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "Using source workflow run $run_id"
       - name: Download the existing Microsoft/OSM source package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: stl-microsoft-osm-residential-context
           path: source-package
@@ -245,7 +245,7 @@ jobs:
         with:
           persist-credentials: true
       - name: Download generated candidate package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: fema-usa-structures-citywide-candidates
           path: artifacts
