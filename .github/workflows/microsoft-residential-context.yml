@@ -49,6 +49,22 @@ on:
       - "tests/world/test_compare_citywide_downtown_terrain.py"
       - "requirements-research-citywide.txt"
       - "requirements-research-terrain.txt"
+      # Keep the complete release inputs on one source snapshot commit.
+      - ".github/workflows/citywide-commercial-business-semantics.yml"
+      - "scripts/research/export_citywide_overture_places.py"
+      - "tests/research/test_overture_places_export.py"
+      - "scripts/world/compile_citywide_business_building_semantics.py"
+      - "tests/world/test_citywide_business_building_semantics.py"
+      - "scripts/world/address_matching.py"
+      - "tests/world/test_address_matching.py"
+      - "scripts/research/export_city_assessor_parcel_uses.py"
+      - "tests/research/test_city_assessor_parcel_uses.py"
+      - "scripts/research/export_city_assessor_parcel_polygons.py"
+      - "tests/research/test_city_assessor_parcel_polygons.py"
+      - "research/CITYWIDE_COMMERCIAL_BUILDING_SEMANTICS.md"
+      - "research/results/residential-gap-estimated-attributes.manifest.json"
+      - "research/results/residential-gap-estimated-attributes.geojsonl.gz"
+      - "scripts/world/compile_citywide_residential_estimate_tiles.py"
       - "requirements-research-osm.txt"
   push:
     branches:
