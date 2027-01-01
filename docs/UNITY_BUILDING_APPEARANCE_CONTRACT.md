@@ -99,6 +99,7 @@ Major landmarks that materially establish Saint Louis identity may use authored 
 - Use LOD tiers: close street-level detail, mid-distance modular facade/roof, and far-distance low-cost massing/impostor. LOD changes must not alter identity, collision semantics, or navigation topology.
 - Batch by compatible material/archetype and resident tile, or use GPU instancing where appropriate. Do not create one GameObject/renderer/material instance per window or facade detail.
 - Keep material variants bounded and shared. Prefer palette/material parameters over unique material instances.
+- Preserve the no-cost development constraint: prefer original procedural assets and verified permissive-license resources; do not require paid runtime services, per-building licenses, or paid marketplace dependencies. Record asset provenance/license in the content catalog.
 - Generate/cook collision only for gameplay-relevant buildings and surfaces. Decorative facade details must not add colliders.
 - Use asynchronous, cancellable tile presentation builds with bounded geometry allocation and main-thread upload. A stale tile completion cannot publish into a newer world session.
 - Interior assets are separately streamed and instantiated when gameplay state says an entrance is usable; exterior appearance does not imply enterability.
