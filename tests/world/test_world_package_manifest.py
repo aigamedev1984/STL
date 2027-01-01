@@ -239,6 +239,55 @@ class WorldPackageManifestTests(unittest.TestCase):
             self.assertTrue((root / "world-release.sha256").is_file())
             self.assertTrue(validate_world_package(root)["valid"])
 
+    def test_allows_explicitly_skippable_optional_extension_component(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root)
+            manifest = build_world_package_manifest(root)
+            manifest["components"].append({
+                "id": "future_capability",
+                "kind": "optional_extension",
+                "role": "future_extension",
+                "required": False,
+                "runtime_enabled": True,
+                "skip_if_unsupported": True,
+                "priority": 0,
+                "schema_version": "1.0.0",
+                "manifest_path": "citywide-building-tiles/manifest.json",
+                "asset_paths": ["citywide-building-tiles/manifest.json"],
+                "depends_on": ["persistent_identities"],
+                "runtime_policy": "Skip only when the importer does not recognize this optional extension.",
+                "source": {},
+                "summary": {},
+            })
+            write_json(root / "world-package.json", manifest)
+            self.assertTrue(validate_world_package(root)["valid"])
+
+    def test_rejects_unknown_required_extension_component(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            make_package(root)
+            manifest = build_world_package_manifest(root)
+            manifest["components"].append({
+                "id": "future_required_capability",
+                "kind": "optional_extension",
+                "role": "future_extension",
+                "required": True,
+                "runtime_enabled": True,
+                "skip_if_unsupported": True,
+                "priority": 0,
+                "schema_version": "1.0.0",
+                "manifest_path": "citywide-building-tiles/manifest.json",
+                "asset_paths": ["citywide-building-tiles/manifest.json"],
+                "depends_on": ["persistent_identities"],
+                "runtime_policy": "Required extension.",
+                "source": {},
+                "summary": {},
+            })
+            write_json(root / "world-package.json", manifest)
+            with self.assertRaisesRegex(WorldPackageManifestError, "skippable optional extension"):
+                validate_world_package(root)
+
     def test_rejects_runtime_asset_checksum_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
