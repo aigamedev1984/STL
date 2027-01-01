@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -72,26 +73,37 @@ def load_aoi(path: Path) -> tuple[list[list[float]], dict]:
     return ring, feature.get("properties") or {}
 
 
+def wgs84_to_web_mercator(longitude: float, latitude: float) -> tuple[float, float]:
+    """Project WGS84 longitude/latitude to the service's native EPSG:3857."""
+    radius = 6_378_137.0
+    latitude = max(-85.0511287798066, min(85.0511287798066, latitude))
+    return (
+        radius * math.radians(longitude),
+        radius * math.log(math.tan(math.pi / 4.0 + math.radians(latitude) / 2.0)),
+    )
+
+
 def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
     # The discovery AOI is rectangular. Use an ArcGIS envelope rather than
     # serializing a polygon, and do not request source feature geometry: the
     # downstream audit needs source attributes and the AOI bounds only. This
     # avoids failing the entire query when an indexed source feature contains
     # a geometry that the ArcGIS service cannot serialize.
-    longitudes = [coordinate[0] for coordinate in ring]
-    latitudes = [coordinate[1] for coordinate in ring]
+    web_mercator = [wgs84_to_web_mercator(longitude, latitude) for longitude, latitude in ring]
+    eastings = [coordinate[0] for coordinate in web_mercator]
+    northings = [coordinate[1] for coordinate in web_mercator]
     geometry = {
-        "xmin": min(longitudes),
-        "ymin": min(latitudes),
-        "xmax": max(longitudes),
-        "ymax": max(latitudes),
-        "spatialReference": {"wkid": 4326},
+        "xmin": min(eastings),
+        "ymin": min(northings),
+        "xmax": max(eastings),
+        "ymax": max(northings),
+        "spatialReference": {"wkid": 3857},
     }
     return {
         "where": "1=1",
         "geometry": json.dumps(geometry, separators=(",", ":")),
         "geometryType": "esriGeometryEnvelope",
-        "inSR": "4326",
+        "inSR": "3857",
         "spatialRel": "esriSpatialRelIntersects",
         "outFields": FIELDS,
         "returnGeometry": "false",
