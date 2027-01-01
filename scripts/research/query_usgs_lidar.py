@@ -14,6 +14,7 @@ import sys
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -153,8 +154,11 @@ def request_tnm_page(params: dict[str, str]) -> dict:
             "User-Agent": "STL-3D-Explorer-Research/1.0",
         },
     )
-    with urlopen(request, timeout=60) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    try:
+        with urlopen(request, timeout=60) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"USGS TNM Access request failed: {error}") from error
     errors = payload.get("errors") or []
     if errors:
         raise RuntimeError("USGS TNM Access query failed: " + json.dumps(errors, sort_keys=True))
@@ -170,8 +174,11 @@ def request_page(params: dict[str, str]) -> dict:
             "User-Agent": "STL-3D-Explorer-Research/1.0",
         },
     )
-    with urlopen(request, timeout=60) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    try:
+        with urlopen(request, timeout=60) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"USGS ArcGIS query request failed: {error}") from error
     if "error" in payload:
         error = payload["error"]
         raise RuntimeError("USGS ArcGIS query failed: " + json.dumps(error, sort_keys=True))
@@ -306,7 +313,7 @@ def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
         if features:
             return features, metadata
         tnm_error = "TNM Access returned no matching products for the AOI bounding box."
-    except Exception as error:
+    except RuntimeError as error:
         tnm_error = str(error)
 
     try:
