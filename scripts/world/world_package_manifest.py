@@ -471,9 +471,6 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         "proj_version": datum["proj_version"],
         "limitations": datum["limitations"],
     }
-    source_artifacts = release.get("source_artifacts", {})
-    build_provenance = {"release_id": release["release_id"], "source_artifacts": source_artifacts, "pipeline": release.get("pipeline", {})}
-    build_id = _canonical_hash(build_provenance)
     release_audit_record = _file_record(root, "world-release.json")
     report_record = _file_record(root, "citywide-identity-build-report.json")
     preview_manifest_record = _file_record(root, "map-manifest.json")
@@ -493,7 +490,7 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         "package_id": "stl-saint-louis-world",
         "world_id": "stl:saint-louis",
         "release_id": release["release_id"],
-        "build_id": build_id,
+        "build_id": None,
         "status": release.get("status"),
         "deployable": False,
         "coverage": {
@@ -551,6 +548,10 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
             {"path": preview_assets["terrain_data"]["file"], "reason": "Superseded by the citywide terrain component."},
         ],
     }
+    # The build identity is content-addressed over the complete canonical manifest
+    # except for the build_id field itself. Source lineage alone is insufficient:
+    # a changed tile, identity, component policy, or audit artifact must change it.
+    manifest["build_id"] = _canonical_hash({key: value for key, value in manifest.items() if key != "build_id"})
     _write_json(root / "world-package.json", manifest)
     # Refresh the legacy audit manifest after adding the identity and downtown-detail assets.
     release["assets"] = [
