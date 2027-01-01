@@ -311,13 +311,15 @@ def build_building_appearance_catalog(
             raise BuildingAppearanceError(f"duplicate stable profile key: {stable_key}")
         seen_keys.add(stable_key)
         height_basis = source.get("height_basis", "unknown")
-        evidence_status = source.get("evidence_status", "unknown" if height_basis == "unknown" else "authored")
+        default_height_evidence = "unknown" if height_basis == "unknown" else ("authored" if height_basis == "contextual_massing" else "unknown")
         profile = {
             "profile_id": _profile_id(key, stable_key),
             "schema_version": SCHEMA_VERSION,
             "world_identity_id": source.get("world_identity_id"),
-            "evidence_status": evidence_status,
-            "provenance": _normalize_provenance(source.get("provenance", []), f"{label}.provenance"),
+            "appearance_evidence_status": source.get("appearance_evidence_status", "authored"),
+            "appearance_provenance": _normalize_provenance(source.get("appearance_provenance", []), f"{label}.appearance_provenance"),
+            "height_evidence_status": source.get("height_evidence_status", default_height_evidence),
+            "height_provenance": _normalize_provenance(source.get("height_provenance", []), f"{label}.height_provenance"),
             "archetype_id": source.get("archetype_id"),
             "height_basis": height_basis,
             "height_confidence": source.get("height_confidence", "unknown"),
