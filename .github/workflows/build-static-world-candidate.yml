@@ -13,6 +13,38 @@ on:
       - "requirements-world-package.txt"
       - "public/data/**"
       - "research/results/residential-gap-estimated-attributes.manifest.json"
+      - ".github/workflows/microsoft-residential-context.yml"
+      - "scripts/research/analyze_microsoft_residential_context.py"
+      - "scripts/research/export_microsoft_citywide_buildings.py"
+      - "scripts/research/export_citywide_osm.py"
+      - "scripts/research/inspect_citywide_osm_pbf.py"
+      - "scripts/research/validate_citywide_osm_export.py"
+      - "tests/research/test_microsoft_residential_context.py"
+      - "tests/research/test_microsoft_building_footprints.py"
+      - "tests/research/test_citywide_osm_pbf.py"
+      - "tests/research/test_export_citywide_osm.py"
+      - "tests/research/test_validate_citywide_osm_export.py"
+      - "scripts/world/compile_citywide_microsoft_building_tiles.py"
+      - "scripts/world/compile_citywide_osm_road_tiles.py"
+      - "scripts/world/compile_citywide_osm_green_space_tiles.py"
+      - "scripts/world/compile_citywide_osm_water_tiles.py"
+      - "scripts/world/compile_citywide_osm_bridge_inventory.py"
+      - "tests/world/test_citywide_osm_green_space_tiles.py"
+      - "tests/world/test_citywide_osm_water_tiles.py"
+      - "tests/world/test_citywide_osm_bridge_inventory.py"
+      - "scripts/world/validate_citywide_osm_road_tiles.py"
+      - "tests/world/test_citywide_osm_road_tiles.py"
+      - "scripts/world/validate_citywide_microsoft_building_tiles.py"
+      - "tests/world/test_citywide_microsoft_building_tiles.py"
+      - "scripts/world/build_citywide_terrain.py"
+      - "scripts/world/validate_citywide_terrain.py"
+      - "scripts/world/acquire_nadcon5_grids.py"
+      - "research/NADCON5_GRID_MANIFEST.json"
+      - "tests/world/test_citywide_terrain.py"
+      - "tests/world/test_citywide_terrain_validator.py"
+      - "requirements-research-citywide.txt"
+      - "requirements-research-osm.txt"
+      - "requirements-research-terrain.txt"
   pull_request:
     paths:
       - ".github/workflows/build-static-world-candidate.yml"
@@ -22,9 +54,6 @@ on:
       - "tests/world/test_static_world_release.py"
       - "tests/world/test_world_package_manifest.py"
       - "requirements-world-package.txt"
-  workflow_run:
-    workflows: ["Microsoft residential semantic context (research)"]
-    types: [completed]
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -66,14 +95,14 @@ jobs:
         run: python -m unittest tests.world.test_world_package_manifest -v
 
   package:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SOURCE_RUN_ID: ${{ inputs.source_run_id || github.event.workflow_run.id || '' }}
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || '' }}
       BUSINESS_RUN_ID: ${{ inputs.business_run_id || '' }}
-      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}-attempt-{1}', github.event.workflow_run.id || github.run_id, github.event.workflow_run.run_attempt || github.run_attempt) }}
+      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}-attempt-{1}', github.run_id, github.run_attempt) }}
     steps:
       - name: Check out application and packager
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
