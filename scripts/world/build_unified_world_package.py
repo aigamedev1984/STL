@@ -22,6 +22,7 @@ from scripts.world.world_package_manifest import (
     _terrain_datum_contract,
     _read_json,
     _safe_path,
+    _strict_json_loads,
     MAX_ASSET_BYTES,
 )
 
@@ -69,7 +70,7 @@ def _refresh_base_release_manifest(root: Path) -> dict[str, Any]:
     release_path = root / "world-release.json"
     if release_path.is_symlink() or not release_path.is_file():
         raise WorldPackageManifestError("Base static-world release manifest is missing")
-    release = json.loads(release_path.read_text(encoding="utf-8"))
+    release = _strict_json_loads(release_path.read_text(encoding="utf-8"))
     if release.get("type") != "STLStaticWorldRelease" or release.get("status") != "candidate_incomplete":
         raise WorldPackageManifestError("Only an incomplete STLStaticWorldRelease candidate can be finalized")
 
