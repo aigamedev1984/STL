@@ -87,7 +87,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
         self.assertEqual(params["bbox"], "-90.196000,38.615000,-90.173500,38.634000")
         self.assertEqual(params["datasets"], TNM_DATASET)
         self.assertEqual(params["prodFormats"], TNM_FORMATS)
-        self.assertEqual(params["max"], "500")
+        self.assertEqual(params["max"], "1000")
         self.assertEqual(params["offset"], "0")
         self.assertEqual(params["outputFormat"], "JSON")
 
@@ -129,7 +129,7 @@ class UsgsLidarPreflightTests(unittest.TestCase):
     def test_fetch_features_prefers_tnm_access_and_records_fallback_if_needed(self):
         product_features = [{"attributes": {"sourceId": "a", "project": "St Louis 2017"}}]
         with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=(product_features, {"service": TNM_API_URL})) as tnm, patch("scripts.research.query_usgs_lidar.fetch_features_arcgis") as arcgis:
-            features, metadata = fetch_features_arcgis(self.ring)
+            features, metadata = fetch_features(self.ring)
         self.assertEqual(features, product_features)
         self.assertEqual(metadata["service"], TNM_API_URL)
         tnm.assert_called_once_with(self.ring)
@@ -138,20 +138,10 @@ class UsgsLidarPreflightTests(unittest.TestCase):
     def test_fetch_features_falls_back_to_arcgis_when_tnm_access_fails(self):
         fallback_features = [{"attributes": {"OBJECTID": 1}}]
         with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM unavailable")), patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(fallback_features, {"service": API_URL})):
-            features, metadata = fetch_features_arcgis(self.ring)
+            features, metadata = fetch_features(self.ring)
         self.assertEqual(features, fallback_features)
         self.assertEqual(metadata["fallback"]["primaryService"], TNM_API_URL)
         self.assertEqual(metadata["fallback"]["fallbackService"], API_URL)
-
-    def test_builds_tnm_access_product_query(self):
-        self.assertEqual(TNM_API_URL, "https://tnmaccess.nationalmap.gov/api/v1/products")
-        params = build_tnm_params(self.ring, 0)
-        self.assertEqual(params["datasets"], TNM_DATASET)
-        self.assertEqual(params["prodFormats"], TNM_FORMATS)
-        self.assertEqual(params["max"], "1000")
-        self.assertEqual(params["offset"], "0")
-        self.assertEqual(params["outputFormat"], "JSON")
-        self.assertEqual(params["bbox"], "-90.196000,38.615000,-90.173500,38.634000")
 
     def test_fetch_features_falls_back_when_tnm_returns_no_products(self):
         with (
