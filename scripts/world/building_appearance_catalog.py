@@ -299,14 +299,16 @@ def build_building_appearance_catalog(
         if stable_key in seen_keys:
             raise BuildingAppearanceError(f"duplicate stable profile key: {stable_key}")
         seen_keys.add(stable_key)
+        height_basis = source.get("height_basis", "unknown")
+        evidence_status = source.get("evidence_status", "unknown" if height_basis == "unknown" else "authored")
         profile = {
             "profile_id": _profile_id(key, stable_key),
             "schema_version": SCHEMA_VERSION,
             "world_identity_id": source.get("world_identity_id"),
-            "evidence_status": source.get("evidence_status", "authored"),
+            "evidence_status": evidence_status,
             "provenance": _normalize_provenance(source.get("provenance", []), f"{label}.provenance"),
             "archetype_id": source.get("archetype_id"),
-            "height_basis": source.get("height_basis", "unknown"),
+            "height_basis": height_basis,
             "height_confidence": source.get("height_confidence", "unknown"),
             "variant_seed": source.get("variant_seed"),
         }
