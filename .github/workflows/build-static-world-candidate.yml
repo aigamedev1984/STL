@@ -67,7 +67,7 @@ jobs:
     env:
       SOURCE_RUN_ID: ${{ inputs.source_run_id || github.event.workflow_run.id }}
       BUSINESS_RUN_ID: ${{ inputs.business_run_id || '' }}
-      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}', inputs.source_run_id || github.event.workflow_run.id) }}
+      WORLD_RELEASE_ID: ${{ inputs.release_id || format('stl-world-source-{0}-attempt-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) }}
     steps:
       - name: Check out application and packager
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
