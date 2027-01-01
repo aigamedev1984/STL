@@ -3,6 +3,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+import struct
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -84,8 +85,28 @@ def make_package(root: Path, terrain_schema: str = "1.0.0") -> None:
             "spacing_east": 20.0,
             "spacing_north": 20.0,
         })
+    raw_terrain = struct.pack("<4f", 0.0, 1.0, 2.0, 3.0)
+    compressed_terrain = gzip.compress(raw_terrain, mtime=0)
+    terrain.update({
+        "width": 2,
+        "height": 2,
+        "data_bytes": len(raw_terrain),
+        "data_gzip_bytes": len(compressed_terrain),
+        "data_gzip_sha256": hashlib.sha256(compressed_terrain).hexdigest(),
+        "data_sha256": hashlib.sha256(raw_terrain).hexdigest(),
+        "no_data_count": 0,
+        "valid_pixel_count": 4,
+        "elevation_min_relative_metres": 0.0,
+        "elevation_max_relative_metres": 3.0,
+        "source": {
+            "provider": "U.S. Geological Survey 3D Elevation Program",
+            "license": "US Government Public Domain",
+            "catalog_intersection_candidates": ["USGS 3DEP"],
+            "vertical_datums": ["NAVD88"],
+        },
+    })
     write_json(root / "citywide-terrain" / "terrain-citywide.json", terrain)
-    (root / "citywide-terrain" / "terrain-citywide.bin.gz").write_bytes(gzip.compress(b"terrain-fixture", mtime=0))
+    (root / "citywide-terrain" / "terrain-citywide.bin.gz").write_bytes(compressed_terrain)
 
     layer_specs = {
         "buildings": ("citywide-building-tiles", "manifest.json", "STLCitywideBuildingTilePackage"),
