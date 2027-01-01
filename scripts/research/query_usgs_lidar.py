@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -78,37 +77,13 @@ def load_aoi(path: Path) -> tuple[list[list[float]], dict]:
     return ring, feature.get("properties") or {}
 
 
-def wgs84_to_web_mercator(longitude: float, latitude: float) -> tuple[float, float]:
-    """Project WGS84 longitude/latitude to the service's native EPSG:3857."""
-    radius = 6_378_137.0
-    latitude = max(-85.0511287798066, min(85.0511287798066, latitude))
-    return (
-        radius * math.radians(longitude),
-        radius * math.log(math.tan(math.pi / 4.0 + math.radians(latitude) / 2.0)),
-    )
-
-
-def build_query_params(ring: list[list[float]]) -> dict[str, str]:
-    # Ask ArcGIS for matching object IDs first. This avoids pagination/order-by
-    # behavior differences between MapServer query layers and regular layers.
-    web_mercator = [wgs84_to_web_mercator(longitude, latitude) for longitude, latitude in ring]
-    eastings = [coordinate[0] for coordinate in web_mercator]
-    northings = [coordinate[1] for coordinate in web_mercator]
-    geometry = ",".join(
-        f"{value:.6f}"
-        for value in (
-            min(eastings),
-            min(northings),
-            max(eastings),
-            max(northings),
-        )
-    )
+def build_query_params() -> dict[str, str]:
+    # The USGS query layer returns 2,893 work-unit records for an unfiltered
+    # catalog query. Retrieve this bounded metadata inventory by object ID,
+    # then identify St. Louis 2017 projects locally. Exact AOI coverage is
+    # checked later against VPC and metadata tile footprints.
     return {
         "where": "1=1",
-        "geometry": geometry,
-        "geometryType": "esriGeometryEnvelope",
-        "inSR": "102100",
-        "spatialRel": "esriSpatialRelIntersects",
         "returnIdsOnly": "true",
         "f": "json",
     }
@@ -187,114 +162,11 @@ def request_page(params: dict[str, str]) -> dict:
     return payload
 
 
-def diagnose_arcgis_query(ring: list[list[float]]) -> dict:
-    """Run bounded read-only probes to isolate ArcGIS query parameter failures."""
-    full = build_query_params(ring)
-    web_mercator = [wgs84_to_web_mercator(longitude, latitude) for longitude, latitude in ring]
-    eastings = [coordinate[0] for coordinate in web_mercator]
-    northings = [coordinate[1] for coordinate in web_mercator]
-    compact_envelope = ",".join(
-        f"{value:.6f}"
-        for value in (min(eastings), min(northings), max(eastings), max(northings))
-    )
-    longitudes = [coordinate[0] for coordinate in ring]
-    latitudes = [coordinate[1] for coordinate in ring]
-    wgs84_envelope = ",".join(
-        f"{value:.8f}"
-        for value in (min(longitudes), min(latitudes), max(longitudes), max(latitudes))
-    )
-    wgs84_polygon = {
-        "rings": [ring],
-        "spatialReference": {"wkid": 4326},
-    }
-    web_mercator_json = {
-        "xmin": min(eastings),
-        "ymin": min(northings),
-        "xmax": max(eastings),
-        "ymax": max(northings),
-        "spatialReference": {"wkid": 102100},
-    }
-    probes = {
-        "where_only_count": {
-            "where": "1=1",
-            "returnCountOnly": "true",
-            "f": "json",
-        },
-        "envelope_count": {
-            key: full[key]
-            for key in ("where", "geometry", "geometryType", "inSR")
-        } | {"returnCountOnly": "true", "f": "json"},
-        "envelope_no_in_sr_count": {
-            "where": "1=1",
-            "geometry": compact_envelope,
-            "geometryType": "esriGeometryEnvelope",
-            "returnCountOnly": "true",
-            "f": "json",
-        },
-        "web_mercator_3857_count": {
-            "where": "1=1",
-            "geometry": compact_envelope,
-            "geometryType": "esriGeometryEnvelope",
-            "inSR": "3857",
-            "returnCountOnly": "true",
-            "f": "json",
-        },
-        "json_envelope_no_in_sr_count": {
-            "where": "1=1",
-            "geometry": json.dumps(web_mercator_json, separators=(",", ":")),
-            "geometryType": "esriGeometryEnvelope",
-            "returnCountOnly": "true",
-            "f": "json",
-        },
-        "wgs84_envelope_count": {
-            "where": "1=1",
-            "geometry": wgs84_envelope,
-            "geometryType": "esriGeometryEnvelope",
-            "inSR": "4326",
-            "returnCountOnly": "true",
-            "f": "json",
-        },
-        "wgs84_polygon_count": {
-            "where": "1=1",
-            "geometry": json.dumps(wgs84_polygon, separators=(",", ":")),
-            "geometryType": "esriGeometryPolygon",
-            "inSR": "4326",
-            "returnCountOnly": "true",
-            "f": "json",
-        },
-        "envelope_intersects_count": {
-            key: full[key]
-            for key in ("where", "geometry", "geometryType", "inSR", "spatialRel")
-        } | {"returnCountOnly": "true", "f": "json"},
-        "envelope_ids": full,
-    }
-    results = {}
-    for name, params in probes.items():
-        try:
-            payload = request_page(params)
-            results[name] = {
-                "success": True,
-                "count": payload.get("count"),
-                "objectIdCount": len(payload.get("objectIds", [])),
-            }
-        except RuntimeError as error:
-            results[name] = {"success": False, "error": str(error)}
-    return results
-
-
-def fetch_features_arcgis(ring: list[list[float]]) -> tuple[list[dict], dict]:
-    try:
-        id_payload = request_page(build_query_params(ring))
-    except RuntimeError as error:
-        diagnostics = diagnose_arcgis_query(ring)
-        raise RuntimeError(
-            "USGS ArcGIS spatial ID query failed: {}; bounded query diagnostics: {}".format(
-                error, json.dumps(diagnostics, sort_keys=True)
-            )
-        ) from error
+def fetch_features_arcgis() -> tuple[list[dict], dict]:
+    id_payload = request_page(build_query_params())
     object_ids = id_payload.get("objectIds")
     if not isinstance(object_ids, list):
-        raise RuntimeError("USGS ArcGIS ID query did not return an objectIds array.")
+        raise RuntimeError("USGS ArcGIS catalog query did not return an objectIds array.")
     object_ids = sorted({int(object_id) for object_id in object_ids})
     features: list[dict] = []
     page_metadata: list[dict] = []
@@ -319,13 +191,13 @@ def fetch_features_arcgis(ring: list[list[float]]) -> tuple[list[dict], dict]:
 
     features.sort(key=_feature_sort_key)
     metadata = {
-        "spatialReference": id_payload.get("spatialReference"),
+        "service": API_URL,
         "fieldsRequested": FIELDS.split(","),
-        "matchedObjectIdCount": len(object_ids),
+        "catalogObjectIdCount": len(object_ids),
         "pages": page_metadata,
-        "queryStrategy": "spatial-object-ids-then-batched-object-id-fetch",
-        "spatialRelation": "esriSpatialRelIntersects",
-        "spatialFilterUse": "candidate_discovery_only_may_include_false_positives",
+        "queryStrategy": "full-work-unit-catalog-object-ids-then-batched-attribute-fetch",
+        "spatialFilterUse": "none; AOI validation is performed against VPC and metadata tile footprints",
+        "candidateDiscovery": "project-name-and-collection-year-filtered-locally",
     }
     return features, metadata
 
@@ -425,7 +297,7 @@ def fetch_features(ring: list[list[float]]) -> tuple[list[dict], dict]:
         tnm_error = str(error)
 
     try:
-        arcgis_features, arcgis_metadata = fetch_features_arcgis(ring)
+        arcgis_features, arcgis_metadata = fetch_features_arcgis()
     except RuntimeError as arcgis_error:
         detail = (
             "TNM Access found {} product(s), but cannot supply the required "
@@ -533,7 +405,7 @@ def create_report(aoi_path: Path) -> dict:
     warnings = []
     if not candidate_features:
         warnings.append(
-            "No 2017 St. Louis candidate work unit was identified in the provisional AOI. "
+            "No 2017 St. Louis candidate work unit was identified in the source catalog. "
             "Review all returned projects and AOI geometry before concluding that coverage is absent."
         )
     if features and not any(
@@ -550,7 +422,7 @@ def create_report(aoi_path: Path) -> dict:
         "source": {
             "provider": "U.S. Geological Survey 3D Elevation Program",
             "service": query_metadata.get("service", API_URL),
-            "layer": query_metadata.get("layer", "Lidar Point Cloud (query-view MapServer layer 24)"),
+            "layer": query_metadata.get("layer", "Lidar Point Cloud (query-view MapServer layer 24; full work-unit catalog)"),
         },
         "aoi": {
             "file": str(aoi_path),
@@ -567,7 +439,7 @@ def create_report(aoi_path: Path) -> dict:
         "allIntersectingFeatures": features,
         "warnings": warnings,
         "interpretation": (
-            "Spatial-index intersection is candidate discovery only and may include false positives; "
+            "The ArcGIS work-unit catalog is inventoried without a spatial filter; "
             "it is not proof of exact footprint intersection or usable data coverage. "
             "Before baking, inspect the linked source metadata and original LAS/DEM headers, "
             "verify vertical geoid and checkpoint accuracy, and confirm actual valid point returns."
