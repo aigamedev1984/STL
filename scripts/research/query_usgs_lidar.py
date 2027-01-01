@@ -97,13 +97,13 @@ def build_query_params(ring: list[list[float]], offset: int) -> dict[str, str]:
         "ymin": min(northings),
         "xmax": max(eastings),
         "ymax": max(northings),
-        "spatialReference": {"wkid": 3857},
+        "spatialReference": {"wkid": 102100},
     }
     return {
         "where": "1=1",
         "geometry": json.dumps(geometry, separators=(",", ":")),
         "geometryType": "esriGeometryEnvelope",
-        "inSR": "3857",
+        "inSR": "102100",
         "spatialRel": "esriSpatialRelIndexIntersects",
         "outFields": FIELDS,
         "returnGeometry": "false",
