@@ -173,8 +173,8 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
     height = profile.get("height_m")
     uncertainty = profile.get("height_uncertainty_m")
     if basis == "unknown":
-        if height is not None or confidence != "unknown":
-            raise BuildingAppearanceError(f"{label} unknown height must have no height_m and unknown confidence")
+        if height is not None or confidence != "unknown" or evidence != "unknown":
+            raise BuildingAppearanceError(f"{label} unknown height must have no height_m, unknown confidence, and unknown evidence")
     else:
         if height is None:
             raise BuildingAppearanceError(f"{label} height basis requires height_m")
@@ -187,8 +187,10 @@ def _validate_profile(profile: Any, index: int, registry_entries: dict[str, dict
         raise BuildingAppearanceError(f"{label} accepted_measurement requires source_verified evidence and high/medium confidence")
     if basis == "validated_source_tag" and (evidence != "source_verified" or confidence not in {"high", "medium"}):
         raise BuildingAppearanceError(f"{label} validated_source_tag requires source_verified evidence and high/medium confidence")
-    if basis in {"unvalidated_source_tag", "imagery_estimate", "floor_count_estimate"} and confidence not in {"low", "medium", "unknown"}:
-        raise BuildingAppearanceError(f"{label} unvalidated/estimated height cannot have high confidence")
+    if basis == "unvalidated_source_tag" and (evidence != "source_verified" or confidence not in {"low", "unknown"}):
+        raise BuildingAppearanceError(f"{label} unvalidated_source_tag requires source_verified evidence and low/unknown confidence")
+    if basis in {"imagery_estimate", "floor_count_estimate"} and (evidence not in {"source_verified", "inferred"} or confidence not in {"low", "medium"}):
+        raise BuildingAppearanceError(f"{label} estimated height requires source/inferred evidence and low/medium confidence")
     if basis == "contextual_massing" and (evidence not in {"authored", "inferred"} or confidence != "low"):
         raise BuildingAppearanceError(f"{label} contextual_massing must be authored/inferred with low confidence")
     if uncertainty is not None:
@@ -207,7 +209,7 @@ def validate_building_appearance_catalog(catalog: Any, registry: dict[str, Any],
     validate_identity_registry(registry)
     if not isinstance(catalog, dict) or catalog.get("type") != "STLBuildingAppearanceCatalog":
         raise BuildingAppearanceError("root.type must be STLBuildingAppearanceCatalog")
-    required = {"type", "schema_version", "catalog_id", "catalog_key", "release_id", "registry_id", "definitions", "profiles", "build_id"}
+    required = {"type", "schema_version", "catalog_id", "catalog_key", "release_id", "registry_id", "height_reference", "units", "definitions", "profiles", "build_id"}
     if set(catalog) != required:
         raise BuildingAppearanceError("catalog contains missing or unsupported root fields")
     if catalog.get("schema_version") != SCHEMA_VERSION:
@@ -217,6 +219,8 @@ def validate_building_appearance_catalog(catalog: Any, registry: dict[str, Any],
         raise BuildingAppearanceError("catalog release_id does not match expected world release")
     if catalog.get("registry_id") != registry.get("registry_id"):
         raise BuildingAppearanceError("catalog registry_id does not match identity registry")
+    if catalog.get("height_reference") != "above_local_ground" or catalog.get("units") != {"height": "metre"}:
+        raise BuildingAppearanceError("catalog height reference or units are unsupported")
     key = _text(catalog.get("catalog_key"), "catalog_key")
     if not KEY_RE.fullmatch(key):
         raise BuildingAppearanceError("catalog_key must be a stable lowercase content-domain key")
@@ -301,6 +305,8 @@ def build_building_appearance_catalog(
         "catalog_key": key,
         "release_id": release,
         "registry_id": registry["registry_id"],
+        "height_reference": "above_local_ground",
+        "units": {"height": "metre"},
         "definitions": normalized_definitions,
         "profiles": built,
     }
