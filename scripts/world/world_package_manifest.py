@@ -154,7 +154,14 @@ def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
         raise WorldPackageManifestError("Unsupported citywide terrain package type")
     schema_version = terrain.get("schema_version")
     frame = terrain.get("preview_frame", {})
+    if not isinstance(frame, dict):
+        raise WorldPackageManifestError("Terrain preview frame must be a JSON object")
     anchor = frame.get("anchor", {})
+    if not isinstance(anchor, dict):
+        raise WorldPackageManifestError("Terrain datum anchor must be a JSON object")
+    limitations = terrain.get("limitations", [])
+    if not isinstance(limitations, list) or any(not isinstance(item, str) for item in limitations):
+        raise WorldPackageManifestError("Terrain limitations must be a list of text entries")
     anchor_source = frame.get("anchor_source") or anchor.get("source")
     if anchor_source != "Library of Congress HAER MO-40" or anchor.get("source") != anchor_source:
         raise WorldPackageManifestError("Terrain datum must retain the Gateway Arch HAER site-level source")
@@ -163,8 +170,7 @@ def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
             raise WorldPackageManifestError("Terrain schema 1.0.0 must remain explicitly provisional")
         if terrain.get("anchor_elevation_is_vertical_normalization_only") is not True:
             raise WorldPackageManifestError("Terrain schema 1.0.0 must identify its anchor elevation as normalization only")
-        limitations = terrain.get("limitations", [])
-        if not isinstance(limitations, list) or not any(
+        if not any(
             isinstance(item, str) and "provisional HAER site locator" in item and "not the surveyed Arch midpoint" in item
             for item in limitations
         ):
@@ -220,7 +226,7 @@ def _terrain_datum_contract(terrain: dict[str, Any]) -> dict[str, Any]:
         "northing_m": float(northing),
         "elevation_m": float(elevation),
         "anchor": anchor,
-        "limitations": list(terrain.get("limitations", [])),
+        "limitations": list(limitations),
     }
 
 
