@@ -18,6 +18,8 @@ from scripts.world.world_package_manifest import (
     build_world_package_manifest,
     validate_world_package,
     _terrain_datum_contract,
+    _read_json,
+    _safe_path,
 )
 
 
@@ -83,11 +85,9 @@ def _refresh_base_release_manifest(root: Path) -> dict[str, Any]:
     if exclusion_note not in exclusions:
         exclusions.append(exclusion_note)
     terrain_layer = release.get("layers", {}).get("terrain", {})
-    terrain_directory = terrain_layer.get("directory")
-    terrain_manifest_name = terrain_layer.get("manifest")
-    if not isinstance(terrain_directory, str) or not isinstance(terrain_manifest_name, str):
-        raise WorldPackageManifestError("Base release does not identify its citywide terrain manifest")
-    terrain_manifest = json.loads((root / terrain_directory / terrain_manifest_name).read_text(encoding="utf-8"))
+    terrain_directory = _safe_path(terrain_layer.get("directory"), "terrain directory")
+    terrain_manifest_name = _safe_path(terrain_layer.get("manifest"), "terrain manifest")
+    terrain_manifest = _read_json(root, f"{terrain_directory}/{terrain_manifest_name}", "citywide terrain manifest")
     datum = _terrain_datum_contract(terrain_manifest)
     release.setdefault("coordinate_reference", {})["world_origin_status"] = datum["origin_status"]
     release["assets"] = _asset_inventory(root)
