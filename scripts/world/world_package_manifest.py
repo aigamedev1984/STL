@@ -122,7 +122,18 @@ def _strict_json_loads(source: str) -> Any:
     def reject_non_finite(value: str) -> None:
         raise ValueError(f"Non-finite JSON number is not permitted: {value}")
 
-    return json.loads(source, object_pairs_hook=reject_duplicate_keys, parse_constant=reject_non_finite)
+    def parse_finite_float(value: str) -> float:
+        result = float(value)
+        if not math.isfinite(result):
+            raise ValueError(f"Non-finite JSON number is not permitted: {value}")
+        return result
+
+    return json.loads(
+        source,
+        object_pairs_hook=reject_duplicate_keys,
+        parse_constant=reject_non_finite,
+        parse_float=parse_finite_float,
+    )
 
 
 def _reject_symlink_tree(root: Path) -> None:
