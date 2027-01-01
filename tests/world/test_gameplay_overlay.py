@@ -75,6 +75,50 @@ class GameplayOverlayTests(unittest.TestCase):
         self.assertEqual(buildings["overlay_key"], "buildings")
         self.assertEqual(interiors["overlay_key"], "interiors")
 
+    def test_provenance_order_is_canonical_and_duplicates_are_rejected(self):
+        registry, ids = sample_registry()
+        provenance = [
+            {"provider": "z-provider", "dataset": "buildings", "source_id": "z-1", "method": "review"},
+            {"provider": "a-provider", "dataset": "buildings", "source_id": "a-1", "method": "review"},
+        ]
+        record = {
+            "stable_key": "verified-building",
+            "record_type": "building_profile",
+            "world_identity_id": ids["b-a"],
+            "evidence_status": "source_verified",
+            "provenance": provenance,
+            "payload": {"archetype_id": "residential", "enterability": "unknown"},
+        }
+        first = build_gameplay_overlay(registry, release_id="release-a", records=[record])
+        second = build_gameplay_overlay(registry, release_id="release-a", records=[{
+            **record, "provenance": list(reversed(provenance))
+        }])
+        self.assertEqual(first, second)
+        with self.assertRaisesRegex(GameplayOverlayError, "duplicate provenance"):
+            build_gameplay_overlay(registry, release_id="release-a", records=[{
+                **record, "provenance": [provenance[0], provenance[0]]
+            }])
+
+    def test_validator_rejects_noncanonical_record_order(self):
+        registry, ids = sample_registry()
+        overlay = build_gameplay_overlay(registry, release_id="release-a", records=[
+            {
+                "stable_key": "profile-a",
+                "record_type": "building_profile",
+                "world_identity_id": ids["b-a"],
+                "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            },
+            {
+                "stable_key": "profile-b",
+                "record_type": "building_profile",
+                "world_identity_id": ids["b-b"],
+                "payload": {"archetype_id": "residential", "enterability": "unknown"},
+            },
+        ])
+        overlay["records"].reverse()
+        with self.assertRaisesRegex(GameplayOverlayError, "sorted by record_id"):
+            validate_gameplay_overlay(overlay, registry)
+
     def test_rejects_identity_from_wrong_entity_type(self):
         registry, ids = sample_registry()
         records = [{
