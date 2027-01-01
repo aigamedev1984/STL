@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -117,6 +118,33 @@ def _write_checksums(root: Path) -> None:
     (root / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _verify_checksums(root: Path) -> None:
+    for filename, target in (("world-release.sha256", "world-release.json"), ("world-package.sha256", "world-package.json")):
+        fields = (root / filename).read_text(encoding="ascii").strip().split()
+        if len(fields) != 2 or fields[1] != target or fields[0] != _sha256(root / target):
+            raise WorldPackageManifestError(f"Checksum sidecar is invalid: {filename}")
+    checksum_path = root / "SHA256SUMS.txt"
+    expected_paths = {
+        item.relative_to(root).as_posix()
+        for item in root.rglob("*")
+        if item.is_file() and item.name != "SHA256SUMS.txt"
+    }
+    observed: dict[str, str] = {}
+    for line in checksum_path.read_text(encoding="ascii").splitlines():
+        fields = line.split(None, 1)
+        if len(fields) != 2:
+            raise WorldPackageManifestError("SHA256SUMS.txt contains a malformed line")
+        digest, relative = fields[0], fields[1].strip()
+        if relative in observed or relative not in expected_paths or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise WorldPackageManifestError("SHA256SUMS.txt contains a duplicate, unknown path, or invalid digest")
+        observed[relative] = digest
+    if set(observed) != expected_paths:
+        raise WorldPackageManifestError("SHA256SUMS.txt does not cover every package file exactly once")
+    for relative, digest in observed.items():
+        if _sha256(root / relative) != digest:
+            raise WorldPackageManifestError(f"SHA256SUMS.txt integrity mismatch: {relative}")
+
+
 def build_unified_world_package(root: Path, archive_path: Path | None = None) -> dict[str, Any]:
     root = root.resolve()
     if not root.is_dir():
@@ -126,6 +154,7 @@ def build_unified_world_package(root: Path, archive_path: Path | None = None) ->
     build_world_package_manifest(root)
     validation = validate_world_package(root)
     _write_checksums(root)
+    _verify_checksums(root)
     release_manifest = json.loads((root / "world-release.json").read_text(encoding="utf-8"))
 
     if archive_path is None:
