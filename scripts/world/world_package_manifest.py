@@ -617,6 +617,11 @@ def build_world_package_manifest(root: Path) -> dict[str, Any]:
         "world_id": "stl:saint-louis",
         "release_id": release["release_id"],
         "build_id": None,
+        "build_identity": {
+            "algorithm": "SHA-256",
+            "canonicalization": "RFC8785-JCS",
+            "excluded_fields": ["build_id"],
+        },
         "status": release.get("status"),
         "deployable": False,
         "coverage": {
