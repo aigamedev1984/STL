@@ -225,6 +225,51 @@ def classify_osm_tags(tags: dict[str, str] | None) -> str | None:
     return OSM_BUILDING_MAP.get(building)
 
 
+def append_osm_place_if_unique(
+    building: dict[str, Any],
+    address_feature: dict[str, Any],
+    category: str,
+) -> bool:
+    """Append one categorized OSM POI unless the same named category is already represented.
+
+    Returns True only when a place identity is materialized. Candidate-point counts
+    must be tracked separately because this intentional deduplication can suppress
+    a second source point without suppressing its candidate-count observation.
+    """
+    tags = address_feature.get("tags", {})
+    name = tags.get("name") or tags.get("brand")
+    basic_category = next((
+        tags.get(key) for key in ("shop", "amenity", "office", "craft", "tourism", "leisure", "historic")
+        if tags.get(key)
+    ), None)
+    duplicate = bool(name) and any(
+        str(existing.get("name") or "").casefold() == str(name).casefold()
+        and existing.get("game_category") == category
+        for existing in building.get("places", [])
+    )
+    if duplicate:
+        return False
+    building.setdefault("places", []).append({
+        "place_id": address_feature["source_feature_id"],
+        "name": name,
+        "brand": tags.get("brand"),
+        "basic_category": basic_category,
+        "taxonomy": None,
+        "game_category": category,
+        "operating_status": "unknown",
+        "confidence": "explicit_osm_tag",
+        "sources": [{
+            "source": "OpenStreetMap",
+            "source_feature_id": address_feature["source_feature_id"],
+            "license": "ODbL-1.0",
+        }],
+        "source_type": "osm",
+        "association_method": "osm_point_inside_footprint",
+        "association_confidence": "high",
+    })
+    return True
+
+
 def summarize_parcel_use(records: list[dict[str, Any]]) -> dict[str, Any] | None:
     unique: dict[str, dict[str, Any]] = {}
     for record in records:
@@ -979,37 +1024,14 @@ def compile_business_semantics(
                 osm_point_counts["points_inside_buildings"] += 1
                 category = address_feature.get("game_category")
                 if category:
-                    tags = address_feature.get("tags", {})
-                    name = tags.get("name") or tags.get("brand")
-                    basic_category = next((
-                        tags.get(key) for key in ("shop", "amenity", "office", "craft", "tourism", "leisure", "historic")
-                        if tags.get(key)
-                    ), None)
-                    duplicate = bool(name) and any(
-                        str(existing.get("name") or "").casefold() == str(name).casefold()
-                        and existing.get("game_category") == category
-                        for existing in buildings[building_index]["places"]
+                    materialized = append_osm_place_if_unique(
+                        buildings[building_index], address_feature, category
                     )
-                    if not duplicate:
-                        buildings[building_index]["places"].append({
-                            "place_id": address_feature["source_feature_id"],
-                            "name": name,
-                            "brand": tags.get("brand"),
-                            "basic_category": basic_category,
-                            "taxonomy": None,
-                            "game_category": category,
-                            "operating_status": "unknown",
-                            "confidence": "explicit_osm_tag",
-                            "sources": [{
-                                "source": "OpenStreetMap",
-                                "source_feature_id": address_feature["source_feature_id"],
-                                "license": "ODbL-1.0",
-                            }],
-                            "source_type": "osm",
-                            "association_method": "osm_point_inside_footprint",
-                            "association_confidence": "high",
-                        })
                     osm_poi_point_counts["categorized_points_inside_buildings"] += 1
+                    if materialized:
+                        osm_poi_point_counts["materialized_places_inside_buildings"] += 1
+                    else:
+                        osm_poi_point_counts["deduplicated_named_category_points_inside_buildings"] += 1
             elif association["method"] == "ambiguous_multiple_footprints":
                 osm_point_counts["ambiguous_points"] += 1
             else:
@@ -1270,6 +1292,8 @@ def compile_business_semantics(
             "osm_point_ambiguous_count": osm_point_counts["ambiguous_points"],
             "osm_point_outside_building_count": osm_point_counts["points_outside_buildings"],
             "osm_poi_categorized_inside_building_count": osm_poi_point_counts["categorized_points_inside_buildings"],
+            "osm_poi_materialized_place_count": osm_poi_point_counts["materialized_places_inside_buildings"],
+            "osm_poi_deduplicated_named_category_point_count": osm_poi_point_counts["deduplicated_named_category_points_inside_buildings"],
             "invalid_building_geometry_count": invalid_geometry_count,
             "place_count": len(places),
             **dict(assignment_counts),
