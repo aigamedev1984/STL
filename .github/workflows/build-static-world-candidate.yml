@@ -69,7 +69,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       SOURCE_RUN_ID: ${{ inputs.source_run_id || github.event.workflow_run.id || '' }}
       BUSINESS_RUN_ID: ${{ inputs.business_run_id || '' }}
