@@ -20,7 +20,7 @@ from typing import Any
 from pyproj import CRS
 from shapely.affinity import translate
 from shapely.geometry import mapping, shape
-from shapely.ops import transform as geometry_transform
+from shapely import transform as geometry_transform
 
 from scripts.world.compile_citywide_microsoft_building_tiles import (
     PREVIEW_ANCHOR,
@@ -120,7 +120,7 @@ def _feature_record(
         source_geometry = shape(geometry_data)
         if source_geometry.is_empty or not source_geometry.is_valid or source_geometry.geom_type not in {"Polygon", "MultiPolygon"}:
             raise ResidentialEstimateTileError(f"{feature_id} has invalid residential polygon geometry")
-        projected = geometry_transform(transformer.transform, source_geometry)
+        projected = geometry_transform(source_geometry, transformer.transform, interleaved=False)
         if projected.is_empty or not projected.is_valid:
             raise ResidentialEstimateTileError(f"{feature_id} became invalid during projection")
         local = translate(projected, xoff=-anchor_e, yoff=-anchor_n)
