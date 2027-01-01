@@ -138,10 +138,42 @@ class UsgsLidarPreflightTests(unittest.TestCase):
     def test_fetch_features_falls_back_to_arcgis_when_tnm_access_fails(self):
         fallback_features = [{"attributes": {"OBJECTID": 1}}]
         with patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM unavailable")), patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", return_value=(fallback_features, {"service": API_URL})):
-            features, metadata = fetch_features(self.ring)
+            features, metadata = fetch_features_arcgis(self.ring)
         self.assertEqual(features, fallback_features)
         self.assertEqual(metadata["fallback"]["primaryService"], TNM_API_URL)
         self.assertEqual(metadata["fallback"]["fallbackService"], API_URL)
+
+    def test_builds_tnm_access_product_query(self):
+        self.assertEqual(TNM_API_URL, "https://tnmaccess.nationalmap.gov/api/v1/products")
+        params = build_tnm_params(self.ring, 0)
+        self.assertEqual(params["datasets"], TNM_DATASET)
+        self.assertEqual(params["prodFormats"], TNM_FORMATS)
+        self.assertEqual(params["max"], "1000")
+        self.assertEqual(params["offset"], "0")
+        self.assertEqual(params["outputFormat"], "JSON")
+        self.assertEqual(params["bbox"], "-90.196000,38.615000,-90.173500,38.634000")
+
+    def test_fetch_features_falls_back_when_tnm_returns_no_products(self):
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", return_value=([], {"totalProducts": 0})),
+            patch(
+                "scripts.research.query_usgs_lidar.fetch_features_arcgis",
+                return_value=([{"attributes": {"OBJECTID": 7}}], {"queryStrategy": "id-first"}),
+            ) as fallback,
+        ):
+            features, metadata = fetch_features(self.ring)
+        self.assertEqual(len(features), 1)
+        self.assertIn("fallback", metadata)
+        self.assertIn("no matching products", metadata["fallback"]["primaryError"])
+        fallback.assert_called_once_with(self.ring)
+
+    def test_fetch_features_fails_closed_when_both_services_fail(self):
+        with (
+            patch("scripts.research.query_usgs_lidar.fetch_tnm_products", side_effect=RuntimeError("TNM offline")),
+            patch("scripts.research.query_usgs_lidar.fetch_features_arcgis", side_effect=RuntimeError("ArcGIS offline")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Both USGS discovery services failed"):
+                fetch_features(self.ring)
 
     def test_fetch_features_uses_id_batches_and_sorts_by_source_identity(self):
         with patch("scripts.research.query_usgs_lidar.request_page") as request:
